@@ -17,7 +17,8 @@ namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>
 /// "Scan" of a channel or playlist and "Scan all": finds videos of the library that are already on disk, in the
-/// folders they are saved in, and marks them downloaded, so a check does not offer them again.
+/// folders they are saved in, and marks them downloaded, so a check does not offer them again. Files that match no
+/// video are added as new ones.
 /// </summary>
 public partial class SubscriptionsViewModel
 {
@@ -122,6 +123,7 @@ public partial class SubscriptionsViewModel
         _scanFilesCts = new CancellationTokenSource();
         var ct = _scanFilesCts.Token;
 
+        var libraryRoot = CurrentLibraryRoot();
         IsScanningFiles = true;
         ScanFilesFailed = false;
         ScanFilesResult = string.Empty;
@@ -140,14 +142,14 @@ public partial class SubscriptionsViewModel
                     if (IsScanningFiles)
                         ScanFilesProgress = (name == null ? "" : $"{name}: ") + p.Message;
                 }));
-                return await scanner.ScanAndMatchFilesAsync(toScan, scope, progress, ct);
+                return await scanner.ScanAndMatchFilesAsync(toScan, scope, progress, ct, NewVideoFiles.From(_settings, libraryRoot));
             }, ct);
 
             ScanFilesFailed = !result.Success;
             ScanFilesResult = DescribeScan(name, result);
-            _logger.LogInformation("File scan of {What} finished: Success={Success}, Matched={Matched}, NotFound={NotFound}",
-                name ?? "everything", result.Success, result.MatchedVideos, result.NotFound);
-            if (result.MatchedVideos > 0)
+            _logger.LogInformation("File scan of {What} finished: Success={Success}, Matched={Matched}, Added={Added}, NotFound={NotFound}",
+                name ?? "everything", result.Success, result.MatchedVideos, result.AddedVideos, result.NotFound);
+            if (result.MatchedVideos > 0 || result.AddedVideos > 0 || result.EntriesTakenOver > 0)
             {
                 await LoadSubscriptionsAsync();
                 await LoadStatsAsync();
@@ -157,7 +159,7 @@ public partial class SubscriptionsViewModel
         {
             _logger.LogInformation("File scan of {What} cancelled by user", name ?? "everything");
             ScanFilesFailed = false;
-            ScanFilesResult = $"{name ?? "Scan all"}: cancelled.";
+            ScanFilesResult = Loc.F("Subscriptions.ScanCancelled", name ?? Loc.T("Subscriptions.ScanAll"));
         }
         catch (Exception ex)
         {
@@ -185,12 +187,20 @@ public partial class SubscriptionsViewModel
 
         var parts = new List<string>();
         if (result.TotalVideosWithoutPaths == 0)
-            parts.Add(Loc.T("Subscriptions.EveryVideoAlreadyHasItsFile"));
+        {
+            if (result.AddedVideos == 0)
+                parts.Add(Loc.T("Subscriptions.EveryVideoAlreadyHasItsFile"));
+        }
         else if (result.MatchedVideos == 0)
             parts.Add(Loc.F("Subscriptions.NoneOfTheVideosWithout", Loc.Text($"{result.TotalVideosWithoutPaths:N0}")));
         else
             parts.Add(Loc.F("Subscriptions.FoundOnDiskMarkedDownloaded", Loc.Text($"{result.MatchedVideos:N0}"),
                 Loc.Text($"{result.NotFound:N0}")));
+        if (result.AddedVideos > 0)
+            parts.Add(Loc.F("Subscriptions.FilesAddedAsNewVideos", result.AddedVideos));
+        if (result.UncertainFiles.Count > 0)
+            parts.Add(Loc.F("Subscriptions.FilesNotAddedUncertain", result.UncertainFiles.Count,
+                string.Join(", ", result.UncertainFiles.Take(3).Select(System.IO.Path.GetFileName)) + (result.UncertainFiles.Count > 3 ? ", …" : string.Empty)));
         if (result.ThumbnailsMatched > 0)
             parts.Add(Loc.F("Subscriptions.ThumbnailsAdded", Loc.Text($"{result.ThumbnailsMatched:N0}")));
         if (result.UnfinishedFilesSkipped > 0)

@@ -114,6 +114,10 @@ public class Video : ShownItem
     public bool ShowDownloadAction => !IsDownloaded && Status != DownloadStatus.Downloading &&
         string.IsNullOrWhiteSpace(FilePath) && !string.IsNullOrWhiteSpace(Url);
 
+    /// <summary>Whether it can be downloaded, or downloaded again, under a file name typed for it: not while it downloads, and not a stream that has not ended.</summary>
+    [NotMapped]
+    public bool CanDownloadWithName => (IsDownloaded || ShowDownloadAction) && !string.IsNullOrWhiteSpace(Url) && !IsWaitingLivestream;
+
     public DateTime CreatedAt { get; set; }
     public DateTime? DownloadedAt { get; set; }
     public string? ErrorMessage { get; set; }
@@ -227,6 +231,17 @@ public class Video : ShownItem
     /// </summary>
     public bool IsTemporary { get; set; }
 
+    /// <summary>
+    /// What stays of a temporary video when the Temporary folder is emptied: nothing, or the entry it had in the library
+    /// before its temporary download. Added by SchemaRepair.
+    /// </summary>
+    public TemporaryEntry TemporaryEntry { get; set; }
+
+    /// <summary>Not downloaded, with an address: "Download temporarily" can be chosen for it.</summary>
+    [NotMapped]
+    public bool CanDownloadTemporarily => !IsTemporary && (IsFileRemoved || !IsDownloaded && string.IsNullOrEmpty(FilePath)) && Status != DownloadStatus.Downloading &&
+        !IsWaitingLivestream && Services.DownloadAndWatch.CanWatch(this);
+
     // States the user tracks, like Tartube's new, waiting and bookmark marks. Independent of the download status.
 
     /// <summary>Downloaded and not played since. Cleared by saved progress, Mark watched or Mark as not new.</summary>
@@ -309,6 +324,9 @@ public class Video : ShownItem
 
     // Applies only to this check. Moving the video or changing a parent must not set its own switch.
     [NotMapped] internal bool FolderBlocksDownload { get; set; }
+
+    /// <summary>Set on a video that a check found but that is in no library row: its source adds no videos (<see cref="Services.UnlistedDownloads"/>).</summary>
+    [NotMapped] internal Models.UnlistedSource? Unlisted { get; set; }
     [NotMapped] internal bool SkipAutomaticDownload => DontDownload || FolderBlocksDownload || IsHeldOlderVideo;
     public int? DownloadProfileId { get; set; }
     public DownloadProfile? DownloadProfile { get; set; }
@@ -342,6 +360,19 @@ public class Video : ShownItem
     public static int? ToSeconds(TimeSpan? duration) => duration is { } d && d >= TimeSpan.Zero
         ? (int)Math.Min(int.MaxValue, Math.Floor(d.TotalSeconds))
         : null;
+}
+
+/// <summary>The library entry a temporary video leaves behind (<see cref="Video.TemporaryEntry"/>).</summary>
+public enum TemporaryEntry
+{
+    /// <summary>None: the video leaves the library with the Temporary folder.</summary>
+    None,
+
+    /// <summary>It was listed and not downloaded, and is so again.</summary>
+    NotDownloaded,
+
+    /// <summary>Its file had been removed, and it is shown so again.</summary>
+    FileRemoved
 }
 
 /// <summary>

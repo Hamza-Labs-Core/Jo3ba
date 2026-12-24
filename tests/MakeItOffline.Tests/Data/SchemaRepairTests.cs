@@ -43,6 +43,7 @@ public sealed class SchemaRepairTests : IDisposable
             await old.SaveChangesAsync();
             await old.Database.ExecuteSqlRawAsync("""
                 ALTER TABLE DownloadQueue DROP COLUMN IsRedownload;
+                ALTER TABLE DownloadQueue DROP COLUMN CheckOnly;
                 DROP TABLE RedownloadCopies;
                 """);
         }
@@ -50,6 +51,7 @@ public sealed class SchemaRepairTests : IDisposable
         await new DatabaseService(_path).InitializeAsync();
         await using var upgraded = Open();
         (await upgraded.DownloadQueue.SingleAsync()).IsRedownload.Should().BeFalse();
+        (await upgraded.DownloadQueue.SingleAsync()).CheckOnly.Should().BeFalse();
         upgraded.RedownloadCopies.Add(new RedownloadCopy { VideoId = 7, SetAside = [new SetAsideFile("a.mp4", "a.mp4.old")] });
         await upgraded.SaveChangesAsync();
         (await upgraded.RedownloadCopies.AsNoTracking().SingleAsync()).SetAside.Should().Equal(new SetAsideFile("a.mp4", "a.mp4.old"));
@@ -134,6 +136,15 @@ public sealed class SchemaRepairTests : IDisposable
                 ALTER TABLE Folders DROP COLUMN AlwaysSimulate;
                 ALTER TABLE Channels DROP COLUMN AlwaysSimulate;
                 ALTER TABLE Playlists DROP COLUMN AlwaysSimulate;
+                ALTER TABLE Videos DROP COLUMN TemporaryEntry;
+                ALTER TABLE Folders DROP COLUMN DontAddVideos;
+                ALTER TABLE Channels DROP COLUMN DontAddVideos;
+                ALTER TABLE Playlists DROP COLUMN DontAddVideos;
+                ALTER TABLE DownloadQueue DROP COLUMN UnlistedChannelId;
+                ALTER TABLE DownloadQueue DROP COLUMN UnlistedPlaylistId;
+                ALTER TABLE DownloadQueue DROP COLUMN UnlistedPosition;
+                DROP TABLE UnlistedDownloads;
+                DROP TABLE UnlistedLeftOuts;
                 """);
         }
 
@@ -145,8 +156,17 @@ public sealed class SchemaRepairTests : IDisposable
         video.Folder!.DontCheck.Should().BeFalse();
         video.Folder.DontDownload.Should().BeFalse();
         video.AlwaysSimulate.Should().BeFalse();
+        video.TemporaryEntry.Should().Be(TemporaryEntry.None);
         video.Folder.AlwaysSimulate.Should().BeFalse();
-        (await upgraded.Channels.SingleAsync()).AlwaysSimulate.Should().BeFalse();
+        var channel = await upgraded.Channels.SingleAsync();
+        channel.AlwaysSimulate.Should().BeFalse();
+        channel.DontAddVideos.Should().BeFalse();
+        video.Folder.DontAddVideos.Should().BeFalse();
+        (await upgraded.Playlists.CountAsync(p => p.DontAddVideos)).Should().Be(0);
+        (await upgraded.DownloadQueue.CountAsync(q => q.UnlistedChannelId != null || q.UnlistedPlaylistId != null || q.UnlistedPosition != 0)).Should().Be(0);
+        upgraded.UnlistedDownloads.Add(new UnlistedDownload { Url = "https://example.org/video", Channel = channel });
+        upgraded.UnlistedLeftOuts.Add(new UnlistedLeftOut { CustomDownloadId = "set", Url = "https://example.org/video", Filters = "Only", LeftOutAt = DateTime.UtcNow });
+        await upgraded.SaveChangesAsync();
     }
 
     [Fact]

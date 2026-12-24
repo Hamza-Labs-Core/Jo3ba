@@ -124,7 +124,7 @@ public static class FormatListingService
         // yt-dlp says "none" for a missing stream; an unknown codec (null) counts as present
         var hasVideo = vcodec != "none";
         var hasAudio = acodec != "none";
-        var resolution = Text(format, "resolution") ?? (hasVideo ? "?" : "audio only");
+        var resolution = hasVideo ? Text(format, "resolution") ?? "?" : Loc.T("Download.AudioOnly");
 
         var parts = new List<string>();
         if (!string.IsNullOrWhiteSpace(note))
@@ -141,7 +141,7 @@ public static class FormatListingService
         if (size is > 0)
             parts.Add(DiskSpace.Format((long)size.Value));
 
-        return new VideoFormatEntry(id, ext, resolution, string.Join(" · ", parts), hasVideo, hasAudio);
+        return new VideoFormatEntry(id, ext, resolution, Loc.Join(" · ", parts), hasVideo, hasAudio);
     }
 
     private static IEnumerable<SubtitleTrack> ReadSubtitles(JsonElement root, string property, bool automatic)

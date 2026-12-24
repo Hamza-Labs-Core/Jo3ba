@@ -1047,6 +1047,8 @@
                                         <Run Text="{Binding PlaylistVideoCount}"/>
                                         <Run Text="{DynamicResource Loc.Queue.Videos}"/>
                                     </TextBlock>
+                                    <TextBlock Text="{Binding PlaylistNote}" IsVisible="{Binding HasPlaylistNote}"
+                                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>

@@ -280,7 +280,12 @@ public partial class LibraryView : UserControl
         await PlayLibraryVideoAsync((sender as MenuItem)?.CommandParameter as Video, builtIn: true);
 
     /// <summary>Download and watch: queued first, then played while it downloads (or once it is downloaded).</summary>
-    private async void DownloadAndWatchFromMenu(object? sender, RoutedEventArgs e)
+    private async void DownloadAndWatchFromMenu(object? sender, RoutedEventArgs e) => await DownloadAndWatchAsync(sender, temporary: false);
+
+    /// <summary>The same with the file in the Temporary folder.</summary>
+    private async void DownloadTemporarilyAndWatch(object? sender, RoutedEventArgs e) => await DownloadAndWatchAsync(sender, temporary: true);
+
+    private async Task DownloadAndWatchAsync(object? sender, bool temporary)
     {
         try
         {
@@ -289,7 +294,7 @@ public partial class LibraryView : UserControl
                 return;
 
             var request = ++_playRequest;
-            var start = await library.DownloadAndWatchAsync(video);
+            var start = await library.DownloadAndWatchAsync(video, temporary: temporary);
             if (request != _playRequest)
                 return;
             if (start?.Stream is { } stream)

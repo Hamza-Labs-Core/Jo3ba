@@ -46,6 +46,9 @@ Both roll over daily and when a file reaches 10 MB, and keep at most 30 files. E
 
 Warnings and errors are also written to the console when the app is started from a terminal.
 
+An error nothing caught, on any thread, is written with its stack trace before the app ends, and an error in a
+background task nobody waited for is written too (`Services/GlobalExceptionHandler.cs`, both as `Unexpected error`).
+
 ## Copy log
 
 Error and warning notices, and several Settings actions, show **Copy log** and **Open log folder** buttons

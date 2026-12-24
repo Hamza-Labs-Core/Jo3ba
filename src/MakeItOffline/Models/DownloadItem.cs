@@ -46,7 +46,7 @@ public partial class DownloadItem : ShownObject
     /// The file name chosen in Add Download, without extension (see <see cref="Services.ChosenFileName"/>); null names
     /// the file with the usual file-name rules.
     /// </summary>
-    public string? FileName { get; init; }
+    public string? FileName { get; set; }
 
     /// <summary>
     /// Why the download was skipped instead of failing: its error is one Settings ignores. Null when it was not.
@@ -73,6 +73,12 @@ public partial class DownloadItem : ShownObject
     public bool SkipLibrary { get; init; }
     public string? SaveFolder { get; init; }
 
+    /// <summary>The channel or playlist it comes from, which adds no videos to the library; null for every other download.</summary>
+    public UnlistedSource? Unlisted { get; set; }
+
+    /// <summary>The playlist of <see cref="Unlisted"/>, as it is when the download starts.</summary>
+    internal Data.Playlist? UnlistedPlaylist { get; set; }
+
     /// <summary>Downloaded into the Temporary folder: the video is marked temporary and goes when the app closes.</summary>
     public bool IsTemporary { get; init; }
 
@@ -98,10 +104,22 @@ public partial class DownloadItem : ShownObject
     public int? SpeedLimitKbps { get; init; }
 
     /// <summary>
+    /// How many downloads of its batch may run at once (a schedule's own number), set when it starts; null when the
+    /// batch has no number of its own. A speed limit for all downloads together is divided by it.
+    /// </summary>
+    public int? BatchDownloadsAtOnce { get; set; }
+
+    /// <summary>
     /// Downloads a library video again: its old copy is set aside when the transfer starts, and goes only once the
     /// library has the new file (<see cref="Services.RedownloadKeeper"/>). Kept across restarts.
     /// </summary>
     public bool IsRedownload { get; set; }
+
+    /// <summary>
+    /// Only puts the video in the library, with the details the site gives, and downloads nothing: Add Download's "Add to
+    /// the library without downloading". Kept across restarts.
+    /// </summary>
+    public bool CheckOnly { get; set; }
 
     /// <summary>The recording received nothing for Settings → Subscriptions → "End a recording after" and was ended.</summary>
     internal bool RecordingTimedOut { get; set; }

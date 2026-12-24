@@ -179,7 +179,7 @@ public static class DiskSpace
     /// <summary>"Low disk space on D:\: 1.2 GB free, downloads pause below 2 GB."</summary>
     public static string LowSpaceMessage(DriveSpace space, double limitGb) =>
         $"Not enough free space on {space.Root}: {Format(space.FreeBytes)} free, downloads pause below " +
-        $"{limitGb.ToString("0.##", CultureInfo.InvariantCulture)} GB. Free up space or lower the limit in Settings > Storage, then Resume all.";
+        $"{limitGb.ToString("0.##", CultureInfo.InvariantCulture)} GB. Free up space or lower the limit in Settings → Library & storage, then Resume all.";
 
     public static string Format(long bytes)
     {

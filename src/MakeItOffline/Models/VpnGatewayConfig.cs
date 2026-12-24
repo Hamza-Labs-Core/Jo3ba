@@ -83,8 +83,7 @@ public partial class ManagedVpnRoute : ShownObject
 public sealed record ProtonPoolResult(int Connections, int ServersAdded, int UsableServers, int BlockedServers)
 {
     public string Message =>
-        $"{UsableServers} Proton servers ready ({ServersAdded} new, {BlockedServers} blocked). " +
-        $"Up to {Connections} {(Connections == 1 ? "connection" : "connections")} at once.";
+        Loc.F(Connections == 1 ? "Vpn.ProtonReadyOne" : "Vpn.ProtonReady", UsableServers, ServersAdded, BlockedServers, Connections);
 }
 
 /// <summary>
@@ -101,10 +100,10 @@ public sealed record VpnBulkImportResult(
     public bool Success => Failed == 0 && (Imported > 0 || Skipped > 0);
 
     public string Message => Imported > 0
-        ? $"Imported {Imported} VPN {(Imported == 1 ? "server" : "servers")}. {Skipped} already existed; {Failed} failed."
+        ? Loc.F(Imported == 1 ? "Vpn.ImportedOne" : "Vpn.Imported", Imported, Skipped, Failed)
         : Skipped > 0 && Failed == 0
-            ? $"All {Skipped} VPN servers were already imported."
-            : $"No VPN servers imported. {Failed} failed.";
+            ? Loc.F("Vpn.AllImportedAlready", Skipped)
+            : Loc.F("Vpn.NothingImported", Failed);
 }
 
 /// <summary>

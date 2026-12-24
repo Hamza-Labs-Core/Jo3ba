@@ -917,7 +917,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         try
         {
             var result = await Task.Run(() => _schedulerService.ExecuteScheduleAsync(schedule.Id, runNow: true));
-            RunResult = $"{schedule.Name}: {result ?? "it no longer exists"}";
+            RunResult = Loc.Text($"{schedule.Name}: {(result == null ? Loc.T("Schedules.NoLongerExists") : Loc.Shown(result))}");
             _logger.LogInformation("Schedule run by the user: {ScheduleName}: {Result}", schedule.Name, result ?? "not run");
             await LoadSchedulesAsync();
         }

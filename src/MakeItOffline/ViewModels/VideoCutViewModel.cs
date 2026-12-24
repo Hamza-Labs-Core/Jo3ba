@@ -190,7 +190,7 @@ public partial class VideoCutViewModel : ShownObject
         ErrorMessage = null;
         IsBusy = true;
         _running = new CancellationTokenSource();
-        var progress = new Progress<string>(text => StatusText = text);
+        var progress = new Progress<string>(text => StatusText = Loc.Shown(text));
         try
         {
             if (IsClips)

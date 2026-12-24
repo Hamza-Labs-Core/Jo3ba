@@ -54,7 +54,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
         SaveCommand.NotifyCanExecuteChanged();
     }
 
-    private void UpdatePreviewExtension() => FileNames.Extension = AudioOnly ? AudioFormat : Container;
+    private void UpdatePreviewExtension() => FileNames.Extension = AudioOnly ? DownloadFormats.AudioExtension(AudioFormat) : Container;
 
     partial void OnContainerChanged(string value) => UpdatePreviewExtension();
 
@@ -65,11 +65,11 @@ public partial class ProfileEditorViewModel : ViewModelBase
     /// <summary>Run, and awaited, after a profile is saved.</summary>
     public Func<DownloadProfile, Task>? OnSavedAsync { get; set; }
 
-    public IReadOnlyList<FormChoice<string>> VideoQualities { get; } = Named("best", "2160", "1440", "1080", "720", "480", "360", "worst");
+    public IReadOnlyList<FormChoice<string>> VideoQualities { get; } = Named(DownloadFormats.VideoQualities);
 
-    public IReadOnlyList<string> Containers { get; } = ["mp4", "mkv", "webm", "mov", "avi", "flv"];
+    public IReadOnlyList<string> Containers { get; } = DownloadFormats.Containers;
 
-    public IReadOnlyList<FormChoice<string>> AudioFormats { get; } = Named("mp3", "m4a", "opus", "best");
+    public IReadOnlyList<FormChoice<string>> AudioFormats { get; } = Named(DownloadFormats.AudioFormats);
 
     public IReadOnlyList<FormChoice<string>> AudioQualities { get; } = Named("128", "192", "320", "best");
 
@@ -218,6 +218,15 @@ public partial class ProfileEditorViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     private string? _customArguments;
 
+    /// <summary>Tartube's "Use ONLY these options": a download gets the extra arguments and nothing else of the profile or Settings.</summary>
+    [ObservableProperty] private bool _onlyCustomArguments;
+
+    /// <summary>Arguments for yt-dlp's extractors (--extractor-args), one SITE:ARGUMENTS per line.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private string? _extractorArguments;
+
     /// <summary>A yt-dlp format string (-f) used instead of the quality; empty uses the quality.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
@@ -229,8 +238,6 @@ public partial class ProfileEditorViewModel : ViewModelBase
 
     /// <summary>The value of the first choice of the thumbnail list: jpg, as Settings save them.</summary>
     public const string ThumbnailsAsSettings = "";
-
-    private static readonly string[] VideoContainers = ["mp4", "mkv", "webm", "mov", "avi", "flv"];
 
     /// <summary>The remux choices: keep, the usual containers, and a saved value that is not one of them.</summary>
     [ObservableProperty] private IReadOnlyList<FormChoice<string>> _remuxChoices = ContainersWith(null);
@@ -375,6 +382,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
         ProfileValidator.ValidateName(Name) is { } nameProblem && !string.IsNullOrEmpty(Name)
             ? nameProblem
             : FileNames.Error ?? ProfileValidator.ValidateCustomArguments(CustomArguments)
+                ?? ProfileValidator.ValidateExtractorArguments(ExtractorArguments)
                 ?? ProfileValidator.ValidateRemoveChapters(RemoveChapters)
                 ?? ProfileValidator.ValidateFormatString(FormatString)
                 ?? ProfileValidator.ValidateConcurrentFragments(ConcurrentFragments)
@@ -460,6 +468,8 @@ public partial class ProfileEditorViewModel : ViewModelBase
         ExternalDownloader = profile.ExternalDownloader;
         ExternalDownloaderArgs = profile.ExternalDownloaderArgs;
         CustomArguments = profile.CustomArguments;
+        OnlyCustomArguments = profile.OnlyCustomArguments;
+        ExtractorArguments = profile.ExtractorArguments;
         SubtitleMode = profile.SubtitleMode switch
         {
             ProfileSubtitleMode.None => NoSubtitles,
@@ -524,8 +534,8 @@ public partial class ProfileEditorViewModel : ViewModelBase
     /// </summary>
     private static List<FormChoice<string>> ContainersWith(string? saved)
     {
-        List<FormChoice<string>> choices = [new(KeepFormat, Loc.T("Profile.KeepFormat")), .. Named(VideoContainers)];
-        if (!string.IsNullOrWhiteSpace(saved) && !VideoContainers.Contains(saved.Trim()))
+        List<FormChoice<string>> choices = [new(KeepFormat, Loc.T("Profile.KeepFormat")), .. Named(DownloadFormats.Containers)];
+        if (!string.IsNullOrWhiteSpace(saved) && !DownloadFormats.Containers.Contains(saved.Trim()))
             choices.Add(new(saved.Trim(), saved.Trim()));
         return choices;
     }
@@ -561,6 +571,9 @@ public partial class ProfileEditorViewModel : ViewModelBase
             profile.ExternalDownloader = string.IsNullOrWhiteSpace(ExternalDownloader) ? null : ExternalDownloader.Trim();
             profile.ExternalDownloaderArgs = string.IsNullOrWhiteSpace(ExternalDownloaderArgs) ? null : ExternalDownloaderArgs.Trim();
             profile.CustomArguments = string.IsNullOrWhiteSpace(CustomArguments) ? null : CustomArguments.Trim();
+            profile.OnlyCustomArguments = OnlyCustomArguments;
+            var extractorLines = ProfileValidator.PostProcessorLines(ExtractorArguments);
+            profile.ExtractorArguments = extractorLines.Count == 0 ? null : string.Join("\n", extractorLines);
             profile.SubtitleMode = SubtitleMode switch
             {
                 NoSubtitles => ProfileSubtitleMode.None,

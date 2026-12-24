@@ -35,6 +35,9 @@ internal interface IYtDlpRunner
 /// <param name="maxProcesses">How many runs at once; more wait for one to end.</param>
 internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProcesses = 4) : IYtDlpRunner
 {
+    // YoutubeDLSharp reads the details itself, with the default settings
+    static YoutubeDlRunner() => Newtonsoft.Json.JsonConvert.DefaultSettings = () => VideoDataJson.Settings;
+
     private readonly YoutubeDL _ytdl = new(maxProcesses);
 
     public string YoutubeDLPath
@@ -98,6 +101,7 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProce
 
         var result = await _ytdl.RunVideoDownload(
             url,
+            format: FormatFor(overrideOptions)!,
             progress: log.Track(progress),
             output: log.Observe(output),
             ct: ct,
@@ -105,6 +109,10 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProce
         log.Finish(result.Success, result.ErrorOutput);
         return result;
     }
+
+    /// <summary>A download whose options have no format is sent none, so that the downloader's own choice applies.</summary>
+    private static string? FormatFor(OptionSet? options) =>
+        options is { Format: null, SkipDownload: not true } ? null : "bestvideo+bestaudio/best";
 
     // ===== youtube-dl and yt-dlc: YoutubeDLSharp's own calls add options only yt-dlp has =====
 
@@ -122,7 +130,7 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProce
         string url, IProgress<DownloadProgress>? progress, IProgress<string>? output, OptionSet? overrideOptions, CancellationToken ct)
     {
         var defaults = YoutubeDlDefaults();
-        defaults.Format = "bestvideo+bestaudio/best";
+        defaults.Format = FormatFor(overrideOptions);
         using var prepared = Prepare(defaults, overrideOptions, output);
         var run = await _ytdl.RunWithOptions(url, prepared.Options, ct, progress, output).ConfigureAwait(false);
         // The library's own result has no spaces left in the path; the download reads the path from the output lines

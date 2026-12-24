@@ -23,6 +23,15 @@ public class DownloadQueueItem
     public bool SkipLibrary { get; set; }
     public string? SaveFolder { get; set; }
 
+    /// <summary>The channel it was found in, which adds no videos to the library (<see cref="UnlistedSource"/>). Added by SchemaRepair.</summary>
+    public int? UnlistedChannelId { get; set; }
+
+    /// <summary>The playlist it was found in, which adds no videos to the library. Added by SchemaRepair.</summary>
+    public int? UnlistedPlaylistId { get; set; }
+
+    /// <summary>Its place in that list; 0 for every other download. Added by SchemaRepair.</summary>
+    public int UnlistedPosition { get; set; }
+
     /// <summary>Downloaded into the Temporary folder, emptied when the app closes. Added by SchemaRepair.</summary>
     public bool IsTemporary { get; set; }
 
@@ -40,6 +49,9 @@ public class DownloadQueueItem
 
     /// <summary>Downloads a library video again, in place of its old copy. Added by SchemaRepair.</summary>
     public bool IsRedownload { get; set; }
+
+    /// <summary>Only puts the video in the library with its details, and downloads nothing. Added by SchemaRepair.</summary>
+    public bool CheckOnly { get; set; }
 
     /// <summary>Its own speed limit in KB/s (a schedule's), instead of Settings'; null follows Settings. Added by SchemaRepair.</summary>
     public int? SpeedLimitKbps { get; set; }

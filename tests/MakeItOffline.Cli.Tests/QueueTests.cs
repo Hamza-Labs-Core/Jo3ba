@@ -176,6 +176,8 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
             Directory.GetFiles(app.Root, $"*{id}*", SearchOption.AllDirectories).Should().BeEmpty();
 
             await app.RunAsync("open", "library");
+            // The library keeps what it showed last, and this video has no file
+            await app.RunAsync("set", "Show", "All Videos");
             await app.RunAsync("type", "#SearchBox", "comments:\"fake comment\"");
             await app.RunAsync("wait", $"row:Fake video {id}");
             await app.RunAsync("menu", $"row:Fake video {id}", "Comments…");
@@ -255,6 +257,35 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
         await AppFixture.EventuallyAsync(
             async () => (await app.RowsAsync(Items)).Count(r => r.Contains("queuelist")) == 3,
             "all videos of the playlist are added");
+    }
+
+    [Fact]
+    public async Task AddUrl_ShouldTakeOnlyWhatTheProfileTakesOfAPlaylist()
+    {
+        await using (var context = app.OpenDatabase())
+        {
+            context.DownloadProfiles.Add(new DownloadProfile
+            {
+                Name = "Part of a list",
+                VideoQuality = "720",
+                PlaylistEnd = 2,
+                PlaylistOrder = Avalonia.Models.PlaylistOrder.Reverse,
+                CreatedAt = DateTime.UtcNow
+            });
+            await context.SaveChangesAsync();
+        }
+
+        await app.RunAsync("click", "#AddUrlButton");
+        await app.RunAsync("set", "Download profile", "Part of a list");
+        await app.RunAsync("type", "textbox:URL", "https://www.youtube.com/playlist?list=ranged");
+        await app.RunAsync("click", "button:Add");
+        await app.RunAsync("wait", "text:Only what the profile Part of a list takes is added: items 1 to 2, Reversed (oldest first)");
+        await app.RunAsync("click", "button:Download All");
+
+        await AppFixture.EventuallyAsync(
+            async () => (await app.RowsAsync(Items)).Count(r => r.Contains("ranged")) == 2,
+            "two of the three videos are added");
+        (await File.ReadAllTextAsync(app.YtDlpLog)).Should().Contain("--playlist-end").And.Contain("--playlist-reverse");
     }
 
     [Fact]

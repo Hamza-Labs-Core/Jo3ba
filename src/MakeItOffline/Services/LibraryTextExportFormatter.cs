@@ -8,15 +8,19 @@ using MakeItOffline.Avalonia.Models;
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>
-/// Formats a <see cref="LibraryExport"/> into RFC-4180 CSV (spreadsheet) or plain-text URL lists
+/// Formats a <see cref="LibraryExport"/> into RFC-4180 CSV (spreadsheet; the separator is a setting) or plain-text URL lists
 /// (directly re-importable via Batch Import or drag-and-drop).
 /// </summary>
 public static class LibraryTextExportFormatter
 {
-    public static string FormatCsv(LibraryExport export)
+    public static string FormatCsv(LibraryExport export, CsvSeparator separator = CsvSeparator.Comma)
     {
+        var between = CsvText.Character(separator);
+        string EscapeCsv(string? value) => CsvText.Escape(value, between);
+
         var sb = new StringBuilder();
-        sb.AppendLine("Title,Uploader,Url,Status,UploadDate,Duration,FileSizeBytes,Format,Quality,IsFavorite,IsArchived,IsWatchLater,IsBookmarked,FolderPath,Tags,FilePath");
+        sb.AppendLine(string.Join(between, "Title", "Uploader", "Url", "Status", "UploadDate", "Duration", "FileSizeBytes", "Format", "Quality",
+            "IsFavorite", "IsArchived", "IsWatchLater", "IsBookmarked", "FolderPath", "Tags", "FilePath"));
 
         foreach (var v in export.Videos)
         {
@@ -39,7 +43,7 @@ public static class LibraryTextExportFormatter
                 EscapeCsv(v.TagNames.Count > 0 ? string.Join("; ", v.TagNames) : null),
                 EscapeCsv(v.FilePath)
             };
-            sb.AppendLine(string.Join(",", row));
+            sb.AppendLine(string.Join(between, row));
         }
 
         return sb.ToString();
@@ -72,17 +76,5 @@ public static class LibraryTextExportFormatter
         AppendSection("Videos", export.Videos.Select(v => v.Url));
 
         return (sb.ToString(), seen.Count);
-    }
-
-    private static string EscapeCsv(string? value)
-    {
-        if (string.IsNullOrEmpty(value))
-            return string.Empty;
-
-        var needsQuotes = value.IndexOfAny([',', '"', '\r', '\n']) >= 0;
-        if (!needsQuotes)
-            return value;
-
-        return $"\"{value.Replace("\"", "\"\"")}\"";
     }
 }

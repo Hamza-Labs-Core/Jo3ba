@@ -62,7 +62,7 @@ public partial class StatusBarViewModel : ViewModelBase
     /// <summary>"C:\ 3.0 GB free" under twice the limit; empty when there is room, the limit is off or the drive is unknown.</summary>
     public static string LowDiskSpaceLabel(Services.DriveSpace? space, double limitGb) =>
         space != null && limitGb > 0 && space.FreeBytes < 2 * Services.DiskSpace.GbToBytes(limitGb)
-            ? $"{space.Root} {Services.DiskSpace.Format(space.FreeBytes)} free"
+            ? Loc.F("StatusBar.DriveFree", space.Root, Services.DiskSpace.Format(space.FreeBytes))
             : string.Empty;
 
     /// <summary>

@@ -139,7 +139,7 @@ public partial class BackgroundJob : ShownObject
     /// Formatted items count (e.g., "5/10 items")
     /// </summary>
     public string ItemsCountText => ItemsTotal > 0
-        ? $"{ItemsCompleted}/{ItemsTotal} items"
+        ? Loc.F("BackgroundJob.Items", ItemsCompleted, ItemsTotal)
         : string.Empty;
 
     /// <summary>

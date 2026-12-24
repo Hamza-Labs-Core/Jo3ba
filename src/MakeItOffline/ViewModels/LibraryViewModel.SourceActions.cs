@@ -76,6 +76,7 @@ public partial class LibraryViewModel
             await RepairSplitForSidebarItemAsync(item);
         },
         renameFiles: RenameFilesForSidebarItemAsync,
+        tidy: TidySidebarItemAsync,
         markAll: async request =>
         {
             if (await MarkAllOfAsync(request) is not { } result)
@@ -156,7 +157,8 @@ public partial class LibraryViewModel
     /// </summary>
     /// <param name="videos">The videos.</param>
     /// <param name="again">Re-download: each new file replaces the one the video has, once it is there.</param>
-    private async Task<bool> QueueVideosAsync(IReadOnlyCollection<Video> videos, bool again = false)
+    /// <param name="fileName">The name typed for the file; null names it as usual.</param>
+    private async Task<bool> QueueVideosAsync(IReadOnlyCollection<Video> videos, bool again = false, string? fileName = null)
     {
         if (WatchQueue() is not { } queue)
         {
@@ -172,8 +174,8 @@ public partial class LibraryViewModel
             {
                 // One at a time: the queue's database work must not overlap
                 await queue.RemoveEndedAsync(video.Url);
-                if (again)
-                    await queue.AddToQueueAsync(video.Url, Models.DownloadPriority.Normal, null, null, null, false, null, new Models.DownloadChoices(IsRedownload: true));
+                if (again || fileName != null)
+                    await queue.AddToQueueAsync(video.Url, Models.DownloadPriority.Normal, null, null, null, false, null, new Models.DownloadChoices(FileName: fileName, IsRedownload: again));
                 else
                     await queue.AddToQueueAsync(video.Url, Models.DownloadPriority.Normal);
                 queued++;

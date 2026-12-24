@@ -16,10 +16,15 @@ namespace MakeItOffline.Avalonia.Services;
 /// </summary>
 internal static class SavedTexts
 {
-    private static readonly string[] Prefixes = ["Saved.", "ErrorMessageProvider."];
+    private static readonly string[] Prefixes = ["Saved.",
+        // Made by the services in the interface language and saved with the queue and the schedules
+        "Queue.CheckedOnly", "Queue.Skipped", "Queue.ListSkipped", "Download.ProxyList", "Download.SwitchingTo",
+        "Download.EveryProxy", "Download.OnlyProxyFailed", "Download.NoProxyWorked", "Download.LastError", "Download.TemporaryHasFile",
+        "Download.ClipNeedsYtDlp", "Subscriptions.NothingToCheck"];
 
-    // Longer than any of ours, e.g. the output of a tool
+    // Longer than any of ours, e.g. the output of a tool; only its lines are looked at
     private const int LongestText = 2000;
+    private const int LongestList = 100_000;
 
     private static readonly Regex Place = new(@"\{(\d+)(?::([^}]*))?\}", RegexOptions.CultureInvariant);
 
@@ -84,7 +89,7 @@ internal static class SavedTexts
             var end = 0;
             foreach (Match place in Place.Matches(_text))
             {
-                pattern.Append(Regex.Escape(Unescape(_text[end..place.Index]))).Append("(.+?)");
+                pattern.Append(Regex.Escape(Unescape(_text[end..place.Index]))).Append(place.Groups[2].Length > 0 ? @"([\d.,]+)" : "(.+?)");
                 end = place.Index + place.Length;
             }
 
@@ -95,12 +100,56 @@ internal static class SavedTexts
         private static string Unescape(string text) => text.Replace("{{", "{").Replace("}}", "}");
     }
 
+    private static readonly string[] Separators = ["\n", ". ", "; "];
+
+    /// <summary>
+    /// <paramref name="text"/> in the interface language, or null when nothing in it is one of ours. Several of our
+    /// sentences can stand in one text: on lines of their own, one after the other, or behind the title they are about.
+    /// </summary>
+    public static string? Translate(string text, bool everyLanguage)
+    {
+        var isLong = text.Length > LongestText;
+        if (text.Length > LongestList || (isLong && !text.Contains('\n')) || string.IsNullOrWhiteSpace(text))
+            return null;
+        if (!isLong && Find(text, everyLanguage) is { } whole)
+            return Loc.F(whole.Key, whole.Values);
+
+        foreach (var separator in Separators)
+        {
+            if (!text.Contains(separator))
+                continue;
+            // The full stop belongs to the sentence before it
+            var stop = separator[..^1];
+            var sentences = text.Split(separator);
+            var shown = new string[sentences.Length];
+            var known = false;
+            for (var i = 0; i < sentences.Length; i++)
+            {
+                var end = i == sentences.Length - 1 ? string.Empty : stop == "." ? stop : string.Empty;
+                var sentence = sentences[i].TrimEnd('\r') + end;
+                shown[i] = Translate(sentence, everyLanguage) is { } translated ? translated : sentence;
+                known |= !ReferenceEquals(shown[i], sentence);
+            }
+
+            if (known)
+                return Loc.Join(stop == "." ? " " : separator, shown);
+            if (isLong)
+                return null;
+        }
+
+        for (var at = text.IndexOf(": ", StringComparison.Ordinal); at > 0; at = text.IndexOf(": ", at + 2, StringComparison.Ordinal))
+        {
+            if (Find(text[(at + 2)..], everyLanguage) is { } reason)
+                return Loc.Together(text[..(at + 2)], Loc.F(reason.Key, reason.Values));
+        }
+
+        return null;
+    }
+
     /// <summary>The key and the values of its places for <paramref name="sentence"/>, or null when it is not one of ours.</summary>
     /// <param name="everyLanguage">Also look for sentences that were saved in another language than English.</param>
     public static (string Key, object?[] Values)? Find(string sentence, bool everyLanguage)
     {
-        if (sentence.Length > LongestText || string.IsNullOrWhiteSpace(sentence))
-            return null;
         return Find(English.Value, sentence)
                ?? (everyLanguage ? Others.Value.Select(texts => Find(texts, sentence)).FirstOrDefault(found => found != null) : null);
     }

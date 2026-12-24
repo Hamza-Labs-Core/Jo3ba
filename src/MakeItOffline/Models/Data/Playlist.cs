@@ -142,6 +142,28 @@ public partial class Playlist : ShownObject
     [NotifyPropertyChangedFor(nameof(AlwaysSimulateMenuHeader))]
     private bool _alwaysSimulate;
 
+    /// <summary>
+    /// "Don't add videos to the library" (Tartube's <c>dl_no_db_flag</c>): its downloads are only saved to disk
+    /// (see <see cref="Services.UnlistedDownloads"/>). As in Tartube it and the switches above turn each other off.
+    /// Added by SchemaRepair.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DontAddVideosMenuHeader))]
+    private bool _dontAddVideos;
+
+    partial void OnDontAddVideosChanged(bool value)
+    {
+        if (value)
+            DontCheck = DontDownload = AlwaysSimulate = false;
+    }
+
+    partial void OnDontCheckChanged(bool value) => DontAddVideos &= !value;
+    partial void OnDontDownloadChanged(bool value) => DontAddVideos &= !value;
+    partial void OnAlwaysSimulateChanged(bool value) => DontAddVideos &= !value;
+
+    [NotMapped]
+    public string DontAddVideosMenuHeader => Services.SubscriptionSwitches.DontAddVideosMenuHeader(DontAddVideos);
+
     [NotMapped]
     public string DontCheckMenuHeader => Services.SubscriptionSwitches.DontCheckMenuHeader(DontCheck);
 

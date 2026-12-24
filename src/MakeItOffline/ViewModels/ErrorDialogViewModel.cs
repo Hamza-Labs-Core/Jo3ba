@@ -4,7 +4,6 @@ using Avalonia;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using MakeItOffline.Avalonia.Exceptions;
 using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
@@ -30,15 +29,6 @@ public partial class ErrorDialogViewModel : ViewModelBase
 
     public ErrorDialogViewModel()
     {
-    }
-
-    public ErrorDialogViewModel(MakeItOfflineException exception)
-    {
-        var messageInfo = ErrorMessageProvider.GetMessageInfo(exception);
-        Title = messageInfo.Title;
-        Message = messageInfo.Message;
-        Suggestions = messageInfo.Suggestions;
-        TechnicalDetails = $"{exception.GetType().Name}: {exception.Message}\n\n{exception.StackTrace}";
     }
 
     public ErrorDialogViewModel(string title, string message, string suggestions, string technicalDetails)

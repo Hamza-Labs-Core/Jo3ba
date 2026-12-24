@@ -151,6 +151,31 @@ public sealed class AlwaysSimulateTests : IDisposable
     }
 
     [Fact]
+    public async Task ATemporaryDownload_ShouldNotOnlyFetchTheDetails()
+    {
+        await SeedAsync(v => v.AlwaysSimulate = true);
+
+        await DownloadAsync(new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, IsTemporary = true, SaveFolder = _folder });
+
+        _runner.DownloadCalls.Should().NotBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(SavedStatus.Queued, false, TemporaryEntry.NotDownloaded)]
+    [InlineData(SavedStatus.Failed, false, TemporaryEntry.NotDownloaded)]
+    [InlineData(SavedStatus.Complete, true, TemporaryEntry.FileRemoved)]
+    [InlineData(SavedStatus.Complete, false, TemporaryEntry.None)]
+    public async Task ATemporaryDownload_ShouldRememberTheEntryItHad_AndLeaveTheArchiveAlone(SavedStatus status, bool fileRemoved, TemporaryEntry entry)
+    {
+        await SeedAsync(v => (v.Status, v.FileRemovedAt) = (status, fileRemoved ? DateTime.UtcNow : null));
+
+        await DownloadAsync(new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, IsTemporary = true, SaveFolder = _folder });
+
+        (await SavedAsync()).Should().BeEquivalentTo(new { IsTemporary = true, TemporaryEntry = entry });
+        _runner.DownloadCalls.Should().NotBeEmpty().And.OnlyContain(call => !call.Options!.ToString().Contains("--download-archive"));
+    }
+
+    [Fact]
     public async Task WhenTheDetailsCannotBeFetched_ShouldFailWithTheReason()
     {
         await SeedAsync(v => v.AlwaysSimulate = true);
@@ -281,6 +306,129 @@ public sealed class AlwaysSimulateTests : IDisposable
         }
     }
 
+    // ===== Add Download: "Add to the library without downloading" (DL1) =====
+
+    [Fact]
+    public async Task CheckOnly_ShouldPutTheVideoInTheLibrary_NotDownloaded_AndSurviveARestart()
+    {
+        var profile = new DownloadProfile { Name = "Later" };
+        _context.Add(profile);
+        await _context.SaveChangesAsync();
+        var settings = Settings();
+        var logger = new TestLoggerService();
+        DownloadQueueManager Queue() => new(new DownloadQueueRepository(_factory), Service(), logger, new DownloadThrottleService(settings, logger), settings)
+        {
+            AcquireTerminalAsync = title => Task.FromResult<TerminalInstance?>(new TerminalInstance { Title = title })
+        };
+        var first = Queue();
+        await TestWait.ForAsync(first.QueueLoaded);
+        await first.PauseAllAsync();
+        await first.AddToQueueAsync(Url, Avalonia.Models.DownloadPriority.Normal, VpnRoutes.Direct, profile.Id, null, false, null, new DownloadChoices(CheckOnly: true));
+
+        var queue = Queue();
+        try
+        {
+            await TestWait.ForAsync(queue.QueueLoaded);
+            var item = queue.QueueItems.Single();
+            item.CheckOnly.Should().BeTrue();
+            await queue.ResumeAllAsync();
+            await TestWait.UntilAsync(() => item.EndedAsCheckedOnly && item.LatestAttempt?.Outcome != null);
+
+            item.ProgressInfo.Should().Be("It is in the library with its details, not downloaded.");
+            _runner.DownloadCalls.Should().BeEmpty();
+            var saved = await SavedAsync();
+            saved.Should().BeEquivalentTo(new { Url, Title = "Title on the site", Uploader = "Someone", Status = SavedStatus.Queued, DownloadProfileId = (int?)profile.Id });
+            saved.ShowDownloadAction.Should().BeTrue("it can be downloaded from the library");
+            saved.AlwaysSimulate.Should().BeFalse();
+        }
+        finally
+        {
+            await queue.ClearAllAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData("download")]
+    [InlineData("batch")]
+    [InlineData("disk")]
+    [InlineData("recording")]
+    public async Task CheckOnly_ShouldBecomeARealDownload_WhenTheVideoIsDownloadedMeanwhile(string how)
+    {
+        var profile = new DownloadProfile { Name = "Chosen" };
+        _context.Add(profile);
+        await _context.SaveChangesAsync();
+        var settings = Settings();
+        var logger = new TestLoggerService();
+        DownloadQueueManager Queue() => new(new DownloadQueueRepository(_factory), Service(), logger, new DownloadThrottleService(settings, logger), settings)
+        {
+            AcquireTerminalAsync = title => Task.FromResult<TerminalInstance?>(new TerminalInstance { Title = title })
+        };
+        var queue = Queue();
+        try
+        {
+            await TestWait.ForAsync(queue.QueueLoaded);
+            await queue.PauseAllAsync();
+            await queue.AddToQueueAsync(Url, Avalonia.Models.DownloadPriority.Normal, VpnRoutes.Direct, null, null, false, null, new DownloadChoices(CheckOnly: true));
+            await queue.AddToQueueAsync(Url + "/later", Avalonia.Models.DownloadPriority.Normal, VpnRoutes.Direct);
+
+            if (how == "batch")
+                (await queue.AddBatchToQueueAsync([new PendingDownload(Url, VpnRoutes.Direct, profile.Id)], new BatchLimits())).Queued.Should().Be(1);
+            else if (how == "recording")
+                await queue.AddRecordingAsync(Url, VpnRoutes.Direct, false, null);
+            else
+                await queue.AddToQueueAsync(Url, Avalonia.Models.DownloadPriority.Normal, VpnRoutes.Direct, profile.Id, null, how == "disk", null);
+
+            var items = queue.QueueItems.Where(i => i.Url == Url).ToList();
+            var item = items.Single(i => !i.CheckOnly);
+            items.Should().HaveCount(how == "disk" ? 2 : 1, "only a download that stays out of the library leaves adding the video to it");
+            if (how != "disk")
+                queue.QueueItems.IndexOf(item).Should().Be(0, "it keeps its place");
+            if (how != "recording")
+                item.ProfileId.Should().Be(profile.Id);
+            // Asked for once more, it is there already
+            await queue.AddToQueueAsync(Url, Avalonia.Models.DownloadPriority.Normal, VpnRoutes.Direct, null, null, false, null, new DownloadChoices(CheckOnly: true));
+            queue.QueueItems.Count(i => i.Url == Url).Should().Be(items.Count);
+
+            var reopened = Queue();
+            await TestWait.ForAsync(reopened.QueueLoaded);
+            reopened.QueueItems.Where(i => i.Url == Url).Select(i => i.CheckOnly).Should().BeEquivalentTo(items.Select(i => i.CheckOnly));
+            if (how != "disk")
+                reopened.QueueItems[0].Url.Should().Be(Url);
+        }
+        finally
+        {
+            await queue.ClearAllAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CheckOnly_ShouldAddNothing_WhenTheAddressIsAListOrFails(bool list)
+    {
+        _runner.FetchHandler = (_, _, _) => Task.FromResult(list
+            ? new RunResult<VideoData>(true, [], new VideoData { Title = "A list", ResultType = MetadataType.Playlist })
+            : new RunResult<VideoData>(false, ["ERROR: Unsupported URL"], null!));
+
+        var item = await DownloadAsync(new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, CheckOnly = true });
+
+        item.Status.Should().Be(UiDownloadStatus.Failed);
+        item.ErrorMessage.Should().Contain(list ? "a playlist or a channel" : "Unsupported URL");
+        (await _factory.CreateDbContext().Videos.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task CheckOnly_ShouldListAStreamThatHasNotStarted()
+    {
+        _runner.FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true, [],
+            new VideoData { Title = "Soon", LiveStatus = LiveStatus.IsUpcoming, ReleaseTimestamp = new DateTime(2030, 1, 2, 3, 4, 5, DateTimeKind.Utc) }));
+
+        await DownloadAsync(new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, CheckOnly = true });
+
+        _runner.FetchCalls.Single().Options!.ToString().Should().Contain("--ignore-no-formats-error", "yt-dlp has no formats for it yet").And.Contain("--no-playlist");
+        (await SavedAsync()).LiveStatus.Should().Be(VideoLiveStatus.Upcoming);
+    }
+
     [Fact]
     public async Task ReDownload_ShouldKeepTheFileOfAVideoThatOnlyGetsChecked()
     {
@@ -338,5 +486,69 @@ public sealed class AlwaysSimulateTests : IDisposable
 
         (await SavedAsync()).AlwaysSimulate.Should().BeTrue();
         (await _factory.CreateDbContext().Folders.SingleAsync()).AlwaysSimulate.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(SavedStatus.Failed)]
+    [InlineData(SavedStatus.Complete)]
+    public async Task ATemporaryDownload_OfAVideoWithAFileOfItsOwn_ShouldFailAndChangeNothing(SavedStatus status)
+    {
+        // Emptying the Temporary folder would take the video out of the library; the file can be on a drive that is not connected
+        var file = Path.Combine(_folder, "kept.mp4");
+        await SeedAsync(v => (v.Status, v.FilePath) = (status, file));
+
+        var item = await DownloadAsync(new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, IsTemporary = true, SaveFolder = _folder });
+
+        item.Status.Should().Be(UiDownloadStatus.Failed);
+        item.ErrorMessage.Should().Contain("already has a file").And.Contain(file);
+        DownloadService.IsRetryableError(item.ErrorType).Should().BeFalse();
+        _runner.DownloadCalls.Should().BeEmpty();
+        (await SavedAsync()).Should().BeEquivalentTo(new { Status = status, FilePath = file, IsTemporary = false, TemporaryEntry = TemporaryEntry.None });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ATemporaryDownload_ShouldKeepTheVideosOwnThumbnailAndInfoFile(bool hadThem)
+    {
+        var thumbnail = Path.Combine(_folder, "Thumbnails", "own.jpg");
+        var info = Path.Combine(_folder, "Thumbnails", "own.info.json");
+        var temporary = Path.Combine(_folder, TemporaryVideos.FolderName);
+        foreach (var file in new[] { thumbnail, info })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            await File.WriteAllTextAsync(file, "{}");
+        }
+
+        await SeedAsync(v => (v.ThumbnailFilePath, v.InfoJsonPath) = hadThem ? (thumbnail, info) : (null, null));
+        _runner.DownloadHandler = (_, _, _, _, _) =>
+        {
+            Directory.CreateDirectory(temporary);
+            foreach (var name in new[] { "New.jpg", "New.info.json", "New.en.vtt", "New.mp4" })
+                File.WriteAllText(Path.Combine(temporary, name), "{}");
+            return Task.FromResult(new RunResult<string>(true, [], Path.Combine(temporary, "New.mp4")));
+        };
+
+        var item = await DownloadAsync(new DownloadItem { Url = Url, VpnRoute = VpnRoutes.Direct, IsTemporary = true, SaveFolder = temporary });
+
+        item.Status.Should().Be(UiDownloadStatus.Complete, item.ErrorMessage);
+        (await SavedAsync()).Should().BeEquivalentTo(new
+        {
+            FilePath = Path.Combine(temporary, "New.mp4"),
+            ThumbnailFilePath = hadThem ? thumbnail : Path.Combine(temporary, "New.jpg"),
+            InfoJsonPath = hadThem ? info : Path.Combine(temporary, "New.info.json")
+        });
+
+        await new TemporaryVideos(_factory, new TestLoggerService(), () => _folder).EmptyAsync();
+
+        (await SavedAsync()).Should().BeEquivalentTo(new
+        {
+            Status = SavedStatus.Queued,
+            FilePath = (string?)null,
+            ThumbnailFilePath = hadThem ? thumbnail : null,
+            InfoJsonPath = hadThem ? info : null
+        });
+        File.Exists(thumbnail).Should().BeTrue();
+        Directory.EnumerateFiles(temporary).Should().BeEmpty();
     }
 }

@@ -12,6 +12,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// <param name="FileName">The file name, without extension (see <see cref="Services.ChosenFileName"/>); null names the file with the file-name rules.</param>
 /// <param name="CustomDownloadId">The custom download that queued it (<see cref="CustomDownload"/>): its mirror, waits and filters apply.</param>
 /// <param name="IsRedownload">Download a library video again, in place of the copy it has.</param>
+/// <param name="CheckOnly">Put the video in the library with its details, and download nothing (DL1).</param>
 public sealed record DownloadChoices(
     bool IsTemporary = false,
     string? FormatSelector = null,
@@ -19,11 +20,15 @@ public sealed record DownloadChoices(
     bool AutoSubtitles = false,
     string? FileName = null,
     string? CustomDownloadId = null,
-    bool IsRedownload = false)
+    bool IsRedownload = false,
+    bool CheckOnly = false)
 {
+    /// <summary>The channel or playlist that adds no videos to the library, so the download is only saved to disk; not picked by the user.</summary>
+    public UnlistedSource? Unlisted { get; init; }
+
     /// <summary>Nothing picked: the download follows its profile and Settings.</summary>
     public static readonly DownloadChoices None = new();
 
     public bool IsEmpty => !IsTemporary && string.IsNullOrWhiteSpace(FormatSelector) && string.IsNullOrWhiteSpace(SubtitleLanguages) &&
-                           string.IsNullOrWhiteSpace(FileName) && string.IsNullOrWhiteSpace(CustomDownloadId) && !IsRedownload;
+                           string.IsNullOrWhiteSpace(FileName) && string.IsNullOrWhiteSpace(CustomDownloadId) && !IsRedownload && !CheckOnly && Unlisted == null;
 }

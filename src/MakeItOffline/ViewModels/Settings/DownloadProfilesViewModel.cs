@@ -202,7 +202,7 @@ public partial class DownloadProfilesViewModel : ViewModelBase
             }
             else if (result.SkippedCount > 0)
             {
-                StatusMessage = $"Imported {result.ImportedCount} profile(s); skipped {result.SkippedCount} ({string.Join("; ", result.SkippedReasons.Take(3))}).";
+                StatusMessage = Loc.F("DownloadProfiles.ImportedAndSkipped", result.ImportedCount, result.SkippedCount, Loc.Join("; ", result.SkippedReasons.Take(3)));
             }
             else
             {

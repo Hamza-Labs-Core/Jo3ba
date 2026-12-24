@@ -50,7 +50,9 @@ public partial class SubscriptionsViewModel
 
         var configured = _settings.SubscriptionCheckProfiles ?? [];
         if (configured.Count == CheckProfiles.Count &&
-            configured.Zip(CheckProfiles).All(pair => pair.First.Id == pair.Second.Id && pair.First.Name == pair.Second.Name))
+            configured.Zip(CheckProfiles).All(pair => pair.First.Id == pair.Second.Id && pair.First.Name == pair.Second.Name &&
+                (pair.First.ChannelIds ?? []).SequenceEqual(pair.Second.ChannelIds ?? []) &&
+                (pair.First.PlaylistIds ?? []).SequenceEqual(pair.Second.PlaylistIds ?? [])))
         {
             return;
         }
@@ -60,8 +62,7 @@ public partial class SubscriptionsViewModel
         foreach (var profile in configured)
             CheckProfiles.Add(profile);
 
-        if (selectedId != null && CheckProfiles.All(p => p.Id != selectedId))
-            SelectedCheckProfile = null;
+        SelectedCheckProfile = selectedId == null ? null : CheckProfiles.FirstOrDefault(p => p.Id == selectedId);
     }
 
     private void ReplaceRows(IEnumerable<Channel> channels, IEnumerable<Playlist> playlists)
@@ -271,6 +272,9 @@ public partial class SubscriptionsViewModel
             return;
         }
 
+        // Videos of a source that adds none to the library are not pending: it is listed, and what it has is queued
+        var unlisted = await DownloadUnlistedAsync(row);
+
         _downloadPendingCts?.Cancel();
         _downloadPendingCts?.Dispose();
         var cts = new CancellationTokenSource();
@@ -285,6 +289,8 @@ public partial class SubscriptionsViewModel
             ct.ThrowIfCancellationRequested();
 
             var limits = _settings == null ? BatchLimits.None : BatchLimits.FromSettings(_settings);
+            if (items.Count == 0 && unlisted)
+                return;
             if (items.Count == 0)
             {
                 await RefreshAsync();

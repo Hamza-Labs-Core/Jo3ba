@@ -39,10 +39,11 @@ public sealed partial class TidyRow : ShownObject
         TidyItemKind.NoMetadata => Loc.T("Tidy.KindNoMetadata"),
         TidyItemKind.DeleteFile or TidyItemKind.DeleteArchive => Loc.T("Tidy.KindDelete"),
         TidyItemKind.ConvertFile => Loc.T("Tidy.KindConvert"),
+        TidyItemKind.RemoveVideo => Loc.T("Tidy.KindRemove"),
         _ => Loc.T("Tidy.KindMove")
     };
 
-    public string Detail => Item.Destination == null ? Item.Path : Loc.F("Tidy.MoveDetail", Item.Path, Item.Destination);
+    public string Detail => Item.Path.Length == 0 ? Loc.T("Tidy.NoFile") : Item.Destination == null ? Item.Path : Loc.F("Tidy.MoveDetail", Item.Path, Item.Destination);
 }
 
 /// <summary>
@@ -55,9 +56,11 @@ public sealed partial class TidyViewModel : ShownObject
     private readonly ILoggerService _logger = LoggerService.ForContext<TidyViewModel>();
     private CancellationTokenSource? _scan;
 
-    public TidyViewModel(LibraryTidyService tidy)
+    /// <param name="scope">The channel, playlist or library folder whose menu opened the window; null for the whole library.</param>
+    public TidyViewModel(LibraryTidyService tidy, TidyScope? scope = null)
     {
         _tidy = tidy;
+        Scope = scope;
         ActionChoices =
         [
             Loc.T("Tidy.ActionKeep"),
@@ -72,6 +75,20 @@ public sealed partial class TidyViewModel : ShownObject
                 "Tidy files: ffprobe (FFmpeg) was not found, so the playable check is turned off and the window points to Settings → Tools & updates");
         }
     }
+
+    public TidyScope? Scope { get; }
+
+    public bool IsWholeLibrary => Scope == null;
+
+    public string Heading => Scope?.Kind switch
+    {
+        null => Loc.T("Tidy.Heading"),
+        TidyScopeKind.Channel => Loc.F("Tidy.HeadingChannel", Scope.Name),
+        TidyScopeKind.Playlist => Loc.F("Tidy.HeadingPlaylist", Scope.Name),
+        _ => Loc.F("Tidy.HeadingFolder", Scope.Name)
+    };
+
+    public string WindowTitle => Scope == null ? Loc.T("Tidy.WindowTitle") : $"{Heading} – Jo3ba";
 
     /// <summary>The choices for each kind of file, in the order of <see cref="TidyFileAction"/>.</summary>
     public IReadOnlyList<ShownLabel> ActionChoices { get; }
@@ -113,6 +130,9 @@ public sealed partial class TidyViewModel : ShownObject
 
     [ObservableProperty]
     private bool _deleteDownloadArchive;
+
+    [ObservableProperty]
+    private bool _removeWithoutAddress;
 
     public ObservableCollection<TidyRow> Rows { get; } = [];
 
@@ -162,7 +182,8 @@ public sealed partial class TidyViewModel : ShownObject
         InfoFiles = ActionAt(InfoFileAction),
         DeleteAnnotations = DeleteAnnotations,
         ConvertWebp = ConvertWebp,
-        DeleteDownloadArchive = DeleteDownloadArchive
+        DeleteDownloadArchive = DeleteDownloadArchive,
+        RemoveWithoutAddress = RemoveWithoutAddress
     };
 
     private static TidyFileAction ActionAt(int index) =>
@@ -184,7 +205,7 @@ public sealed partial class TidyViewModel : ShownObject
         var progress = new Progress<TidyProgress>(p => ProgressText = Loc.F("Tidy.Progress", p.Checked, p.Total));
         try
         {
-            var plan = await _tidy.ScanAsync(Options, progress, _scan.Token);
+            var plan = await _tidy.ScanAsync(Options, progress, _scan.Token, Scope);
             foreach (var item in plan.Items)
             {
                 var row = new TidyRow(item);
@@ -257,7 +278,8 @@ public sealed partial class TidyViewModel : ShownObject
         var changes = SelectedChanges;
         var converts = changes.Count(c => c.Kind == TidyItemKind.ConvertFile);
         var lines = new List<string>();
-        if (converts < changes.Count)
+        var removals = changes.Count(c => c.Kind == TidyItemKind.RemoveVideo);
+        if (converts + removals < changes.Count)
         {
             lines.Add(Loc.F("Tidy.ConfirmApply", changes.Count(c => c.Kind is TidyItemKind.DeleteFile or TidyItemKind.DeleteArchive),
                 changes.Count(c => c.Kind == TidyItemKind.MoveFile)));
@@ -267,6 +289,8 @@ public sealed partial class TidyViewModel : ShownObject
             lines.Add(Loc.F("Tidy.ConfirmConvert", converts));
         if (changes.Any(c => c.Kind == TidyItemKind.DeleteArchive))
             lines.Add(Loc.T("Tidy.ConfirmArchive"));
+        if (removals > 0)
+            lines.Add(Loc.F("Tidy.ConfirmRemove", removals));
         ConfirmText = string.Join(Environment.NewLine, lines);
         IsConfirmingApply = true;
     }
@@ -283,12 +307,13 @@ public sealed partial class TidyViewModel : ShownObject
         IsBusy = true;
         try
         {
-            var result = await _tidy.ApplyAsync(changes);
+            var result = await _tidy.ApplyAsync(changes, scope: Scope);
             foreach (var row in Rows.Where(r => r.IsChange && r.IsSelected).ToList())
                 Rows.Remove(row);
             StatusText = Loc.Together(
                 Loc.F("Tidy.Applied", result.Deleted, result.Moved),
                 result.Converted > 0 ? Loc.Text($" {Loc.F("Tidy.Converted", result.Converted)}") : string.Empty,
+                result.Removed > 0 ? Loc.Text($" {Loc.F("Tidy.Removed", result.Removed)}") : string.Empty,
                 result.Problems.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, result.Problems) : string.Empty);
             LibraryChanged?.Invoke();
         }

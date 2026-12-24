@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
@@ -199,15 +198,6 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
         else
             Resources.MergedDictionaries[0] = catalog;
     }
-
-    private static readonly ConcurrentDictionary<string, IReadOnlyList<string>> EveryLanguage = new();
-
-    /// <summary>
-    /// The text for <paramref name="key"/> in all languages, to find it in a message that was saved while another
-    /// language was chosen.
-    /// </summary>
-    internal static IReadOnlyList<string> InEveryLanguage(string key) => EveryLanguage.GetOrAdd(key,
-        static key => Codes.Select(code => LoadCatalog(code)[key]).ToList());
 
     internal static string Resolve(string key, IReadOnlyDictionary<string, string> strings,
         IReadOnlyDictionary<string, string> english) =>

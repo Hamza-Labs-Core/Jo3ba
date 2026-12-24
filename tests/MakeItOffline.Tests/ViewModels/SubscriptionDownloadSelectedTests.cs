@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
@@ -29,6 +31,14 @@ public class SubscriptionDownloadSelectedTests
     {
         public ConcurrentBag<int> Channels { get; } = new();
         public ConcurrentBag<int> Playlists { get; } = new();
+        public Action? Checked { get; set; }
+
+        public Task<ChannelCheckRun> CheckChannelAsync(int channelId, CheckTrigger trigger, LimitedRun run, CancellationToken cancellationToken)
+        {
+            if (!run.Downloads)
+                run.CountFound();
+            return CheckChannelAsync(channelId, trigger, cancellationToken);
+        }
 
         private static ChannelCheckRun Found(string url)
         {
@@ -44,6 +54,7 @@ public class SubscriptionDownloadSelectedTests
         public Task<ChannelCheckRun> CheckChannelAsync(int channelId, CheckTrigger trigger, CancellationToken cancellationToken)
         {
             Channels.Add(channelId);
+            Checked?.Invoke();
             return Task.FromResult(Found($"https://www.youtube.com/watch?v=c{channelId}"));
         }
 
@@ -77,7 +88,7 @@ public class SubscriptionDownloadSelectedTests
         IsCheckedForRun = ticked
     };
 
-    private SubscriptionsViewModel CreateViewModel(IReadOnlyList<Channel> channels, IReadOnlyList<Playlist> playlists)
+    private SubscriptionsViewModel CreateViewModel(IReadOnlyList<Channel> channels, IReadOnlyList<Playlist> playlists, AppSettings? settings = null)
     {
         _subscriptions.Setup(s => s.GetAllChannelSubscriptionsAsync()).ReturnsAsync(channels);
         _subscriptions.Setup(s => s.GetAllPlaylistSubscriptionsAsync()).ReturnsAsync(playlists);
@@ -86,7 +97,7 @@ public class SubscriptionDownloadSelectedTests
         // screen already had, so it unticks these rows: tick them again once they are on the screen, as a user would
         var ticked = channels.Where(c => c.IsCheckedForRun).Cast<object>()
             .Concat(playlists.Where(p => p.IsCheckedForRun)).ToList();
-        var settings = new AppSettings();
+        settings ??= new AppSettings();
         var vm = new SubscriptionsViewModel(_subscriptions.Object, new BackgroundPollingService(_subscriptions.Object, settings), settings,
             checkRunner: _runner, queue: _queue.Object);
         vm.Channels.Clear();
@@ -119,6 +130,18 @@ public class SubscriptionDownloadSelectedTests
     }
 
     [Fact]
+    public async Task DownloadSelected_CancelledDuringACheck_ShouldQueueNothing()
+    {
+        var vm = CreateViewModel([NewChannel(1)], []);
+        _runner.Checked = () => vm.CancelCheckAllCommand.Execute(null);
+
+        await vm.DownloadSelectedCommand.ExecuteAsync(null);
+
+        _runner.Channels.Should().Equal(1);
+        _queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>()), Times.Never);
+    }
+
+    [Fact]
     public async Task DownloadSelected_LeavesOutDontCheck_AndQueuesNothingForDontDownload()
     {
         var vm = CreateViewModel([NewChannel(1, dontCheck: true), NewChannel(2, dontDownload: true), NewChannel(3)], []);
@@ -141,6 +164,39 @@ public class SubscriptionDownloadSelectedTests
         _runner.Channels.Should().Equal(1);
         _queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>(), It.IsAny<string?>()), Times.Never);
         _queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DownloadSelected_WithLimits_QueuesEverythingAsOneBatchAndClosesIt()
+    {
+        var added = new List<string>();
+        _queue.Setup(q => q.OpenBatchAsync(It.IsAny<BatchLimits>(), It.IsAny<DateTime>()))
+            .ReturnsAsync((BatchLimits limits, DateTime started) => new DownloadBatch(limits, started));
+        _queue.Setup(q => q.AddToBatchAsync(It.IsAny<DownloadBatch>(), It.IsAny<IReadOnlyList<PendingDownload>>()))
+            .Returns((DownloadBatch batch, IReadOnlyList<PendingDownload> items) =>
+            {
+                added.AddRange(items.Select(i => i.Url));
+                batch.Queued += items.Count;
+                return Task.CompletedTask;
+            });
+        var vm = CreateViewModel([NewChannel(1), NewChannel(2)], [NewPlaylist(3)], new AppSettings { BatchStopAfterVideos = 2 });
+
+        await vm.DownloadSelectedCommand.ExecuteAsync(null);
+
+        added.Should().BeEquivalentTo("https://www.youtube.com/watch?v=c1", "https://www.youtube.com/watch?v=c2", "https://www.youtube.com/watch?v=p3");
+        _queue.Verify(q => q.OpenBatchAsync(It.Is<BatchLimits>(l => l.MaxVideos == 2), It.IsAny<DateTime>()), Times.Once);
+        _queue.Verify(q => q.CloseBatchAsync(It.IsAny<DownloadBatch>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task CheckSelected_WithLimits_StopsOnceTheChecksFoundThatManyVideos()
+    {
+        var settings = new AppSettings { BatchStopAfterVideos = 2, MaxConcurrentDownloads = 1 };
+        var vm = CreateViewModel([NewChannel(1), NewChannel(2), NewChannel(3), NewChannel(4)], [], settings);
+
+        await vm.CheckSelectedCommand.ExecuteAsync(null);
+
+        _runner.Channels.Should().BeEquivalentTo([1, 2]);
     }
 
     [Fact]

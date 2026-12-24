@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -324,9 +326,34 @@ public partial class LibraryViewModel
         }
     }
 
-    /// <summary>Refresh metadata of one video (its menu) or of the selected videos (the toolbar).</summary>
+    private CancellationTokenSource? _metadataCancel;
+
+    /// <summary>Stops the refresh or reload after the video it is at; the ones before it keep what they got.</summary>
     [RelayCommand]
-    private async Task RefreshMetadataAsync(Video? video)
+    private void CancelMetadataRefresh()
+    {
+        _logger.LogInformation("Metadata refresh: cancel asked");
+        _metadataCancel?.Cancel();
+    }
+
+    /// <summary>Refresh metadata of one video (its menu) or of the selected videos (the toolbar), from the site.</summary>
+    [RelayCommand]
+    private Task RefreshMetadataAsync(Video? video) => UpdateMetadataAsync(video, async (refresh, ids, title, token) =>
+    {
+        var result = await refresh.RefreshAsync(ids, title, token);
+        return (result.Details, result.Failed > 0);
+    });
+
+    /// <summary>The same from the files saved with the videos, for when the site is out of reach or no longer has them.</summary>
+    [RelayCommand]
+    private Task ReloadMetadataAsync(Video? video) => UpdateMetadataAsync(video, async (refresh, ids, title, token) =>
+    {
+        var result = await refresh.ReloadFromFilesAsync(ids, title, token);
+        return (result.Details, result.NotReloaded > 0);
+    });
+
+    private async Task UpdateMetadataAsync(Video? video,
+        Func<IMetadataRefreshService, IReadOnlyList<int>, string, CancellationToken, Task<(string Details, bool IsError)>> update)
     {
         var ids = video != null ? [video.Id] : SelectedVideos.Select(v => v.Id).ToList();
         if (ids.Count == 0 || IsRefreshingMetadata)
@@ -339,6 +366,7 @@ public partial class LibraryViewModel
             return;
         }
 
+        using var cancel = _metadataCancel = new CancellationTokenSource();
         IsRefreshingMetadata = true;
         ShowResult(ids.Count == 1 && video != null
             ? Loc.F("Library.RefreshingTheMetadataOf", video.Title)
@@ -346,10 +374,14 @@ public partial class LibraryViewModel
         try
         {
             var title = ids.Count == 1 && video != null ? video.Title : Loc.F("Library.CountVideos", ids.Count);
-            var result = await refresh.RefreshAsync(ids, title);
+            var (details, isError) = await Task.Run(() => update(refresh, ids, title, cancel.Token));
             if (video == null)
                 SelectedVideos.Clear();
-            ShowResult(result.Details, isError: result.Failed > 0);
+            ShowResult(details, isError: isError);
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+        {
+            ShowResult(Loc.T("Library.MetadataCancelled"));
         }
         catch (Exception ex)
         {
@@ -358,6 +390,7 @@ public partial class LibraryViewModel
         }
         finally
         {
+            _metadataCancel = null;
             IsRefreshingMetadata = false;
         }
 

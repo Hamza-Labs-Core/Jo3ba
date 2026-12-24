@@ -388,6 +388,26 @@ public class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task AddDownloadCommand_WithoutDownloading_ShouldQueueOnlyACheck()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.ShowAddDownloadDialogCommand.Execute(null);
+        viewModel.NewDownloadUrl = " https://www.youtube.com/watch?v=only1 ";
+        viewModel.SelectedVpnRoute = VpnRoutes.Direct;
+        viewModel.DownloadFileName = "left from before";
+        viewModel.AddWithoutDownloading = true;
+
+        await viewModel.AddDownloadCommand.ExecuteAsync(null);
+
+        var expected = new DownloadChoices { CheckOnly = true };
+        _mockQueueManager.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=only1", DownloadPriority.Normal,
+            VpnRoutes.Direct, null, null, false, null, expected), Times.Once);
+        viewModel.IsAddDownloadDialogOpen.Should().BeFalse();
+        viewModel.ShowAddDownloadDialogCommand.Execute(null);
+        viewModel.AddWithoutDownloading.Should().BeFalse("the next download is an ordinary one");
+    }
+
+    [Fact]
     public async Task AddDownloadCommand_WhenQueueingFails_ShouldKeepWhatWasEnteredAndSayWhy()
     {
         _mockQueueManager.Setup(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>(), It.IsAny<string?>(), It.IsAny<int?>(),

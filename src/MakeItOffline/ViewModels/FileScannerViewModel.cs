@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
@@ -65,6 +66,20 @@ public partial class FileScannerViewModel : ShownObject
 
     [ObservableProperty]
     private int _matchedVideos;
+
+    /// <summary>Files that matched no video and were added as new ones.</summary>
+    [ObservableProperty]
+    private int _addedVideos;
+
+    /// <summary>Files not added because each may be a video the library already has.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUncertainFiles), nameof(UncertainFilesText))]
+    private IReadOnlyList<string> _uncertainFiles = [];
+
+    public bool HasUncertainFiles => UncertainFiles.Count > 0;
+
+    /// <summary>One path a line; the log has the rest of a long list.</summary>
+    public string UncertainFilesText => string.Join('\n', UncertainFiles.Take(100)) + (UncertainFiles.Count > 100 ? "\n…" : string.Empty);
 
     [ObservableProperty]
     private string _duration = string.Empty;
@@ -147,6 +162,8 @@ public partial class FileScannerViewModel : ShownObject
         ProcessedItems = 0;
         TotalItems = 0;
         MatchedVideos = 0;
+        AddedVideos = 0;
+        UncertainFiles = [];
         UnmatchedVideos = 0;
         MatchedById = 0;
         MatchedByTitle = 0;
@@ -219,12 +236,13 @@ public partial class FileScannerViewModel : ShownObject
                 {
                     using var activity = new LibraryActivity();
                     await using var context = CreateContext();
-                    var scannerService = new FileScannerService(context, _scannerLogger,
-                        Models.FileMatchRule.From(App.ServiceProvider?.GetService(typeof(Models.AppSettings)) as Models.AppSettings));
+                    var settings = App.ServiceProvider?.GetService(typeof(Models.AppSettings)) as Models.AppSettings;
+                    var scannerService = new FileScannerService(context, _scannerLogger, Models.FileMatchRule.From(settings));
                     return await scannerService.ScanAndMatchFilesAsync(
                         DownloadsPath,
                         progress,
-                        _cancellationTokenSource.Token);
+                        _cancellationTokenSource.Token,
+                        NewVideoFiles.From(settings, DefaultFolder(context)));
                 });
             }
             catch (Exception ex)
@@ -234,7 +252,7 @@ public partial class FileScannerViewModel : ShownObject
                 throw;
             }
 
-            RecentMatches.Add(Loc.Text($"✅ {Loc.F("FileScanner.ScanCompleteMatchedFilesAnd", result.MatchedVideos, result.ThumbnailsMatched)}"));
+            RecentMatches.Add(Loc.Text($"✅ {Loc.F("FileScanner.ScanCompleteMatchedFilesAnd", result.MatchedVideos, result.ThumbnailsMatched, result.AddedVideos)}"));
 
             // Update UI with results
             ScanSuccessful = result.Success;
@@ -242,6 +260,8 @@ public partial class FileScannerViewModel : ShownObject
             TotalVideosWithoutPaths = result.TotalVideosWithoutPaths;
             TotalFilesFound = result.TotalFilesFound;
             MatchedVideos = result.MatchedVideos;
+            AddedVideos = result.AddedVideos;
+            UncertainFiles = result.UncertainFiles;
             UnmatchedVideos = result.NotFound;
             MatchedById = result.MatchedById;
             MatchedByTitle = result.MatchedByTitle;
@@ -265,18 +285,21 @@ public partial class FileScannerViewModel : ShownObject
                 ErrorMessage = Loc.Shown(result.ErrorMessage);
                 StatusMessage = Loc.T("FileScanner.ScanFailed2");
                 _logger?.LogError("Scan failed: {Error}", result.ErrorMessage);
+                // A stopped scan keeps the videos it added
+                if (result.AddedVideos > 0)
+                    ScanCompletedSuccessfully?.Invoke(this, EventArgs.Empty);
                 return;
             }
 
             _logger?.LogInformation(
-                "Scan completed. Files: {Matched}/{Total} ({Percentage:F1}%), Thumbnails: {Thumbs}, Duration: {Duration}",
-                result.MatchedVideos, result.TotalVideosWithoutPaths, MatchPercentage, result.ThumbnailsMatched, result.Duration);
+                "Scan completed. Files: {Matched}/{Total} ({Percentage:F1}%), Added: {Added}, Thumbnails: {Thumbs}, Duration: {Duration}",
+                result.MatchedVideos, result.TotalVideosWithoutPaths, MatchPercentage, result.AddedVideos, result.ThumbnailsMatched, result.Duration);
 
             ProgressPercent = 100;
-            StatusMessage = Loc.F("FileScanner.ScanCompleteMatchedFilesAnd", MatchedVideos, VideosWithThumbnailsUpdated);
+            StatusMessage = Loc.F("FileScanner.ScanCompleteMatchedFilesAnd", MatchedVideos, VideosWithThumbnailsUpdated, AddedVideos);
 
             // Raise event to notify parent window that scan completed successfully
-            if (result.MatchedVideos > 0 || result.ThumbnailsMatched > 0)
+            if (result.MatchedVideos > 0 || result.AddedVideos > 0 || result.EntriesTakenOver > 0 || result.ThumbnailsMatched > 0)
             {
                 ScanCompletedSuccessfully?.Invoke(this, EventArgs.Empty);
             }

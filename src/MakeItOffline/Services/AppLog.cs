@@ -87,9 +87,9 @@ public static class AppLog
 
             var heading = kind switch
             {
-                LogKind.Full => $"Full log: {file}",
+                LogKind.Full => Loc.F("LogActions.FullLogHeading", file),
                 LogKind.Downloader => Path.GetFileName(file),
-                _ => $"Log: {Path.GetFileName(file)} (addresses, titles, names and paths hidden)"
+                _ => Loc.F("LogActions.LogHeading", Path.GetFileName(file))
             };
             return $"{heading}{Environment.NewLine}{string.Join(Environment.NewLine, kept)}";
         }

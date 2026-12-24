@@ -1,100 +1,65 @@
 using System;
 using System.Threading.Tasks;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
-using MakeItOffline.Avalonia.Exceptions;
-using MakeItOffline.Avalonia.ViewModels;
-using MakeItOffline.Avalonia.Views;
+using Serilog;
 
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>
-/// Global exception handler for unhandled exceptions
+/// Writes unexpected errors to the log: one that nothing caught, on any thread, and a background task's error that
+/// nobody looked at. Only that: no error is handled here, so what ended the app before still does.
 /// </summary>
-public class GlobalExceptionHandler
+public sealed class GlobalExceptionHandler
 {
-    private readonly IErrorTrackingService _errorTrackingService;
     private readonly ILoggerService _logger;
+    private readonly Action _closeLogs;
 
-    public GlobalExceptionHandler(
-        IErrorTrackingService errorTrackingService,
-        ILoggerService logger)
+    /// <param name="logger">Where the errors go.</param>
+    /// <param name="closeLogs">Writes out and closes the logs, before the process ends.</param>
+    public GlobalExceptionHandler(ILoggerService logger, Action? closeLogs = null)
     {
-        _errorTrackingService = errorTrackingService;
         _logger = logger;
+        _closeLogs = closeLogs ?? CloseLogs;
     }
 
-    /// <summary>
-    /// Handle an unhandled exception
-    /// </summary>
-    public async Task HandleExceptionAsync(Exception exception)
+    /// <summary>Starts watching every thread and background task. The dispatcher is not there yet: see <see cref="WatchDispatcher"/>.</summary>
+    public void Register()
     {
-        try
-        {
-            _logger.LogFatal(exception, "Unhandled exception occurred");
-
-            // Track error in database
-            if (exception is MakeItOfflineException makeItOfflineEx)
-            {
-                await _errorTrackingService.TrackErrorAsync(makeItOfflineEx);
-            }
-            else
-            {
-                await _errorTrackingService.TrackGenericErrorAsync(
-                    exception,
-                    "Unhandled exception");
-            }
-
-            // Show error dialog to user
-            await ShowErrorDialogAsync(exception);
-        }
-        catch (Exception ex)
-        {
-            // Last resort: log to console if everything else fails
-            Console.WriteLine($"CRITICAL: Exception handler failed: {ex.Message}");
-            Console.WriteLine($"Original exception: {exception.Message}");
-        }
+        AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
     }
 
-    private async Task ShowErrorDialogAsync(Exception exception)
+    /// <summary>Stops watching what <see cref="Register"/> and <see cref="WatchDispatcher"/> started to watch.</summary>
+    public void Unregister(Dispatcher? dispatcher = null)
     {
-        try
-        {
-            await Dispatcher.UIThread.InvokeAsync(async () =>
-            {
-                ErrorDialogViewModel viewModel;
+        AppDomain.CurrentDomain.UnhandledException -= OnUnhandledException;
+        TaskScheduler.UnobservedTaskException -= OnUnobservedTaskException;
+        if (dispatcher != null)
+            dispatcher.UnhandledException -= OnDispatcherException;
+    }
 
-                if (exception is MakeItOfflineException makeItOfflineEx)
-                {
-                    viewModel = new ErrorDialogViewModel(makeItOfflineEx);
-                }
-                else
-                {
-                    viewModel = new ErrorDialogViewModel(
-                        Loc.T("ErrorDialog.UnexpectedError"),
-                        Loc.T("ErrorDialog.AnUnexpectedErrorOccurred"),
-                        Loc.T("ErrorDialog.UnexpectedErrorSuggestions"),
-                        $"{exception.GetType().Name}: {exception.Message}\n\n{exception.StackTrace}");
-                }
+    /// <summary>Starts watching the user interface thread, once Avalonia is set up.</summary>
+    public void WatchDispatcher(Dispatcher dispatcher) => dispatcher.UnhandledException += OnDispatcherException;
 
-                var dialog = new ErrorDialog(viewModel);
+    /// <summary>The process ends after this, without the <c>finally</c> of the main thread: the logs are written out here.</summary>
+    internal void OnUnhandledException(object? sender, UnhandledExceptionEventArgs e)
+    {
+        var exception = e.ExceptionObject as Exception ?? new InvalidOperationException($"Not an exception: {e.ExceptionObject}");
+        _logger.LogFatal(exception, "Unexpected error on thread {Thread}. The app ends: {Ends}", Environment.CurrentManagedThreadId, e.IsTerminating);
+        if (e.IsTerminating)
+            _closeLogs();
+    }
 
-                if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
-                    desktop.MainWindow != null)
-                {
-                    await dialog.ShowDialog(desktop.MainWindow);
-                }
-                else
-                {
-                    dialog.Show();
-                }
-            });
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to show error dialog");
-        }
+    private void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e) =>
+        _logger.LogError(e.Exception, "Unexpected error in a background task");
+
+    /// <summary>Not marked as handled: it goes on to the main thread's <c>catch</c>, which ends the app and closes the logs.</summary>
+    private void OnDispatcherException(object? sender, DispatcherUnhandledExceptionEventArgs e) =>
+        _logger.LogFatal(e.Exception, "Unexpected error in the user interface");
+
+    private static void CloseLogs()
+    {
+        DownloaderLog.Close();
+        Log.CloseAndFlush();
     }
 }

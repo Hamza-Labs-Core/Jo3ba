@@ -305,7 +305,7 @@ public class BackgroundPollingService : IDisposable
             // Older videos held back from automatic downloads are not news
             var newCount = newVideosList.FindAll(v => !v.IsHeldOlderVideo).Count;
             if (newCount > 0)
-                ChannelCheckRunner.RaiseNewVideosFound("your subscriptions", newCount);
+                ChannelCheckRunner.RaiseNewVideosFound(Loc.T("Subscriptions.YourSubscriptions"), newCount);
         }
         catch (Exception ex)
         {

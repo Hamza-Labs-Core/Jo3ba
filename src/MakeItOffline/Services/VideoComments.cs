@@ -67,7 +67,7 @@ public static class VideoComments
     {
         options.AddCustomOption("--write-comments", true);
         if (maxComments > 0)
-            options.AddCustomOption("--extractor-args", $"youtube:max_comments={maxComments.ToString(CultureInfo.InvariantCulture)}");
+            ExtractorArguments.AddDefault(options, $"youtube:max_comments={maxComments.ToString(CultureInfo.InvariantCulture)}");
     }
 
     /// <summary>
@@ -215,7 +215,7 @@ public static class VideoComments
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? Text(value) : null;
 
     /// <summary>The text; yt-dlp can write half an emoji (a lone \ud83d), which GetString refuses; it becomes the replacement character.</summary>
-    private static string? Text(JsonElement value)
+    internal static string? Text(JsonElement value)
     {
         try
         {

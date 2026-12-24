@@ -428,7 +428,7 @@ public partial class TerminalInstance : ShownObject
     public bool HasOwner => Owner != null;
 
     /// <summary>The label of the way back from the terminal to its download or operation.</summary>
-    public string GoToOwnerLabel => Owner?.Kind == TerminalOwnerKind.Operation ? "Go to operation" : "Go to download";
+    public string GoToOwnerLabel => Owner?.Kind == TerminalOwnerKind.Operation ? Loc.T("Terminal.GoToOperation") : Loc.T("Terminal.GoToDownload");
 
     /// <summary>The run whose kept output this read-only copy shows, or null for a live terminal.</summary>
     public string? SnapshotOf { get; init; }

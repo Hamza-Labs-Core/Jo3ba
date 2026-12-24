@@ -17,6 +17,8 @@ using DownloadStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
 
 namespace MakeItOffline.Tests.Services;
 
+// SystemShell.LastOpened is shared: these classes take turns
+[Collection("SystemShell")]
 public sealed class LibraryDuplicateFinderTests : IDisposable
 {
     private readonly SqliteConnection _connection;

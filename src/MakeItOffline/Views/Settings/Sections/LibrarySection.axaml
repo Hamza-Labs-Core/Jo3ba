@@ -5,6 +5,7 @@
              xmlns:settings="using:MakeItOffline.Avalonia.Views.Settings"
              xmlns:settingsvm="using:MakeItOffline.Avalonia.ViewModels.Settings"
              xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              xmlns:services="using:MakeItOffline.Avalonia.Services"
              x:Class="MakeItOffline.Avalonia.Views.Settings.Sections.LibrarySection"
              x:DataType="vm:MainWindowViewModel">
@@ -75,6 +76,12 @@
                 <controls:LogActions Text="{Binding StatusText}" CopyLabel="{DynamicResource Loc.Settings.Library.CopyExportResult}"/>
             </StackPanel>
         </StackPanel>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.CsvSeparator}"
+                             Description="{DynamicResource Loc.Settings.Library.CsvSeparatorHint}"
+                             Keywords="export csv separator delimiter comma vertical bar pipe spreadsheet tartube">
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Library.CsvSeparator}" Width="200"
+                      ItemsSource="{Binding SettingsScreen.CsvSeparatorChoices}" SelectedIndex="{Binding SettingsScreen.CsvSeparatorIndex}"/>
+        </settings:SettingRow>
         <TextBlock Classes="SettingsGroupTitle" Margin="0,4,0,0" Text="{DynamicResource Loc.Settings.Transfer.YourSettings}"/>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Transfer.Export}"
                              Description="{DynamicResource Loc.Settings.Transfer.ExportHint}"
@@ -317,7 +324,7 @@
                     <DataTemplate x:DataType="services:DriveUsage">
                         <Grid ColumnDefinitions="90,*" Margin="0,2" ToolTip.Tip="{Binding FoldersText}">
                             <TextBlock Text="{Binding Root}" FontWeight="SemiBold" Classes="SettingsNote"/>
-                            <TextBlock Grid.Column="1" Text="{Binding SpaceText}" Classes="SettingsNote"/>
+                            <TextBlock Grid.Column="1" Text="{Binding SpaceText, Converter={x:Static loc:ShownTextConverter.Instance}}" Classes="SettingsNote"/>
                         </Grid>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -412,6 +419,12 @@
                                  Keywords="auto-delete auto-remove remove library database keep files">
                 <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Library.AutoDeleteRemovesFromLibraryOnly}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.AutoDeleteRemoveFromLibraryOnly}"/>
+            </settings:SettingRow>
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Library.AlsoAfterDownloads}"
+                                 Description="{DynamicResource Loc.Settings.Library.AlsoAfterDownloadsDescription}"
+                                 Keywords="auto-delete after downloads finish queue empty">
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Library.AutoDeleteAfterDownloads}" OnContent="" OffContent=""
+                              IsChecked="{Binding Settings.AutoDeleteAfterDownloads}"/>
             </settings:SettingRow>
             <WrapPanel Orientation="Horizontal" Margin="0,8,0,0">
                 <Button Content="{DynamicResource Loc.Settings.Library.PreviewAutoDelete}" Classes="SecondaryButton" Margin="0,0,8,6"

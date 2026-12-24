@@ -6,6 +6,8 @@ using Xunit;
 
 namespace MakeItOffline.Tests.Services;
 
+// SystemShell.LastOpened is shared: these classes take turns
+[Collection("SystemShell")]
 public class AppRestartTests
 {
     [Fact]

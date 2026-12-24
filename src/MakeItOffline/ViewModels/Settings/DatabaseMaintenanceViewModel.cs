@@ -110,8 +110,8 @@ public partial class DatabaseMaintenanceViewModel : ViewModelBase
                 : Loc.F(result.OrphanedRowsRemoved == 1 ? "DatabaseMaintenance.OneOrphanedLinkCleaned" : "DatabaseMaintenance.OrphanedLinksCleaned",
                     result.OrphanedRowsRemoved);
             var spaceText = result.BytesReclaimed > 0
-                ? $"{FormatBytes(result.BytesReclaimed)} reclaimed (now {FormatBytes(result.BytesAfter)})"
-                : $"size {FormatBytes(result.BytesAfter)}";
+                ? Loc.F("DatabaseMaintenance.SpaceReclaimed", FormatBytes(result.BytesReclaimed), FormatBytes(result.BytesAfter))
+                : Loc.F("DatabaseMaintenance.Size", FormatBytes(result.BytesAfter));
             StatusText = Loc.F("DatabaseMaintenance.DatabaseTidiedAndCompactedIn", orphanText, spaceText, result.ElapsedMilliseconds);
             _logger.LogInformation(
                 "Database tidy completed from Settings: OrphanedRowsRemoved={Removed}, BytesReclaimed={Reclaimed}, ElapsedMs={ElapsedMs}",

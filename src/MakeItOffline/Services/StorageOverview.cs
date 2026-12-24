@@ -19,13 +19,13 @@ public sealed record StorageVideo(string Title, long Bytes) : ShownRecord
 /// <summary>Space used by the videos of one channel (or of no channel).</summary>
 public sealed record StorageChannel(string Name, int Count, long Bytes) : ShownRecord
 {
-    public string Text => $"{DiskSpace.Format(Bytes)}  {Name} ({Count} video{(Count == 1 ? "" : "s")})";
+    public string Text => Loc.F(Count == 1 ? "StorageSettings.ChannelSizeOne" : "StorageSettings.ChannelSize", DiskSpace.Format(Bytes), Name, Count);
 }
 
 /// <summary>The library totals Settings > Storage shows after Analyze.</summary>
 public sealed record StorageTotals(int VideoCount, long TotalBytes, IReadOnlyList<StorageVideo> Largest, IReadOnlyList<StorageChannel> ByChannel)
 {
-    public string Summary => $"{VideoCount} downloaded video{(VideoCount == 1 ? "" : "s")}, {DiskSpace.Format(TotalBytes)}";
+    public string Summary => Loc.F(VideoCount == 1 ? "StorageSettings.TotalOne" : "StorageSettings.Total", VideoCount, DiskSpace.Format(TotalBytes));
 }
 
 /// <summary>
@@ -89,7 +89,7 @@ public sealed class StorageOverview
             .ToDictionaryAsync(c => c.Id, c => c.Name, cancellationToken);
         var byChannel = groups
             .Select(g => new StorageChannel(
-                g.ChannelId is int id && names.TryGetValue(id, out var name) ? name : "No channel", g.Count, g.Bytes))
+                g.ChannelId is int id && names.TryGetValue(id, out var name) ? name : Loc.T("StorageSettings.NoChannel"), g.Count, g.Bytes))
             .OrderByDescending(c => c.Bytes)
             .ToList();
 

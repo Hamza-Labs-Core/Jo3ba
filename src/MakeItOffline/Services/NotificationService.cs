@@ -126,14 +126,14 @@ public class NotificationService : INotificationService
     }
 
     /// <inheritdoc />
-    public void ShowUpdate(string title, string message, Action? onAction, string actionText = "Update Now")
+    public void ShowUpdate(string title, string message, Action? onAction, string? actionText = null)
     {
         Show(new AppNotification
         {
             Type = NotificationType.Update,
             Title = title,
             Message = message,
-            ActionText = actionText,
+            ActionText = actionText ?? Loc.T("Initialization.UpdateNow"),
             OnAction = onAction,
             AutoDismissSeconds = 0 // Update notifications don't auto-dismiss
         });

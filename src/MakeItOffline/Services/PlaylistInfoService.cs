@@ -21,10 +21,15 @@ public class PlaylistInfoService : IPlaylistInfoService
     private readonly AppSettings? _settings;
 
     public PlaylistInfoService(string ytDlpPath, ILoggerService logger, AppSettings? settings = null)
+        : this(ytDlpPath, logger, settings, null)
+    {
+    }
+
+    internal PlaylistInfoService(string ytDlpPath, ILoggerService logger, AppSettings? settings, IYtDlpRunner? runner)
     {
         _logger = logger;
         _settings = settings;
-        _ytdl = new YoutubeDlRunner(settings ?? new AppSettings())
+        _ytdl = runner ?? new YoutubeDlRunner(settings ?? new AppSettings())
         {
             YoutubeDLPath = ytDlpPath
         };
@@ -92,10 +97,15 @@ public class PlaylistInfoService : IPlaylistInfoService
     public Task<List<PlaylistVideoEntry>> GetPlaylistVideosAsync(string playlistUrl, CancellationToken cancellationToken = default)
         => GetPlaylistVideosAsync(playlistUrl, null, cancellationToken);
 
-    public async Task<List<PlaylistVideoEntry>> GetPlaylistVideosAsync(string playlistUrl, string? vpnRoute, CancellationToken cancellationToken = default)
+    public Task<List<PlaylistVideoEntry>> GetPlaylistVideosAsync(string playlistUrl, string? vpnRoute, CancellationToken cancellationToken = default)
+        => GetPlaylistVideosAsync(playlistUrl, vpnRoute, PlaylistRange.None, PlaylistOrder.Normal, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<List<PlaylistVideoEntry>> GetPlaylistVideosAsync(string playlistUrl, string? vpnRoute, PlaylistRange range, PlaylistOrder order,
+        CancellationToken cancellationToken = default)
     {
         var stopwatch = Stopwatch.StartNew();
-        _logger.LogInformation("Fetching playlist videos: URL={Url}", playlistUrl);
+        _logger.LogInformation("Fetching playlist videos: URL={Url}, Range={Range}, Order={Order}", playlistUrl, range.Describe(), order);
 
         try
         {
@@ -104,20 +114,23 @@ public class PlaylistInfoService : IPlaylistInfoService
             {
                 FlatPlaylist = true
             };
+            range.ApplyTo(options);
+            PlaylistOrders.ApplyTo(options, order);
             VpnRoutes.Apply(options, _settings?.VpnGateways, vpnRoute);
 
             var result = await _ytdl.RunVideoDataFetchAsync(playlistUrl, ct: cancellationToken, overrideOptions: options);
 
             if (result.Success && result.Data != null && result.Data.Entries != null)
             {
+                SubscriptionEntries.Prepare(result.Data, playlistUrl);
                 var videos = new List<PlaylistVideoEntry>();
                 int index = 1;
 
-                foreach (var entry in result.Data.Entries)
+                foreach (var entry in result.Data.Entries.Where(entry => !string.IsNullOrEmpty(entry.WebpageUrl)))
                 {
                     var videoEntry = new PlaylistVideoEntry
                     {
-                        Url = entry.Url ?? $"https://www.youtube.com/watch?v={entry.ID}",
+                        Url = entry.WebpageUrl,
                         Title = entry.Title ?? "Unknown Title",
                         Id = entry.ID,
                         Duration = entry.Duration,
@@ -137,17 +150,18 @@ public class PlaylistInfoService : IPlaylistInfoService
             else
             {
                 stopwatch.Stop();
-                _logger.LogWarning("Failed to fetch playlist videos: URL={Url}, Duration={Duration}ms",
-                    playlistUrl, stopwatch.ElapsedMilliseconds);
-                return new List<PlaylistVideoEntry>();
+                var error = string.Join(" ", YtDlpOutput.GetErrors(result.ErrorOutput)).Trim();
+                _logger.LogWarning("Failed to fetch playlist videos: URL={Url}, Duration={Duration}ms, Error={Error}",
+                    playlistUrl, stopwatch.ElapsedMilliseconds, error);
+                throw new PlaylistReadException(error);
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not PlaylistReadException)
         {
             stopwatch.Stop();
             _logger.LogError(ex, "Exception while fetching playlist videos: URL={Url}, Duration={Duration}ms",
                 playlistUrl, stopwatch.ElapsedMilliseconds);
-            return new List<PlaylistVideoEntry>();
+            throw new PlaylistReadException(ex.Message, ex);
         }
     }
 }

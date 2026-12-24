@@ -219,7 +219,7 @@ public sealed class FfmpegSplitMediaTool : ISplitMediaTool
         var ffmpeg = ResolveFFmpegExecutable(configuredFFmpegPath);
         if (ffmpeg == null)
         {
-            return new SplitMuxResult(false, "FFmpeg was not found. Configure FFmpeg in Settings → External Tools.");
+            return new SplitMuxResult(false, "FFmpeg was not found. Configure FFmpeg in Settings → Tools & updates.");
         }
 
         var args = new List<string>

@@ -113,7 +113,8 @@ away.
    - **Format** takes a yt-dlp format string, for example `137+140` or `bv*[height<=720]+ba/b`. It wins over the
      profile's quality.
    - **File name** names the downloaded file (without the extension, which yt-dlp chooses). Characters a file name
-     can't have are refused.
+     can't have are refused. If another file has the name, a number is added.
+   - **Add to the library without downloading** only fetches the video's details and lists it as not downloaded.
 4. Click **Download**.
 
 ### Other ways to add downloads
@@ -253,6 +254,15 @@ Download profiles**.
     and no thumbnail: Jo3ba merges into MKV when a video doesn't fit, and leaves the thumbnail out.
   - **Keep the files from before merging or converting** leaves them next to the video. They are not library items.
   - **Faults in a file**: what yt-dlp does about known faults (fix when possible, nothing, only warn, always fix).
+  - **Audio format**: MP3, M4A, AAC (an `.m4a` file), Opus, Vorbis (`.ogg`), FLAC or WAV. FLAC and WAV ignore the audio
+    quality, and WAV files cannot hold a thumbnail.
+  - **Use only these options**: a download follows the profile's extra arguments and ignores the rest of the profile and
+    of Settings, logins too. Jo3ba still adds the folder and file name, the VPN route or proxy and what it needs to
+    follow the download.
+  - **Extractor arguments**: one site per line, as yt-dlp's `--extractor-args` takes them, such as
+    `youtube:player_client=android`.
+  - On a VPN route, a proxy in the extra arguments is left out, and a format only picks what yt-dlp can download through
+    the route. If an option cannot be kept on the route, the download stops and says why.
   - **Post-processor arguments**: one per line, as yt-dlp's `--ppa` takes them, such as
     `Merger+ffmpeg_o:-movflags +faststart`.
 - **Advanced yt-dlp options** holds rarely needed options. Those under **Channels and playlists** act when the list is
@@ -362,6 +372,8 @@ named `Temporary Videos` inside the download folder.
 - To put a video in it, tick **Temporary download** in Add Download, or use **Move to Temporary folder** in a
   video's menu (or **More marks** for the selected videos). Moving takes the video's file and its thumbnail,
   subtitles and `.info.json` into the folder. A video that isn't downloaded is only marked.
+- For a video in the library that isn't downloaded, choose **Download temporarily** in its menu. When the folder is
+  emptied, the file goes and the video is listed as not downloaded again.
 - **Keep (take out of Temporary)** keeps a video: it stops being temporary and its files move back to the download
   folder.
 - When Jo3ba closes, the Temporary folder is emptied: its videos leave the library and their files in the folder
@@ -513,9 +525,17 @@ choose **Open in browser**. Upcoming streams must start first.
 downloads, from the address yt-dlp gives for a single file with picture and sound. When there is no such address, the
 video plays once its download ends. A video already downloaded just plays.
 
+**Download with name…** (**Download again with name…** for a downloaded video) asks for the name its file gets. If
+another file has that name, a number is added.
+
 **Refresh metadata** fetches the title, description, counts and thumbnail again without downloading the video. For
 a downloaded video, the info file and thumbnail are written again next to the video. The video file is never
 renamed or moved.
+
+**Reload metadata from file** reads the title, description, date and counts from the `.info.json` file saved with the
+video, and the size and length from the video itself. It works offline and for videos that are gone from the site. An
+info file of another video is refused. For several videos, select them and use the same buttons in the toolbar;
+**Cancel** stops after the current video.
 
 ### Comments
 
@@ -636,6 +656,13 @@ The **Tools** menu in the Library header has:
   downloads. **Settings → Library & storage → Scan Files** chooses how names and titles are compared: automatic, the
   whole name, only the first characters, or all but the last ones. A part that fits several files or videos matches
   none of them.
+  - Media files that no video of the library has, audio files too, are added as new videos, with the details of their
+    `.info.json` file if there is one. Auto-delete counts their days from the scan, not from the file's date.
+  - A file that may belong to a video still waiting for its download is named in the result and not added.
+  - If a file was added without a web address and a check lists its video later, the next scan joins the two and keeps
+    the marks, tags and watch history.
+  - **Remove from library only** keeps the file, so the next scan adds the video again. To keep it out, delete the
+    file or move it out of the scanned folders.
 - **Find Duplicates**: lists videos that are in the library more than once, by video ID and optionally by file
   contents. **Check if files exist on disk** shows which copies are on disk. Removing a duplicate keeps its file
   unless you tick **Also delete files**, which asks first.
@@ -652,6 +679,8 @@ The **Tools** menu in the Library header has:
   and the window says so, with **Open FFmpeg settings**, which opens Settings → Tools & updates to install FFmpeg or
   choose where it is. Back in Tidy files, the option turns on by itself. If ffprobe goes missing before a scan, the
   result says the check was skipped.
+  To tidy one source, right-click a channel, playlist or library folder and choose **Tidy files…**. Only that source's
+  own videos and files are changed. It can also remove videos without a web address.
 - **Rename files to the file-name format…**: files downloaded before you changed the file-name format keep their old
   names; this gives them the names the format gives them now. It is also in a channel's or playlist's menu in the
   Library's sidebar, for only its videos. Each new name comes from the video's saved details (its `.info.json`, or
@@ -721,6 +750,10 @@ Click **+ Add**, paste one or more channel or playlist URLs (one per line), opti
 videos**, a **VPN route** and a **Download profile**, and click **Add Subscription**. The dialog then shows what
 happened to each URL. A URL of a channel you already have is added to that channel instead of making a second one.
 
+You can subscribe to a channel or playlist on any site yt-dlp can list. If a page gives its videos no address of their
+own, the check skips them and says so in its output. If a page lists albums or collections, a check opens each one and
+adds its videos. Lists inside those are skipped.
+
 ### A channel's tabs and playlists
 
 A YouTube channel has tabs: **Videos**, **Shorts** and **Live**, and often playlists too. When you paste one YouTube
@@ -784,7 +817,7 @@ the usual export format, so **Import Data…** reads it, or choose CSV or a URL 
   kept. Only videos uploaded within the chosen number of days are looked at (0: any age). It is off at first, because
   every check then reads the whole list, which takes longer. The mark goes away when the video is listed again.
 - **Scan** on a row, or **Scan All**, finds videos that are already on disk in the channel's folders and marks them
-  downloaded.
+  downloaded. Files no video has are added, as in [**Scan Files**](#tools).
 
 ### A channel's menu
 
@@ -801,6 +834,11 @@ To change a playlist’s address, choose **Edit URL…** from the playlist’s *
 **Subscriptions** or the **Library** sidebar. Enter one web address and choose **Save**. Future checks use
 the new address. Existing videos, the download folder and your playlist settings stay in place. If you want
 a separate playlist with its own history, use **+ Add**.
+
+**Convert to playlist** and **Convert to channel** keep the videos, all settings, schedules, rules, saved searches and
+check sets. A playlist has only one address, so a channel's extra addresses are no longer checked; the message lists
+them. If the other list already has this address, the two are merged: it keeps its own settings and takes over those it
+did not have. Pause the downloads and wait for checks to finish first.
 
 A library folder's menu has **Check for new videos** and **Download pending videos**, for every channel and playlist in
 it and its subfolders.
@@ -852,7 +890,7 @@ A check pinned to one Proton connection stays on that connection. It never switc
 
 ### Don't check, don't download
 
-A channel or playlist can stay subscribed while you pause it. Its **⋯** menu and right-click menu have three switches,
+A channel or playlist can stay subscribed while you pause it. Its **⋯** menu and right-click menu have four switches,
 and a channel's **Details** has them as check boxes. A row with a switch on shows a **Don't check** or **Don't
 download** label.
 
@@ -865,6 +903,9 @@ download** label.
 - **Always simulate**: every download of its videos only fetches the details, also one you start yourself. No file is
   saved, and the queue shows **Checked only** with the reason. Library folders and single videos have it too, under
   **Download options…** in their menu. Clips and livestream recordings still download.
+- **Don't add videos to the library**: its videos are downloaded as files only. Checks that download nothing skip it.
+  Choose **Download pending videos** in its menu to get the files. Turning it on turns off the three switches above, and
+  turning one of those on turns it off. A library folder has it under **Download options…**, for everything inside.
 
 To turn a switch off again, choose **Allow checks** or **Allow downloads** in the same menu. Each skip is written to
 the log with the reason. A Tartube import keeps Tartube's "Just check, don't download" and "Disable checking and
@@ -882,7 +923,8 @@ downloading".
 - **When**: **Once**, **Daily**, **Weekly**, **Monthly**, **At startup** or **Every…** N minutes, hours or days. You
   can use a cron expression instead: minute, hour, day, month and weekday, such as `0 2 * * 1-5` (weekdays at 2:00)
   or `*/30 8-18 * * MON,THU`. **At startup** can wait some minutes after the app starts.
-- **Limits** stops each batch after a number of videos, megabytes or minutes. It also sets how its downloads run: a
+- **Limits** stops a run after a number of videos, megabytes or minutes, counted over all its channels and playlists
+  together (see [Stop limits](#stop-limits)). It also sets how its downloads run: a
   speed limit (instead of the one in Settings → Network), how many run at once, and a **Priority**. Schedules due
   together run highest priority first, and their downloads go ahead in the queue. **Skip when downloads are running**
   skips a run while downloads still run or wait; **Run alone** lets only one such schedule run when several are due
@@ -913,9 +955,11 @@ In **Settings → Subscriptions**:
   got through the whole list once, checks do not stop early. Switch on **Also for playlists** to stop playlist checks
   the same way, and **Count videos that rules leave out** to count those too. Channels and playlists download what
   their check found, so the limit also ends their downloads.
-- **Stop each batch**: stop the videos queued by Download All, a schedule or a rule after N videos, a size or N
-  minutes. The limits also apply after Jo3ba is closed and opened again; the minutes count from when the batch was
-  queued.
+- **Stop each batch**: stop a run after N videos, a size or N minutes. A run is a Download All, a Download Selected or
+  a schedule, with all its channels and playlists together. Running downloads finish, and the rest are taken off the
+  queue; they stay on their check for **Download All**. The video and time limits also end the checks of the run, and
+  what a check found until then is kept. The limits also apply after Jo3ba is closed and opened again. The minutes count
+  from the start of the run, and for automatic downloads from when they are queued.
 
 ### Playlist ranges
 
@@ -935,7 +979,8 @@ automatically; download them yourself, for example with **Download All**. Videos
   channel is added a few videos at a time.
 
 A download profile has the same fields. A channel or playlist without a range of its own uses its profile's;
-**Use the profile's** clears its own range. **To item** may not be before **From item**.
+**Use the profile's** clears its own range. **To item** may not be before **From item**. A playlist you add by its address
+follows the fields and the order of the profile chosen for it.
 
 A download profile's **Order** reads the list as it is, reversed (oldest first) or in random order (yt-dlp's
 `--playlist-reverse` and `--playlist-random`). With reversed or random order, **Stop checking a channel after known videos** (Settings → Subscriptions)
@@ -1104,7 +1149,8 @@ All in **Settings → Network**.
   **Two-factor code**, an **Adobe Pass TV provider** with its user name and password for TV sites, **Use a .netrc
   file**, and **Use yt-dlp's own config file** (its options then apply to every run, and can clash with Jo3ba's).
   Passwords and codes are kept like site logins.
-- **Speed limit**: a maximum per download.
+- **Speed limit**: a maximum speed. **Speed limits are for** chooses each download, or all downloads together: the limit
+  is then divided by the number of downloads that may run at once. This also holds for the limits below and a schedule's.
 - **Other limits at set hours**: from and until a time (past midnight is fine), on every day, weekdays, weekends
   or one day of the week. During those hours a download gets **Maximum speed during these hours** instead of the
   usual limit, and **Downloads at once during these hours** replaces the usual number (leave it empty to keep
@@ -1160,7 +1206,8 @@ All in **Settings → Library & storage**.
 ### Export and import
 
 - **Export Data** saves the library as a JSON backup (channels, playlists, videos, marks, tags, folders, rules and
-  schedules, never site logins), a CSV spreadsheet or a plain list of URLs.
+  schedules, never site logins), a CSV spreadsheet or a plain list of URLs. **Settings → Library & storage** chooses
+  whether the CSV uses commas or vertical bars. Imports recognise either one.
 - **Import Data…** reads a JSON export. Choose **Skip existing**, **Update existing** or **Replace** for what is
   already in the library. The library is backed up first.
 
@@ -1209,7 +1256,8 @@ Switching reloads the Library, Subscriptions and Queue.
   they turn on. Set **Older than** N days, **Only if watched** and **Keep favourites**; an item can have its own
   number of days. **Count from the upload date** counts the days from the upload instead of the download.
   **Remove from the library, keep the files** takes the videos out of the library and deletes nothing; a later check
-  can list them again.
+  can list them again, and so can **Scan Files**. **Auto-delete also runs after downloads** runs it each time all
+  downloads have ended, too.
   - Archived videos (**Archive (keep)**), files used by another video and files on a disconnected drive are never
     deleted.
   - Files are deleted permanently, not moved to the recycle bin. The video stays in the library as removed;

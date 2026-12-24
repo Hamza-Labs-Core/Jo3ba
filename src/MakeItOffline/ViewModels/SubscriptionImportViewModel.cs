@@ -303,7 +303,7 @@ public partial class SubscriptionImportViewModel : ViewModelBase
                 log.Line(line.Message);
             log.Finish(result.Failed == 0, result.Summary);
 
-            ResultDetails = result.Details;
+            ResultDetails = Loc.Shown(result.Details);
             ResultSummary = Loc.Shown(result.Summary);
             _logger.LogInformation("Subscriptions imported: File={File}, {Summary}", FileName, result.Summary);
             await _refresh();

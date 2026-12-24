@@ -154,6 +154,7 @@ public static class SettingsDefaults
                 settings.EmptyTemporaryOnExit = defaults.EmptyTemporaryOnExit;
                 settings.OpenTemporaryOnExit = defaults.OpenTemporaryOnExit;
                 settings.MoveFilesWithLibraryFolder = defaults.MoveFilesWithLibraryFolder;
+                settings.CsvSeparator = defaults.CsvSeparator;
                 settings.FileMatchMethod = defaults.FileMatchMethod;
                 settings.FileMatchCharacters = defaults.FileMatchCharacters;
                 settings.Clips = defaults.Clips;
@@ -161,6 +162,7 @@ public static class SettingsDefaults
                 settings.AutoDeleteOlderThanDays = defaults.AutoDeleteOlderThanDays;
                 settings.AutoDeleteOnlyWatched = defaults.AutoDeleteOnlyWatched;
                 settings.AutoDeleteKeepFavorites = defaults.AutoDeleteKeepFavorites;
+                settings.AutoDeleteAfterDownloads = defaults.AutoDeleteAfterDownloads;
                 settings.AutoDeleteCountFromUploadDate = defaults.AutoDeleteCountFromUploadDate;
                 settings.AutoDeleteRemoveFromLibraryOnly = defaults.AutoDeleteRemoveFromLibraryOnly;
                 break;
@@ -258,6 +260,7 @@ public static class SettingsDefaults
     {
         target.LimitEnabled = defaults.LimitEnabled;
         target.LimitKbps = defaults.LimitKbps;
+        target.LimitIsForAllDownloads = defaults.LimitIsForAllDownloads;
         target.ScheduleEnabled = defaults.ScheduleEnabled;
         target.TimedLimitsEnabled = defaults.TimedLimitsEnabled;
         target.ScheduleStart = defaults.ScheduleStart;

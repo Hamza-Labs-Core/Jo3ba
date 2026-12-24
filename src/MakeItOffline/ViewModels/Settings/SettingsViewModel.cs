@@ -45,6 +45,12 @@ public sealed record IpVersionOption(IpVersion Version, string Label) : ShownRec
     public override string ToString() => Label;
 }
 
+/// <summary>What the speed limits are for, as the Settings list shows it.</summary>
+public sealed record SpeedLimitScopeOption(bool AllDownloads, string Label) : ShownRecord
+{
+    public override string ToString() => Label;
+}
+
 /// <summary>A choice of days for the timed limits, as the Settings list shows it.</summary>
 public sealed record TimedLimitDaysOption(TimedLimitDays Days, string Label) : ShownRecord
 {
@@ -382,6 +388,7 @@ public partial class SettingsViewModel : ViewModelBase
         OnPropertyChanged(nameof(SelectedIpVersion));
         OnPropertyChanged(nameof(SelectedGeoBypass));
         OnPropertyChanged(nameof(SelectedTimedLimitDays));
+        OnPropertyChanged(nameof(SelectedSpeedLimitScope));
         OnPropertyChanged(nameof(UsesGeoBypassCountry));
         OnPropertyChanged(nameof(UsesGeoBypassIpBlock));
         Mirrors.RefreshFromSettings();
@@ -738,6 +745,23 @@ public partial class SettingsViewModel : ViewModelBase
         }
     }
 
+    /// <summary>In the order of <see cref="CsvSeparator"/>.</summary>
+    public IReadOnlyList<string> CsvSeparatorChoices { get; } =
+        [Loc.T("Settings.Library.CsvSeparatorComma"), Loc.T("Settings.Library.CsvSeparatorBar")];
+
+    public int CsvSeparatorIndex
+    {
+        get => (int)Settings.CsvSeparator;
+        set
+        {
+            if (!Enum.IsDefined(typeof(CsvSeparator), value) || value == CsvSeparatorIndex)
+                return;
+            Settings.CsvSeparator = (CsvSeparator)value;
+            _logger.LogInformation("CSV exports are written with: {Separator}", Settings.CsvSeparator);
+            OnPropertyChanged();
+        }
+    }
+
     /// <summary>In the order of <see cref="FileMatchMethod"/>.</summary>
     public IReadOnlyList<ShownLabel> FileMatchChoices { get; } =
     [
@@ -1053,6 +1077,29 @@ public partial class SettingsViewModel : ViewModelBase
 
             Settings.Network.IpVersion = value.Version;
             _logger.LogInformation("IP version changed to {IpVersion}", value.Version);
+            OnPropertyChanged();
+        }
+    }
+
+    public IReadOnlyList<SpeedLimitScopeOption> SpeedLimitScopes { get; } =
+    [
+        new(false, Loc.T("Settings.Network.LimitForEach")),
+        new(true, Loc.T("Settings.Network.LimitForAll"))
+    ];
+
+    /// <summary>Whether the speed limits are for each download or for all of them together.</summary>
+    public SpeedLimitScopeOption SelectedSpeedLimitScope
+    {
+        get => SpeedLimitScopes.First(s => s.AllDownloads == Settings.Bandwidth.LimitIsForAllDownloads);
+        set
+        {
+            if (value == null || value.AllDownloads == Settings.Bandwidth.LimitIsForAllDownloads)
+            {
+                return;
+            }
+
+            Settings.Bandwidth.LimitIsForAllDownloads = value.AllDownloads;
+            _logger.LogInformation("Speed limits are for all downloads together: {AllDownloads}", value.AllDownloads);
             OnPropertyChanged();
         }
     }

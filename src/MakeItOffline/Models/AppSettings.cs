@@ -200,6 +200,13 @@ public partial class AppSettings : ShownObject
     private bool _autoDeleteKeepFavorites = true;
 
     /// <summary>
+    /// Auto-delete also runs each time the downloads are done, not only once a day (Tartube:
+    /// <c>auto_delete_asap_flag</c>, off there too).
+    /// </summary>
+    [ObservableProperty]
+    private bool _autoDeleteAfterDownloads;
+
+    /// <summary>
     /// Empty the Temporary folder when Jo3ba closes: its videos leave the library and their files in the Temporary
     /// folder are deleted (on by default, as in Tartube). Files outside that folder are never touched.
     /// </summary>
@@ -219,6 +226,10 @@ public partial class AppSettings : ShownObject
     /// </summary>
     [ObservableProperty]
     private bool _moveFilesWithLibraryFolder;
+
+    /// <summary>What stands between the columns of a CSV export. Imports read either.</summary>
+    [ObservableProperty]
+    private Services.CsvSeparator _csvSeparator;
 
     /// <summary>How Scan Files compares file names with video titles.</summary>
     [ObservableProperty]

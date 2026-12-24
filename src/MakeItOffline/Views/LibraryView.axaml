@@ -266,6 +266,9 @@
                         <MenuItem Header="{Binding Channel.AlwaysSimulateMenuHeader, FallbackValue=''}"
                                   ToolTip.Tip="{DynamicResource Loc.Subscriptions.AlwaysSimulateTip}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.ToggleAlwaysSimulate}" CommandParameter="{Binding}" />
+                        <MenuItem Header="{Binding Channel.DontAddVideosMenuHeader, FallbackValue=''}"
+                                  ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontAddVideosTip}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.ToggleDontAddVideos}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditProfile}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}"
@@ -295,6 +298,10 @@
                         <MenuItem Header="{DynamicResource Loc.FileNameRefresh.MenuItem}"
                                   ToolTip.Tip="{DynamicResource Loc.FileNameRefresh.MenuItemSourceTip}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RenameFilesForSidebarItemCommand}"
+                                  CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.Tidy.MenuItem}"
+                                  ToolTip.Tip="{DynamicResource Loc.Tidy.SourceMenuTip}"
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).TidySidebarItemCommand}"
                                   CommandParameter="{Binding}" />
                         <Separator />
                         <MenuItem Header="{DynamicResource Loc.Library.AddChannelToLibraryFolder}"
@@ -464,6 +471,9 @@
                         <MenuItem Header="{Binding Playlist.AlwaysSimulateMenuHeader, FallbackValue=''}"
                                   ToolTip.Tip="{DynamicResource Loc.Subscriptions.AlwaysSimulateTip}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.ToggleAlwaysSimulate}" CommandParameter="{Binding}" />
+                        <MenuItem Header="{Binding Playlist.DontAddVideosMenuHeader, FallbackValue=''}"
+                                  ToolTip.Tip="{DynamicResource Loc.Subscriptions.DontAddVideosTip}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.ToggleDontAddVideos}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.DownloadProfile}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.EditProfile}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Common.DownloadFolder2}"
@@ -493,6 +503,10 @@
                         <MenuItem Header="{DynamicResource Loc.FileNameRefresh.MenuItem}"
                                   ToolTip.Tip="{DynamicResource Loc.FileNameRefresh.MenuItemSourceTip}"
                                   Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RenameFilesForSidebarItemCommand}"
+                                  CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.Tidy.MenuItem}"
+                                  ToolTip.Tip="{DynamicResource Loc.Tidy.SourceMenuTip}"
+                                  Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).TidySidebarItemCommand}"
                                   CommandParameter="{Binding}" />
                         <Separator />
                         <MenuItem Header="{Binding Playlist.FavoriteMenuHeader, FallbackValue=''}"
@@ -1126,7 +1140,7 @@
             Padding="12,8"
             Margin="12,0,12,8"
             IsVisible="{Binding HasActionResult}">
-      <Grid ColumnDefinitions="*,Auto,Auto">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto">
         <SelectableTextBlock Grid.Column="0"
                              Text="{Binding ActionResult}"
                              TextWrapping="Wrap"
@@ -1137,6 +1151,12 @@
                              CopyLabel="{DynamicResource Loc.Common.CopyResult}"
                              Margin="8,0" />
         <Button Grid.Column="2"
+                Content="{DynamicResource Loc.Action.Cancel}"
+                Command="{Binding CancelMetadataRefreshCommand}"
+                IsVisible="{Binding IsRefreshingMetadata}"
+                Margin="0,0,8,0"
+                ToolTip.Tip="{DynamicResource Loc.Library.CancelMetadataTip}" />
+        <Button Grid.Column="3"
                 Content="{DynamicResource Loc.Common.Dismiss}"
                 Command="{Binding DismissActionResultCommand}"
                 ToolTip.Tip="{DynamicResource Loc.Library.HideThisMessage}" />
@@ -1319,6 +1339,8 @@
                 <MenuItem Header="{DynamicResource Loc.Library.ArchiveKeep}" Command="{Binding ArchiveCommand}"
                           ToolTip.Tip="{DynamicResource Loc.Library.KeepTheSelectedVideosArchived}" />
                 <MenuItem Header="{DynamicResource Loc.Library.Unarchive}" Command="{Binding UnarchiveCommand}" />
+                <MenuItem Header="{DynamicResource Loc.Library.DownloadTemporarily}" Command="{Binding DownloadTemporarilyCommand}"
+                          ToolTip.Tip="{DynamicResource Loc.Library.DownloadTemporarilyTip}" />
                 <MenuItem Header="{DynamicResource Loc.Library.MoveToTemporary}" Command="{Binding MoveToTemporaryCommand}"
                           ToolTip.Tip="{DynamicResource Loc.Library.MoveToTemporaryTip}" />
                 <MenuItem Header="{DynamicResource Loc.Library.KeepTemporary}" Command="{Binding KeepTemporaryCommand}"
@@ -1342,6 +1364,12 @@
                   Command="{Binding RefreshMetadataCommand}"
                   IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
                   ToolTip.Tip="{DynamicResource Loc.Library.FetchTheTitleDescriptionCounts2}"
+                  Classes="OnAccentButton" />
+          <Button Content="{DynamicResource Loc.Action.ReloadMetadata}"
+                  Margin="0,0,6,4"
+                  Command="{Binding ReloadMetadataCommand}"
+                  IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
+                  ToolTip.Tip="{DynamicResource Loc.Library.ReloadMetadataOfSelectedTip}"
                   Classes="OnAccentButton" />
         </WrapPanel>
       </StackPanel>
@@ -1501,6 +1529,12 @@
                               ToolTip.Tip="{DynamicResource Loc.DownloadAndWatch.MenuTip}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <MenuItem Header="{DynamicResource Loc.Library.DownloadTemporarily}" IsEnabled="{Binding CanDownloadTemporarily}"
+                              ToolTip.Tip="{DynamicResource Loc.Library.DownloadTemporarilyTip}">
+                      <MenuItem Header="{DynamicResource Loc.Action.Download}"
+                                Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).DownloadTemporarilyCommand}" CommandParameter="{Binding}" />
+                      <MenuItem Header="{DynamicResource Loc.DownloadAndWatch.MenuItem}" Click="DownloadTemporarilyAndWatch" CommandParameter="{Binding}" />
+                    </MenuItem>
                     <MenuItem Header="{DynamicResource Loc.Action.OpenDefaultApp}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).OpenVideoFileCommand}"
                               AutomationProperties.Name="{DynamicResource Loc.Action.OpenDefaultApp}"
@@ -1530,6 +1564,18 @@
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).AddToQueueCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding ShowDownloadAction}" />
+                    <MenuItem Header="{DynamicResource Loc.Library.DownloadWithName}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).DownloadWithNameCommand}"
+                              CommandParameter="{Binding}"
+                              ToolTip.Tip="{DynamicResource Loc.Library.DownloadWithNameTip}"
+                              IsVisible="{Binding !IsDownloaded}"
+                              IsEnabled="{Binding CanDownloadWithName}" />
+                    <MenuItem Header="{DynamicResource Loc.Library.DownloadAgainWithName}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).DownloadWithNameCommand}"
+                              CommandParameter="{Binding}"
+                              ToolTip.Tip="{DynamicResource Loc.Library.DownloadAgainWithNameTip}"
+                              IsVisible="{Binding IsDownloaded}"
+                              IsEnabled="{Binding CanDownloadWithName}" />
                     <MenuItem Header="{DynamicResource Loc.Library.OptionsMenu}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).DownloadOptions.EditCommand}"
                               CommandParameter="{Binding}" />
@@ -1616,6 +1662,10 @@
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RefreshMetadataCommand}"
                               CommandParameter="{Binding}"
                               ToolTip.Tip="{DynamicResource Loc.Library.FetchTheTitleDescriptionCounts}" />
+                    <MenuItem Header="{DynamicResource Loc.Action.ReloadMetadata}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ReloadMetadataCommand}"
+                              CommandParameter="{Binding}"
+                              ToolTip.Tip="{DynamicResource Loc.Library.ReloadMetadataTip}" />
                     <MenuItem Header="{DynamicResource Loc.Comments.MenuComments}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ShowCommentsCommand}"
                               CommandParameter="{Binding}"
@@ -2152,6 +2202,12 @@
                                 ToolTip.Tip="{DynamicResource Loc.DownloadAndWatch.MenuTip}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding Url, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                      <MenuItem Header="{DynamicResource Loc.Library.DownloadTemporarily}" IsEnabled="{Binding CanDownloadTemporarily}"
+                                ToolTip.Tip="{DynamicResource Loc.Library.DownloadTemporarilyTip}">
+                        <MenuItem Header="{DynamicResource Loc.Action.Download}"
+                                  Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).DownloadTemporarilyCommand}" CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.DownloadAndWatch.MenuItem}" Click="DownloadTemporarilyAndWatch" CommandParameter="{Binding}" />
+                      </MenuItem>
                       <MenuItem Header="{DynamicResource Loc.Action.OpenDefaultApp}"
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).OpenVideoFileCommand}"
                                 AutomationProperties.Name="{DynamicResource Loc.Action.OpenDefaultApp}"
@@ -2181,6 +2237,18 @@
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).AddToQueueCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding ShowDownloadAction}" />
+                      <MenuItem Header="{DynamicResource Loc.Library.DownloadWithName}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).DownloadWithNameCommand}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="{DynamicResource Loc.Library.DownloadWithNameTip}"
+                                IsVisible="{Binding !IsDownloaded}"
+                                IsEnabled="{Binding CanDownloadWithName}" />
+                      <MenuItem Header="{DynamicResource Loc.Library.DownloadAgainWithName}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).DownloadWithNameCommand}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="{DynamicResource Loc.Library.DownloadAgainWithNameTip}"
+                                IsVisible="{Binding IsDownloaded}"
+                                IsEnabled="{Binding CanDownloadWithName}" />
                       <MenuItem Header="{DynamicResource Loc.Library.OptionsMenu}"
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).DownloadOptions.EditCommand}"
                                 CommandParameter="{Binding}" />
@@ -2266,6 +2334,10 @@
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).RefreshMetadataCommand}"
                                 CommandParameter="{Binding}"
                                 ToolTip.Tip="{DynamicResource Loc.Library.FetchTheTitleDescriptionCounts}" />
+                      <MenuItem Header="{DynamicResource Loc.Action.ReloadMetadata}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).ReloadMetadataCommand}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="{DynamicResource Loc.Library.ReloadMetadataTip}" />
                       <MenuItem Header="{DynamicResource Loc.Comments.MenuComments}"
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).ShowCommentsCommand}"
                                 CommandParameter="{Binding}"
@@ -3191,7 +3263,9 @@
             <CheckBox Content="{DynamicResource Loc.Subscriptions.DontCheck}" IsChecked="{Binding DownloadOptions.DontCheck}" Margin="0,0,18,0" />
             <CheckBox Content="{DynamicResource Loc.Subscriptions.DontDownload}" IsChecked="{Binding DownloadOptions.DontDownload}" Margin="0,0,18,0" />
             <CheckBox Content="{DynamicResource Loc.Subscriptions.AlwaysSimulate}" IsChecked="{Binding DownloadOptions.AlwaysSimulate}"
-                      ToolTip.Tip="{DynamicResource Loc.Library.AlwaysSimulateTip}" />
+                      ToolTip.Tip="{DynamicResource Loc.Library.AlwaysSimulateTip}" Margin="0,0,18,0" />
+            <CheckBox Content="{DynamicResource Loc.Subscriptions.DontAddVideos}" IsChecked="{Binding DownloadOptions.DontAddVideos}"
+                      ToolTip.Tip="{DynamicResource Loc.Library.DontAddVideosTip}" IsVisible="{Binding DownloadOptions.IsFolder}" />
           </WrapPanel>
           <TextBlock Text="{DynamicResource Loc.Library.SwitchesHint}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
           <TextBlock Text="{Binding DownloadOptions.Error}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"

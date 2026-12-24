@@ -56,6 +56,16 @@ public class ClipboardMonitorServiceTests : IDisposable
         read.Should().Be(reads);
     }
 
+    [Theory]
+    [InlineData("https://youtu.be/dQw4w9WgXcQ", "https://youtu.be/dQw4w9WgXcQ")]
+    [InlineData("  https://youtu.be/dQw4w9WgXcQ \r\n", "https://youtu.be/dQw4w9WgXcQ")]
+    [InlineData("My list\nhttps://youtu.be/dQw4w9WgXcQ\nhttps://youtu.be/aaaaaaaaaaa", "https://youtu.be/dQw4w9WgXcQ")]
+    [InlineData("Full log: app.log\n[12:00:01] Added https://www.youtube.com/watch?v=dQw4w9WgXcQ to the queue", "")]
+    [InlineData("yt-dlp -f best https://www.youtube.com/watch?v=dQw4w9WgXcQ", "")]
+    [InlineData("nothing here", "")]
+    public void LinkIn_ShouldTakeOnlyALinkOnALineOfItsOwn(string text, string link) =>
+        new ClipboardMonitorService(_logger, new ClipboardMonitorSettings()).LinkIn(text).Should().Be(link);
+
     #region URL Parsing Tests
 
     [Theory]

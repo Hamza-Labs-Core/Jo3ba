@@ -62,7 +62,7 @@ public enum ScheduleTargetKind
 /// <summary>What a schedule does with the videos its checks find.</summary>
 public enum ScheduleMode
 {
-    /// <summary>Queues them, as one batch per channel or playlist.</summary>
+    /// <summary>Queues them, all videos of a run as one batch.</summary>
     CheckAndDownload,
 
     /// <summary>Leaves them on each check's operation for its Download All button.</summary>
@@ -193,13 +193,13 @@ public class ScheduledDownload : ShownItem
     /// <summary>For <see cref="ScheduleType.Weekly"/>: the days it runs on; None is the day of its date.</summary>
     public ScheduleWeekdays Weekdays { get; set; }
 
-    /// <summary>Stop each of its batches after this many videos; null uses Settings, 0 is no limit.</summary>
+    /// <summary>Stop each run after this many videos; null uses Settings, 0 is no limit.</summary>
     public int? LimitVideos { get; set; }
 
-    /// <summary>Stop each of its batches after this many MB; null uses Settings, 0 is no limit.</summary>
+    /// <summary>Stop each run after this many MB; null uses Settings, 0 is no limit.</summary>
     public int? LimitMegabytes { get; set; }
 
-    /// <summary>Stop each of its batches this many minutes after it was queued; null uses Settings, 0 is no limit.</summary>
+    /// <summary>Stop each run this many minutes after it started; null uses Settings, 0 is no limit.</summary>
     public int? LimitMinutes { get; set; }
 
     /// <summary>

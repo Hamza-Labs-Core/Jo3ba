@@ -204,7 +204,7 @@ public partial class SubscriptionsViewModel
         try
         {
             var result = await _subscriptionService.AddChannelSourcesAsync(channel.Id, chosen);
-            ChannelSourcesResultDetails = result.Details;
+            ChannelSourcesResultDetails = Loc.Shown(result.Details);
             ChannelSourcesResult = Loc.Shown(result.Summary);
             await LoadSubscriptionsAsync();
             await LoadStatsAsync();

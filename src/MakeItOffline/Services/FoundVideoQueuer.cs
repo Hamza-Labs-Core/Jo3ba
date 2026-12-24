@@ -43,7 +43,8 @@ public sealed class FoundVideoQueuer
         (await QueueFoundAsync(entry, limits, manual: true).ConfigureAwait(false)).Added;
 
     /// <summary>Schedules and subscription checks leave protected videos available for the manual Download All button.</summary>
-    public async Task<QueuedVideos> QueueFoundAsync(OperationHistoryEntry entry, BatchLimits? limits, bool manual = false)
+    /// <param name="run">The run the check belongs to: the videos join its batch, and <paramref name="limits"/> is not used.</param>
+    public async Task<QueuedVideos> QueueFoundAsync(OperationHistoryEntry entry, BatchLimits? limits, bool manual = false, LimitedRun? run = null)
     {
         Video[] videos = [];
         var streams = 0;
@@ -72,7 +73,7 @@ public sealed class FoundVideoQueuer
             return new QueuedVideos(0, 0, null);
         }
 
-        return await QueueVideosAsync(entry, videos, limits, waitingStreams: streams).ConfigureAwait(false);
+        return await QueueVideosAsync(entry, videos, limits, waitingStreams: streams, run: run).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -81,29 +82,43 @@ public sealed class FoundVideoQueuer
     /// </summary>
     /// <param name="describe">Whether the operation's description says how many were queued.</param>
     /// <param name="waitingStreams">Livestreams left out because they have not ended, which the description mentions.</param>
+    /// <param name="run">The run the operation belongs to: the videos join its batch, and <paramref name="limits"/> is not used.</param>
     public async Task<QueuedVideos> QueueVideosAsync(OperationHistoryEntry entry, IReadOnlyList<Video> videos, BatchLimits? limits, bool describe = true,
-        int waitingStreams = 0)
+        int waitingStreams = 0, LimitedRun? run = null)
     {
-        var urls = videos.Where(v => !string.IsNullOrEmpty(v.Url)).Select(v => v.Url).Distinct().ToArray();
-        if (urls.Length == 0)
+        limits = run?.Limits ?? limits;
+        var urls = UnlistedDownloads.Pending(videos, entry.VpnRoute);
+        if (urls.Count == 0)
             return new QueuedVideos(0, 0, null);
 
         if (limits == null || limits.IsOff)
         {
             var added = await QueueOneByOneAsync(entry, urls, describe, waitingStreams).ConfigureAwait(false);
-            return new QueuedVideos(added, urls.Length, null);
+            return new QueuedVideos(added, urls.Count, null);
         }
 
-        var batch = await _queue.AddBatchToQueueAsync(urls, entry.VpnRoute, limits).ConfigureAwait(false);
-        if (batch == null)
-            return new QueuedVideos(0, urls.Length, null);
+        DownloadBatch? batch;
+        int queued;
+        if (run != null)
+        {
+            (batch, queued) = await run.QueueAsync(_queue, urls).ConfigureAwait(false);
+        }
+        else
+        {
+            batch = await (urls.Any(u => u.Unlisted != null)
+                ? _queue.AddBatchToQueueAsync(urls, limits)
+                : _queue.AddBatchToQueueAsync(urls.Select(u => u.Url).ToArray(), entry.VpnRoute, limits)).ConfigureAwait(false);
+            if (batch == null)
+                return new QueuedVideos(0, urls.Count, null);
+            queued = batch.Queued;
+        }
 
-        await FollowAsync(entry, videos, batch, urls.Length, describe, waitingStreams).ConfigureAwait(false);
+        await FollowAsync(entry, videos, batch, queued, urls.Count, describe, waitingStreams).ConfigureAwait(false);
 
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.BatchDownload, new
         {
-            AddedCount = batch.Queued,
-            TotalCount = urls.Length,
+            AddedCount = queued,
+            TotalCount = urls.Count,
             Operation = entry.OperationType,
             entry.Title,
             entry.VpnRoute,
@@ -111,7 +126,7 @@ public sealed class FoundVideoQueuer
             Limits = limits.Describe(),
             Running = limits.DescribeRunning()
         });
-        return new QueuedVideos(batch.Queued, urls.Length, batch);
+        return new QueuedVideos(queued, urls.Count, batch);
     }
 
     /// <summary>
@@ -136,11 +151,11 @@ public sealed class FoundVideoQueuer
                 entry.Description = total > 0 ? Loc.F("Queue.QueuedOfVideos", added, total) : Loc.T("Queue.NewVideosAlreadyQueued");
         }).ConfigureAwait(false);
         if (batch != null)
-            await FollowAsync(entry, taken, batch, total, describe: true, waitingStreams: 0).ConfigureAwait(false);
+            await FollowAsync(entry, taken, batch, added, total, describe: true, waitingStreams: 0).ConfigureAwait(false);
     }
 
     /// <summary>Shows a batch on the operation, and gives it back the videos the batch leaves out when it stops.</summary>
-    private async Task FollowAsync(OperationHistoryEntry entry, IReadOnlyList<Video> videos, DownloadBatch batch, int total, bool describe, int waitingStreams)
+    private async Task FollowAsync(OperationHistoryEntry entry, IReadOnlyList<Video> videos, DownloadBatch batch, int queued, int total, bool describe, int waitingStreams)
     {
         var limits = batch.Limits;
         var once = new StrongBox<int>(0);
@@ -151,8 +166,8 @@ public sealed class FoundVideoQueuer
             if (describe)
                 entry.Description = batch.Stop?.Message
                     ?? (limits.HasStopLimits
-                        ? Loc.Together(Loc.F("Queue.QueuedStopsAfter", batch.Queued, total, limits.Describe()), WaitingText(waitingStreams))
-                        : Loc.Together(Loc.F("Queue.QueuedOfVideos", batch.Queued, total), WaitingText(waitingStreams)));
+                        ? Loc.Together(Loc.F("Queue.QueuedStopsAfter", queued, total, limits.Describe()), WaitingText(waitingStreams))
+                        : Loc.Together(Loc.F("Queue.QueuedOfVideos", queued, total), WaitingText(waitingStreams)));
         }).ConfigureAwait(false);
         if (batch.Stop is { } already)
             await OnStoppedAsync(entry, videos, already, once).ConfigureAwait(false);
@@ -169,21 +184,27 @@ public sealed class FoundVideoQueuer
         {
             if (left.Count > 0)
                 entry.AddFoundVideos(left);
-            entry.Description = stop.Message;
+            // Another check of the same run may be the one whose videos were left out
+            if (left.Count > 0 || stop.RemovedUrls.Count == 0)
+                entry.Description = (stop with { RemovedUrls = left.Select(v => v.Url).ToList() }).Message;
         }).ConfigureAwait(false);
         _logger.LogInformation("Operation {Title}: {Message}; {Count} videos can be queued again with Download All",
             entry.Title, stop.Message, left.Count);
     }
 
-    private async Task<int> QueueOneByOneAsync(OperationHistoryEntry entry, string[] urls, bool describe, int waitingStreams)
+    private async Task<int> QueueOneByOneAsync(OperationHistoryEntry entry, List<PendingDownload> urls, bool describe, int waitingStreams)
     {
         // One at a time, because the queue's database work must not overlap
         var added = 0;
-        foreach (var url in urls)
+        foreach (var found in urls)
         {
+            var url = found.Url;
             try
             {
-                if (entry.VpnRoute == null)
+                if (found.Unlisted != null)
+                    await _queue.AddToQueueAsync(url, DownloadPriority.Normal, entry.VpnRoute, null, null, true, null,
+                        new DownloadChoices { Unlisted = found.Unlisted }).ConfigureAwait(false);
+                else if (entry.VpnRoute == null)
                     await _queue.AddToQueueAsync(url).ConfigureAwait(false);
                 else
                     await _queue.AddToQueueAsync(url, DownloadPriority.Normal, entry.VpnRoute).ConfigureAwait(false);
@@ -196,9 +217,9 @@ public sealed class FoundVideoQueuer
         }
 
         if (describe)
-            await _onUi(() => entry.Description = Loc.Together(Loc.F("Queue.QueuedOfVideos", added, urls.Length), WaitingText(waitingStreams))).ConfigureAwait(false);
+            await _onUi(() => entry.Description = Loc.Together(Loc.F("Queue.QueuedOfVideos", added, urls.Count), WaitingText(waitingStreams))).ConfigureAwait(false);
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.BatchDownload,
-            new { AddedCount = added, TotalCount = urls.Length, Operation = entry.OperationType, entry.Title, entry.VpnRoute });
+            new { AddedCount = added, TotalCount = urls.Count, Operation = entry.OperationType, entry.Title, entry.VpnRoute });
         return added;
     }
 

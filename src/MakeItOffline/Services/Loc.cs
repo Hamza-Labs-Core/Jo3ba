@@ -71,16 +71,7 @@ public static class Loc
     {
         if (string.IsNullOrWhiteSpace(text))
             return text;
-        if (Again(text) is { } again)
-            return again;
-        if (SavedTexts.Find(text, everyLanguage: true) is { } saved)
-            return F(saved.Key, saved.Values);
-        if (!text.Contains('\n'))
-            return text;
-
-        var lines = text.Split('\n');
-        var shown = Array.ConvertAll(lines, line => Shown(line.TrimEnd('\r')));
-        return shown.Zip(lines).All(pair => pair.First == pair.Second.TrimEnd('\r')) ? text : Join("\n", shown);
+        return Again(text) ?? SavedTexts.Translate(text, everyLanguage: true) ?? text;
     }
 
     /// <summary>
@@ -90,8 +81,7 @@ public static class Loc
     private static object?[] Translated(object?[] args) => _service is null or { CurrentLanguage: "en" }
         ? args
         : Array.ConvertAll(args, arg => arg is string text && text.Contains(' ') && !Recipes.TryGetValue(text, out _)
-                                        && SavedTexts.Find(text, everyLanguage: false) is { } saved
-            ? F(saved.Key, saved.Values)
+            ? SavedTexts.Translate(text, everyLanguage: false) ?? text
             : arg);
 
     /// <summary><paramref name="parts"/> one after the other, following the interface language.</summary>

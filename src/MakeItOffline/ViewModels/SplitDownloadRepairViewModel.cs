@@ -29,7 +29,7 @@ public sealed partial class SplitDownloadRow : ShownObject
 
     public string TargetLabel => $"→ {Path.GetFileName(Pair.OutputPath)}";
 
-    public string SourceBadge => Pair.SourceKind == SplitPairSourceKind.FormatPiece ? "yt-dlp split" : "same-stem split";
+    public string SourceBadge => Pair.SourceKind == SplitPairSourceKind.FormatPiece ? Loc.T("SplitDownloadRepair.YtDlpParts") : Loc.T("SplitDownloadRepair.SameFileName");
 
     public string StreamDetails
     {
@@ -675,7 +675,7 @@ public partial class SplitDownloadRepairViewModel : ViewModelBase
                 row.HasFailed = true;
                 row.StatusLabel = Loc.T("Library.DeleteFailed");
                 row.StatusDetail = Loc.Shown(result.ErrorMessage);
-                StatusText = result.ErrorMessage ?? Loc.F("SplitDownloadRepair.CouldNotDeleteSplitFiles2", row.Title);
+                StatusText = Loc.Shown(result.ErrorMessage) ?? Loc.F("SplitDownloadRepair.CouldNotDeleteSplitFiles2", row.Title);
             }
         }
         catch (Exception ex)

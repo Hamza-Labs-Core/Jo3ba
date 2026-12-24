@@ -73,8 +73,10 @@ public sealed class MetadataRefreshServiceTests : IDisposable
         {
             // Like yt-dlp with --skip-download: only the side files, named by the template
             var template = options!.Output.Replace("%%", "%");
-            File.WriteAllText(template.Replace("%(ext)s", "info.json"), "{\"title\":\"New title\"}");
-            File.WriteAllBytes(template.Replace("%(ext)s", "jpg"), [1, 2]);
+            if (options.WriteInfoJson)
+                File.WriteAllText(template.Replace("%(ext)s", "info.json"), "{\"title\":\"New title\"}");
+            if (options.WriteThumbnail)
+                File.WriteAllBytes(template.Replace("%(ext)s", "jpg"), [1, 2]);
             return Task.FromResult(new RunResult<string>(true, [], string.Empty));
         };
     }
@@ -90,7 +92,9 @@ public sealed class MetadataRefreshServiceTests : IDisposable
     private MetadataRefreshService Service(Func<string, string, Task<bool>>? saveThumbnail = null) => new(
         _videos, _subscriptions.Object, _settings, _runner, null,
         title => new SummaryLog(_summaries), saveThumbnail ?? ((_, _) => Task.FromResult(false)),
-        () => new DateTime(2026, 12, 1));
+        () => new DateTime(2026, 12, 1), (_, _) => Task.FromResult(_measured));
+
+    private TimeSpan? _measured;
 
     private async Task<Video> AddDownloadedAsync(string name, string id = "refresh0001", int? channelId = null)
     {
@@ -144,6 +148,21 @@ public sealed class MetadataRefreshServiceTests : IDisposable
         var saved = (await _videos.GetByIdAsync(video.Id))!;
         saved.ThumbnailFilePath.Should().Be(art + ".jpg");
         SeparateFiles.Read(saved.SeparateFiles).Should().Contain(art + ".jpg");
+    }
+
+    [Fact]
+    public async Task AVideoWithoutAnAddress_ShouldNotBeAskedFor()
+    {
+        var video = await AddDownloadedAsync("Home video");
+        video.Url = string.Empty;
+        await _videos.UpdateAsync(video);
+
+        var result = await Service().RefreshAsync([video.Id], "Home video");
+
+        result.Failed.Should().Be(1);
+        result.Lines.Should().ContainSingle().Which.Should().Contain("it has no address");
+        _runner.FetchCalls.Should().BeEmpty();
+        _runner.DownloadCalls.Should().BeEmpty();
     }
 
     [Fact]
@@ -236,10 +255,181 @@ public sealed class MetadataRefreshServiceTests : IDisposable
     [Fact]
     public void SideFileOptions_ShouldWriteTheDescriptionOnlyWhenAsked()
     {
-        MetadataRefreshService.BuildSideFileOptions(Path.Combine(_folder, "A.mp4"), writeDescription: true).ToString()
+        MetadataRefreshService.BuildSideFileOptions(Path.Combine(_folder, "A.mp4"), new DownloadSettings { WriteDescription = true }).ToString()
             .Should().Contain("--write-description");
-        MetadataRefreshService.BuildSideFileOptions(Path.Combine(_folder, "A.mp4"), writeDescription: false).ToString()
+        MetadataRefreshService.BuildSideFileOptions(Path.Combine(_folder, "A.mp4"), new DownloadSettings { WriteDescription = false }).ToString()
             .Should().NotContain("--write-description");
+    }
+
+    [Fact]
+    public async Task SideFilesThatAreOffInSettings_ShouldNotBeWritten()
+    {
+        _settings.Download.WriteInfoJson = false;
+        _settings.Download.WriteDescription = false;
+        var video = await AddDownloadedAsync("Old title");
+
+        (await Service().RefreshAsync([video.Id], "Old title")).Refreshed.Should().Be(1);
+
+        File.Exists(Path.Combine(_folder, "Old title.info.json")).Should().BeFalse();
+        File.Exists(Path.Combine(_folder, "Old title.jpg")).Should().BeTrue();
+
+        _settings.Download.WriteThumbnail = false;
+        await Service().RefreshAsync([video.Id], "Old title");
+
+        _runner.DownloadCalls.Should().ContainSingle("there is nothing left to write");
+        (await _videos.GetByIdAsync(video.Id))!.Title.Should().Be("New title");
+    }
+
+    [Fact]
+    public async Task SideFiles_ShouldGoInTheirSubFolders_AndThoseDeletedAfterADownloadAreNotWritten()
+    {
+        _settings.Download.InfoJsonPlacement = CompanionPlacement.SubFolder;
+        _settings.Download.ThumbnailPlacement = CompanionPlacement.DeleteAfterDownload;
+        _settings.Download.SubtitlePlacement = CompanionPlacement.DeleteAfterDownload;
+        var video = await AddDownloadedAsync("Old title");
+        var subtitles = Path.Combine(_folder, "Old title.en.vtt");
+        await File.WriteAllTextAsync(subtitles, "WEBVTT");
+        var inData = Path.Combine(_folder, ".data", "Old title.info.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(inData)!);
+        await File.WriteAllTextAsync(inData, "old");
+
+        await Service().RefreshAsync([video.Id], "Old title");
+
+        (await File.ReadAllTextAsync(inData)).Should().Contain("New title");
+        File.Exists(Path.Combine(_folder, "Old title.info.json")).Should().BeFalse();
+        File.Exists(Path.Combine(_folder, "Old title.jpg")).Should().BeFalse();
+        File.Exists(subtitles).Should().BeTrue("the refresh did not write them");
+        var saved = (await _videos.GetByIdAsync(video.Id))!;
+        saved.InfoJsonPath.Should().Be(inData);
+        saved.ThumbnailFilePath.Should().BeNull();
+    }
+
+    // ===== Reload from the files =====
+
+    private const string InfoJson = """
+        {"title":"Title in the file","description":"Text in the file","uploader":"Author","upload_date":"20250203",
+         "duration":61.5,"view_count":1234,"like_count":null,"age_limit":18,"comments":[{"id":"1","text":"Hello","author":"A"}]}
+        """;
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(".data")]
+    public async Task Reload_ShouldReadTheInfoFileAndTheVideoFile_WithoutTheSite(string folder)
+    {
+        var video = await AddDownloadedAsync("Old title", "deleted0001");
+        await _videos.UpdateMetadataAsync(video.Id, new VideoMetadataUpdate { LikeCount = 7, FileSizeBytes = 1, Note = "No longer available on the site (checked 2026-11-01)" });
+        var info = Path.Combine(_folder, folder, "Old title.info.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(info)!);
+        await File.WriteAllTextAsync(info, InfoJson);
+        _measured = TimeSpan.FromSeconds(70);
+
+        var result = await Service().ReloadFromFilesAsync([video.Id], "Old title");
+
+        result.Summary.Should().Be("Reloaded 1");
+        _fetches.Should().BeEmpty();
+        _runner.DownloadCalls.Should().BeEmpty();
+        var saved = (await _videos.GetByIdAsync(video.Id))!;
+        saved.Title.Should().Be("Title in the file");
+        saved.Description.Should().Be("Text in the file");
+        saved.Uploader.Should().Be("Author");
+        saved.UploadDate.Should().Be(new DateTime(2025, 2, 3));
+        saved.ViewCount.Should().Be(1234);
+        saved.LikeCount.Should().Be(7, "the file does not say");
+        saved.AgeLimit.Should().Be(18);
+        saved.FileSizeBytes.Should().Be(64);
+        saved.Duration.Should().Be(TimeSpan.FromSeconds(70), "the video itself is measured");
+        saved.InfoJsonPath.Should().Be(info);
+        saved.ErrorMessage.Should().StartWith("No longer available", "nothing new is known of the site");
+        (await _videos.HasCommentsAsync(video.Id)).Should().BeFalse("Settings do not keep comments in the database");
+    }
+
+    [Fact]
+    public async Task Reload_ShouldKeepAGivenNameAndTakeTheLengthOfTheInfoFile_WhenTheVideoCannotBeMeasured()
+    {
+        _settings.Download.StoreComments = true;
+        var video = await AddDownloadedAsync("My name");
+        video.OriginalTitle = "Site title";
+        video.FilePath = null;
+        video.InfoJsonPath = Path.Combine(_folder, "kept.info.json");
+        await _videos.UpdateAsync(video);
+        await File.WriteAllTextAsync(video.InfoJsonPath, InfoJson);
+
+        (await Service().ReloadFromFilesAsync([video.Id], "My name")).Reloaded.Should().Be(1);
+
+        var saved = (await _videos.GetByIdAsync(video.Id))!;
+        saved.Title.Should().Be("My name");
+        saved.OriginalTitle.Should().Be("Title in the file");
+        saved.Duration.Should().Be(TimeSpan.FromSeconds(61.5));
+        (await _videos.HasCommentsAsync(video.Id)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Reload_ShouldCountTheVideosItCouldNotReload_AndLeaveThemAsTheyAre()
+    {
+        var good = await AddDownloadedAsync("Good", "good0000001");
+        var none = await AddDownloadedAsync("None", "none0000001");
+        var broken = await AddDownloadedAsync("Broken", "broken00001");
+        await File.WriteAllTextAsync(Path.Combine(_folder, "Good.info.json"), InfoJson);
+        await File.WriteAllTextAsync(Path.Combine(_folder, "Broken.info.json"), "{ \"title\": ");
+
+        var result = await Service().ReloadFromFilesAsync([good.Id, none.Id, broken.Id], "3 videos");
+
+        result.Summary.Should().Be("Reloaded 1, 2 not reloaded");
+        result.Lines.Should().HaveCount(3);
+        result.Lines[1].Should().Be("[2/3] Not reloaded, no .info.json file: None");
+        (await _videos.GetByIdAsync(none.Id))!.Title.Should().Be("None");
+        (await _videos.GetByIdAsync(broken.Id))!.Title.Should().Be("Broken");
+        _summaries.Should().Equal("Reloaded 1, 2 not reloaded");
+    }
+
+    [Fact]
+    public async Task Reload_ShouldReadOddFiles_AndGoOnAfterAVideoThatFails()
+    {
+        var half = await AddDownloadedAsync("Half", "half0000001");
+        var fails = await AddDownloadedAsync("Fails", "fails000001");
+        var good = await AddDownloadedAsync("Good", "good0000001");
+        await File.WriteAllTextAsync(Path.Combine(_folder, "Half.info.json"), """{"title":"Cat \ud83d","duration":1e300,"uploader":"Author"}""");
+        await File.WriteAllTextAsync(Path.Combine(_folder, "Fails.info.json"), InfoJson);
+        await File.WriteAllTextAsync(Path.Combine(_folder, "Good.info.json"), InfoJson);
+        var service = new MetadataRefreshService(_videos, _subscriptions.Object, _settings, _runner, null, _ => new SummaryLog(_summaries), null, null,
+            (path, _) => path.Contains("Fails") ? throw new InvalidOperationException("odd") : Task.FromResult<TimeSpan?>(null));
+
+        var result = await service.ReloadFromFilesAsync([half.Id, fails.Id, good.Id], "3 videos");
+
+        result.Summary.Should().Be("Reloaded 2, 1 not reloaded");
+        result.Lines[1].Should().StartWith("[2/3] Not reloaded, odd");
+        var saved = (await _videos.GetByIdAsync(half.Id))!;
+        saved.Title.Should().Be("Cat \ufffd");
+        saved.Uploader.Should().Be("Author");
+        saved.Duration.Should().BeNull();
+        (await _videos.GetByIdAsync(good.Id))!.Title.Should().Be("Title in the file");
+    }
+
+    [Theory]
+    [InlineData("https://www.youtube.com/watch?v=mine0000001", """{"id":"other000001"}""", false)]
+    [InlineData("https://www.youtube.com/watch?v=mine0000001", """{"id":"other000001","webpage_url":"https://www.youtube.com/watch?v=other000001"}""", false)]
+    [InlineData("https://www.youtube.com/watch?v=mine0000001", """{"id":"mine0000001"}""", true)]
+    [InlineData("https://youtu.be/mine0000001?t=5", """{"webpage_url":"https://www.youtube.com/watch?v=mine0000001"}""", true)]
+    [InlineData("https://example.com/v/1", """{"id":"9","webpage_url":"https://example.com/v/2"}""", false)]
+    [InlineData("https://example.com/v/1", """{"id":"9","webpage_url":"http://www.example.com/v/1/"}""", true)]
+    [InlineData("https://example.com/short", """{"id":"9","webpage_url":"https://example.com/v/1","original_url":"https://example.com/short"}""", true)]
+    [InlineData("https://example.com/v/1", """{"id":"9"}""", true)]
+    [InlineData("https://www.youtube.com/watch?v=mine0000001", "{}", true)]
+    [InlineData("", """{"id":"other000001","webpage_url":"https://www.youtube.com/watch?v=other000001"}""", true)]
+    public void AnInfoFile_ShouldBeOfTheVideo(string url, string info, bool itsOwn) =>
+        MetadataRefreshService.IsAbout(new Video { Url = url, Title = "x" }, System.Text.Encoding.UTF8.GetBytes(info)).Should().Be(itsOwn);
+
+    [Fact]
+    public async Task Reload_ShouldRefuseTheInfoFileOfAnotherVideo()
+    {
+        var video = await AddDownloadedAsync("Mine", "mine0000001");
+        await File.WriteAllTextAsync(Path.Combine(_folder, "Mine.info.json"), """{"id":"other000001","title":"Other"}""");
+
+        var result = await Service().ReloadFromFilesAsync([video.Id], "Mine");
+
+        result.Reloaded.Should().Be(0);
+        result.Lines.Single().Should().Contain("is of another video: Mine");
+        (await _videos.GetByIdAsync(video.Id))!.Title.Should().Be("Mine");
     }
 
     private sealed class SummaryLog(List<string> summaries) : IOperationLog

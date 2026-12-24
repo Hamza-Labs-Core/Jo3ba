@@ -102,7 +102,7 @@ public partial class MainWindowViewModel
             FfmpegStatusText = Loc.T("MainWindow.DownloadingFFmpeg");
             _logger.LogInformation("User started FFmpeg install/update from Settings");
 
-            var progress = new Progress<string>(status => FfmpegStatusText = status);
+            var progress = new Progress<string>(status => FfmpegStatusText = Loc.Shown(status));
             var result = await installer.InstallOrUpdateAsync(progress: progress);
 
             FfmpegStatusText = Loc.Shown(result.Message);

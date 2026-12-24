@@ -215,8 +215,13 @@ public sealed partial class LanguageSwitchTests : IDisposable
             _language.SetLanguage(written);
             var message = ErrorMessageProvider.DescribeYtDlpFailure(type, "ERROR: x");
             Assert.NotEqual("ERROR: x", message);
+            var shownThen = Loc.Shown(message);
             _language.SetLanguage(now);
+            // It is saved in English, so nothing depends on the language it was written in
+            Assert.Equal(message, ErrorMessageProvider.DescribeYtDlpFailure(type, "ERROR: x"));
             Assert.Equal(message, ErrorMessageProvider.DescribeYtDlpFailure(type, message));
+            Assert.StartsWith("ERROR: x\n", Loc.Shown(message));
+            Assert.NotEqual(shownThen, Loc.Shown(message));
         }
     }
 
@@ -340,7 +345,8 @@ public sealed partial class LanguageSwitchTests : IDisposable
         // Technical names, codes and addresses, the same in every language, and rows with only the user's own names
         string[] allowed = ["DownloaderPresets", "Containers", "Codes", "Mirrors", "CustomDownloadChoices", "CheckProfiles",
             "UrlReplaceUndo", "MisplacedVideos", "SourceLanguages", "TargetLanguages", "DetectedPlayers", "SubscriptionCheckProfiles",
-            "CustomDownloads", "FFmpegOptionSets", "OutputLines", "PreferredLanguages", "AllUrls", "Playlists", "PlaylistVideos"];
+            "CustomDownloads", "FFmpegOptionSets", "OutputLines", "PreferredLanguages", "AllUrls", "Playlists", "PlaylistVideos",
+            "UncertainFiles", "CsvSeparatorChoices"];
         var found = new List<string>();
         foreach (var type in typeof(Loc).Assembly.GetTypes().Where(type => typeof(ShownObject).IsAssignableFrom(type)))
         {

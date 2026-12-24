@@ -80,6 +80,21 @@ internal static partial class ProfileAdvancedOptions
             options.AddCustomOption("--allow-unplayable-formats", true);
         if (profile?.HlsSplitDiscontinuity == true)
             options.AddCustomOption("--hls-split-discontinuity", true);
+        ApplyExtractorArguments(options, profile);
+    }
+
+    /// <summary>
+    /// The profile's extractor arguments (--extractor-args), one for each line. Lines that are not allowed (any more)
+    /// are left out as a whole. Returns the lines added.
+    /// </summary>
+    public static IReadOnlyList<string> ApplyExtractorArguments(OptionSet options, DownloadProfile? profile)
+    {
+        if (profile == null || ProfileValidator.ValidateExtractorArguments(profile.ExtractorArguments) != null)
+            return [];
+        var lines = ProfileValidator.PostProcessorLines(profile.ExtractorArguments);
+        foreach (var line in lines)
+            ExtractorArguments.AddOwn(options, line);
+        return lines;
     }
 
     /// <summary>The profile's own number of errors; null when it has none or it is not usable.</summary>

@@ -41,7 +41,7 @@ public class DownloadProfile
     public string? Format { get; set; }
 
     /// <summary>
-    /// Video quality selector (e.g., "1080", "720", "best", "worst")
+    /// Video quality selector (e.g., "1080", "720", "1080p60", "best", "worst"), see <see cref="DownloadFormats.VideoQualities"/>
     /// </summary>
     public string? VideoQuality { get; set; }
 
@@ -56,7 +56,7 @@ public class DownloadProfile
     public bool AudioOnly { get; set; }
 
     /// <summary>
-    /// Audio format for audio-only downloads (e.g., "mp3", "m4a", "opus")
+    /// Audio format for audio-only downloads (e.g., "mp3", "m4a", "flac"), see <see cref="DownloadFormats.AudioFormats"/>
     /// </summary>
     public string? AudioFormat { get; set; }
 
@@ -337,6 +337,18 @@ public class DownloadProfile
     public bool ForceWriteArchive { get; set; }
 
     /// <summary>
+    /// Arguments for yt-dlp's site extractors (<c>--extractor-args</c>), one <c>SITE:ARGUMENTS</c> per line, such as
+    /// <c>youtube:skip=dash,hls;player_client=android</c>.
+    /// </summary>
+    public string? ExtractorArguments { get; set; }
+
+    /// <summary>
+    /// "Use only these options" (Tartube's direct_cmd_flag): a download gets <see cref="CustomArguments"/> and nothing
+    /// else of this profile or Settings, except what Jo3ba needs to run yt-dlp and find the file.
+    /// </summary>
+    public bool OnlyCustomArguments { get; set; }
+
+    /// <summary>
     /// Profile description
     /// </summary>
     public string? Description { get; set; }
@@ -368,6 +380,9 @@ public class DownloadProfile
     /// </summary>
     public string ToYtDlpOptions()
     {
+        if (OnlyCustomArguments)
+            return CustomArguments?.Trim() ?? string.Empty;
+
         var options = new List<string>();
 
         if (AudioOnly)
@@ -384,13 +399,14 @@ public class DownloadProfile
             if (!string.IsNullOrEmpty(AudioFormat))
             {
                 options.Add("--audio-format");
-                options.Add(AudioFormat);
+                // yt-dlp's "aac" is a bare stream named .m4a; its "m4a" is the same AAC in an MP4 file
+                options.Add(AudioFormat == "aac" ? "m4a" : AudioFormat);
             }
 
             if (!string.IsNullOrEmpty(AudioQuality))
             {
                 options.Add("--audio-quality");
-                options.Add($"{AudioQuality}K");
+                options.Add(int.TryParse(AudioQuality, out var kbps) ? Services.AudioQuality.For(AudioFormat, kbps, false) : $"{AudioQuality}K");
             }
         }
         else
@@ -493,6 +509,12 @@ public class DownloadProfile
             options.Add(MaxFileNameLength.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
         }
 
+        foreach (var line in Services.ProfileValidator.PostProcessorLines(ExtractorArguments))
+        {
+            options.Add("--extractor-args");
+            options.Add(line);
+        }
+
         // Custom arguments
         if (!string.IsNullOrEmpty(CustomArguments))
         {
@@ -538,33 +560,8 @@ public class DownloadProfile
             return "worstvideo+worstaudio/worst";
         }
 
-        // Parse resolution from quality string (e.g., "1080" or "1080p")
-        var resolution = ParseResolution(VideoQuality);
-
-        if (resolution > 0)
-        {
-            return $"bestvideo[height<={resolution}]+bestaudio/best[height<={resolution}]";
-        }
-
-        // If we can't parse it, use it as-is (advanced format strings)
-        return VideoQuality;
-    }
-
-    /// <summary>
-    /// Parse resolution from string (e.g., "1080p" -> 1080)
-    /// </summary>
-    private static int ParseResolution(string qualityString)
-    {
-        if (string.IsNullOrEmpty(qualityString))
-            return 0;
-
-        // Remove 'p' suffix and try to parse
-        var resString = qualityString.TrimEnd('p', 'P');
-
-        if (int.TryParse(resString, out var resolution))
-            return resolution;
-
-        return 0;
+        // A height such as "1080", "1080p" or "1080p60"; anything else is used as it is (advanced format strings)
+        return DownloadFormats.SelectorFor(VideoQuality) ?? VideoQuality;
     }
 
     /// <summary>
@@ -573,6 +570,9 @@ public class DownloadProfile
     public string GetDescription()
     {
         var parts = new List<string>();
+        if (OnlyCustomArguments)
+            return string.IsNullOrWhiteSpace(CustomArguments) ? Loc.T("DownloadProfiles.OnlyDefaults") : Loc.F("DownloadProfiles.OnlyArguments", YtDlpText.Hide(CustomArguments.Trim()));
+
         if (AudioOnly)
         {
             parts.Add(Loc.F("Profile.AudioOnly", AudioFormat ?? "best", AudioQuality ?? "best"));
@@ -583,7 +583,7 @@ public class DownloadProfile
         if (!string.IsNullOrWhiteSpace(FormatString))
             parts.Add(Loc.F("Profile.Format", FormatString.Trim()));
         else if (!string.IsNullOrEmpty(VideoQuality) && VideoQuality != "best")
-            parts.Add($"{VideoQuality}p");
+            parts.Add(VideoQuality.Contains('p', StringComparison.OrdinalIgnoreCase) ? VideoQuality : $"{VideoQuality}p");
         else
             parts.Add(Loc.T("Profile.BestQuality"));
 
@@ -709,6 +709,8 @@ public class DownloadProfile
             KeepFullInfoJson = KeepFullInfoJson,
             HlsSplitDiscontinuity = HlsSplitDiscontinuity,
             ForceWriteArchive = ForceWriteArchive,
+            ExtractorArguments = ExtractorArguments,
+            OnlyCustomArguments = OnlyCustomArguments,
             Description = Description,
             CreatedAt = DateTime.UtcNow
         };

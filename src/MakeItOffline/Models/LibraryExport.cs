@@ -202,6 +202,9 @@ public class ExportChannel
 
     /// <summary>"Always simulate": a download only fetches the details. Older files leave it off.</summary>
     public bool AlwaysSimulate { get; set; }
+
+    /// <summary>"Don't add videos to the library": downloads are only saved to disk. Older files leave it off.</summary>
+    public bool DontAddVideos { get; set; }
     public DateTime? LastChecked { get; set; }
     public DateTime CreatedAt { get; set; }
     public string? DownloadProfileName { get; set; }
@@ -252,6 +255,9 @@ public class ExportPlaylist
 
     /// <summary>"Always simulate": a download only fetches the details. Older files leave it off.</summary>
     public bool AlwaysSimulate { get; set; }
+
+    /// <summary>"Don't add videos to the library": downloads are only saved to disk. Older files leave it off.</summary>
+    public bool DontAddVideos { get; set; }
     public DateTime? LastChecked { get; set; }
     public DateTime CreatedAt { get; set; }
     public string? ChannelUrl { get; set; }
@@ -288,6 +294,9 @@ public class ExportFolder
 
     /// <summary>"Always simulate": a download only fetches the details. Older files leave it off.</summary>
     public bool AlwaysSimulate { get; set; }
+
+    /// <summary>"Don't add videos to the library": downloads are only saved to disk. Older files leave it off.</summary>
+    public bool DontAddVideos { get; set; }
     public required string Path { get; set; }
     public required string Name { get; set; }
     public string? Description { get; set; }
@@ -450,6 +459,8 @@ public class ExportDownloadProfile
     public bool KeepFullInfoJson { get; set; }
     public bool HlsSplitDiscontinuity { get; set; }
     public bool ForceWriteArchive { get; set; }
+    public string? ExtractorArguments { get; set; }
+    public bool OnlyCustomArguments { get; set; }
     public bool EmbedThumbnail { get; set; }
     public bool EmbedMetadata { get; set; }
     public bool IsBuiltIn { get; set; }

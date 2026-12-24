@@ -282,7 +282,7 @@ public partial class ImportWizardViewModel : ViewModelBase
 
             if (!result.Success || result.Data == null)
             {
-                ErrorMessage = result.ErrorMessage ?? Loc.T("ImportWizard.FailedToLoadPreview");
+                ErrorMessage = Loc.Shown(result.ErrorMessage) ?? Loc.T("ImportWizard.FailedToLoadPreview");
                 _logger?.LogError("Preview failed: {Error}", ErrorMessage);
                 PreviewStatistics = null;
                 return;
@@ -292,7 +292,7 @@ public partial class ImportWizardViewModel : ViewModelBase
             await Task.Delay(50); // Allow UI to update
 
             PreviewStatistics = result.Data;
-            Warnings = result.Warnings.ConvertAll(warning => new ShownLabel(warning));
+            Warnings = result.Warnings.ConvertAll(warning => new ShownLabel(Loc.Shown(warning)));
             OnPropertyChanged(nameof(CanStartImport));
 
             _logger?.LogInformation(
@@ -364,8 +364,8 @@ public partial class ImportWizardViewModel : ViewModelBase
             ImportSuccessful = result.Success;
             ImportResult = result.Data;
             ErrorMessage = Loc.Shown(result.ErrorMessage) ?? string.Empty;
-            Warnings = result.Warnings.ConvertAll(warning => new ShownLabel(warning));
-            Errors = result.Data?.Errors.ConvertAll(error => new ShownLabel(error)) ?? [];
+            Warnings = result.Warnings.ConvertAll(warning => new ShownLabel(Loc.Shown(warning)));
+            Errors = result.Data?.Errors.ConvertAll(error => new ShownLabel(Loc.Shown(error))) ?? [];
 
             if (ImportSuccessful && ImportResult != null)
             {

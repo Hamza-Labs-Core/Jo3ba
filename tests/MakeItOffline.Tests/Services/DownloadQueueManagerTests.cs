@@ -137,6 +137,40 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task ASchedulesSpeedLimitForAllDownloads_ShouldBeDividedByItsOwnNumberAtOnce()
+    {
+        _settings.MaxConcurrentDownloads = 4;
+        _settings.DelayBetweenDownloadsMs = 0;
+        _settings.Bandwidth.LimitIsForAllDownloads = true;
+        var command = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runner = new FakeYtDlpRunner
+        {
+            DownloadHandler = (_, _, _, _, options) =>
+            {
+                command.TrySetResult(options!.ToString());
+                return Task.FromResult(new YoutubeDLSharp.RunResult<string>(false, ["ERROR: [generic] x: Video unavailable"], null!));
+            }
+        };
+        var service = new DownloadService(_settings, _videoRepository, _logger, null, runner);
+        var queue = new DownloadQueueManager(_queueRepository, service, _logger, _throttleService, _settings)
+        {
+            AcquireTerminalAsync = title => Task.FromResult<TerminalInstance?>(new TerminalInstance { Title = title })
+        };
+        try
+        {
+            await queue.AddBatchToQueueAsync([new PendingDownload("https://example.org/scheduled", null, null)],
+                BatchLimits.None.Running(2, 600, DownloadPriority.Normal));
+
+            await TestWait.ForAsync(command.Task);
+            Assert.Contains("--limit-rate \"300K\"", await command.Task);
+        }
+        finally
+        {
+            await queue.ClearAllAsync();
+        }
+    }
+
     [Theory]
     [InlineData(2, new[] { "a1", "a2" })]
     [InlineData(null, new[] { "a1", "a2", "a3", "a4" })]
@@ -932,6 +966,14 @@ public class DownloadQueueManagerTests : IAsyncLifetime
     {
         using var holdStop = new ManualResetEventSlim();
         var (item, stopped) = await AddRunningItemAsync(holdStop);
+        var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var signals = 0;
+        _queueManager.DownloadCancelled += (_, _) =>
+        {
+            Interlocked.Increment(ref signals);
+            cancelled.TrySetResult();
+        };
+        _queueManager.DownloadEnded += (_, _) => Interlocked.Add(ref signals, 100);
 
         try
         {
@@ -944,6 +986,37 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         {
             holdStop.Set();
         }
+
+        await TestWait.ForAsync(cancelled.Task);
+        Assert.Equal(1, signals);
+    }
+
+    [Fact]
+    public async Task CancellingAWaitingDownload_ShouldSayThatItWasCancelled_NotThatItEnded()
+    {
+        var signals = new System.Collections.Generic.List<string>();
+        _queueManager.DownloadCancelled += (_, item) => signals.Add("cancelled " + item.Url);
+        _queueManager.DownloadEnded += (_, item) => signals.Add("ended " + item.Url);
+        await _queueManager.PauseAllAsync();
+        await _queueManager.AddToQueueAsync("https://example.com/waits");
+
+        await _queueManager.CancelDownloadAsync(_queueManager.QueueItems.Single().QueueId);
+
+        Assert.Equal(["cancelled https://example.com/waits"], signals);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task AVideoWithoutAnAddress_ShouldNeverBeQueued(string url)
+    {
+        await _queueManager.PauseAllAsync();
+
+        await _queueManager.AddToQueueAsync(url);
+        var batch = await _queueManager.AddBatchToQueueAsync([new PendingDownload(url, null, null)], new BatchLimits());
+
+        Assert.Empty(_queueManager.QueueItems);
+        Assert.Equal(0, batch.Queued);
     }
 
     [Fact]

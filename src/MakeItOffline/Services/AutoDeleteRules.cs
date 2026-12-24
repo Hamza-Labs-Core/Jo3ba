@@ -20,16 +20,21 @@ public enum AutoDeleteItemKind
 /// </summary>
 public sealed record AutoDeleteItem(AutoDeleteItemKind Kind, int Id, string Name, int? OlderThanDays) : ShownRecord
 {
-    /// <summary>"channel", "playlist" or "library folder".</summary>
+    /// <summary>"channel", "playlist" or "library folder", within a sentence.</summary>
     public string KindText => Kind switch
     {
-        AutoDeleteItemKind.Channel => "channel",
-        AutoDeleteItemKind.Playlist => "playlist",
-        _ => "library folder"
+        AutoDeleteItemKind.Channel => Loc.T("AutoDeleteItem.Channel"),
+        AutoDeleteItemKind.Playlist => Loc.T("AutoDeleteItem.Playlist"),
+        _ => Loc.T("AutoDeleteItem.LibraryFolder")
     };
 
     /// <summary>"Channel Speaker", "Library folder Talks".</summary>
-    public string Label => $"{char.ToUpperInvariant(KindText[0])}{KindText[1..]} {Name}";
+    public string Label => Loc.Text($"{Loc.T(Kind switch
+    {
+        AutoDeleteItemKind.Channel => "ClipboardNotification.Channel",
+        AutoDeleteItemKind.Playlist => "ClipboardNotification.Playlist",
+        _ => "ContainerDetails.LibraryFolder"
+    })} {Name}");
 }
 
 /// <summary>

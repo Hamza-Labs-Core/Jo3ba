@@ -245,112 +245,258 @@ public class LocalizationCoverageTests
         Assert.Equal("Toggle Auto-download", converter.Convert(null, typeof(string), null, CultureInfo.InvariantCulture));
     }
 
-    // The small words an English sentence has several of; a name, a format or a unit has none
-    private static readonly HashSet<string> EnglishWords =
-        [.. "the a an is are not no to of and or for with was were be been this that it its on in at by from your you".Split(' ')];
-
-    // Labels that are also the value a choice is compared and saved by, so they stay English
-    private static readonly HashSet<string> LabelIsValue =
-    [
-        "Only channels with auto-download on",
-        "Download it for channels with auto-download on",
-        "Download it only if the recording was interrupted"
-    ];
-
-    private static readonly Regex AnyString = new(@"\$?@?""((?:[^""\\]|\\.)*)""", RegexOptions.Compiled);
-    private static readonly Regex LogCall = new(@"\bLog(?:\.\w+|\w*)\s*\(", RegexOptions.Compiled);
-    private static readonly Regex ComparedOrTechnical = new(
-        @"(==|!=|\.Equals\(|StartsWith\(|EndsWith\(|\.Contains\(|IndexOf\(|\.Replace\(|\.Split\(|Compare\(|nameof\(|throw new|Exception\(|DllImport|GeneratedRegex|new Regex|typeof\()",
-        RegexOptions.Compiled);
-    private static readonly Regex InterpolationHole = new(@"\{[^}]*\}", RegexOptions.Compiled);
-    private static readonly Regex EnglishWord = new(@"[A-Za-z][A-Za-z'\u2019-]*", RegexOptions.Compiled);
+    /// <summary>
+    /// The English texts in the code that no window shows, by file: none after a file means all of its texts. A hole in
+    /// a text is written as 7.
+    /// </summary>
+    private static readonly Dictionary<string, string[]> StaysEnglish = new()
+    {
+        // Logs, and the result of a call that only the log gets
+        ["Models/BandwidthSettings.cs"] = [],
+        ["Models/DownloadSettings.cs"] = [],
+        ["Models/PlaylistRange.cs"] = [],
+        ["Models/ProxySettings.cs"] = [],
+        ["Models/SplunkSettings.cs"] = [],
+        ["Services/AppPaths.cs"] = [],
+        ["Services/DownloaderLog.cs"] = [],
+        ["Services/Proton/CdpClient.cs"] = [],
+        ["Services/Proton/ProtonBrowserSession.cs"] = [],
+        ["Services/ProxyTestService.cs"] = [],
+        ["Services/QuitWhenDone.cs"] = [],
+        ["Services/UiFreezeWatch.cs"] = [],
+        ["Services/VideoStateService.cs"] = [],
+        ["Services/VpnServerRanking.cs"] = [],
+        ["ViewModels/LibraryViewModel.SourceActions.cs"] = [],
+        ["ViewModels/LibraryViewModel.States.cs"] = [],
+        ["ViewModels/LibraryViewModel.cs"] = [],
+        // Lines of a terminal
+        ["Services/CompletedDownloadVerifier.cs"] = [],
+        ["Services/DownloadRuleService.cs"] = [],
+        ["Services/IYtDlpRunner.cs"] = [],
+        ["Services/Import/TartubeDataMapper.cs"] = [],
+        ["Services/Import/TartubeImportService.cs"] = [],
+        ["Services/LivestreamMonitorService.cs"] = [],
+        ["Services/MetadataRefreshService.cs"] = [],
+        ["Services/RuleEvaluator.cs"] = [],
+        ["Services/VpnRouteArguments.cs"] = [],
+        // The command line, which mio talks to in English
+        ["Automation/ElementActions.cs"] = [],
+        ["Automation/ScreenCatalog.cs"] = [],
+        ["Automation/UiDriver.cs"] = [],
+        // What a tool prints, or takes
+        ["Services/DesktopNotifications/DesktopNotifiers.cs"] = [],
+        ["Services/FFmpegArgumentGuard.cs"] = [],
+        ["Services/IgnoredMessages.cs"] = [],
+        ["Services/MissingVideoDetector.cs"] = [],
+        // Shown before the settings, and with them the language, are read
+        ["Services/DataFolderRename.cs"] = [],
+        ["Services/StartupBlockedMessage.cs"] = [],
+        // Names and folders of other programs, and file formats
+        ["Services/BrowserDetector.cs"] = [],
+        ["Services/ExternalPlayer.cs"] = [],
+        ["Services/FileTrash.cs"] = [],
+        ["Services/Import/SubscriptionListExporter.cs"] = [],
+        ["Services/Import/TartubeImportCoordinator.cs"] = [],
+        ["Services/Import/TartubeLocator.cs"] = [],
+        ["Services/LegacyExportFormat.cs"] = [],
+        ["Services/LibraryFolderExport.cs"] = [],
+        ["Services/Secrets/FileKeyProtector.cs"] = [],
+        ["Services/Secrets/LinuxSecretServiceProtector.cs"] = [],
+        ["Services/Secrets/WindowsDpapiProtector.cs"] = [],
+        ["Services/StartupRegistrationService.cs"] = [],
+        // Names in the library or on disk, which the user can change or which other code finds things by
+        ["Models/ConversionPreset.cs"] = [],
+        ["Models/Import/TartubeModels.cs"] = [],
+        ["Models/SubtitleLanguage.cs"] = [],
+        ["Services/FileNameTemplate.cs"] = [],
+        ["Services/Import/TartubeFolderTree.cs"] = [],
+        ["Services/LiveRecordingFiles.cs"] = [],
+        ["Services/PlaylistInfoService.cs"] = [],
+        ["Services/ProfilesService.cs"] = [],
+        ["Services/TemporaryVideos.cs"] = [],
+        // Never shown: no window uses it
+        ["Converters/AutoDownloadConverter.cs"] = [],
+        ["Exceptions/ValidationException.cs"] = [],
+        ["Services/BatchOperationService.cs"] = [],
+        ["Services/ClipboardMonitorService.cs"] = [],
+        ["Services/ConversionService.cs"] = [],
+        ["Services/DuplicateDetectionService.cs"] = [],
+        ["Services/NamingService.cs"] = [],
+        ["ViewLocator.cs"] = [],
+        // Values that are compared and saved, and what the log calls a thing; the window shows the translation
+        ["Models/SubtitleArgs.cs"] = [],
+        ["Services/VpnRoutes.cs"] = [],
+        ["ViewModels/Settings/LivestreamOptions.cs"] = [],
+        ["ViewModels/Settings/SponsorBlockOptions.cs"] = [],
+        ["ViewModels/Settings/ProfileEditorViewModel.cs"] = [],
+        ["ViewModels/Settings/AutoDeleteConfirmViewModel.cs"] = [],
+        // Only these: terminal lines, words for the log, parts of a text that is known as a whole, and names
+        ["Services/DownloadAndWatch.cs"] =
+        [
+            "executable not found",
+            "exit code 7",
+            "returned no stream address",
+            "timed out after 7 s",
+        ],
+        ["Services/DownloadService.cs"] =
+        [
+            "Unknown Title",
+            "Empty partial file detected in resume attempt",
+            "The download starts again in another quality",
+            "The fallback client",
+            "The mirror failed; downloading from YouTube",
+            "Retrying download via mirror fallback",
+            "The mirror",
+            "Download completed successfully",
+            "Download failed and KeepPartialDownloads is false",
+            "Download cancelled and KeepPartialDownloads is false",
+            "Download exception and KeepPartialDownloads is false",
+            "too many requests",
+            "the site asked to confirm it is not a bot",
+            "the site blocked it",
+            "could not connect",
+            "names another video (7, not 7)",
+            "gives another length (7 s, not 7 s)",
+            "endpoint unavailable",
+            "ERROR: Download stalled:",
+            "KeepPartialDownloads is false",
+        ],
+        ["Services/DownloadService.Simulate.cs"] =
+        [
+            "library folder",
+        ],
+        ["Services/InitializationService.cs"] =
+        [
+            "yt-dlp update check",
+        ],
+        ["Services/LibraryExportService.cs"] =
+        [
+            "chosen items",
+            "library folder 7",
+        ],
+        ["Services/ProfilePortabilityService.cs"] =
+        [
+            "Imported profile",
+        ],
+        ["Services/SubscriptionService.cs"] =
+        [
+            "Stops after 7 known videos (setting, also for playlists)",
+            "Playlists are not in date order, so 'stop after 7 known videos' is not used",
+            ", with 7 as another URL",
+            " (possible duplicate of 7: same name, not merged)",
+            "Fetch details of 7 channel(s) and playlist(s)",
+            "Previously removed: 7",
+            "Marked complete without a linked file: 7",
+            "Unverified file in another channel: 7 - 7",
+            "File unavailable or drive offline: 7 - 7",
+            "Check of all subscriptions",
+        ],
+        ["Services/VideoCutPlan.cs"] =
+        [
+            "Video clips",
+            "ffconcat version 1.0\n",
+        ],
+        ["Services/VpnGatewayManager.cs"] =
+        [
+            "Proton server",
+            "it failed a moment ago and is cooling down",
+            "this download already tried it",
+            "it is blocked or no longer offered",
+            "it is in 7, outside the VPN countries (7)",
+            "kept: the connection's server is still usable",
+        ],
+        ["Services/YtDlpDiagnostics.cs"] =
+        [
+            "timed out",
+            "connection refused",
+            "connection reset",
+            "connection aborted",
+            "remote end closed connection",
+            "eof occurred",
+            "Connection through the proxy",
+            "Connection through VPN route 7",
+            "could not reach the site (host unreachable)",
+            "was refused",
+            "failed (the VPN server reported a failure)",
+        ],
+        ["ViewModels/MainWindowViewModel.UiRedesign.cs"] =
+        [
+            "Classic Dark",
+        ],
+        ["ViewModels/SubscriptionsViewModel.cs"] =
+        [
+            "subscription rows",
+            "subscription stats",
+            "Check of subscriptions",
+        ],
+        ["ViewModels/Settings/DataTransferViewModel.cs"] =
+        [
+            "library folder",
+        ],
+        ["ViewModels/Settings/SettingsViewModel.cs"] =
+        [
+            "video details",
+        ],
+        ["ViewModels/Settings/SettingsViewModel.Extras.cs"] =
+        [
+            "Basic text",
+            "video password",
+            "Adobe Pass password",
+        ],
+    };
 
     /// <summary>
-    /// The code behind the views (view models, code-behind, converters) writes no English sentence of its own:
-    /// a sentence has three or more words, two of them small English words. Logs, patterns, compared values,
-    /// exceptions and file names are left alone.
+    /// The code writes no English text a window would show as it is, see <see cref="InlineEnglish"/>. What stays English
+    /// on purpose is in <see cref="StaysEnglish"/>, which holds nothing that is no longer there.
     /// </summary>
     [Fact]
-    public void CodeBehindTheViewsHasNoInlineEnglishSentences()
+    public void CodeHasNoInlineEnglishText()
     {
         var found = new List<string>();
-        foreach (var dir in new[] { "ViewModels", "Views", "Converters", "Behaviors" })
+        var unused = StaysEnglish.SelectMany(file => file.Value.DefaultIfEmpty(string.Empty).Select(text => (file.Key, text))).ToHashSet();
+        foreach (var file in Directory.EnumerateFiles(SourceDir(), "*.cs", SearchOption.AllDirectories))
         {
-            foreach (var file in Directory.EnumerateFiles(Path.Combine(SourceDir(), dir), "*.cs", SearchOption.AllDirectories))
+            var name = Path.GetRelativePath(SourceDir(), file).Replace('\\', '/');
+            // The subtitle translation has no window yet; the migrations are SQL
+            if (IsBuildOutput(file) || name.StartsWith("Migrations/") || name.StartsWith("Services/Translation/") || name.StartsWith("Models/Translation"))
+                continue;
+            foreach (var (line, text) in InlineEnglish.Find(File.ReadAllText(file)))
             {
-                if (IsBuildOutput(file))
-                    continue;
-
-                var lines = File.ReadAllLines(file);
-                var open = 0;
-                var inLog = false;
-                for (var i = 0; i < lines.Length; i++)
-                {
-                    var line = lines[i].Trim();
-                    if (line.StartsWith("//"))
-                        continue;
-
-                    // Count brackets without the ones written in texts; a log call can span lines
-                    var code = AnyString.Replace(line, _ => "\"\"");
-                    if (LogCall.IsMatch(code))
-                        inLog = true;
-                    open += code.Count(c => c == '(') - code.Count(c => c == ')');
-
-                    if (!inLog && !ComparedOrTechnical.IsMatch(code))
-                    {
-                        // A text before => is a pattern a value is compared with, not a result
-                        var arrow = code.LastIndexOf("=>", StringComparison.Ordinal);
-                        foreach (Match literal in AnyString.Matches(line))
-                        {
-                            if (arrow >= 0 && literal.Index < arrow || LabelIsValue.Contains(literal.Groups[1].Value))
-                                continue;
-                            var words = EnglishWord.Matches(InterpolationHole.Replace(literal.Groups[1].Value, " "))
-                                .Select(match => match.Value.ToLowerInvariant()).ToList();
-                            if (words.Count >= 3 && words.Distinct().Count(EnglishWords.Contains) >= 2)
-                                found.Add($"{Path.GetRelativePath(SourceDir(), file)}:{i + 1}: {line}");
-                        }
-                    }
-
-                    if (open > 0)
-                        continue;
-                    open = 0;
-                    inLog = false;
-                }
+                if (!StaysEnglish.TryGetValue(name, out var allowed) || (allowed.Length > 0 && !allowed.Contains(text)))
+                    found.Add($"{name}:{line}: {text}");
+                else
+                    unused.Remove((name, allowed.Length > 0 ? text : string.Empty));
             }
         }
 
         Assert.True(found.Count == 0,
-            "Put these texts in Localization/en.json and read them through Loc.T / Loc.F:\n" + string.Join("\n", found));
+            "Put these texts in Localization/en.json and read them through Loc.T / Loc.F, or give them a Saved. text:\n"
+            + string.Join("\n", found));
+        Assert.True(unused.Count == 0, "No longer in the code, take them out of the list:\n" + string.Join("\n", unused));
     }
 
-    [Fact]
-    public void InlineEnglishScanIgnoresLogsPatternsAndComparisonsButFindsSentences()
+    [Theory]
+    [InlineData("StatusText = $\"Could not open {path}: is it there?\";", true)]
+    [InlineData("string Say(int kind) => kind switch { 1 => \"Not a mirror\", _ => null };", true)]
+    [InlineData("Text = \"Two words\";", true)]
+    [InlineData("if (value == other) Text = \"Nothing found here\";", true)]
+    [InlineData("var x = list.Contains(name) ? \"It is there\" : null;", true)]
+    [InlineData("Text = \"Written \" + name + \" in two\";", true)]
+    // In no catalog, but close to one that is
+    [InlineData("Text = \"Cancelled by nobody\";", true)]
+    [InlineData("Text = \"Cancelled by user\";", false)]
+    [InlineData("Text = $\"Added channel {name} \" + $\"({url})\";", false)]
+    [InlineData("_logger.LogError(ex, \"Could not open {Path}\", path);", false)]
+    [InlineData("Serilog.Log.Information(\"Window closed to the tray; the app keeps running\");", false)]
+    [InlineData("terminal?.AppendLine($\"Retrying with {name} now\");", false)]
+    [InlineData("throw new InvalidOperationException(\"This is not possible\");", false)]
+    [InlineData("if (value == \"Not a mirror\") return;", false)]
+    [InlineData("if (value.StartsWith(\"Not a mirror\")) return;", false)]
+    [InlineData("var name = channel?.Name ?? Loc.F(\"Subscriptions.ChannelNumber\", channelId);", false)]
+    [InlineData("FileNameRules = [\"%(title)s.%(ext)s\", \"en.srt\", \"info.json\", \"--no-part file\"];", false)]
+    public void InlineEnglishFindsWhatAWindowWouldShow(string statement, bool found)
     {
-        static bool Flags(string line)
-        {
-            var code = AnyString.Replace(line, _ => "\"\"");
-            if (LogCall.IsMatch(code) || ComparedOrTechnical.IsMatch(code))
-                return false;
-            var arrow = code.LastIndexOf("=>", StringComparison.Ordinal);
-            foreach (Match literal in AnyString.Matches(line))
-            {
-                if (arrow >= 0 && literal.Index < arrow || LabelIsValue.Contains(literal.Groups[1].Value))
-                    continue;
-                var words = EnglishWord.Matches(InterpolationHole.Replace(literal.Groups[1].Value, " "))
-                    .Select(match => match.Value.ToLowerInvariant()).ToList();
-                if (words.Count >= 3 && words.Distinct().Count(EnglishWords.Contains) >= 2)
-                    return true;
-            }
-            return false;
-        }
-
-        Assert.True(Flags("""StatusText = $"Could not open {path}: is it there?";"""));
-        Assert.True(Flags("""=> "Not a valid mirror address","""));
-        Assert.False(Flags("""_logger.LogError(ex, "Could not open {Path}", path);"""));
-        Assert.False(Flags("""Serilog.Log.Information("Window closed to the tray; the app keeps running");"""));
-        Assert.False(Flags("""if (value == "Custom") return "Custom";"""));
-        Assert.False(Flags("""var name = channel?.Name ?? Loc.F("Subscriptions.ChannelNumber", channelId);"""));
-        Assert.False(Flags("""FileNameRules = [%(title)s.%(ext)s, en.srt, info.json],"""));
+        Assert.Equal(found, InlineEnglish.Find($"class C {{ void M() {{ {statement} }} }}").Any());
     }
 
     private static HashSet<string> Placeholders(string text) =>

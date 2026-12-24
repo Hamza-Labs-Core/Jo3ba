@@ -22,8 +22,12 @@ internal static class DownloadArchive
     public static bool IsBesideVideos(DownloadSettings? settings) =>
         settings is { UseDownloadArchive: true, ArchivePlace: ArchivePlace.BesideVideos };
 
-    /// <summary>Whether a download uses the archive: one outside the library only when Settings say so.</summary>
-    public static bool AppliesTo(DownloadSettings? settings, bool skipLibrary) => !skipLibrary || settings?.ArchiveOutsideLibrary == true;
+    /// <summary>
+    /// Whether a download uses the archive: one outside the library, or of a source that adds no videos to it, only when
+    /// Settings say so; a temporary one never, or its video could not be downloaded to keep later.
+    /// </summary>
+    public static bool AppliesTo(DownloadSettings? settings, Models.DownloadItem item) =>
+        !item.IsTemporary && (!item.SkipLibrary || settings?.ArchiveOutsideLibrary == true);
 
     public static bool IsUsedBy(OptionSet options) =>
         options.CustomOptions.Any(o => o.OptionStrings.Contains(Option, StringComparer.Ordinal));
@@ -32,9 +36,9 @@ internal static class DownloadArchive
     /// Adds the archive of the folder the video is saved in. Called once <see cref="OptionSet.Output"/> is final.
     /// yt-dlp makes the file with the first download.
     /// </summary>
-    public static void ApplyBesideVideos(OptionSet options, DownloadSettings? settings, bool skipLibrary)
+    public static void ApplyBesideVideos(OptionSet options, DownloadSettings? settings, Models.DownloadItem? item = null)
     {
-        if (IsBesideVideos(settings) && AppliesTo(settings, skipLibrary) && PathBeside(options.Output) is { } path)
+        if (IsBesideVideos(settings) && (item == null || AppliesTo(settings, item)) && PathBeside(options.Output) is { } path)
             options.AddCustomOption(Option, EscapePath(path));
     }
 

@@ -19,6 +19,8 @@ public static class ChosenFileName
         ".m4a", ".mp3", ".opus", ".ogg", ".wav", ".aac", ".flac"
     };
 
+    internal static bool IsMediaExtension(string extension) => MediaExtensions.Contains(extension);
+
     /// <summary>The name without spaces around it and without a media extension; null when nothing was typed.</summary>
     public static string? Normalize(string? name)
     {

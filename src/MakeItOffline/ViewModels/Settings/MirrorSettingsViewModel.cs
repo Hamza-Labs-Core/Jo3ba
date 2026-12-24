@@ -108,7 +108,7 @@ public partial class MirrorInstanceRow : ShownObject
             if (LastHealthy == true)
             {
                 var checkedText = Model.LastHealthCheckUtc.HasValue
-                    ? $" (checked {Model.LastHealthCheckUtc.Value.ToLocalTime():HH:mm:ss})"
+                    ? Loc.F("MirrorSettings.CheckedAt", $"{Model.LastHealthCheckUtc.Value.ToLocalTime():HH:mm:ss}")
                     : string.Empty;
                 return LastLatencyMs.HasValue
                     ? Loc.F("MirrorSettings.HealthyMs", LastLatencyMs.Value, checkedText)
