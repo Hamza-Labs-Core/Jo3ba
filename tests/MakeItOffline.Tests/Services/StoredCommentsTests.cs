@@ -97,6 +97,24 @@ public sealed class StoredCommentsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Clear_ShouldForgetOneVideosComments_AndLeaveTheFile()
+    {
+        var video = await AddAsync(InfoJson);
+        var comments = await Comments().LoadAsync(video);
+        await _videos.SaveCommentsAsync(video.Id, comments!);
+        var word = comments![0].Text.Split(' ')[0];
+        (await FoundAsync(word)).Should().Be(1);
+
+        await Comments().ClearAsync(video);
+
+        (await ThreadsAsync()).Should().Be(0);
+        (await FoundAsync(word)).Should().Be(0);
+        await _index.IndexMissingAsync();
+        (await FoundAsync(word)).Should().Be(0, "a file that did not change is not read for searching again");
+        File.Exists(InfoFile).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Load_WhenTheFileIsGone_ShouldReadTheKeptThreadWithEverythingItSays()
     {
         var video = await AddAsync(InfoJson);

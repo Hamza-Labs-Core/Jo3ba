@@ -77,6 +77,14 @@ public partial class LibrarySection : UserControl
         }
     }
 
+    /// <summary>Choose the folder one database downloads to.</summary>
+    private async void ChooseDatabaseFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is { } top && sender is Control { DataContext: DatabaseRow row } &&
+            await FilePickers.PickFolderAsync(top, new FolderPickerOpenOptions { Title = Loc.T("Settings.Downloads.ChooseTheDownloadFolder"), AllowMultiple = false }) is { } folder)
+            await row.SetDownloadFolderAsync(folder);
+    }
+
     private void OpenDataFolder_Click(object? sender, RoutedEventArgs e) =>
         FolderOpener.Open(Path.GetDirectoryName(MakeItOfflineDbContext.DatabasePath));
 }

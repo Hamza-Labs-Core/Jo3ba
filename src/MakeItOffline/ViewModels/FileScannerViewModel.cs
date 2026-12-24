@@ -312,6 +312,7 @@ public partial class FileScannerViewModel : ObservableObject
         }
         finally
         {
+            OperationNotices.Raise(Loc.T("OperationNotices.Scan"), StatusMessage);
             IsScanning = false;
             ScanComplete = true;
             ThumbnailScanComplete = true;

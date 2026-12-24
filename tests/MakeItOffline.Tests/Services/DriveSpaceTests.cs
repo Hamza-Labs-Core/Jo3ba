@@ -130,11 +130,11 @@ public class DriveSpaceTests
     }
 
     [Fact]
-    public void StatusBar_ShouldShowTheFreeSpaceOnlyUnderTwiceTheLimit()
+    public void StatusBar_ShouldShowTheFreeSpaceOnlyUnderTheWarningLimit()
     {
-        StatusBarViewModel.LowDiskSpaceLabel(new DriveSpace("C:\\", 3 * Gb, 100 * Gb), 2).Should().Be("C:\\ 3.0 GB free");
-        StatusBarViewModel.LowDiskSpaceLabel(new DriveSpace("C:\\", 5 * Gb, 100 * Gb), 2).Should().BeEmpty();
+        StatusBarViewModel.LowDiskSpaceLabel(new DriveSpace("C:\\", 3 * Gb, 100 * Gb), 4).Should().Be("C:\\ 3.0 GB free");
+        StatusBarViewModel.LowDiskSpaceLabel(new DriveSpace("C:\\", 5 * Gb, 100 * Gb), 4).Should().BeEmpty();
         StatusBarViewModel.LowDiskSpaceLabel(new DriveSpace("C:\\", 0, 100 * Gb), 0).Should().BeEmpty("the limit is off");
-        StatusBarViewModel.LowDiskSpaceLabel(null, 2).Should().BeEmpty("a drive that is not available is not shown as full");
+        StatusBarViewModel.LowDiskSpaceLabel(null, 4).Should().BeEmpty("a drive that is not available is not shown as full");
     }
 }

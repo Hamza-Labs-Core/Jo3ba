@@ -35,7 +35,7 @@ public enum LibraryShow
 /// </summary>
 public static class LibraryShowFilter
 {
-    /// <summary>"Recent" is what was downloaded in the last this many days, unless Settings says otherwise.</summary>
+    /// <summary>"Recent" is what was downloaded or found by a check in the last this many days, unless Settings says otherwise.</summary>
     public const int DefaultRecentDays = 7;
 
     /// <summary>The most days the Recent view can cover.</summary>
@@ -59,7 +59,7 @@ public static class LibraryShowFilter
             NewOnly = false,
             WatchLaterOnly = false,
             BookmarksOnly = false,
-            DownloadedSince = null,
+            RecentSince = null,
             UnsortedOnly = false,
             MissingOnly = false,
             ClipsOnly = false,
@@ -83,7 +83,7 @@ public static class LibraryShowFilter
             LibraryShow.New => cleared with { NewOnly = true },
             LibraryShow.WatchLater => cleared with { WatchLaterOnly = true },
             LibraryShow.Bookmarks => cleared with { BookmarksOnly = true },
-            LibraryShow.Recent => cleared with { DownloadedSince = recentSince ?? RecentSince(utcNow) },
+            LibraryShow.Recent => cleared with { RecentSince = recentSince ?? RecentSince(utcNow) },
             LibraryShow.Unsorted => cleared with { UnsortedOnly = true },
             LibraryShow.Missing => cleared with { MissingOnly = true },
             LibraryShow.VideoClips => cleared with { ClipsOnly = true },
@@ -94,7 +94,7 @@ public static class LibraryShowFilter
 
     /// <summary>
     /// The start of the "Recent" view: <paramref name="days"/> days ago, or, when <paramref name="days"/> is 0, the start
-    /// of the latest download session (Tartube empties its Recent folder when a download operation starts). Before any
+    /// of the latest check or download session (Tartube empties its Recent folder when such an operation starts). Before any
     /// session, nothing is recent.
     /// </summary>
     public static DateTime RecentSince(DateTime utcNow, int days = DefaultRecentDays, DateTime? sessionStartUtc = null)

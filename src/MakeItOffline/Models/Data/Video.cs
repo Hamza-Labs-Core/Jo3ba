@@ -149,6 +149,10 @@ public class Video
     public DateTime CreatedAt { get; set; }
     public DateTime? DownloadedAt { get; set; }
 
+    /// <summary>When a check found this video and added it to the library; null for videos added another way. The Recent
+    /// view shows it like Tartube's Recent Videos folder does.</summary>
+    public DateTime? FoundAt { get; set; }
+
     /// <summary>
     /// When Jo3ba got a file that was downloaded earlier (<see cref="DownloadedAt"/>), as an import does: auto-delete
     /// counts from here, never from the old date. Null when both are the same. Added by SchemaRepair.

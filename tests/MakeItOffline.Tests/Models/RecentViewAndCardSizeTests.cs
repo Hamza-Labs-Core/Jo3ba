@@ -46,8 +46,8 @@ public sealed class RecentViewAndCardSizeTests
 
         var filter = LibraryShowFilter.Apply(new LibraryFilter(), LibraryShow.Recent, Now, since);
 
-        filter.DownloadedSince.Should().Be(since);
-        LibraryShowFilter.Apply(new LibraryFilter(), LibraryShow.Recent, Now).DownloadedSince
+        filter.RecentSince.Should().Be(since);
+        LibraryShowFilter.Apply(new LibraryFilter(), LibraryShow.Recent, Now).RecentSince
             .Should().Be(Now.AddDays(-LibraryShowFilter.DefaultRecentDays));
     }
 
@@ -74,6 +74,42 @@ public sealed class RecentViewAndCardSizeTests
         sessions.IsOpen.Should().BeFalse();
         sessions.DownloadStarting(Now.AddHours(1)).Should().BeTrue();
         settings.LastDownloadSessionStartedAt.Should().Be(Now.AddHours(1));
+    }
+
+    [Fact]
+    public void Session_ShouldAlsoStartWithACheck_AndLastUntilTheLastCheckAndDownload()
+    {
+        var settings = new AppSettings();
+        var sessions = new DownloadSessionTracker(settings);
+
+        var all = sessions.CheckStarting(Now);
+        settings.LastDownloadSessionStartedAt.Should().Be(Now, "a check empties the Recent view, like in Tartube");
+
+        // The channels of "Check all" one after another, and a download of what the first one found
+        sessions.CheckStarting(Now.AddMinutes(1)).Dispose();
+        sessions.CheckStarting(Now.AddMinutes(2)).Dispose();
+        sessions.DownloadStarting(Now.AddMinutes(3)).Should().BeFalse();
+        all.Dispose();
+        all.Dispose();
+        settings.LastDownloadSessionStartedAt.Should().Be(Now);
+        sessions.IsOpen.Should().BeTrue("the download still runs");
+
+        sessions.QueueIdle();
+        sessions.IsOpen.Should().BeFalse();
+        using (sessions.CheckStarting(Now.AddHours(1)))
+            settings.LastDownloadSessionStartedAt.Should().Be(Now.AddHours(1));
+    }
+
+    [Fact]
+    public void WhatACheckQueued_ShouldBeDownloadedInItsSession()
+    {
+        var settings = new AppSettings();
+        var sessions = new DownloadSessionTracker(settings) { DownloadsWaiting = () => true };
+
+        sessions.CheckStarting(Now).Dispose();
+
+        sessions.DownloadStarting(Now.AddSeconds(5)).Should().BeFalse("otherwise Recent would lose what the check found");
+        settings.LastDownloadSessionStartedAt.Should().Be(Now);
     }
 
     [Fact]

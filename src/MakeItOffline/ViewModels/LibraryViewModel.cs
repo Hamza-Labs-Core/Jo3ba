@@ -344,6 +344,9 @@ public partial class LibraryViewModel : ViewModelBase
         FolderTreeViewModel.TidyRequested += scope => _ = OpenTidyAsync(scope);
         FolderTreeViewModel.RunRequested += (folder, download) => _ = RunLibraryFolderAsync(folder, download);
         FolderTreeViewModel.MarkAllRequested += request => _ = MarkAllAsync(request);
+        FolderTreeViewModel.DescriptionsRequested += request => _ = DescriptionsAsync(request);
+        FolderTreeViewModel.EmptyRequested += folder => _ = RequestEmptyFolderAsync(folder);
+        FolderTreeViewModel.RemoveVideosRequested += folder => _ = RemoveFolderVideosAsync(folder);
 
         // Initialize batch operation service if not provided
         if (batchOperationService == null)
@@ -729,6 +732,7 @@ public partial class LibraryViewModel : ViewModelBase
             if (_pendingPage == null)
             {
                 TotalCount = count;
+                UpdateSearchStopped(filter.SearchText);
                 foreach (var video in pageVideos)
                     Videos.Add(video);
 
@@ -1412,6 +1416,12 @@ public partial class LibraryViewModel : ViewModelBase
             return;
         }
 
+        if (_settings.DeleteChannelFilesWithoutAsking)
+        {
+            await SourceRemoval.RemoveWithoutAskingAsync(channel);
+            return;
+        }
+
         _logger.LogInformation("Removing channel from library (confirmation skipped): {ChannelId} {Name}", channel.Id, channel.Name);
         await RemoveChannelCoreAsync(channel);
     }
@@ -1486,6 +1496,12 @@ public partial class LibraryViewModel : ViewModelBase
         if (_settings?.ConfirmBeforeRemoveChannel != false)
         {
             PlaylistPendingRemoval = playlist;
+            return;
+        }
+
+        if (_settings.DeleteChannelFilesWithoutAsking)
+        {
+            await SourceRemoval.RemoveWithoutAskingAsync(playlist);
             return;
         }
 

@@ -197,8 +197,10 @@ public class UpdateService : IUpdateService
         }
         finally
         {
-            terminal.AppendLine(success ? Loc.T("Update.UpdateCompleted") : Loc.T("AppUpdate.UpdateFailed"));
+            var result = success ? Loc.T("Update.UpdateCompleted") : Loc.T("AppUpdate.UpdateFailed");
+            terminal.AppendLine(result);
             terminal.Complete(success);
+            OperationNotices.Raise(Loc.T("OperationNotices.YtDlpUpdate"), result);
         }
     }
 

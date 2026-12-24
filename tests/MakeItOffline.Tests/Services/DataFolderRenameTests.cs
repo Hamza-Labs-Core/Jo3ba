@@ -535,13 +535,14 @@ public sealed class DataFolderRenameTests : IDisposable
         File.WriteAllText(registry, JsonSerializer.Serialize(new
         {
             ActiveId = "films",
-            Profiles = new[] { new DatabaseProfile("films", "Films", stored, now, now) }
+            Profiles = new[] { new DatabaseProfile("films", "Films", stored, now, now, Path.Combine(OldLocal, "downloads")) }
         }));
 
         var service = new DatabaseProfileService(registry, defaultPath, new TestLoggerService(),
             mapLegacyPath: path => DataFolderRename.Map(path, _pairs, OperatingSystem.IsWindows())!);
 
         service.GetActiveProfile().DatabasePath.Should().Be(moved);
+        service.GetActiveProfile().DownloadFolder.Should().Be(Path.Combine(NewLocal, "downloads"));
         File.ReadAllText(registry).Should().Contain("Make-It-Offline", "the list is only read, not rewritten");
     }
 

@@ -90,6 +90,31 @@ public sealed class SavedDetailsMaintenanceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Descriptions_ShouldComeFromTheDescriptionFileOrTheInfoJson_AndBeCleared()
+    {
+        File.WriteAllText(Path.Combine(_folder, "Described.description"), "From the file");
+        File.WriteAllText(Path.Combine(_folder, "Described.info.json"), """{"id":"y","description":"From the details"}""");
+        File.WriteAllText(Path.Combine(_folder, "Chapters.info.json"), """{"id":"x","description":"From the details"}""");
+
+        (await _details.UpdateDescriptionsAsync()).Should().Be(new SavedDetailsResult(3, 2));
+        (await DescriptionsAsync()).Should().Equal("From the details", "From the file", "nothing here");
+
+        await using var context = _factory.CreateDbContext();
+        var one = await context.Videos.Where(v => v.Title == "Plain").Select(v => v.Id).ToListAsync();
+        (await _details.ClearDescriptionsAsync(videoIds: one)).Videos.Should().Be(1);
+        (await DescriptionsAsync()).Should().Equal("From the details", "From the file", null);
+        (await _details.ClearDescriptionsAsync()).Videos.Should().Be(2);
+        (await _details.UpdateDescriptionsAsync(videoIds: one)).Should().Be(new SavedDetailsResult(1, 0));
+        (await _details.UpdateDescriptionsAsync()).Found.Should().Be(2, "the files keep theirs");
+
+        async Task<string?[]> DescriptionsAsync()
+        {
+            await using var read = _factory.CreateDbContext();
+            return await read.Videos.OrderBy(v => v.Title).Select(v => v.Description).ToArrayAsync();
+        }
+    }
+
+    [Fact]
     public async Task Comments_ShouldBeClearedAndReadAgain()
     {
         var read = await _details.RebuildCommentsAsync();

@@ -311,7 +311,14 @@ public static class VideoComments
     /// first and one level in. With <paramref name="search"/>, only comments whose text or author holds it (ignoring
     /// case), each with the comment it answers. A reply to a comment that is not in the file is shown as a comment.
     /// </summary>
-    public static IReadOnlyList<CommentLine> Arrange(IReadOnlyList<VideoComment> comments, CommentSort sort, string? search)
+    public static IReadOnlyList<CommentLine> Arrange(IReadOnlyList<VideoComment> comments, CommentSort sort, string? search) =>
+        ArrangeWhere(comments, sort, new CommentFilter(search).ToPredicate());
+
+    /// <summary>
+    /// The comments as a list, like <see cref="Arrange"/>, but only those <paramref name="matches"/> accepts (null: all),
+    /// each with the comment it answers.
+    /// </summary>
+    public static IReadOnlyList<CommentLine> ArrangeWhere(IReadOnlyList<VideoComment> comments, CommentSort sort, Func<VideoComment, bool>? matches)
     {
         var index = new Dictionary<VideoComment, int>();
         for (var i = 0; i < comments.Count; i++)
@@ -328,11 +335,6 @@ public static class VideoComments
             ? roots.OrderByDescending(c => c.PostedAt.HasValue).ThenByDescending(c => c.PostedAt).ThenBy(c => index[c])
             : roots.OrderByDescending(c => c.IsPinned).ThenByDescending(c => c.LikeCount ?? 0).ThenBy(c => index[c]);
 
-        var term = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
-        bool Matches(VideoComment c) => term == null
-            || c.Text.Contains(term, StringComparison.CurrentCultureIgnoreCase)
-            || c.Author.Contains(term, StringComparison.CurrentCultureIgnoreCase);
-
         var lines = new List<CommentLine>();
         var visited = new HashSet<string>(StringComparer.Ordinal);
 
@@ -342,7 +344,7 @@ public static class VideoComments
             if (!visited.Add(comment.Id))
                 return false;
 
-            var own = Matches(comment);
+            var own = matches?.Invoke(comment) ?? true;
             var below = new List<CommentLine>();
             var anyBelow = false;
             if (replies.TryGetValue(comment.Id, out var children))
@@ -365,6 +367,33 @@ public static class VideoComments
     }
 }
 
+/// <summary>
+/// Which comments the comments window shows: a text or, with <paramref name="IsRegex"/>, a regular expression, looked
+/// for in the author and the text of each; <paramref name="Creator"/> also shows every comment of the video's creator.
+/// </summary>
+public sealed record CommentFilter(string? Text, bool IsRegex = false, bool Author = true, bool Comment = true, bool Creator = false)
+{
+    /// <summary>How long a regular expression may look at one comment; then the search stops.</summary>
+    internal static readonly TimeSpan RegexTimeout = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>What decides on each comment; null when nothing is left out.</summary>
+    /// <exception cref="System.Text.RegularExpressions.RegexParseException">The text is not a regular expression.</exception>
+    public Func<VideoComment, bool>? ToPredicate()
+    {
+        var text = Text?.Trim() ?? string.Empty;
+        if (text.Length == 0)
+            return Creator && !Author && !Comment ? c => c.ByUploader : null;
+        if (!Author && !Comment && !Creator)
+            return null;
+
+        var regex = IsRegex
+            ? new System.Text.RegularExpressions.Regex(text, System.Text.RegularExpressions.RegexOptions.IgnoreCase, RegexTimeout)
+            : null;
+        bool Holds(string value) => regex?.IsMatch(value) ?? value.Contains(text, StringComparison.CurrentCultureIgnoreCase);
+        return c => (Creator && c.ByUploader) || (Author && Holds(c.Author)) || (Comment && Holds(c.Text));
+    }
+}
+
 /// <summary>What "Get comments" did.</summary>
 public sealed record CommentFetchResult(bool Success, IReadOnlyList<VideoComment> Comments, string? Error);
 
@@ -383,6 +412,9 @@ public interface IVideoCommentsService
     /// the video, records that file and fills a missing upload date from it. Only for a video whose file is on disk.
     /// </summary>
     Task<CommentFetchResult> FetchAsync(Video video, CancellationToken cancellationToken = default);
+
+    /// <summary>Removes the video's comments from the database, for reading and for searching; its files stay as they are.</summary>
+    Task ClearAsync(Video video, CancellationToken cancellationToken = default);
 }
 
 public sealed class VideoCommentsService : IVideoCommentsService
@@ -430,6 +462,9 @@ public sealed class VideoCommentsService : IVideoCommentsService
             await SearchIndex.UpdateIfChangedAsync(video, path, comments, cancellationToken).ConfigureAwait(false);
         return comments;
     }
+
+    public Task ClearAsync(Video video, CancellationToken cancellationToken = default) =>
+        SearchIndex?.ClearVideoAsync(video, cancellationToken) ?? Task.CompletedTask;
 
     public async Task<CommentFetchResult> FetchAsync(Video video, CancellationToken cancellationToken = default)
     {

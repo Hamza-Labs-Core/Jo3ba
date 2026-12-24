@@ -22,6 +22,7 @@ public partial class QueueView : UserControl
     public QueueView()
     {
         InitializeComponent();
+        SetupErrorDragging();
     }
 
     protected override void OnDataContextChanged(EventArgs e)

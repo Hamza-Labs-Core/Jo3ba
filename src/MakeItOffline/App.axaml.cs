@@ -259,7 +259,8 @@ public partial class App : Application
         // Each repository creates its own short-lived DbContext per operation
         services.AddSingleton(sp => new DatabaseProfileService(AppPaths.DatabaseRegistryPath,
             AppPaths.DefaultDatabasePath, sp.GetRequiredService<ILoggerService>(),
-            getSettings: () => sp.GetRequiredService<Models.AppSettings>()));
+            getSettings: () => sp.GetRequiredService<Models.AppSettings>(),
+            saveSettings: settings => sp.GetRequiredService<ISettingsService>().SaveSettingsAsync(settings)));
         services.AddSingleton<IDatabaseProfileService>(sp => sp.GetRequiredService<DatabaseProfileService>());
         services.AddSingleton<IDbContextFactory<MakeItOfflineDbContext>>(sp => sp.GetRequiredService<DatabaseProfileService>());
 
@@ -376,7 +377,12 @@ public partial class App : Application
         // Register queue manager and subscription service with interfaces
         services.AddSingleton<IChannelAvatarService>(sp =>
             new ChannelAvatarService(getVpnGateways: () => sp.GetRequiredService<Models.AppSettings>().VpnGateways));
-        services.AddSingleton<DownloadQueueManager>();
+        services.AddSingleton(sp =>
+        {
+            var queue = ActivatorUtilities.CreateInstance<DownloadQueueManager>(sp);
+            DownloadSessionTracker.Current = queue.Sessions;
+            return queue;
+        });
         services.AddSingleton<IDownloadQueueManager>(sp => sp.GetRequiredService<DownloadQueueManager>());
         services.AddSingleton(sp =>
         {

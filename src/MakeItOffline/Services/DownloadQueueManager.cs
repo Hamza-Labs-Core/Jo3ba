@@ -85,6 +85,20 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         return Dispatcher.UIThread.InvokeAsync(action).GetTask();
     }
 
+    /// <summary>Whether the running queue still has something to download; the list may change meanwhile.</summary>
+    private bool HasDownloadsWaiting()
+    {
+        try
+        {
+            return _isProcessing && QueueItems.Any(q => q.Status == Models.DownloadStatus.Queued);
+        }
+        catch (InvalidOperationException)
+        {
+            // The list changed while it was read: something was just queued or taken
+            return true;
+        }
+    }
+
     public DownloadQueueManager(
         IDownloadQueueRepository queueRepository,
         DownloadService downloadService,
@@ -97,7 +111,10 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         _logger = logger;
         _throttleService = throttleService;
         _settings = settings;
-        Sessions = new DownloadSessionTracker(settings);
+        Sessions = new DownloadSessionTracker(settings)
+        {
+            DownloadsWaiting = HasDownloadsWaiting
+        };
         BeforeDownloads = new YtDlpBeforeDownloads(UpdateYtDlpAsync, logger);
         MaxConcurrentDownloads = settings.MaxConcurrentDownloads;
         _retryPolicy = new RetryPolicy(

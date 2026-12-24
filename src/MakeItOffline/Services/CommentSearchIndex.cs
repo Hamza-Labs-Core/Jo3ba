@@ -168,6 +168,19 @@ public sealed class CommentSearchIndex
     }
 
     /// <summary>
+    /// Forgets the comments of one video. An empty row stays, so a file that did not change is not read for searching
+    /// again.
+    /// </summary>
+    public async Task ClearVideoAsync(Video video, CancellationToken cancellationToken = default)
+    {
+        var file = VideoComments.FindInfoFile(video.InfoJsonPath, video.FilePath);
+        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var threads = await context.VideoCommentThreads.Where(t => t.VideoId == video.Id).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        await SaveAsync(context, video.Id, null, file == null ? null : File.GetLastWriteTimeUtc(file), cancellationToken).ConfigureAwait(false);
+        _logger.LogInformation("Cleared the comments of video {VideoId}: {Threads} thread", video.Id, threads);
+    }
+
+    /// <summary>
     /// Reads the comments of every video whose comments were never read: its .info.json, or else the thread the
     /// database keeps. With <paramref name="storeThreads"/> the comments of the files are kept as threads too, when
     /// Settings say so.

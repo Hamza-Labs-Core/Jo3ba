@@ -56,6 +56,7 @@ public class OperationsHistoryService : IOperationsHistoryService
     /// </summary>
     public void Complete(OperationHistoryEntry entry, OperationStatus status = OperationStatus.Completed, string? errorMessage = null)
     {
+        var grouped = OperationNotices.IsGrouped;
         Dispatcher.UIThread.Post(() =>
         {
             entry.Status = status;
@@ -63,6 +64,9 @@ public class OperationsHistoryService : IOperationsHistoryService
             entry.Progress = status == OperationStatus.Completed ? 100 : entry.Progress;
             if (errorMessage != null)
                 entry.ErrorMessage = errorMessage;
+            // New videos have a notification of their own
+            if (!grouped && !entry.HasFoundVideos)
+                OperationNotices.Raise(entry.Title, string.IsNullOrWhiteSpace(errorMessage) ? entry.Description : errorMessage);
         });
     }
 

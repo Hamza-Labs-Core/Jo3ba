@@ -33,6 +33,13 @@ public sealed class VideoCommentsViewModelTests : IDisposable
         public IReadOnlyList<VideoComment>? Stored { get; set; }
         public CommentFetchResult Fetched { get; set; } = new(true, Saved, null);
         public int Fetches { get; private set; }
+        public int Cleared { get; private set; }
+
+        public Task ClearAsync(Video video, CancellationToken cancellationToken = default)
+        {
+            Cleared++;
+            return Task.CompletedTask;
+        }
 
         public Task<IReadOnlyList<VideoComment>?> LoadAsync(Video video, CancellationToken cancellationToken = default) => Task.FromResult(Stored);
 
@@ -78,6 +85,65 @@ public sealed class VideoCommentsViewModelTests : IDisposable
         viewModel.SearchText = "reply";
         viewModel.Lines.Select(l => l.Text).Should().Equal("Popular comment", "A reply");
         viewModel.Summary.Should().Contain("2").And.Contain("3");
+    }
+
+    [Fact]
+    public async Task Search_ShouldLookWhereAsked_AndReadARegularExpression()
+    {
+        var viewModel = new VideoCommentsViewModel(Video(), new FakeComments { Stored = Saved });
+        await viewModel.LoadAsync();
+
+        viewModel.SearchText = "ada";
+        viewModel.Lines.Should().ContainSingle().Which.Author.Should().Be("Ada");
+        viewModel.SearchAuthor = false;
+        viewModel.Lines.Should().BeEmpty();
+        viewModel.ShowCreator = true;
+        viewModel.Lines.Select(l => l.Text).Should().Equal(["Popular comment", "A reply"], "the creator's reply comes with the comment it answers");
+
+        viewModel.ShowCreator = false;
+        viewModel.SearchText = "^(new|old)est";
+        viewModel.Lines.Should().BeEmpty();
+        viewModel.IsRegex = true;
+        viewModel.Lines.Select(l => l.Text).Should().Equal("Newest comment");
+
+        viewModel.SearchText = "(";
+        viewModel.HasSearchError.Should().BeTrue();
+        viewModel.Lines.Should().BeEmpty();
+        viewModel.SearchText = string.Empty;
+        viewModel.HasSearchError.Should().BeFalse();
+        viewModel.Lines.Should().HaveCount(3);
+
+        viewModel.SearchComment = false;
+        viewModel.ShowCreator = true;
+        viewModel.Summary.Should().Contain("2").And.Contain("3", "only the creator's comments, without any text");
+    }
+
+    [Fact]
+    public async Task Search_WithARegularExpressionThatTakesTooLong_ShouldSaySo()
+    {
+        VideoComment[] slow = [new("a", null, "Ada", new string('a', 60) + "!", 0, null, false, false, false)];
+        var viewModel = new VideoCommentsViewModel(Video(), new FakeComments { Stored = slow });
+        await viewModel.LoadAsync();
+
+        viewModel.IsRegex = true;
+        viewModel.SearchText = "^(a+)+$";
+
+        viewModel.HasSearchError.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ClearComments_ShouldEmptyTheList()
+    {
+        var service = new FakeComments { Stored = Saved };
+        var viewModel = new VideoCommentsViewModel(Video(), service);
+        viewModel.ClearCommentsCommand.CanExecute(null).Should().BeFalse("nothing is loaded");
+        await viewModel.LoadAsync();
+
+        await viewModel.ClearCommentsCommand.ExecuteAsync(null);
+
+        service.Cleared.Should().Be(1);
+        viewModel.Lines.Should().BeEmpty();
+        viewModel.ClearCommentsCommand.CanExecute(null).Should().BeFalse();
     }
 
     [Fact]

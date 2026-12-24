@@ -130,6 +130,7 @@ public class SchedulerService : IDisposable
         _logger.LogInformation("Running {Count} At-startup schedule(s), {Delayed} of them some minutes after startup",
             schedules.Count, schedules.Count(s => s.StartDelayMinutes > 0));
         var ran = 0;
+        var stop = StopToken;
         foreach (var schedule in schedules)
         {
             try
@@ -142,6 +143,7 @@ public class SchedulerService : IDisposable
                         _logger.LogInformation("At-startup schedule {ScheduleName} waits {Minutes} minute(s) after startup",
                             schedule.Name, schedule.StartDelayMinutes);
                         await wait(due, cancellationToken);
+                        stop = StopToken;
                     }
 
                     // It may have been switched off or deleted while it waited
@@ -153,7 +155,7 @@ public class SchedulerService : IDisposable
                     }
                 }
 
-                if (await ExecuteScheduleAsync(schedule.Id, trigger: CheckTrigger.Startup) != null)
+                if (await ExecuteScheduleAsync(schedule.Id, false, CheckTrigger.Startup, stop) != null)
                     ran++;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -192,6 +194,16 @@ public class SchedulerService : IDisposable
     }
 
     #endregion
+
+    private CancellationTokenSource _stopChecks = new();
+
+    /// <summary>
+    /// Ends the checks of the schedules that run now, and of those that wait for them, for "Stop checks and downloads". They
+    /// run again at their next time.
+    /// </summary>
+    public void StopChecks() => Interlocked.Exchange(ref _stopChecks, new CancellationTokenSource()).Cancel();
+
+    private CancellationToken StopToken => Volatile.Read(ref _stopChecks).Token;
 
     #region Schedule Processing
 
@@ -253,11 +265,12 @@ public class SchedulerService : IDisposable
                 }
             }
 
+            var stop = StopToken;
             foreach (var schedule in plan.Run)
             {
                 try
                 {
-                    await ExecuteScheduleAsync(schedule.Id);
+                    await ExecuteScheduleAsync(schedule.Id, false, CheckTrigger.Schedule, stop);
                 }
                 catch (Exception ex)
                 {
@@ -324,7 +337,10 @@ public class SchedulerService : IDisposable
     /// <param name="runNow">The user asked for it: it runs even when switched off, and its next run stays as it is.</param>
     /// <param name="trigger">Shown in its checks' titles; a schedule by default.</param>
     /// <returns>What happened, as saved in the schedule's last result; null when it did not run.</returns>
-    public async Task<string?> ExecuteScheduleAsync(int scheduleId, bool runNow = false, CheckTrigger trigger = CheckTrigger.Schedule)
+    public Task<string?> ExecuteScheduleAsync(int scheduleId, bool runNow = false, CheckTrigger trigger = CheckTrigger.Schedule) =>
+        ExecuteScheduleAsync(scheduleId, runNow, trigger, StopToken);
+
+    private async Task<string?> ExecuteScheduleAsync(int scheduleId, bool runNow, CheckTrigger trigger, CancellationToken stop)
     {
         using var activity = new LibraryActivity();
         var stopwatch = Stopwatch.StartNew();
@@ -390,8 +406,8 @@ public class SchedulerService : IDisposable
                 }
 
                 result = schedule.Mode == ScheduleMode.CustomDownload
-                    ? await RunCustomDownloadAsync(schedule, targets, trigger, stops)
-                    : await CheckTargetsAsync(schedule, targets, trigger, stops);
+                    ? await RunCustomDownloadAsync(schedule, targets, trigger, stops, stop)
+                    : await CheckTargetsAsync(schedule, targets, trigger, stops, stop);
             }
 
             var now = _utcNow();
@@ -580,13 +596,13 @@ public class SchedulerService : IDisposable
     /// Runs the schedule's custom download on its channels and playlists, with the schedule's limits. When the custom
     /// download was removed from Settings, the schedule checks and downloads as usual (as in Tartube) and says so.
     /// </summary>
-    private async Task<string> RunCustomDownloadAsync(ScheduledDownload schedule, IReadOnlyList<Target> targets, CheckTrigger trigger, ScheduleStops stops)
+    private async Task<string> RunCustomDownloadAsync(ScheduledDownload schedule, IReadOnlyList<Target> targets, CheckTrigger trigger, ScheduleStops stops, CancellationToken stop)
     {
         if (CustomDownloads.Find(_settings, schedule.CustomDownloadId) is not { } set)
         {
             _logger.LogWarning("Schedule {ScheduleName}: its custom download {CustomDownloadId} was removed; it checks and downloads as usual",
                 schedule.Name, schedule.CustomDownloadId ?? "(none)");
-            return Loc.F("Schedule.CustomDownloadRemoved", await CheckTargetsAsync(schedule, targets, trigger, stops));
+            return Loc.F("Schedule.CustomDownloadRemoved", await CheckTargetsAsync(schedule, targets, trigger, stops, stop));
         }
 
         if (CustomDownloads.Problem(set) is { } problem)
@@ -609,6 +625,7 @@ public class SchedulerService : IDisposable
                 new CustomDownloadTargets(
                     targets.Where(t => t.ChannelId != null).Select(t => t.ChannelId!.Value).ToList(),
                     targets.Where(t => t.PlaylistId != null).Select(t => t.PlaylistId!.Value).ToList(), []),
+                stop,
                 options: new CustomDownloadRunOptions
                 {
                     Trigger = trigger,
@@ -618,6 +635,11 @@ public class SchedulerService : IDisposable
                     ShouldStop = () => _disposed
                 });
             return outcome.Describe(set);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            _logger.LogInformation("Schedule {ScheduleName}: custom download {CustomDownload} stopped by the user", schedule.Name, set.Name);
+            return Loc.T("CustomDownloads.Stopped");
         }
         finally
         {
@@ -630,7 +652,7 @@ public class SchedulerService : IDisposable
     /// queues what each found on its route, all as one batch; check only leaves the videos on the operations. Nothing
     /// more is checked once the run reached a limit.
     /// </summary>
-    private async Task<string> CheckTargetsAsync(ScheduledDownload schedule, IReadOnlyList<Target> targets, CheckTrigger trigger, ScheduleStops stops)
+    private async Task<string> CheckTargetsAsync(ScheduledDownload schedule, IReadOnlyList<Target> targets, CheckTrigger trigger, ScheduleStops stops, CancellationToken stop)
     {
         if (targets.Count == 0)
         {
@@ -656,13 +678,15 @@ public class SchedulerService : IDisposable
         _logger.LogInformation("Schedule {ScheduleName} checks {Count} channel(s) and playlist(s), {Mode}, limits {Limits}, downloads {Running}",
             schedule.Name, targets.Count, schedule.Mode, limits.Describe(), limits.DescribeRunning());
 
+        // One session for all of them, so the Recent view keeps what the first of them found
+        using var session = DownloadSessionTracker.EnterCheck();
         int found = 0, queued = 0, failed = 0, checkedCount = 0;
         string? lastError = null;
         try
         {
             foreach (var target in targets)
             {
-                if (_disposed)
+                if (_disposed || stop.IsCancellationRequested)
                     break;
                 if (limited?.Reached is { } reached)
                 {
@@ -672,11 +696,13 @@ public class SchedulerService : IDisposable
 
                 var run = (target.ChannelId, limited) switch
                 {
-                    (int channelId, null) => await _checkRunner.CheckChannelAsync(channelId, trigger),
-                    (int channelId, _) => await _checkRunner.CheckChannelAsync(channelId, trigger, limited, CancellationToken.None),
-                    (null, null) => await _checkRunner.CheckPlaylistAsync(target.PlaylistId!.Value, trigger),
-                    _ => await _checkRunner.CheckPlaylistAsync(target.PlaylistId!.Value, trigger, limited, CancellationToken.None)
+                    (int channelId, null) => await _checkRunner.CheckChannelAsync(channelId, trigger, stop),
+                    (int channelId, _) => await _checkRunner.CheckChannelAsync(channelId, trigger, limited, stop),
+                    (null, null) => await _checkRunner.CheckPlaylistAsync(target.PlaylistId!.Value, trigger, stop),
+                    _ => await _checkRunner.CheckPlaylistAsync(target.PlaylistId!.Value, trigger, limited, stop)
                 };
+                if (stop.IsCancellationRequested)
+                    break;
                 // The time limit ends a check under way, which did not fail
                 if (!run.Result.Success && limited?.Reached != null)
                     break;
@@ -706,9 +732,19 @@ public class SchedulerService : IDisposable
                     schedule.Name, result.Added, newVideos, target.Name);
             }
         }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            // Stopped just before a check began
+        }
         finally
         {
             await CompleteRunAsync(limited, stops);
+        }
+
+        if (stop.IsCancellationRequested)
+        {
+            _logger.LogInformation("Schedule {ScheduleName} stopped by the user after {Checked} of {Count} check(s)", schedule.Name, checkedCount, targets.Count);
+            return Loc.F("Schedule.Stopped", checkedCount, targets.Count);
         }
 
         if (targets.Count == 1 && checkedCount == 1)

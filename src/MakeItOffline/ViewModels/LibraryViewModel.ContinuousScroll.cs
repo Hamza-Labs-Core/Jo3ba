@@ -219,6 +219,7 @@ public partial class LibraryViewModel
                 return;
             }
 
+            UpdateSearchStopped(filter.SearchText);
             if (chunk.Count == 0)
             {
                 _reachedEndOfFeed = true;

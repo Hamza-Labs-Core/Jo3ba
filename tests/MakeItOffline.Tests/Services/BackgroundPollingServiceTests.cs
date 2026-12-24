@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Models;
@@ -26,7 +27,7 @@ public class BackgroundPollingServiceTests : IDisposable
     public BackgroundPollingServiceTests()
     {
         _subscriptions
-            .Setup(s => s.CheckAllSubscriptionsForNewVideosAsync())
+            .Setup(s => s.CheckAllSubscriptionsForNewVideosAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(() =>
             {
                 _checks++;
@@ -168,7 +169,7 @@ public class BackgroundPollingServiceTests : IDisposable
     {
         var running = new TaskCompletionSource<IEnumerable<Video>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _subscriptions.Setup(s => s.CheckAllSubscriptionsForNewVideosAsync()).Returns(() =>
+        _subscriptions.Setup(s => s.CheckAllSubscriptionsForNewVideosAsync(It.IsAny<CancellationToken>())).Returns(() =>
         {
             _checks++;
             entered.TrySetResult();
@@ -192,9 +193,29 @@ public class BackgroundPollingServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task StopCheck_ShouldEndTheRunningCheck_AndPlanTheNextOne()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _subscriptions.Setup(s => s.CheckAllSubscriptionsForNewVideosAsync(It.IsAny<CancellationToken>())).Returns(async (CancellationToken stop) =>
+        {
+            entered.TrySetResult();
+            await Task.Delay(Timeout.Infinite, stop);
+            return Array.Empty<Video>();
+        });
+        _service.Start();
+        await entered.Task;
+
+        _service.StopCheck();
+        await _service.CurrentCheck!.WaitAsync(TimeSpan.FromSeconds(20));
+
+        _service.IsChecking.Should().BeFalse();
+        _service.NextCheckAt.Should().Be(_clock.GetUtcNow().AddMinutes(30));
+    }
+
+    [Fact]
     public async Task AFailedCheck_ShouldStillPlanTheNextOne()
     {
-        _subscriptions.Setup(s => s.CheckAllSubscriptionsForNewVideosAsync()).ThrowsAsync(new InvalidOperationException("offline"));
+        _subscriptions.Setup(s => s.CheckAllSubscriptionsForNewVideosAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("offline"));
 
         await StartAsync();
 
@@ -313,13 +334,13 @@ public class BackgroundPollingServiceTests : IDisposable
     {
         await _service.CheckAllSubscriptionsAsync();
 
-        _subscriptions.Verify(s => s.CheckAllSubscriptionsForNewVideosAsync(), Times.Once);
+        _subscriptions.Verify(s => s.CheckAllSubscriptionsForNewVideosAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task CheckAllSubscriptionsAsync_WhenServiceThrows_ShouldRethrow()
     {
-        _subscriptions.Setup(s => s.CheckAllSubscriptionsForNewVideosAsync()).ThrowsAsync(new Exception("Test error"));
+        _subscriptions.Setup(s => s.CheckAllSubscriptionsForNewVideosAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new Exception("Test error"));
 
         await Assert.ThrowsAsync<Exception>(() => _service.CheckAllSubscriptionsAsync());
     }

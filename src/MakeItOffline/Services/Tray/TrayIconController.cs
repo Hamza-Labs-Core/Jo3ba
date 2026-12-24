@@ -98,6 +98,8 @@ public sealed class TrayIconController : IDisposable
         Add(Loc.T("Queue.PauseAll"), _viewModel.PauseAllCommand);
         Add(Loc.T("Queue.ResumeAll"), _viewModel.ResumeAllCommand);
         Add(Loc.T("TrayIconController.CheckAllSubscriptions"), _viewModel.CheckAllSubscriptionsCommand);
+        Add(Loc.T("TrayIconController.DownloadAll"), _viewModel.DownloadAllCommand);
+        Add(Loc.T("TrayIconController.Stop"), _viewModel.StopCommand);
         Add(Loc.T("TrayIconController.OpenDownloadsFolder"), _viewModel.OpenDownloadsFolderCommand);
         menu.Items.Add(new NativeMenuItemSeparator());
         Add("Quit", _viewModel.QuitCommand);

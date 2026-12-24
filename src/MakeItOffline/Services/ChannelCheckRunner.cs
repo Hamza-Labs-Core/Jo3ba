@@ -95,6 +95,7 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
     private async Task<ChannelCheckRun> CheckChannelInRunAsync(int channelId, CheckTrigger trigger, LimitedRun? run, CancellationToken cancellationToken)
     {
         using var activity = new LibraryActivity();
+        using var session = DownloadSessionTracker.EnterCheck();
         cancellationToken.ThrowIfCancellationRequested();
         var channel = await _subscriptions.GetChannelByIdAsync(channelId).ConfigureAwait(false);
         var name = channel?.Name ?? $"channel {channelId}";
@@ -132,6 +133,7 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
     private async Task<ChannelCheckRun> CheckPlaylistInRunAsync(int playlistId, CheckTrigger trigger, LimitedRun? run, CancellationToken cancellationToken)
     {
         using var activity = new LibraryActivity();
+        using var session = DownloadSessionTracker.EnterCheck();
         cancellationToken.ThrowIfCancellationRequested();
         var playlist = await _subscriptions.GetPlaylistByIdAsync(playlistId).ConfigureAwait(false);
         var name = playlist?.Name ?? $"playlist {playlistId}";

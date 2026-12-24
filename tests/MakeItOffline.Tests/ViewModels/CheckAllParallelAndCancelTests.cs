@@ -138,6 +138,88 @@ public class CheckAllParallelAndCancelTests : IDisposable
         vm.IsCheckingSubscriptions.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StopChecks_ShouldEndTheCheckOfOneRow(bool playlist)
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runner = new ParallelTrackingRunner(async (id, ct) =>
+        {
+            entered.TrySetResult();
+            await Task.Delay(Timeout.Infinite, ct).ContinueWith(_ => { }, TaskScheduler.Default);
+            return new ChannelCheckRun(new OperationHistoryEntry { OperationType = OperationType.Check, Title = $"Check {id}" },
+                new ChannelCheckResult { Success = false });
+        });
+        var channel = new Channel { Id = 1, Name = "Channel", Url = "https://youtube.com/@c" };
+        var vm = CreateViewModel([channel], runner);
+
+        var check = playlist
+            ? vm.CheckPlaylistForVideosCommand.ExecuteAsync(new Playlist { Id = 2, Name = "Playlist", Url = "https://youtube.com/playlist?list=p" })
+            : vm.CheckChannelForVideosCommand.ExecuteAsync(channel);
+        await entered.Task;
+        vm.StopChecks();
+
+        await check.WaitAsync(TimeSpan.FromSeconds(20));
+        vm.IsCheckingChannel.Should().BeFalse();
+        vm.IsCheckingPlaylist.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DownloadAll_ShouldCheckEverything_ThenLookForWhatIsPending_UnlessStopped(bool stop)
+    {
+        var channels = Enumerable.Range(1, 2).Select(i => new Channel { Id = i, Name = $"Channel {i}", Url = $"https://youtube.com/@c{i}" }).ToList();
+        var subService = new Mock<ISubscriptionService>();
+        subService.Setup(s => s.GetAllChannelSubscriptionsAsync()).ReturnsAsync(channels);
+        subService.Setup(s => s.GetAllPlaylistSubscriptionsAsync()).ReturnsAsync([]);
+        subService.Setup(s => s.GetSubscriptionStatsAsync()).ReturnsAsync(new SubscriptionStats());
+        subService.Setup(s => s.GetPendingDownloadsAsync(It.IsAny<int?>(), It.IsAny<int?>())).ReturnsAsync([]);
+        SubscriptionsViewModel vm = null!;
+        var runner = new ParallelTrackingRunner((id, ct) =>
+        {
+            if (stop)
+                vm.StopChecks();
+            ct.ThrowIfCancellationRequested();
+            return Task.FromResult(new ChannelCheckRun(
+                new OperationHistoryEntry { OperationType = OperationType.Check, Title = $"Check {id}" },
+                new ChannelCheckResult { Success = true }));
+        });
+        var settings = new AppSettings();
+        vm = new SubscriptionsViewModel(subService.Object, new BackgroundPollingService(subService.Object, settings), settings,
+            runner, queue: Mock.Of<IDownloadQueueManager>());
+        vm.Channels.Clear();
+        foreach (var channel in channels)
+            vm.Channels.Add(channel);
+
+        await vm.DownloadAllAsync();
+
+        runner.StartedCount.Should().BeGreaterThan(0);
+        foreach (var channel in channels)
+            subService.Verify(s => s.GetPendingDownloadsAsync(channel.Id, null), stop ? Times.Never() : Times.Once());
+    }
+
+    [Fact]
+    public async Task CheckAll_ShouldTellOnceThatItEnded()
+    {
+        var channels = Enumerable.Range(1, 3).Select(i => new Channel { Id = i, Name = $"Channel {i}", Url = $"https://youtube.com/@c{i}" }).ToList();
+        var grouped = 0;
+        var runner = new ParallelTrackingRunner((id, _) =>
+        {
+            if (OperationNotices.IsGrouped)
+                Interlocked.Increment(ref grouped);
+            return Task.FromResult(new ChannelCheckRun(
+                new OperationHistoryEntry { OperationType = OperationType.Check, Title = $"Check {id}" },
+                new ChannelCheckResult { Success = true }));
+        });
+
+        await CreateViewModel(channels, runner).CheckAllNowCommand.ExecuteAsync(null);
+
+        grouped.Should().Be(3, "each check leaves the notice to Check all");
+        OperationNotices.IsGrouped.Should().BeFalse();
+    }
+
     [Fact]
     public async Task CancelCheckAllCommand_CancelsInFlightChecksAndSkipsRemaining()
     {

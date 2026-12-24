@@ -289,38 +289,45 @@ public sealed class VideoStateService : IVideoStateService
 
     private static async Task<int> MarkAllWatchedAsync(MakeItOfflineDbContext context, IQueryable<Video> videos, bool on, DateTime now)
     {
+        // Read before anything changes: the first change already takes videos out of a view such as Unwatched or New
+        var ids = await videos.Select(v => v.Id).ToListAsync();
+        await using var transaction = await context.Database.BeginTransactionAsync();
         var changed = await context.WatchHistories
-            .Where(w => w.IsWatched != on && videos.Any(v => v.Id == w.VideoId))
+            .Where(w => w.IsWatched != on && ids.Contains(w.VideoId))
             .ExecuteUpdateAsync(u => u
                 .SetProperty(w => w.IsWatched, on)
                 .SetProperty(w => w.LastWatchedAt, now)
                 .SetProperty(w => w.PercentComplete, w => on ? 100 : w.PercentComplete));
-        if (!on)
-            return changed;
-
-        // A video never played has no history yet
-        var unplayed = await videos.Where(v => !context.WatchHistories.Any(w => w.VideoId == v.Id)).Select(v => v.Id).ToListAsync();
-        foreach (var part in unplayed.Chunk(1000))
+        if (on)
         {
-            context.WatchHistories.AddRange(part.Select(id => new WatchHistory
+            // A video never played has no history yet
+            var played = await context.WatchHistories.Select(w => w.VideoId).ToListAsync();
+            var unplayed = ids.Except(played).ToList();
+            foreach (var part in unplayed.Chunk(1000))
             {
-                VideoId = id,
-                IsWatched = true,
-                PercentComplete = 100,
-                LastWatchedAt = now,
-                CreatedAt = now
-            }));
-            await context.SaveChangesAsync();
-            context.ChangeTracker.Clear();
+                context.WatchHistories.AddRange(part.Select(id => new WatchHistory
+                {
+                    VideoId = id,
+                    IsWatched = true,
+                    PercentComplete = 100,
+                    LastWatchedAt = now,
+                    CreatedAt = now
+                }));
+                await context.SaveChangesAsync();
+                context.ChangeTracker.Clear();
+            }
+
+            // Watching ends "new" and takes the video out of watch later
+            await context.Videos.Where(v => ids.Contains(v.Id) && (v.IsNew || v.IsWatchLater)).ExecuteUpdateAsync(u => u
+                .SetProperty(v => v.IsNew, false)
+                .SetProperty(v => v.NewSince, (DateTime?)null)
+                .SetProperty(v => v.IsWatchLater, false)
+                .SetProperty(v => v.WatchLaterSince, (DateTime?)null));
+            changed += unplayed.Count;
         }
 
-        // Watching ends "new" and takes the video out of watch later
-        await videos.Where(v => v.IsNew || v.IsWatchLater).ExecuteUpdateAsync(u => u
-            .SetProperty(v => v.IsNew, false)
-            .SetProperty(v => v.NewSince, (DateTime?)null)
-            .SetProperty(v => v.IsWatchLater, false)
-            .SetProperty(v => v.WatchLaterSince, (DateTime?)null));
-        return changed + unplayed.Count;
+        await transaction.CommitAsync();
+        return changed;
     }
 
     public Task<int> SetFavoriteAsync(IReadOnlyCollection<int> videoIds, bool favorite) =>

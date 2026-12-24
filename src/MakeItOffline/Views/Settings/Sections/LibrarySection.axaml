@@ -5,6 +5,7 @@
              xmlns:settingsvm="using:MakeItOffline.Avalonia.ViewModels.Settings"
              xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
              xmlns:services="using:MakeItOffline.Avalonia.Services"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              x:Class="MakeItOffline.Avalonia.Views.Settings.Sections.LibrarySection"
              x:DataType="vm:MainWindowViewModel">
 
@@ -29,7 +30,10 @@
                                     <Button Grid.Column="2" Content="{DynamicResource Loc.Settings.Library.Switch}" Command="{Binding SwitchCommand}" IsEnabled="{Binding !IsActive}"/>
                                 </Grid>
                                 <TextBlock Text="{Binding Path}" Classes="SettingsNote" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding DownloadFolder, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Settings.Library.DownloadsGoTo}" Classes="SettingsNote" TextWrapping="Wrap"/>
                                 <WrapPanel>
+                                    <Button Content="{DynamicResource Loc.Common.DownloadFolder2}" Classes="SecondaryButton" Click="ChooseDatabaseFolder_Click" Margin="0,0,6,0"
+                                            ToolTip.Tip="{DynamicResource Loc.Settings.Library.ChooseTheFolderForThisDatabase}"/>
                                     <Button Content="{DynamicResource Loc.Common.OpenFolder2}" Classes="SecondaryButton" Command="{Binding OpenFolderCommand}" Margin="0,0,6,0"/>
                                     <Button Content="{DynamicResource Loc.Settings.Library.RemoveFromList}" Classes="SecondaryButton" Command="{Binding RemoveCommand}"
                                             IsEnabled="{Binding !IsActive}" ToolTip.Tip="{DynamicResource Loc.Settings.Library.KeepsTheDatabaseFileOn}"/>
@@ -159,6 +163,18 @@
                             Command="{Binding TidyDatabaseCommand}"
                             ToolTip.Tip="{DynamicResource Loc.Settings.Library.CleanOrphanedLinksReclaimUnused}"/>
                 </StackPanel>
+            </settings:SettingRow>
+            <settings:SettingRow Title="{DynamicResource Loc.SavedDetails.Descriptions}"
+                                 Description="{DynamicResource Loc.SavedDetails.DescriptionsDescription}"
+                                 Keywords="descriptions description files info.json metadata all videos update clear">
+                <WrapPanel>
+                    <Button Content="{DynamicResource Loc.Descriptions.Update}" Classes="SecondaryButton" Margin="0,0,8,6"
+                            Command="{Binding AskSavedDetailsCommand}" CommandParameter="{x:Static settingsvm:SavedDetailsAction.UpdateDescriptions}"
+                            ToolTip.Tip="{DynamicResource Loc.Descriptions.UpdateTip}"/>
+                    <Button Content="{DynamicResource Loc.Descriptions.Clear}" Classes="SecondaryButton" Margin="0,0,8,6"
+                            Command="{Binding AskSavedDetailsCommand}" CommandParameter="{x:Static settingsvm:SavedDetailsAction.ClearDescriptions}"
+                            ToolTip.Tip="{DynamicResource Loc.Descriptions.ClearTip}"/>
+                </WrapPanel>
             </settings:SettingRow>
             <settings:SettingRow Title="{DynamicResource Loc.SavedDetails.Timestamps}"
                                  Description="{DynamicResource Loc.SavedDetails.TimestampsDescription}"
@@ -327,6 +343,16 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.WarnBelow}"
+                                 Description="{DynamicResource Loc.Settings.Library.WarnBelowDescription}"
+                                 Keywords="disk space free low warn warning gigabytes storage">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Library.WarnBelow}" Width="120"
+                                   Minimum="0" Maximum="100000" Increment="1" FormatString="0.##"
+                                   Value="{Binding Settings.WarnBelowFreeGb}"/>
+                    <TextBlock Text="{DynamicResource Loc.Settings.Library.GBFree}" Classes="Meta"/>
+                </StackPanel>
+            </settings:SettingRow>
             <settings:SettingRow Title="{DynamicResource Loc.Settings.Library.PauseDownloadsBelow}"
                                  Description="{DynamicResource Loc.Settings.Library.WhenTheDriveAVideo}"
                                  Keywords="disk space free low pause gigabytes storage">
@@ -360,6 +386,7 @@
             <StackPanel Spacing="4" IsVisible="{Binding HasTotals}" Margin="0,0,0,8">
                 <TextBlock Text="{Binding Totals.Summary, FallbackValue={x:Null}}" FontWeight="SemiBold"
                            Classes="SettingsNote" AutomationProperties.Name="{DynamicResource Loc.Settings.Library.LibraryTotals}"/>
+                <TextBlock Text="{Binding Totals.Contents, FallbackValue={x:Null}}" Classes="SettingsNote" TextWrapping="Wrap"/>
                 <TextBlock Text="{DynamicResource Loc.Settings.Library.LargestVideos}" Classes="SettingsNote"/>
                 <ItemsControl ItemsSource="{Binding Totals.Largest, FallbackValue={x:Null}}" AutomationProperties.Name="{DynamicResource Loc.Settings.Library.LargestVideos}">
                     <ItemsControl.ItemTemplate>

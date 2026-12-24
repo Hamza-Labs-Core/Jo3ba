@@ -318,6 +318,9 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         _schedulerService = schedulerService;
     }
 
+    /// <summary>Ends the checks of the schedules that run now.</summary>
+    internal void StopChecks() => _schedulerService.StopChecks();
+
     /// <summary>Loads the schedules the first time the tab is shown; later calls wait for that same load.</summary>
     internal Task ReloadDatabaseAsync() => _firstLoad = LoadAsync();
 

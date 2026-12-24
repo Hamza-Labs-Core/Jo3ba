@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
@@ -101,9 +102,19 @@ public class DatabaseService : System.IDisposable
         syncCommand.CommandText = "PRAGMA synchronous=NORMAL;";
         await syncCommand.ExecuteNonQueryAsync().ConfigureAwait(false);
 
-        // Analyze database for query optimizer
+        // Analyze the tables for the query optimizer, not the search indexes' own (shadow) tables: those are large and
+        // would be read whole on every start for nothing
+        var tables = new System.Collections.Generic.List<string>();
+        await using (var tablesCommand = connection.CreateCommand())
+        {
+            tablesCommand.CommandText = "SELECT name FROM pragma_table_list WHERE schema = 'main' AND type = 'table' AND name NOT LIKE 'sqlite_%'";
+            await using var reader = await tablesCommand.ExecuteReaderAsync().ConfigureAwait(false);
+            while (await reader.ReadAsync().ConfigureAwait(false))
+                tables.Add(reader.GetString(0));
+        }
+
         await using var analyzeCommand = connection.CreateCommand();
-        analyzeCommand.CommandText = "ANALYZE;";
+        analyzeCommand.CommandText = string.Concat(tables.Select(table => $"ANALYZE \"{table}\";"));
         await analyzeCommand.ExecuteNonQueryAsync().ConfigureAwait(false);
     }
 

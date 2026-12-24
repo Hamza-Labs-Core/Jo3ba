@@ -118,6 +118,23 @@ public sealed class ArchivedLivestreamsAndRegexTests : IDisposable
     }
 
     [Fact]
+    public async Task RegexSearch_ThatRunsOutOfTime_ShouldBeRemembered()
+    {
+        await (await RepositoryAsync()).AddAsync(Make("Episode 12"));
+        await (await RepositoryAsync()).AddAsync(Make("Episode 13"));
+        var filter = new LibraryFilter { SearchText = "re:/episode/" };
+
+        var hurried = new VideoRepository(new TestDbContextFactory(Options)) { PatternScanLimit = TimeSpan.Zero };
+        (await TitlesAsync(hurried, filter)).Should().HaveCount(1, "it stopped after the first video");
+        hurried.WasSearchStopped(filter.SearchText).Should().BeTrue();
+        hurried.WasSearchStopped("episode").Should().BeFalse();
+
+        var patient = await RepositoryAsync();
+        (await TitlesAsync(patient, filter)).Should().HaveCount(2);
+        patient.WasSearchStopped(filter.SearchText).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task RegexSearch_ShouldCombineWithWordsFieldsExclusionAndViews()
     {
         var repository = await RepositoryAsync();

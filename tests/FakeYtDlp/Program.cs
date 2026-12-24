@@ -118,10 +118,7 @@ internal static class Program
             var video = Video(GetId(url));
             if (withComments)
             {
-                video["comments"] = new[]
-                {
-                    new Dictionary<string, object?> { ["id"] = "c1", ["parent"] = "root", ["author"] = "Fake viewer", ["text"] = "A fake comment", ["timestamp"] = 1681560000 }
-                };
+                video["comments"] = Comments();
             }
 
             return JsonSerializer.Serialize(video);
@@ -149,6 +146,11 @@ internal static class Program
             ["entries"] = entries.ToArray()
         });
     }
+
+    private static Dictionary<string, object?>[] Comments() =>
+    [
+        new() { ["id"] = "c1", ["parent"] = "root", ["author"] = "Fake viewer", ["text"] = "A fake comment", ["timestamp"] = 1681560000 }
+    ];
 
     /// <summary>A channel's list of playlists, as --flat-playlist gives it: two playlists named after the channel.</summary>
     private static Dictionary<string, object?> ChannelPlaylists(string name)
@@ -314,6 +316,11 @@ internal static class Program
         string PathFor(string ext) => Path.GetFullPath(template.Replace("%(ext)s", ext, StringComparison.Ordinal).Replace("%%", "%", StringComparison.Ordinal));
 
         var described = Video(id);
+        if (args.Contains("--write-comments"))
+        {
+            described["comments"] = Comments();
+        }
+
         Directory.CreateDirectory(Path.GetDirectoryName(PathFor("info.json"))!);
         if (args.Contains("--write-info-json"))
         {

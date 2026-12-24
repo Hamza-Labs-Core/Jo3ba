@@ -67,6 +67,14 @@ public interface ILibraryExportService
         IReadOnlyCollection<int> playlistIds, Stream stream, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Export videos on their own (see <see cref="LibraryFolderExport.ForVideos"/>) in the usual format, so Import Data
+    /// reads it. Never rules, schedules, settings or site logins.
+    /// </summary>
+    /// <param name="urls">The addresses of the videos</param>
+    /// <param name="name">The name of the view they are in</param>
+    Task<LibraryExport> ExportVideosToStreamAsync(IReadOnlyCollection<string> urls, string name, Stream stream, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Import a library from an export: this app's JSON, CSV or address list, or an export of Tartube (JSON, CSV or text)
     /// </summary>
     /// <param name="filePath">Path to the export file</param>

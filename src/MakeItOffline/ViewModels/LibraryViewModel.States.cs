@@ -153,7 +153,7 @@ public partial class LibraryViewModel
             NewOnly = shown.NewOnly,
             WatchLaterOnly = shown.WatchLaterOnly,
             BookmarksOnly = shown.BookmarksOnly,
-            DownloadedSince = shown.DownloadedSince,
+            RecentSince = shown.RecentSince,
             UnsortedOnly = shown.UnsortedOnly,
             MissingOnly = shown.MissingOnly,
             ClipsOnly = shown.ClipsOnly,

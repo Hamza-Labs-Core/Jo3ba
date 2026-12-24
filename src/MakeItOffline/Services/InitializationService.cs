@@ -1,4 +1,5 @@
 using MakeItOffline.Avalonia.ViewModels;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Serilog;
@@ -162,51 +163,6 @@ public class InitializationService
         });
     }
 
-    /// <summary>
-    /// A large library is indexed for search after startup, as a job in the status bar, so that startup is not slower.
-    /// Until the job is done, searches use LIKE.
-    /// </summary>
-    private void StartSearchIndexBuild()
-    {
-        var jobs = _serviceProvider.GetService<IBackgroundJobService>();
-        var contextFactory = _serviceProvider.GetService<Microsoft.EntityFrameworkCore.IDbContextFactory<Data.MakeItOfflineDbContext>>();
-        if (contextFactory == null)
-        {
-            return;
-        }
-
-        _ = Task.Run(async () =>
-        {
-            await Task.Delay(TimeSpan.FromSeconds(3));
-            Models.BackgroundJob? job = null;
-            if (jobs != null)
-            {
-                job = await global::Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => jobs.CreateDatabaseJob(Loc.T("Initialization.BuildingSearchIndex")));
-            }
-
-            try
-            {
-                using var activity = new LibraryActivity();
-                await using var context = await contextFactory.CreateDbContextAsync();
-                var result = await new Data.LibraryIndexSetup(context).BuildSearchIndexAsync();
-                Log.Information("Search index ready: {Videos} videos in {Elapsed} ms", result.Videos, result.ElapsedMilliseconds);
-                if (job != null)
-                {
-                    await global::Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => jobs!.CompleteJob(job));
-                }
-            }
-            catch (Exception ex)
-            {
-                // Searches keep using LIKE; Settings > Rebuild search index tries again
-                Log.Error(ex, "Could not build the search index");
-                if (job != null)
-                {
-                    await global::Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => jobs!.FailJob(job, ex.Message));
-                }
-            }
-        });
-    }
-
     private async Task LoadSettingsAsync()
     {
         await Task.Run(() =>
@@ -238,9 +194,16 @@ public class InitializationService
             // SQLite works synchronously, so on the window's thread a large library would freeze the window
             await Task.Run(dbService.InitializeAsync);
             Log.Information("Database initialized at: {Path}", dbService.GetDatabasePath());
-            if (dbService.SearchIndexPending)
+            if (_serviceProvider.GetService<IDbContextFactory<Data.MakeItOfflineDbContext>>() is { } library)
             {
-                StartSearchIndexBuild();
+                var searchIndex = new SearchIndexBuild(library, _serviceProvider.GetService<BackgroundJobService>());
+                if (dbService.SearchIndexPending)
+                    searchIndex.Start();
+                if (_serviceProvider.GetService<DatabaseProfileService>() is { } databases)
+                {
+                    databases.BuildSearchIndex = searchIndex.Start;
+                    databases.StopSearchIndexBuild = searchIndex.StopAsync;
+                }
             }
         }
 

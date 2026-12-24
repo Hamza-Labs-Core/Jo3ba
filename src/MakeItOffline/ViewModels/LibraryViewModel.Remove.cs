@@ -103,14 +103,21 @@ public partial class LibraryViewModel
         if (target == null)
             return;
 
+        await RemoveOrAskAsync([target]);
+    }
+
+    /// <summary>Asks, or removes right away when the question is off; Settings say whether the files go too then.</summary>
+    private async Task RemoveOrAskAsync(IReadOnlyList<Video> targets)
+    {
         if (_settings?.ConfirmBeforeDeleteVideo != false)
         {
-            OpenDeleteConfirm([target]);
+            OpenDeleteConfirm(targets);
             return;
         }
 
-        _logger.LogInformation("Removing video from library (confirmation skipped): {VideoId} {Title}", target.Id, target.Title);
-        await RemoveVideosAsync([target], deleteFiles: false);
+        var deleteFiles = _settings.DeleteVideoFilesWithoutAsking;
+        _logger.LogInformation("Removing {Count} videos from library (confirmation skipped): DeleteFiles={DeleteFiles}", targets.Count, deleteFiles);
+        await RemoveVideosAsync(targets, deleteFiles);
     }
 
     /// <summary>Remove… in select mode: asks about the ticked videos.</summary>
@@ -120,15 +127,7 @@ public partial class LibraryViewModel
         if (SelectedVideos.Count == 0)
             return;
 
-        var targets = SelectedVideos.ToList();
-        if (_settings?.ConfirmBeforeDeleteVideo != false)
-        {
-            OpenDeleteConfirm(targets);
-            return;
-        }
-
-        _logger.LogInformation("Removing {Count} selected videos from library (confirmation skipped)", targets.Count);
-        await RemoveVideosAsync(targets, deleteFiles: false);
+        await RemoveOrAskAsync(SelectedVideos.ToList());
     }
 
     /// <summary>The Delete key in the video list: the ticked videos in select mode, otherwise the selected video.</summary>
@@ -287,17 +286,28 @@ public partial class LibraryViewModel
             var remover = VideoRemover;
             var result = await Task.Run(() => remover.RemoveAsync(ids, deleteFiles, progress));
             var removed = result.RemovedIds.ToHashSet();
-            foreach (var video in videos.Where(v => removed.Contains(v.Id)))
-            {
+            var shown = Videos.Where(v => removed.Contains(v.Id)).ToList();
+            foreach (var video in shown)
                 Videos.Remove(video);
+            foreach (var video in SelectedVideos.Where(v => removed.Contains(v.Id)).ToList())
                 SelectedVideos.Remove(video);
-                if (ReferenceEquals(SelectedVideo, video))
-                    SelectedVideo = null;
+            if (SelectedVideo is { } selected && removed.Contains(selected.Id))
+                SelectedVideo = null;
+
+            if (shown.Count == removed.Count)
+            {
+                TotalCount = Math.Max(0, TotalCount - removed.Count);
+                LoadedCount = Videos.Count;
+                RecordDeletedFromContinuousScroll(removed);
+            }
+            else
+            {
+                // A library folder's own videos: some, or all, are not in the list that is open
+                await LoadPageAsync(CurrentPage);
             }
 
-            TotalCount = Math.Max(0, TotalCount - removed.Count);
-            LoadedCount = Videos.Count;
-            RecordDeletedFromContinuousScroll(removed);
+            if (removed.Count > 0)
+                await RefreshFolderTreeAsync();
 
             var files = result.FilesTrashed + result.FilesDeleted;
             if (result.Problems.Count > 0)

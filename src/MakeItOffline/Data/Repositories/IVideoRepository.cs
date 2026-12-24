@@ -43,6 +43,10 @@ public enum VideoSortBy
 /// </summary>
 public sealed record PlaylistProfile(string PlaylistName, DownloadProfile Profile);
 
+/// <summary>What the downloads of a whole channel or playlist use.</summary>
+public sealed record SourceDownloadDefaults(string Name, string Url, string? DownloadFolder, Models.FileNameRules? FileNames,
+    DownloadProfile? Profile, string? Route);
+
 /// <summary>Library defaults for a queued download. Explicit queue choices take precedence.</summary>
 public sealed record LibraryDownloadDefaults(string? Source, string? Route, string? ProfileName, DownloadProfile? FolderProfile)
 {
@@ -147,6 +151,12 @@ public interface IVideoRepository
     /// <summary>What a video about to be put in a library folder is downloaded with; null when the folder is gone.</summary>
     Task<LibraryDownloadDefaults?> GetFolderDefaultsAsync(int folderId);
 
+    /// <summary>
+    /// What the downloads of a whole channel or playlist use: its address, folder, file names, and its profile and route or
+    /// those of its library folder. Null when it is not in the library.
+    /// </summary>
+    Task<SourceDownloadDefaults?> GetSourceDefaultsAsync(bool isChannel, int id) => Task.FromResult<SourceDownloadDefaults?>(null);
+
     /// <summary>The channel or playlist an unlisted download comes from, as it is now; null when it was removed.</summary>
     Task<UnlistedSourceDetails?> GetUnlistedSourceAsync(Models.UnlistedSource source);
 
@@ -216,6 +226,11 @@ public interface IVideoRepository
     /// otherwise <paramref name="sortBy"/> orders them.
     /// </summary>
     Task<IReadOnlyList<Video>> GetPageAsync(LibraryFilter filter, VideoSortBy sortBy, bool descending, int skip, int take, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether the regex of this search ran out of time when its videos were last read, so that some may be missing (SE3).
+    /// </summary>
+    bool WasSearchStopped(string? searchText) => false;
 
     /// <summary>How many videos match <paramref name="filter"/>.</summary>
     Task<int> CountAsync(LibraryFilter filter);

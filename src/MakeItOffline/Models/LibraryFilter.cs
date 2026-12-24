@@ -60,6 +60,12 @@ public sealed record LibraryFilter
     /// <summary>With <see cref="LibraryFolderId"/>: also the videos of its subfolders.</summary>
     public bool IncludeSubfolders { get; init; } = true;
 
+    /// <summary>
+    /// With <see cref="LibraryFolderId"/>: only the videos put in that folder itself, not those of its channels, playlists
+    /// and subfolders (Tartube's Just folder videos).
+    /// </summary>
+    public bool OnlyFolderVideos { get; init; }
+
     /// <summary>Only videos with this tag.</summary>
     public int? TagId { get; init; }
 
@@ -78,8 +84,8 @@ public sealed record LibraryFilter
     /// <summary>Only bookmarked videos.</summary>
     public bool BookmarksOnly { get; init; }
 
-    /// <summary>Only videos downloaded at or after this time (UTC).</summary>
-    public DateTime? DownloadedSince { get; init; }
+    /// <summary>Only videos downloaded, or found by a check, at or after this time (UTC): the Recent view.</summary>
+    public DateTime? RecentSince { get; init; }
 
     /// <summary>Only videos with no channel and no library folder.</summary>
     public bool UnsortedOnly { get; init; }
@@ -135,6 +141,6 @@ public sealed record LibraryFilter
     public bool IsEmpty => ChannelId == null && PlaylistId == null && !FavoritesOnly && !LivestreamsOnly && !ArchivedOnly && Downloaded == null && Status == null
                            && string.IsNullOrWhiteSpace(SearchText) && LibraryFolderId == null && TagId == null
                            && CollectionId == null && WatchState == WatchStateFilter.Any
-                           && !NewOnly && !WatchLaterOnly && !BookmarksOnly && DownloadedSince == null && !UnsortedOnly && !MissingOnly && !ClipsOnly && !TemporaryOnly
+                           && !NewOnly && !WatchLaterOnly && !BookmarksOnly && RecentSince == null && !UnsortedOnly && !MissingOnly && !ClipsOnly && !TemporaryOnly
                            && !HasAdvancedFilters;
 }
