@@ -65,7 +65,7 @@ public sealed partial class LanguageSwitchTests : IDisposable
         var result = new DuplicateCheckResult
         {
             CheckedUrl = "u",
-            Matches = [new DuplicateMatch { VideoTitle = "Film", VideoUrl = "u", MatchType = MatchType.Queued, QueueStatus = DownloadStatus.Paused }]
+            Matches = [new DuplicateMatch { VideoTitle = "Film", VideoUrl = "u", MatchType = MakeItOffline.Avalonia.Models.MatchType.Queued, QueueStatus = DownloadStatus.Paused }]
         };
         foreach (var code in new[] { "en", "de", "ja" })
         {
