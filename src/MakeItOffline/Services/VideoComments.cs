@@ -530,7 +530,7 @@ public sealed class VideoCommentsService : IVideoCommentsService
         var uploadDate = VideoComments.ReadUploadDate(bytes);
         await _videos.UpdateMetadataAsync(video.Id, new Data.Repositories.VideoMetadataUpdate { CompanionFiles = [path] }).ConfigureAwait(false);
         video.InfoJsonPath = path;
-        if (video.UploadDate == null && uploadDate is { } date && await _videos.SetUploadDateIfMissingAsync(video.Id, date).ConfigureAwait(false))
+        if (video.KnownUploadDate == null && uploadDate is { } date && await _videos.SetUploadDateIfMissingAsync(video.Id, date).ConfigureAwait(false))
         {
             video.UploadDate = date;
             _logger.LogInformation("Upload date filled from the comments' info file: VideoId={VideoId}, UploadDate={UploadDate:yyyy-MM-dd}", video.Id, date);

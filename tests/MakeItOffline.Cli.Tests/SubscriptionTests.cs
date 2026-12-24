@@ -609,6 +609,15 @@ public sealed class SubscriptionTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("wait", "text:none of the 1 videos without a file", "--timeout", "60");
             await app.RunAsync("click", "Dismiss scan");
             await app.RunAsync("wait", "text:none of the 1 videos without a file", "--gone");
+
+            // A file deleted outside the app: its video is not downloaded any more
+            File.Delete(finished);
+            await app.RunAsync("click", "row:Scanned speaker >> Scan files of Scanned speaker");
+            await app.RunAsync("wait", "text:1 marked as not downloaded, because their file is gone", "--timeout", "60");
+            await using (var context = app.OpenDatabase())
+                (await context.Videos.SingleAsync(v => v.Url == "https://www.youtube.com/watch?v=scanfound01"))
+                    .FilePath.Should().BeNullOrEmpty();
+            await app.RunAsync("click", "Dismiss scan");
         }
         finally
         {

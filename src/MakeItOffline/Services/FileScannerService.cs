@@ -47,10 +47,16 @@ public partial class FileScannerService
     private readonly MakeItOfflineDbContext _context;
     private readonly ILogger<FileScannerService>? _logger;
     private readonly FileMatchRule _rule;
+    private readonly Func<string, CancellationToken, Task<TimeSpan?>>? _readLength;
 
+    /// <param name="context">The library.</param>
+    /// <param name="logger">The log.</param>
     /// <param name="rule">How names are compared (Settings → Library &amp; storage); automatic when null.</param>
-    public FileScannerService(MakeItOfflineDbContext context, ILogger<FileScannerService>? logger = null, FileMatchRule? rule = null)
+    /// <param name="readLength">Reads how long a file is (<see cref="LengthReader"/>); null reads no lengths.</param>
+    public FileScannerService(MakeItOfflineDbContext context, ILogger<FileScannerService>? logger = null, FileMatchRule? rule = null,
+        Func<string, CancellationToken, Task<TimeSpan?>>? readLength = null)
     {
+        _readLength = readLength;
         _context = context;
         _logger = logger;
         _rule = rule ?? new FileMatchRule();
@@ -72,7 +78,8 @@ public partial class FileScannerService
     /// links each one found; also finds thumbnails for videos that have a file but no thumbnail. Folders that are not
     /// there are listed in the result and skipped; the scan fails only when none of them is there. With
     /// <paramref name="adding"/>, a file that matches no video is added as a new one: in the scan of a channel or playlist the files in its own folder, else every file, each for the channel or playlist
-    /// whose folder holds it.
+    /// whose folder holds it. A video whose file is gone is marked as not downloaded, unless its folder cannot be reached;
+    /// a file whose length or upload date is unknown gets them from its .info.json or from the file itself.
     /// </summary>
     public async Task<FileScanResult> ScanAndMatchFilesAsync(
         IReadOnlyList<string> folders,
@@ -109,7 +116,10 @@ public partial class FileScannerService
 
             var videos = await LoadVideosAsync(scope, cancellationToken);
             var channelFolders = await ChannelFileFolders.LoadAsync(_context, cancellationToken);
-            var fullPath = StoredPaths(adding?.LibraryFolders.FirstOrDefault(), roots[0]);
+            var there = new FilesThere();
+            // A path from the download folder on can be from any of them
+            var bases = OwnFolders(adding).Concat(roots).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var fullPath = StoredPaths(bases, there);
             var maxParallel = Math.Clamp(Environment.ProcessorCount, 2, 8);
             var hasExisting = new bool[videos.Count];
 
@@ -127,15 +137,27 @@ public partial class FileScannerService
                     if (video.ChannelId is int channelId && string.IsNullOrEmpty(video.InfoJsonPath) &&
                         channelFolders.HasConflictingLink(video.FilePath, channelId, video.Url))
                         return;
-                    hasExisting[i] = File.Exists(fullPath(video.FilePath) ?? video.FilePath);
+                    hasExisting[i] = there.Has(fullPath(video.FilePath) ?? video.FilePath);
                 });
 
             var needingFiles = new List<Video>();
             var needingThumbnails = new List<Video>();
+            var withoutTheirFile = new Dictionary<int, string>();
+            var elsewhere = new Dictionary<int, string>();
             for (var i = 0; i < videos.Count; i++)
             {
-                if (!hasExisting[i])
+                if (hasExisting[i] && FoundElsewhere(videos[i], bases, fullPath) is { } moved && roots.Any(r => LibraryFolderRepair.IsInside(moved, r)) &&
+                    (videos[i].ChannelId is not int owner || !channelFolders.BelongsToAnotherChannel(moved, owner)))
+                {
                     needingFiles.Add(videos[i]);
+                    elsewhere[videos[i].Id] = moved;
+                }
+                else if (!hasExisting[i])
+                {
+                    needingFiles.Add(videos[i]);
+                    if (fullPath(videos[i].FilePath) is { } recorded && !there.Has(recorded))
+                        withoutTheirFile[videos[i].Id] = recorded;
+                }
                 else if (string.IsNullOrEmpty(videos[i].ThumbnailFilePath))
                     needingThumbnails.Add(videos[i]);
             }
@@ -169,7 +191,8 @@ public partial class FileScannerService
                 .Where(v => v.FilePath != null && v.FilePath != "")
                 .Select(v => v.FilePath!)
                 .ToListAsync(cancellationToken);
-            var claimed = new HashSet<string>(linked.Select(p => fullPath(p) ?? p), StringComparer.OrdinalIgnoreCase);
+            var linkedPaths = linked.Select(p => fullPath(p) ?? p).ToList();
+            var claimed = new HashSet<string>(linkedPaths, StringComparer.OrdinalIgnoreCase);
             // Nor is a file saved with a video under a name of its own
             var separate = await _context.Videos.AsNoTracking().Where(v => v.SeparateFiles != null)
                 .Select(v => v.SeparateFiles).ToListAsync(cancellationToken);
@@ -182,6 +205,14 @@ public partial class FileScannerService
                 var kept = fullPath(marked.UnlinkedFilePath!) ?? marked.UnlinkedFilePath!;
                 if (claimed.Add(kept))
                     markedFiles[marked.Id] = kept;
+            }
+
+            // One found in another folder than the app looks in is linked with its whole path, unless two videos have it
+            if (elsewhere.Count > 0)
+            {
+                var users = linkedPaths.CountBy(p => p, StringComparer.OrdinalIgnoreCase).ToDictionary(StringComparer.OrdinalIgnoreCase);
+                foreach (var (id, file) in elsewhere.Where(e => users.GetValueOrDefault(e.Value) == 1))
+                    markedFiles[id] = file;
             }
 
             var names = PartialNames.Create(_rule, disk, videos);
@@ -208,7 +239,7 @@ public partial class FileScannerService
                     var own = markedFiles.GetValueOrDefault(video.Id);
                     if (own != null)
                         claimed.Remove(own);
-                    var (file, how) = FindFile(video, disk, claimed, channelFolders, _rule, names);
+                    var (file, how) = FindFile(video, own ?? withoutTheirFile.GetValueOrDefault(video.Id), disk, claimed, channelFolders, _rule, names);
                     if (own != null)
                         claimed.Add(own);
                     if (file == null)
@@ -312,10 +343,14 @@ public partial class FileScannerService
             if (formats != null && leaveOut != null)
                 await AddNewVideosAsync(disk, scope, adding!, roots, claimed, waiting, formats, leaveOut, fullPath, channelFolders, result, progress, cancellationToken);
 
+            await MarkGoneAsync(withoutTheirFile.Keys, scope, adding, roots, bases, there, fullPath, result, cancellationToken);
+            await UnmarkFoundClipsAsync(scope, there, fullPath, result, cancellationToken);
+            await FillDetailsAsync(disk, scope, fullPath, result, progress, cancellationToken);
+
             _logger?.LogInformation(
-                "File scan finished: Matched={Matched} (ById={ById}, ByTitle={ByTitle}) of {Needing}, Added={Added}, TakenOver={TakenOver}, Uncertain={Uncertain}, Thumbnails={Thumbs}, Unfinished={Unfinished}",
+                "File scan finished: Matched={Matched} (ById={ById}, ByTitle={ByTitle}) of {Needing}, Added={Added}, TakenOver={TakenOver}, Uncertain={Uncertain}, NotDownloaded={Gone}, Unreached={Unreached}, Details={Details}, Thumbnails={Thumbs}, Unfinished={Unfinished}",
                 result.MatchedVideos, result.MatchedById, result.MatchedByTitle, result.TotalVideosWithoutPaths, result.AddedVideos,
-                result.EntriesTakenOver, result.UncertainFiles.Count, result.ThumbnailsMatched, result.UnfinishedFilesSkipped);
+                result.EntriesTakenOver, result.UncertainFiles.Count, result.MarkedNotDownloaded, result.VideosUnreached, result.DetailsFilled, result.ThumbnailsMatched, result.UnfinishedFilesSkipped);
 
             progress?.Report(new FileScanProgress
             {
@@ -342,26 +377,56 @@ public partial class FileScannerService
 
     /// <summary>
     /// The full path of a stored one, written the way the scan reads folders. A path from the download folder on is
-    /// looked up there first, then in the scanned folder.
+    /// looked up there first, then in every other folder.
     /// </summary>
-    private static Func<string?, string?> StoredPaths(string? downloadFolder, string firstRoot) => path =>
+    private static Func<string?, string?> StoredPaths(IReadOnlyList<string> bases, FilesThere there) => path =>
     {
         if (string.IsNullOrWhiteSpace(path))
             return null;
-        var full = LibraryVideoRemover.FullPath(path, downloadFolder ?? firstRoot);
-        return downloadFolder == null || Path.IsPathRooted(path) || File.Exists(full) || LibraryVideoRemover.FullPath(path, firstRoot) is not { } other || !File.Exists(other)
+        var full = LibraryVideoRemover.FullPath(path, bases[0]);
+        return Path.IsPathRooted(path) || (full != null && there.Has(full))
             ? full
-            : other;
+            : bases.Skip(1).Select(b => LibraryVideoRemover.FullPath(path, b)).FirstOrDefault(f => f != null && there.Has(f)) ?? full;
     };
 
-    private async Task<List<Video>> LoadVideosAsync(FileScanScope scope, CancellationToken cancellationToken)
+    /// <summary>The whole path of a file whose stored path leads elsewhere from the download folder on; null for others.</summary>
+    private static string? FoundElsewhere(Video video, IReadOnlyList<string> bases, Func<string?, string?> fullPath) =>
+        string.IsNullOrWhiteSpace(video.FilePath) || Path.IsPathRooted(video.FilePath) || fullPath(video.FilePath) is not { } full ||
+        full.Equals(LibraryVideoRemover.FullPath(video.FilePath, bases[0]), StringComparison.OrdinalIgnoreCase)
+            ? null
+            : full;
+
+    /// <summary>The app's own folders, the download folder first.</summary>
+    private static List<string> OwnFolders(NewVideoFiles? adding) =>
+        (adding?.LibraryFolders ?? []).Where(f => !string.IsNullOrWhiteSpace(f)).Select(f => Path.TrimEndingDirectorySeparator(Path.GetFullPath(f.Trim()))).ToList();
+
+    /// <summary>
+    /// Whether files are there. Each drive and folder is asked once, and its files only when it is there: every question
+    /// to a network share that is down can take seconds.
+    /// </summary>
+    internal sealed class FilesThere(Func<string, bool>? folderExists = null, Func<string, bool>? fileExists = null)
+    {
+        private readonly ConcurrentDictionary<string, Lazy<bool>> _folders = new(StringComparer.OrdinalIgnoreCase);
+
+        public bool Has(string file) =>
+            (Path.GetPathRoot(file) is not { Length: > 0 } drive || Folder(drive)) &&
+            (Path.GetDirectoryName(file) is not { Length: > 0 } folder || Folder(folder)) &&
+            (fileExists ?? File.Exists)(file);
+
+        private bool Folder(string folder) => _folders.GetOrAdd(folder, f => new Lazy<bool>(() => (folderExists ?? Directory.Exists)(f))).Value;
+    }
+
+    private Task<List<Video>> LoadVideosAsync(FileScanScope scope, CancellationToken cancellationToken) =>
+        VideosOf(scope).ToListAsync(cancellationToken);
+
+    private IQueryable<Video> VideosOf(FileScanScope scope)
     {
         IQueryable<Video> query = _context.Videos;
         if (scope.ChannelId is int channelId)
             query = query.Where(v => v.ChannelId == channelId);
         if (scope.PlaylistId is int playlistId)
             query = query.Where(v => v.PlaylistVideos.Any(p => p.PlaylistId == playlistId));
-        return await query.ToListAsync(cancellationToken);
+        return query;
     }
 
     private static void ReportMatching(IProgress<FileScanProgress>? progress, FileScanResult result, int processed, int total, string? log) =>
@@ -421,17 +486,34 @@ public partial class FileScannerService
 
     private enum MatchKind { Id, Title }
 
-    /// <summary>The finished file of the video: by its ID first, then by its title, never one already linked.</summary>
+    /// <summary>
+    /// The finished file of the video: the one it had when it was marked as not downloaded, then by its ID, then the file it
+    /// had in another format, then by its title; never one already linked.
+    /// </summary>
+    /// <param name="video">The video.</param>
+    /// <param name="before">The file it had, when it is not linked or not there.</param>
+    /// <param name="disk">What is in the folders.</param>
+    /// <param name="claimed">The files of other videos.</param>
+    /// <param name="channelFolders">Whose folder is whose.</param>
+    /// <param name="rule">How names are compared.</param>
+    /// <param name="names">The parts of names that are compared.</param>
     private (string? File, MatchKind How) FindFile(
-        Video video, DiskFiles disk, HashSet<string> claimed, ChannelFileFolders channelFolders, FileMatchRule rule, PartialNames? names)
+        Video video, string? before, DiskFiles disk, HashSet<string> claimed, ChannelFileFolders channelFolders, FileMatchRule rule, PartialNames? names)
     {
         var id = DuplicateDetectionService.ExtractId(video.Url);
+        var sameName = before == null ? [] : disk.WithStemOf(before)
+            .Where(f => !claimed.Contains(f.Path) && (f.Id == null || id == null || f.Id == id) && !IsOfAnotherSite(f.Path, video.Url, disk)).ToList();
+        if (sameName.FirstOrDefault(f => f.Path.Equals(before, StringComparison.OrdinalIgnoreCase)) is { } back)
+            return (back.Path, MatchKind.Title);
         foreach (var index in id != null && disk.ById.TryGetValue(id, out var byId) ? byId : [])
         {
             var file = disk.Videos[index].Path;
             if (!claimed.Contains(file) && !IsOfAnotherSite(file, video.Url, disk))
                 return (file, MatchKind.Id);
         }
+
+        if (sameName.Count > 0)
+            return (sameName[0].Path, MatchKind.Title);
 
         return (FindByTitle(video, id, disk, claimed, channelFolders, rule, names), MatchKind.Title);
     }
@@ -598,6 +680,7 @@ public partial class FileScannerService
         public Dictionary<string, string> InfoJsons { get; } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, List<int>> ById { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, List<int>> ByName { get; } = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, List<int>> _byStem = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, List<int>> ByWord { get; } = new(StringComparer.Ordinal);
         public int Unfinished { get; set; }
 
@@ -609,6 +692,7 @@ public partial class FileScannerService
             var index = Videos.Count;
             Videos.Add(video);
             Listed(ByName, video.Name).Add(index);
+            Listed(_byStem, Stem(video.Path)).Add(index);
             if (video.Id != null)
                 Listed(ById, video.Id).Add(index);
             foreach (var word in video.Words)
@@ -665,6 +749,9 @@ public partial class FileScannerService
 
         private static string Stem(string path) =>
             Path.Combine(Path.GetDirectoryName(path) ?? "", Path.GetFileNameWithoutExtension(path));
+
+        /// <summary>The files in the same folder with the same name, whatever their format.</summary>
+        public IEnumerable<DiskVideo> WithStemOf(string file) => (_byStem.GetValueOrDefault(Stem(file)) ?? []).Select(index => Videos[index]);
 
         public string? ThumbnailFor(string videoFile) => Thumbnails.GetValueOrDefault(Stem(videoFile));
 
@@ -955,6 +1042,7 @@ public enum ScanStage
     ScanningDirectory,
     MatchingFiles,
     SavingChanges,
+    ReadingDetails,
     Complete
 }
 
@@ -979,6 +1067,31 @@ public class FileScanResult
 
     /// <summary>Entries without an address that became part of the video they turned out to be.</summary>
     public int EntriesTakenOver { get; set; }
+
+    /// <summary>Videos marked as not downloaded because their file is gone.</summary>
+    public int MarkedNotDownloaded { get; set; }
+
+    /// <summary>Clips marked as missing because their file is gone: a clip cannot be downloaded again.</summary>
+    public int ClipsMarkedMissing { get; set; }
+
+    /// <summary>Clips that were marked as missing and whose file is back.</summary>
+    public int ClipsFound { get; set; }
+
+    /// <summary>
+    /// Folders that could not be read (an unplugged drive, a network share that is down, a folder that is not there): the
+    /// videos in them stay as they are.
+    /// </summary>
+    public IReadOnlyList<string> UnreachedFolders { get; set; } = [];
+
+    /// <summary>The videos whose file is in one of <see cref="UnreachedFolders"/>.</summary>
+    public int VideosUnreached { get; set; }
+
+    /// <summary>Videos that got a length or an upload date from their file.</summary>
+    public int DetailsFilled { get; set; }
+
+    /// <summary>Whether the library is another one than before the scan.</summary>
+    public bool HasChanges => MatchedVideos > 0 || AddedVideos > 0 || EntriesTakenOver > 0 || ThumbnailsMatched > 0 || MarkedNotDownloaded > 0 ||
+        ClipsMarkedMissing > 0 || ClipsFound > 0 || DetailsFilled > 0;
 
     public int UnfinishedFilesSkipped { get; set; }
     public IReadOnlyList<string> FoldersScanned { get; set; } = [];

@@ -798,6 +798,36 @@ public sealed class RedownloadTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AVideoWhoseFileAScanFoundGone_IsKeptFromTheArchive_OnlyWhenItIsDownloadedAgainByHand(bool byHand)
+    {
+        _settings.Download.UseDownloadArchive = true;
+        _settings.Download.DownloadArchivePath = PathOf("archive.txt");
+        File.Delete(OldFile);
+        await File.WriteAllTextAsync(PathOf("Other.mp4"), "another");
+        await using (var context = _factory.CreateDbContext())
+            (await new FileScannerService(context).ScanAndMatchFilesAsync(_folder)).MarkedNotDownloaded.Should().Be(1);
+        (await EntryAsync()).IsFileRemoved.Should().BeTrue();
+        Saves("New talk.mp4");
+        var queue = await QueueAsync();
+
+        await (byHand ? AddAsync(queue) : queue.AddToQueueAsync(Url));
+        await SettledAsync(queue.QueueItems.Single());
+
+        var options = _runner.DownloadCalls.Single().Options!.ToString();
+        if (byHand)
+        {
+            options.Should().Contain("--no-download-archive").And.NotContain("--download-archive ");
+            (await EntryAsync()).Should().Match<Video>(v => v.FilePath == PathOf("New talk.mp4") && !v.IsFileRemoved && v.UnlinkedFilePath == null);
+        }
+        else
+        {
+            options.Should().Contain("--download-archive ").And.NotContain("--no-download-archive");
+        }
+    }
+
+    [Theory]
     [InlineData(ArchivePlace.OneFile, true)]
     [InlineData(ArchivePlace.BesideVideos, true)]
     [InlineData(ArchivePlace.OneFile, false)]

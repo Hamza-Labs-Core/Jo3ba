@@ -11,7 +11,7 @@ namespace MakeItOffline.Avalonia.Data;
 /// <summary>
 /// Fills in the upload date of videos that have none from their .info.json (the recorded one, or the one next to the
 /// file), so that sort by upload date can place them. Videos without an info file get their date on their channel's
-/// next check. Runs in the background after start; a stored date is never replaced.
+/// next check. Runs in the background after start; a stored date is only replaced when it is that of the file.
 /// </summary>
 public sealed class UploadDateBackfill
 {
@@ -35,8 +35,8 @@ public sealed class UploadDateBackfill
         // Paths are compared on disk after loading (they go through the path mapping), never in SQL
         var candidates = await context.Videos
             .AsNoTracking()
-            .Where(v => v.UploadDate == null &&
-                        ((v.InfoJsonPath != null && v.InfoJsonPath != "") || (v.FilePath != null && v.FilePath != "")))
+            .Where(v => ((v.UploadDate == null || v.UploadDateFromFile) && v.InfoJsonPath != null && v.InfoJsonPath != "") ||
+                        (v.UploadDate == null && v.FilePath != null && v.FilePath != ""))
             .OrderBy(v => v.Id)
             .Select(v => new { v.Id, v.InfoJsonPath, v.FilePath })
             .Take(Limit)
@@ -58,8 +58,8 @@ public sealed class UploadDateBackfill
                 continue;
 
             filled += await context.Videos
-                .Where(v => v.Id == video.Id && v.UploadDate == null)
-                .ExecuteUpdateAsync(s => s.SetProperty(v => v.UploadDate, (DateTime?)date), cancellationToken)
+                .Where(v => v.Id == video.Id && (v.UploadDate == null || v.UploadDateFromFile))
+                .ExecuteUpdateAsync(s => s.SetProperty(v => v.UploadDate, (DateTime?)date).SetProperty(v => v.UploadDateFromFile, false), cancellationToken)
                 .ConfigureAwait(false);
         }
 

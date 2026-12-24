@@ -686,6 +686,13 @@ The **Tools** menu in the Library header has:
   - A file that may belong to a video still waiting for its download is named in the result and not added.
   - If a file was added without a web address and a check lists its video later, the next scan joins the two and keeps
     the marks, tags and watch history.
+  - A video whose file you deleted outside Jo3ba shows as **File deleted**. Checks and **Download all** do not download
+    it again; **Download again** in its menu does. If the file comes back, the next scan links it again. A clip cannot
+    be downloaded again, so it is marked as missing until its file is back.
+  - If a drive is unplugged, a folder cannot be read or the library folder is empty, its videos stay as they are, and
+    the result names the folder.
+  - Missing lengths are read from the files, which needs FFmpeg. A missing upload date is taken from the file until the
+    real one is known. That date is only for showing, sorting and searching: rules, auto-delete and file names ignore it.
   - **Remove from library only** keeps the file, so the next scan adds the video again. To keep it out, delete the
     file or move it out of the scanned folders.
 - **Find Duplicates**: lists videos that are in the library more than once, by video ID and optionally by file
@@ -847,7 +854,7 @@ the usual export format, so **Import Data…** reads it, or choose CSV or a URL 
   kept. Only videos uploaded within the chosen number of days are looked at (0: any age). It is off at first, because
   every check then reads the whole list, which takes longer. The mark goes away when the video is listed again.
 - **Scan** on a row, or **Scan All**, finds videos that are already on disk in the channel's folders and marks them
-  downloaded. Files no video has are added, as in [**Scan Files**](#tools).
+  downloaded. Files no video has are added, and videos whose file is gone are marked, as in [**Scan Files**](#tools).
 
 ### A channel's menu
 

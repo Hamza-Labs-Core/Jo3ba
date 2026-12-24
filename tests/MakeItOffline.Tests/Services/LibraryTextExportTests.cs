@@ -227,6 +227,16 @@ public sealed class LibraryTextExportTests : IDisposable
     }
 
     [Fact]
+    public void FormatCsv_LeavesOutTheDateOfTheFile()
+    {
+        LibraryExport Export(bool guess) => new() { Metadata = CreateSampleExport().Metadata, Videos = [new ExportVideo { Url = "https://example.com/a", Title = "One", UploadDate = new DateTime(2019, 5, 6), UploadDateFromFile = guess }] };
+
+        LibraryTextExportFormatter.FormatCsv(Export(false)).Should().Contain("2019-05-06");
+        MakeItOffline.Avalonia.Services.Import.LibraryListFormat.TryRead(LibraryTextExportFormatter.FormatCsv(Export(true)))!
+            .Videos.Should().ContainSingle().Which.UploadDate.Should().BeNull();
+    }
+
+    [Fact]
     public void ALibraryCsv_InSubscriptions_ShouldOfferOnlyWhatIsSubscribed()
     {
         var export = CreateSampleExport();
