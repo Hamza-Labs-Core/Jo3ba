@@ -1,4 +1,5 @@
-using Avalonia.Controls;
+using System.Linq;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -13,30 +14,14 @@ namespace MakeItOffline.Avalonia.Behaviors;
 /// </summary>
 internal static class LanguageLayout
 {
-    private static bool _registered;
+    /// <summary>Call it once, when the app starts, with its windows.</summary>
+    public static void Register(IClassicDesktopStyleApplicationLifetime desktop) =>
+        // After the layout that the new texts cause
+        ShownText.Follow(desktop, () => Dispatcher.UIThread.Post(() => Arrange(desktop), DispatcherPriority.Loaded));
 
-    /// <summary>Call it once, when the app starts.</summary>
-    public static void Register()
+    private static void Arrange(IClassicDesktopStyleApplicationLifetime desktop)
     {
-        if (_registered)
-            return;
-        _registered = true;
-        Control.LoadedEvent.AddClassHandler<Window>((window, _) =>
-        {
-            var isNew = true;
-            ShownText.Follow(window, () =>
-            {
-                // After the layout that the new texts cause; a new window is laid out anyway
-                if (!isNew)
-                    Dispatcher.UIThread.Post(() => Arrange(window), DispatcherPriority.Loaded);
-                isNew = false;
-            });
-        });
-    }
-
-    private static void Arrange(Window window)
-    {
-        foreach (var part in window.GetVisualDescendants())
-            (part as Layoutable)?.InvalidateArrange();
+        foreach (var part in desktop.Windows.SelectMany(window => window.GetVisualDescendants()).OfType<Layoutable>())
+            part.InvalidateArrange();
     }
 }

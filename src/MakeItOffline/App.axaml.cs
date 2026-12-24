@@ -32,13 +32,13 @@ public partial class App : Application
         AvaloniaXamlLoader.Load(this);
         Behaviors.CopyMenu.Register();
         Behaviors.NumberBoxFormat.Register();
-        Behaviors.LanguageLayout.Register();
     }
 
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            Behaviors.LanguageLayout.Register(desktop);
             // Avoid duplicate validations from both Avalonia and the CommunityToolkit.
             // More info: https://docs.avaloniaui.net/docs/guides/development-guides/data-validation#manage-validationplugins
             DisableAvaloniaDataAnnotationValidation();
