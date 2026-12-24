@@ -39,6 +39,25 @@ public static class VideoMarks
         video.UnlinkedFilePath = file;
         video.MarkedNotDownloadedAt = utcNow;
         video.FileRemovedAt = null;
+        ClearFileMarks(video, utcNow);
+    }
+
+    /// <summary>
+    /// The file is gone, but the user did not ask for the video again: as after "Delete video file only", it shows as not
+    /// downloaded, no check or automatic download takes it up (<see cref="Video.FileRemovedAt"/>), and Download again gets
+    /// it back. The path stays known, so that the file is linked again when it comes back.
+    /// </summary>
+    public static void SetFileGone(Video video, DateTime utcNow)
+    {
+        var file = video.FilePath;
+        video.FileRemovedAt = utcNow;
+        video.FilePath = null;
+        video.UnlinkedFilePath = file;
+        ClearFileMarks(video, utcNow);
+    }
+
+    private static void ClearFileMarks(Video video, DateTime utcNow)
+    {
         video.IsArchived = false;
         video.ArchivedAt = null;
         SetNew(video, false, utcNow);

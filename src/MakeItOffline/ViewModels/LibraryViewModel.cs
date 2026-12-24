@@ -1274,6 +1274,15 @@ public partial class LibraryViewModel : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// Queues a video the user chose. One whose file was deleted is downloaded again: yt-dlp's archive lists it, which
+    /// keeps only automatic downloads from it.
+    /// </summary>
+    private static Task QueueByHandAsync(IDownloadQueueManager queue, Video video, Models.DownloadPriority priority) =>
+        video.IsFileRemoved
+            ? queue.AddToQueueAsync(video.Url, priority, null, null, null, false, null, new Models.DownloadChoices(IsRedownload: true))
+            : queue.AddToQueueAsync(video.Url, priority);
+
     [RelayCommand]
     private async Task AddToQueueAsync(Video? video)
     {
@@ -1296,11 +1305,11 @@ public partial class LibraryViewModel : ViewModelBase
 
         try
         {
-            var queueManager = App.ServiceProvider?.GetService<IDownloadQueueManager>();
+            var queueManager = WatchQueue();
             if (queueManager != null)
             {
                 await queueManager.RemoveEndedAsync(video.Url);
-                await queueManager.AddToQueueAsync(video.Url, Models.DownloadPriority.Normal);
+                await QueueByHandAsync(queueManager, video, Models.DownloadPriority.Normal);
                 _logger.LogInformation("Video added to queue: {Title}", video.Title);
             }
             else

@@ -123,22 +123,21 @@ public class Video
     public string? Uploader { get; set; }
     private DateTime? _uploadDate;
 
-    /// <summary>When the video came out. Another date ends <see cref="UploadDateFromFile"/>.</summary>
+    /// <summary>When the video came out. Setting it, also to the same date, ends <see cref="UploadDateFromFile"/>.</summary>
     public DateTime? UploadDate
     {
         get => _uploadDate;
         set
         {
-            if (_uploadDate != value)
-                UploadDateFromFile = false;
             _uploadDate = value;
+            UploadDateFromFile = false;
         }
     }
 
     /// <summary>
     /// <see cref="UploadDate"/> is only the date of the file a scan found, as Tartube takes it when nothing else says when
-    /// the video came out. A date from the site or an .info.json replaces it, and neither auto-delete nor file names use
-    /// it. Added by SchemaRepair.
+    /// the video came out. A date from the site or an .info.json replaces it. It is shown and sorted by, but nothing decides
+    /// by it (<see cref="KnownUploadDate"/>). Added by SchemaRepair.
     /// </summary>
     public bool UploadDateFromFile { get; set; }
 
@@ -325,7 +324,7 @@ public class Video
     public DateTime? BookmarkedAt { get; set; }
 
     /// <summary>
-    /// When auto-delete removed the video's files. The row stays (Status Complete) so a channel check does not find
+    /// When auto-delete removed the video's files, or a scan found its file gone. The row stays (Status Complete) so a channel check does not find
     /// the video again; the Library shows it as removed with Download again.
     /// </summary>
     public DateTime? FileRemovedAt { get; set; }

@@ -132,8 +132,8 @@ public sealed class FileScannerRefreshTests : IDisposable
 
         (result.Success, result.MarkedNotDownloaded, result.VideosUnreached).Should().Be((true, 1, 0));
         var now = await StoredAsync(video.Id);
-        now.Should().Match<Video>(v => v.Status == DownloadStatus.Queued && v.FilePath == null && v.DownloadedAt == null &&
-            v.UnlinkedFilePath == At("Chan/Talk.mp4") && v.MarkedNotDownloadedAt != null);
+        now.Should().Match<Video>(v => v.IsFileRemoved && v.Status == DownloadStatus.Complete && v.FilePath == null &&
+            v.UnlinkedFilePath == At("Chan/Talk.mp4") && v.MarkedNotDownloadedAt == null, "as after Delete video file only");
         now.Should().Match<Video>(v => v.IsFavorite && v.IsBookmarked && v.IsWatchLater && !v.IsNew && !v.IsArchived, "as Tartube marks it");
         now.Tags.Should().ContainSingle();
         now.Collections.Should().ContainSingle();
@@ -155,7 +155,7 @@ public sealed class FileScannerRefreshTests : IDisposable
         var result = await ScanAsync();
 
         (result.MatchedVideos, result.AddedVideos).Should().Be((1, 0));
-        (await StoredAsync(video.Id)).Should().Match<Video>(v => v.FilePath == file && v.Status == DownloadStatus.Complete && v.UnlinkedFilePath == null);
+        (await StoredAsync(video.Id)).Should().Match<Video>(v => v.FilePath == file && v.Status == DownloadStatus.Complete && v.UnlinkedFilePath == null && !v.IsFileRemoved);
     }
 
     [Fact]
@@ -202,8 +202,8 @@ public sealed class FileScannerRefreshTests : IDisposable
 
         (result.MarkedNotDownloaded, result.VideosUnreached).Should().Be((1, 1));
         result.UnreachedFolders.Should().Equal(elsewhere);
-        (await StoredAsync(away.Id)).Status.Should().Be(DownloadStatus.Complete);
-        (await StoredAsync(gone.Id)).Status.Should().Be(DownloadStatus.Queued);
+        (await StoredAsync(away.Id)).IsFileRemoved.Should().BeFalse();
+        (await StoredAsync(gone.Id)).IsFileRemoved.Should().BeTrue();
         var text = SubscriptionsViewModel.DescribeScan(null, result);
         text.Should().Contain("Not reachable").And.NotContain("Not there:", "the folder is named once");
     }
@@ -245,8 +245,8 @@ public sealed class FileScannerRefreshTests : IDisposable
 
         (await StoredAsync(removed.Id)).Should().Match<Video>(v => v.Status == DownloadStatus.Complete && v.FileRemovedAt != null);
         (await StoredAsync(running.Id)).Status.Should().Be(DownloadStatus.Downloading);
-        (await StoredAsync(temporary.Id)).Status.Should().Be(DownloadStatus.Complete);
-        (await StoredAsync(again.Id)).Status.Should().Be(DownloadStatus.Complete);
+        (await StoredAsync(temporary.Id)).IsFileRemoved.Should().BeFalse();
+        (await StoredAsync(again.Id)).IsFileRemoved.Should().BeFalse();
     }
 
     [Fact]
@@ -257,7 +257,117 @@ public sealed class FileScannerRefreshTests : IDisposable
 
         (await ScanAsync(cancellationToken: new CancellationToken(true))).Success.Should().BeFalse();
 
-        (await StoredAsync(video.Id)).Status.Should().Be(DownloadStatus.Complete);
+        (await StoredAsync(video.Id)).IsFileRemoved.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("the library folder")]
+    [InlineData("a folder of its own")]
+    [InlineData("the only folder of the library")]
+    public async Task AnEmptyFolder_IsNoProof_AndIsNamed(string which)
+    {
+        var folder = which switch { "the library folder" => _root, "a folder of its own" => At("own"), _ => At("Chan") };
+        var channel = await ChannelAsync("Chan", which == "a folder of its own" ? folder : null);
+        Directory.CreateDirectory(folder);
+        var video = await VideoAsync("Talk", Path.Combine(which == "the library folder" ? At("Chan") : folder, "Talk.mp4"), channel.Id);
+        await using var context = _factory.CreateDbContext();
+        var library = which == "a folder of its own" ? At("library") : _root;
+
+        var result = await new FileScannerService(context).ScanAndMatchFilesAsync([library, folder], FileScanScope.All, null, default, new NewVideoFiles([library]));
+
+        (result.MarkedNotDownloaded, result.VideosUnreached).Should().Be((0, 1));
+        result.UnreachedFolders.Should().Equal(folder);
+        (await StoredAsync(video.Id)).Should().Match<Video>(v => !v.IsFileRemoved && v.FilePath != null);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnEmptyChannelFolder_InALibraryWithOtherContent_MeansItsFilesAreGone(bool all)
+    {
+        var channel = await ChannelAsync("Chan");
+        Directory.CreateDirectory(At("Chan"));
+        Write("Other channel/Other.mp4");
+        await VideoAsync("Talk", At("Chan/Talk.mp4"), channel.Id);
+
+        var result = await ScanAsync(all ? FileScanScope.All : new FileScanScope(ChannelId: channel.Id), all ? null : [At("Chan")]);
+
+        (result.MarkedNotDownloaded, result.VideosUnreached).Should().Be((1, 0));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AClipWhoseFileIsGone_IsMissing_AndNoDownload(bool linked)
+    {
+        Write("Chan/Talk.mp4");
+        var file = At("Chan/Talk - clips/Start.mp4");
+        var clip = await VideoAsync("Start", file, change: v => (v.Url, v.ClipOfVideoId) = ("https://www.youtube.com/watch?v=clipped0001#clip=0-5", linked ? 99 : null));
+
+        var result = await ScanAsync();
+
+        (result.MarkedNotDownloaded, result.ClipsMarkedMissing, result.HasChanges).Should().Be((0, 1, true));
+        SubscriptionsViewModel.DescribeScan(null, result).Should().Contain("1 clips marked as missing, because their file is gone");
+        (await StoredAsync(clip.Id)).Should().Match<Video>(v => v.IsMissing && v.MissingReason == MissingVideoDetector.MissingOnDiskReason &&
+            v.Status == DownloadStatus.Complete && v.FilePath == file && !v.IsFileRemoved);
+        (await ScanAsync()).ClipsMarkedMissing.Should().Be(0);
+
+        Write("Chan/Talk - clips/Start.mp4");
+        (await ScanAsync()).ClipsFound.Should().Be(1);
+        (await StoredAsync(clip.Id)).Should().Match<Video>(v => !v.IsMissing && v.MissingReason == null && v.FilePath == file);
+    }
+
+    [Fact]
+    public async Task ARelativePath_IsLookedForInEveryFolder_AndLinked()
+    {
+        Write("downloads/Other.mp4");
+        Write("first/Other one.mp4");
+        var file = Write("second/Chan/saved as.mp4");
+        var video = await VideoAsync("A title", Path.Combine("Chan", "saved as.mp4"));
+        await using var context = _factory.CreateDbContext();
+
+        var result = await new FileScannerService(context).ScanAndMatchFilesAsync(
+            [At("first"), At("second")], FileScanScope.All, null, default, new NewVideoFiles([At("downloads")]));
+
+        (result.MarkedNotDownloaded, result.AddedVideos).Should().Be((0, 1), "only the file of no video is added");
+        (await StoredAsync(video.Id)).Should().Match<Video>(v => v.FilePath == file && !v.IsFileRemoved);
+        (await context.Videos.CountAsync()).Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ARelativePath_IsNotJudged_WhileOneOfTheFoldersCannotBeSearched()
+    {
+        Write("downloads/Chan/Other.mp4");
+        var video = await VideoAsync("A title", Path.Combine("Chan", "Talk.mp4"));
+        async Task<FileScanResult> Scan()
+        {
+            await using var context = _factory.CreateDbContext();
+            return await new FileScannerService(context).ScanAndMatchFilesAsync(
+                [At("downloads")], FileScanScope.All, null, default, new NewVideoFiles([At("downloads"), At("library")]));
+        }
+
+        var result = await Scan();
+        (result.MarkedNotDownloaded, result.VideosUnreached).Should().Be((0, 1));
+        result.UnreachedFolders.Should().Equal(At("library"));
+
+        Write("library/Other two.mp4");
+        (await Scan()).MarkedNotDownloaded.Should().Be(1);
+        (await StoredAsync(video.Id)).IsFileRemoved.Should().BeTrue();
+    }
+
+    [Fact]
+    public void FilesOfAFolderThatIsNotThere_AreNotAskedFor()
+    {
+        var asked = new List<string>();
+        var there = new FileScannerService.FilesThere(
+            folder => { asked.Add(folder); return folder != At("away"); },
+            file => { asked.Add(file); return true; });
+
+        for (var i = 0; i < 50; i++)
+            there.Has(At($"away/{i}.mp4")).Should().BeFalse();
+        there.Has(At("here/1.mp4")).Should().BeTrue();
+
+        asked.Should().Equal(Path.GetPathRoot(_root)!, At("away"), At("here"), At("here/1.mp4"));
     }
 
     [Fact]
@@ -412,6 +522,61 @@ public sealed class FileScannerRefreshTests : IDisposable
         (await videos.SetUploadDateIfMissingAsync(linked.Id, new DateTime(2018, 2, 3))).Should().BeTrue();
         (await videos.SetUploadDateIfMissingAsync(linked.Id, new DateTime(2017, 2, 3))).Should().BeFalse();
         (await StoredAsync(linked.Id)).Should().Match<Video>(v => v.UploadDate == new DateTime(2018, 2, 3) && !v.UploadDateFromFile);
+    }
+
+    [Fact]
+    public async Task ARealDateThatIsTheSame_IsARealDate()
+    {
+        var day = new DateTime(2019, 5, 6);
+        void Guess(Video v) => (v.UploadDate, v.UploadDateFromFile) = (day, true);
+        var refreshed = await VideoAsync("Refreshed", Write("Refreshed.mp4"), change: Guess);
+        var untouched = await VideoAsync("Untouched", Write("Untouched.mp4"), change: Guess);
+        var videos = new VideoRepository(_factory);
+
+        await videos.UpdateMetadataAsync(refreshed.Id, new VideoMetadataUpdate { UploadDate = day });
+        await videos.UpdateMetadataAsync(untouched.Id, new VideoMetadataUpdate { Uploader = "Someone" });
+
+        (await StoredAsync(refreshed.Id)).KnownUploadDate.Should().Be(day);
+        (await StoredAsync(untouched.Id)).Should().Match<Video>(v => v.UploadDate == day && v.UploadDateFromFile);
+        var downloaded = new Video { Url = "u", Title = "t" };
+        Guess(downloaded);
+        downloaded.UploadDate = day;
+        downloaded.KnownUploadDate.Should().Be(day);
+    }
+
+    [Fact]
+    public async Task ACopyLoadedBefore_NeitherBringsTheFilesDateBack_NorTakesARealOneAway()
+    {
+        var guessed = await VideoAsync("Guessed", Write("Guessed.mp4"), change: v => (v.UploadDate, v.UploadDateFromFile) = (new DateTime(2019, 5, 6), true));
+        var none = await VideoAsync("None", Write("None.mp4"));
+        var videos = new VideoRepository(_factory);
+        var copies = new[] { await StoredAsync(guessed.Id), await StoredAsync(none.Id) };
+        foreach (var copy in copies)
+        {
+            await videos.SetUploadDateIfMissingAsync(copy.Id, new DateTime(2018, 2, 3));
+            await videos.UpdateAsync(new Video { Id = copy.Id, Url = copy.Url, Title = "Changed", UploadDate = copy.UploadDate, UploadDateFromFile = copy.UploadDateFromFile });
+            (await StoredAsync(copy.Id)).Should().Match<Video>(v => v.Title == "Changed" && v.KnownUploadDate == new DateTime(2018, 2, 3));
+        }
+
+        await videos.UpdateAsync(new Video { Id = none.Id, Url = none.Url, Title = "Changed", UploadDate = new DateTime(2017, 1, 1) });
+        (await StoredAsync(none.Id)).KnownUploadDate.Should().Be(new DateTime(2017, 1, 1), "a real date is saved as before");
+    }
+
+    [Fact]
+    public async Task TheFilesDate_MarksNoVideoAsRemovedFromAList()
+    {
+        var playlist = new Playlist { Name = "List", Url = "https://www.youtube.com/playlist?list=PL1" };
+        foreach (var guess in new[] { true, false })
+        {
+            var video = await VideoAsync(guess ? "Guess" : "Real", Write($"{guess}.mp4"), change: v => (v.UploadDate, v.UploadDateFromFile) = (DateTime.UtcNow.Date, guess));
+            _context.PlaylistVideos.Add(new PlaylistVideo { Playlist = playlist, Video = video });
+        }
+
+        await _context.SaveChangesAsync();
+
+        (await new VideoRepository(_factory).CompareWithListAsync(null, playlist.Id, new HashSet<string>(), true, DateTime.UtcNow.AddDays(-14))).Removed.Should().Be(1);
+
+        (await _context.Videos.AsNoTracking().SingleAsync(v => v.IsMissing)).Title.Should().Be("Real");
     }
 
     [Fact]

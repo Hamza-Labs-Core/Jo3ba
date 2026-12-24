@@ -518,6 +518,12 @@ public partial class VideoRepository : IVideoRepository
         // Only SaveListOrderAsync and SetListedDatesIfMissingAsync change these
         context.Entry(video).Property(v => v.ListedDate).IsModified = false;
         context.Entry(video).Property(v => v.ListRank).IsModified = false;
+        // Only a scan stores the date of the file: a copy loaded before has none, or one that a real date replaced since
+        if (video.KnownUploadDate == null)
+        {
+            context.Entry(video).Property(v => v.UploadDate).IsModified = false;
+            context.Entry(video).Property(v => v.UploadDateFromFile).IsModified = false;
+        }
 
         if (video.SubtitleFiles != null && video.SubtitleFiles.Count > 0)
         {
@@ -1336,7 +1342,8 @@ public partial class VideoRepository : IVideoRepository
         video.SetTitleFromSite(update.Title);
         video.Description = update.Description ?? video.Description;
         video.Uploader = update.Uploader ?? video.Uploader;
-        video.UploadDate = update.UploadDate ?? video.UploadDate;
+        if (update.UploadDate is { } uploadDate)
+            video.UploadDate = uploadDate;
         video.Duration = update.Duration ?? video.Duration;
         video.ViewCount = update.ViewCount ?? video.ViewCount;
         video.LikeCount = update.LikeCount ?? video.LikeCount;

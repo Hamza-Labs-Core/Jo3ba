@@ -84,6 +84,10 @@ public partial class FileScannerViewModel : ObservableObject
     [ObservableProperty]
     private int _markedNotDownloaded;
 
+    /// <summary>How many clips were marked as missing because their file is gone; empty for none.</summary>
+    [ObservableProperty]
+    private string _clipsMarkedMissingText = string.Empty;
+
     /// <summary>Folders that could not be read, so that their videos stay as they are.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUnreachedFolders), nameof(UnreachedFoldersText))]
@@ -276,6 +280,7 @@ public partial class FileScannerViewModel : ObservableObject
             AddedVideos = result.AddedVideos;
             UncertainFiles = result.UncertainFiles;
             MarkedNotDownloaded = result.MarkedNotDownloaded;
+            ClipsMarkedMissingText = result.ClipsMarkedMissing > 0 ? Loc.F("Subscriptions.ClipsMarkedMissing", result.ClipsMarkedMissing) : string.Empty;
             UnreachedFolders = result.UnreachedFolders;
             UnmatchedVideos = result.NotFound;
             MatchedById = result.MatchedById;

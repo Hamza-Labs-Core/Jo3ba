@@ -13,7 +13,8 @@ namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>
 /// Videos whose file is gone: like Tartube's "Refresh database", a scan marks them as not downloaded when it could read
-/// the folder and the file is not in it. A folder that cannot be read says nothing about its files.
+/// the folder and the file is not in it. A folder that cannot be read says nothing about its files, nor does an empty
+/// one that is no folder of a library with other content: a drive that is taken off can leave it behind.
 /// </summary>
 public partial class FileScannerService
 {
@@ -25,7 +26,7 @@ public partial class FileScannerService
     /// <summary>Marks the videos that still have no file and whose folder shows that it is gone.</summary>
     private async Task MarkGoneAsync(
         IReadOnlyCollection<int> videoIds, FileScanScope scope, NewVideoFiles? adding, IReadOnlyList<string> roots,
-        Func<string?, string?> fullPath, FileScanResult result, CancellationToken cancellationToken)
+        IReadOnlyList<string> bases, FilesThere there, Func<string?, string?> fullPath, FileScanResult result, CancellationToken cancellationToken)
     {
         if (videoIds.Count == 0)
             return;
@@ -37,6 +38,11 @@ public partial class FileScannerService
         var folders = new Dictionary<string, FolderNames>(StringComparer.OrdinalIgnoreCase);
         FolderNames Read(string folder) => folders.TryGetValue(folder, out var known) ? known : folders[folder] = ReadNames(folder);
         var unreached = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var libraries = OwnFolders(adding) is { Count: > 0 } own ? own : roots;
+        bool MayBeUnplugged(string folder) => !libraries.Any(l => HasOtherContent(l, folder, Read));
+        // Where a path from the download folder on could not be looked for
+        string? NotTried(string path) => bases.FirstOrDefault(b => Read(b).Names is not { } names || (names.Count == 0 && MayBeUnplugged(b)) ||
+            (LibraryVideoRemover.FullPath(path, b) is { } file && Path.GetDirectoryName(file) is { } folder && Read(folder) is { IsThere: true, Names: null }));
 
         foreach (var batch in videoIds.Except(setAside).Chunk(MarkBatchSize))
         {
@@ -48,7 +54,7 @@ public partial class FileScannerService
             var gone = new List<int>();
             foreach (var row in rows)
             {
-                if (fullPath(row.FilePath) is not { } file || File.Exists(file))
+                if (fullPath(row.FilePath) is not { } file || there.Has(file))
                     continue;
                 if (roots.FirstOrDefault(r => LibraryFolderRepair.IsInside(file, r)) is not { } root)
                 {
@@ -59,20 +65,36 @@ public partial class FileScannerService
                 }
 
                 var source = owners.SourceFolderOf(file, root);
-                if (IsGone(file, source, Read, DiskSpace.IsInMountFolder))
+                var notTried = Path.IsPathRooted(row.FilePath) ? null : NotTried(row.FilePath!);
+                if (notTried == null && IsGone(file, source, Read, MayBeUnplugged))
+                {
                     gone.Add(row.Id);
-                else
-                    unreached[source] = unreached.GetValueOrDefault(source) + 1;
+                    continue;
+                }
+
+                var unread = notTried ?? (Read(root).Names is { Count: 0 } ? root : source);
+                unreached[unread] = unreached.GetValueOrDefault(unread) + 1;
             }
 
             if (gone.Count == 0)
                 continue;
             var videos = await _context.Videos.Where(v => gone.Contains(v.Id)).ToListAsync(cancellationToken);
+            foreach (var clip in videos.Where(IsClip))
+            {
+                if (clip.IsMissing)
+                    continue;
+                // It is no video of the site: a download would bring the whole video. The same mark as from Find missing videos
+                (clip.IsMissing, clip.MissingDetectedAt, clip.MissingReason) = (true, DateTime.UtcNow, MissingVideoDetector.MissingOnDiskReason);
+                result.ClipsMarkedMissing++;
+                _logger?.LogInformation("File of a clip gone, marked as missing | VideoId={VideoId} | FilePath=\"{Path}\"", clip.Id, clip.FilePath);
+            }
+
+            videos.RemoveAll(IsClip);
             foreach (var video in videos)
             {
                 _logger?.LogInformation("File gone, marked as not downloaded | VideoId={VideoId} | Title=\"{Title}\" | FilePath=\"{Path}\"",
                     video.Id, video.Title, video.FilePath);
-                VideoMarks.SetNotDownloaded(video, DateTime.UtcNow);
+                VideoMarks.SetFileGone(video, DateTime.UtcNow);
             }
 
             await _context.SaveChangesAsync(cancellationToken);
@@ -87,6 +109,34 @@ public partial class FileScannerService
             _logger?.LogWarning("File scan: folder not reachable, its {Count} videos stay as they are: {Folder}", count, folder);
     }
 
+    private static bool IsClip(Video video) => video.IsClip || video.Url.Contains("#clip=", StringComparison.Ordinal);
+
+    /// <summary>Takes the mark off the clips whose file is back.</summary>
+    private async Task UnmarkFoundClipsAsync(
+        FileScanScope scope, FilesThere there, Func<string?, string?> fullPath, FileScanResult result, CancellationToken cancellationToken)
+    {
+        var missing = await VideosOf(scope).AsNoTracking()
+            .Where(v => v.IsMissing && v.MissingReason == MissingVideoDetector.MissingOnDiskReason && v.Status == DownloadStatus.Complete &&
+                        v.FilePath != null && v.FilePath != "" && (v.ClipOfVideoId != null || v.Url.Contains("#clip=")))
+            .Select(v => new { v.Id, v.FilePath }).ToListAsync(cancellationToken);
+        foreach (var ids in missing.Where(v => fullPath(v.FilePath) is { } file && there.Has(file)).Select(v => v.Id).Chunk(MarkBatchSize))
+        {
+            result.ClipsFound += await _context.Videos.Where(v => ids.Contains(v.Id)).ExecuteUpdateAsync(set => set
+                .SetProperty(v => v.IsMissing, false)
+                .SetProperty(v => v.MissingDetectedAt, (DateTime?)null)
+                .SetProperty(v => v.MissingReason, (string?)null), cancellationToken);
+        }
+    }
+
+    /// <summary>Whether <paramref name="folder"/> is in <paramref name="library"/>, which holds something else too.</summary>
+    private static bool HasOtherContent(string library, string folder, Func<string, FolderNames> read)
+    {
+        if (folder.Equals(library, StringComparison.OrdinalIgnoreCase) || !LibraryFolderRepair.IsInside(folder, library) || read(library).Names is not { } names)
+            return false;
+        var own = Path.GetRelativePath(library, folder).Split(Path.DirectorySeparatorChar)[0];
+        return names.Any(n => !n.Equals(own, StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>
     /// Whether the file was deleted: the closest folder around it that is there can be read and does not list it, and that
     /// folder is <paramref name="source"/> or inside it.
@@ -94,7 +144,7 @@ public partial class FileScannerService
     /// <param name="file">A file that cannot be opened.</param>
     /// <param name="source">The folder of its channel, playlist or library.</param>
     /// <param name="read">What a folder holds.</param>
-    /// <param name="mayBeUnplugged">Whether the folder, when it is empty, can be where a drive was.</param>
+    /// <param name="mayBeUnplugged">Whether <paramref name="source"/>, when it is empty, can be where a drive was.</param>
     internal static bool IsGone(string file, string source, Func<string, FolderNames> read, Func<string, bool> mayBeUnplugged)
     {
         var missing = file;

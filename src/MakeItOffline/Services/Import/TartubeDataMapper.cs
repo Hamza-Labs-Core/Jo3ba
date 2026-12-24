@@ -314,17 +314,18 @@ public class TartubeDataMapper
     /// </summary>
     public bool FillGaps(Video existing, Video mapped)
     {
-        var before = (existing.ChannelId, existing.Description, existing.Uploader, existing.UploadDate, existing.Duration, existing.Timestamps, existing.Slices);
+        var before = (existing.ChannelId, existing.Description, existing.Uploader, existing.UploadDate, existing.UploadDateFromFile, existing.Duration, existing.Timestamps, existing.Slices);
         existing.ChannelId ??= mapped.ChannelId;
         if (string.IsNullOrWhiteSpace(existing.Description))
             existing.Description = mapped.Description;
         if (string.IsNullOrWhiteSpace(existing.Uploader))
             existing.Uploader = mapped.Uploader;
-        existing.UploadDate = existing.KnownUploadDate ?? mapped.UploadDate ?? existing.UploadDate;
+        if (existing.KnownUploadDate == null && mapped.UploadDate is { } uploadDate)
+            existing.UploadDate = uploadDate;
         existing.Duration ??= mapped.Duration;
         existing.Timestamps ??= mapped.Timestamps;
         existing.Slices ??= mapped.Slices;
-        return before != (existing.ChannelId, existing.Description, existing.Uploader, existing.UploadDate, existing.Duration, existing.Timestamps, existing.Slices);
+        return before != (existing.ChannelId, existing.Description, existing.Uploader, existing.UploadDate, existing.UploadDateFromFile, existing.Duration, existing.Timestamps, existing.Slices);
     }
 
     /// <summary>Takes Tartube's details over the ones in the library ("Skip duplicates" off); a title the user gave stays.</summary>

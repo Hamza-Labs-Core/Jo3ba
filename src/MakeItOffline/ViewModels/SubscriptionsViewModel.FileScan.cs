@@ -198,6 +198,8 @@ public partial class SubscriptionsViewModel
             parts.Add($"{result.MatchedVideos:N0} found on disk and marked downloaded, {result.NotFound:N0} not found");
         if (result.MarkedNotDownloaded > 0)
             parts.Add(Loc.F("Subscriptions.MarkedNotDownloadedFileGone", result.MarkedNotDownloaded));
+        if (result.ClipsMarkedMissing > 0)
+            parts.Add(Loc.F("Subscriptions.ClipsMarkedMissing", result.ClipsMarkedMissing));
         if (result.AddedVideos > 0)
             parts.Add(Loc.F("Subscriptions.FilesAddedAsNewVideos", result.AddedVideos));
         if (result.UncertainFiles.Count > 0)

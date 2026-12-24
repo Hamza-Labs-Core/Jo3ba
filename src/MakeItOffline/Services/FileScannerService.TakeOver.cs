@@ -213,7 +213,7 @@ public partial class FileScannerService
         video.ThumbnailUrl ??= entry.ThumbnailUrl;
         video.Uploader ??= entry.Uploader;
         // The place in the channel's list says more than the date of the file
-        if (video.UploadDate == null && (!entry.UploadDateFromFile || video.ListedDate == null))
+        if (video.KnownUploadDate == null && (entry.KnownUploadDate != null || (video.UploadDate == null && video.ListedDate == null)))
             (video.UploadDate, video.UploadDateFromFile) = (entry.UploadDate, entry.UploadDateFromFile);
         video.DurationSeconds ??= entry.DurationSeconds;
         video.ViewCount ??= entry.ViewCount;
