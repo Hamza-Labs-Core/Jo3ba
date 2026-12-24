@@ -35,16 +35,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Every operation that ends** can give a system notification. It is off at first.
 - Errors in the queue can be dragged into another app as text.
 - **Analyze** also counts channels, playlists and library folders.
+- **Scan Files**, **Scan** and **Scan All** read the length of files that have no `.info.json`, and use the file's date
+  while the upload date is unknown. That date is only for showing, sorting and searching.
 
 ### Changed
 
 - Marking a channel, playlist or folder as favourite marks its videos too, and unmarking it unmarks them.
 - Marking all videos of a large channel no longer freezes the window.
+- A scan marks a video as not downloaded when its file is gone, and keeps its watch state, tags and collections. Checks
+  do not download it again; **Download again** does. A clip whose file is gone is marked as missing. Videos in a folder
+  that cannot be reached, or in an empty library folder, stay as they are, and the result names the folder.
 - **Tidy & compact** repairs every broken link in the database, and removes what deleted channels and playlists left.
 
 ### Fixed
 
 - A regular expression search that stops after 10 seconds says that videos may be missing.
+- **Download again** did nothing for a video whose file was deleted when yt-dlp's download archive was on.
 - Importing a library with folders that differ only in upper and lower case stopped. Their contents now go into one
   folder.
 - When only the formats or only the subtitles of a video could be listed, the ones found were not shown.
