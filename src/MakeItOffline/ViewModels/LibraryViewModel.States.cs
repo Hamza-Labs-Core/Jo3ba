@@ -249,7 +249,10 @@ public partial class LibraryViewModel
         await RefreshSystemViewCountsAsync();
         var previous = Videos.FirstOrDefault(v => v.Url == url);
         if (previous == null)
+        {
+            ShowFinishedDownloads();
             return;
+        }
 
         if (CurrentFilter.Downloaded == false || CurrentFilter.Status != null || CurrentFilter.MissingOnly)
         {

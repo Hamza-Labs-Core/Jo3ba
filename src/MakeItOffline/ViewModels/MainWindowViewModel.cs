@@ -96,6 +96,8 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private object _currentContentViewModel;
 
+    partial void OnCurrentContentViewModelChanged(object value) => _libraryViewModel.IsShown = value == _libraryViewModel;
+
     // Computed properties for tab highlighting
     public bool IsLibraryActive => CurrentView == "Library";
     public bool IsQueueActive => CurrentView == "Queue";

@@ -57,6 +57,10 @@ public partial class LibraryView : UserControl
                 viewModel.FiltersRestored += OnFiltersRestored;
                 viewModel.PageLoaded -= OnPageLoaded;
                 viewModel.PageLoaded += OnPageLoaded;
+                viewModel.DownloadsAdding -= OnDownloadsAdding;
+                viewModel.DownloadsAdding += OnDownloadsAdding;
+                viewModel.DownloadsAdded -= OnDownloadsAdded;
+                viewModel.DownloadsAdded += OnDownloadsAdded;
                 UpdateGalleryWidth();
             }
         };
