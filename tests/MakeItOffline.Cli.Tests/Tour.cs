@@ -181,7 +181,7 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "text:Test ended", "--timeout", "60");
         await DoAsync("click", "#VideoCommandDialog >> button:Close yt-dlp command");
         // Its description, read again from the files saved with it
-        await DoAsync("menu", "#VideoListBox >> row:1", "More", "Descriptions", "Update from saved files");
+        await DoAsync("menu", "#VideoListBox >> row:1", "Descriptions", "Update from saved files");
         await DoAsync("wait", "text:Read 1 video(s)");
         await DoAsync("click", "button:Dismiss");
         await DoAsync("menu", "#VideoListBox >> row:1", "More", "Download outside the library…");
@@ -223,6 +223,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Creator", "on");
         await DoAsync("set", "Regular expression", "on");
         await LookAsync();
+        // Its comments fetched, then cleared
+        await DoAsync("click", "button:Get comments");
+        await DoAsync("wait", "button:Clear comments", "--enabled", "--timeout", "60");
+        await LookAsync();
+        await DoAsync("click", "button:Clear comments");
         await DoAsync("click", "button:Close comments");
 
         // A video's timestamps: read again from the description and the chapters, edited, then closed unsaved

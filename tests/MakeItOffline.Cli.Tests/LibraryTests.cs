@@ -43,14 +43,13 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
             explain: async () => string.Join(" / ", (await app.RunAsync("text")).Split('\n').Where(l => l.Contains("videos"))));
     }
 
-    /// <summary>The videos with a word that starts with the text in their title, description or uploader.</summary>
+    /// <summary>The videos with the text, also inside a word, in their title, description or uploader.</summary>
     private async Task<int> CountMatchingAsync(string text)
     {
         await using var context = app.OpenDatabase();
         var videos = context.Videos.Select(v => new { v.Title, v.Description, v.Uploader }).ToList();
         return videos.Count(v => new[] { v.Title, v.Description, v.Uploader }
-            .SelectMany(field => System.Text.RegularExpressions.Regex.Split(field ?? string.Empty, @"[^\p{L}\p{N}]+"))
-            .Any(word => word.StartsWith(text, StringComparison.OrdinalIgnoreCase)));
+            .Any(field => field?.Contains(text, StringComparison.OrdinalIgnoreCase) == true));
     }
 
     private async Task<int> CountAsync()
@@ -218,8 +217,10 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("set", "Show", "Downloaded");
         await app.RunAsync("type", "Search videos...", "A seeded video 1");
         await AppFixture.EventuallyAsync(
-            async () => (await app.RowsAsync(List)) is [var only] && only.Contains("A seeded video 10"),
-            "only the downloaded video that matches is shown");
+            async () => (await app.RowsAsync(List)) is { Length: 2 } rows
+                        && rows.Any(r => r.Contains("A seeded video 01")) && rows.Any(r => r.Contains("A seeded video 10")),
+            "only the downloaded videos with a 1 in their title are shown",
+            explain: async () => string.Join(" / ", await app.RowsAsync(List)));
     }
 
     [Theory]
