@@ -1507,6 +1507,7 @@
   "Subscriptions.FolderForAllTip": "Pone todas las direcciones de la lista en esta carpeta de biblioteca; cada una puede tener la suya",
   "Subscriptions.NoLibraryFolder": "Sin carpeta de biblioteca",
   "Subscriptions.LineNameHint": "Nombre (vacío: el del sitio)",
+  "Subscriptions.LineTypeTip": "Añadirla como canal o como lista de reproducción",
   "Subscriptions.LineTypeOf": "Tipo de {0}",
   "Subscriptions.LineNameOf": "Nombre de {0}",
   "Subscriptions.LineFolderOf": "Carpeta de biblioteca de {0}",

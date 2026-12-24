@@ -1507,6 +1507,7 @@
   "Subscriptions.FolderForAllTip": "Puts every address of the list into this library folder; each can still have its own",
   "Subscriptions.NoLibraryFolder": "No library folder",
   "Subscriptions.LineNameHint": "Name (blank: as on the site)",
+  "Subscriptions.LineTypeTip": "Add it as a channel or as a playlist",
   "Subscriptions.LineTypeOf": "Type of {0}",
   "Subscriptions.LineNameOf": "Name of {0}",
   "Subscriptions.LineFolderOf": "Library folder of {0}",

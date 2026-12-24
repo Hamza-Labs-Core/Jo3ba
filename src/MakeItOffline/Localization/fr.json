@@ -1507,6 +1507,7 @@
   "Subscriptions.FolderForAllTip": "Place toutes les adresses de la liste dans ce dossier de bibliothèque ; chacune peut garder le sien",
   "Subscriptions.NoLibraryFolder": "Aucun dossier de bibliothèque",
   "Subscriptions.LineNameHint": "Nom (vide : celui du site)",
+  "Subscriptions.LineTypeTip": "L'ajouter comme chaîne ou comme playlist",
   "Subscriptions.LineTypeOf": "Type de {0}",
   "Subscriptions.LineNameOf": "Nom de {0}",
   "Subscriptions.LineFolderOf": "Dossier de bibliothèque de {0}",

@@ -1507,6 +1507,7 @@
   "Subscriptions.FolderForAllTip": "Legt jede Adresse der Liste in diesen Bibliotheksordner; jede kann weiterhin einen eigenen haben",
   "Subscriptions.NoLibraryFolder": "Kein Bibliotheksordner",
   "Subscriptions.LineNameHint": "Name (leer: wie auf der Website)",
+  "Subscriptions.LineTypeTip": "Als Kanal oder als Playlist hinzufügen",
   "Subscriptions.LineTypeOf": "Art von {0}",
   "Subscriptions.LineNameOf": "Name von {0}",
   "Subscriptions.LineFolderOf": "Bibliotheksordner von {0}",

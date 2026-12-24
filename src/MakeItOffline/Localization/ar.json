@@ -1507,6 +1507,7 @@
   "Subscriptions.FolderForAllTip": "يضع كل عناوين القائمة في مجلد المكتبة هذا، ويمكن أن يكون لكل عنوان مجلده",
   "Subscriptions.NoLibraryFolder": "بلا مجلد مكتبة",
   "Subscriptions.LineNameHint": "الاسم (فارغ: كما في الموقع)",
+  "Subscriptions.LineTypeTip": "أضفه كقناة أو كقائمة تشغيل",
   "Subscriptions.LineTypeOf": "نوع {0}",
   "Subscriptions.LineNameOf": "اسم {0}",
   "Subscriptions.LineFolderOf": "مجلد مكتبة {0}",

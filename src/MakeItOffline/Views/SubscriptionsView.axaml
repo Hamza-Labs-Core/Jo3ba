@@ -1309,7 +1309,8 @@
                                             <TextBlock Text="{Binding Url}" Classes="Meta" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Url}" />
                                             <Grid ColumnDefinitions="120,*,200,Auto" ColumnSpacing="8">
                                                 <ComboBox HorizontalAlignment="Stretch" SelectedIndex="{Binding KindIndex}"
-                                                          AutomationProperties.Name="{Binding Url, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.LineTypeOf}">
+                                                          AutomationProperties.Name="{Binding Url, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.LineTypeOf}"
+                                                          ToolTip.Tip="{DynamicResource Loc.Subscriptions.LineTypeTip}">
                                                     <ComboBoxItem Content="{DynamicResource Loc.BulkEdit.Channel}" />
                                                     <ComboBoxItem Content="{DynamicResource Loc.BulkEdit.Playlist}" />
                                                 </ComboBox>

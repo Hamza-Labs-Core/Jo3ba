@@ -247,7 +247,7 @@ public partial class SubscriptionsViewModel
             SelectedCheckProfile = profile;
             CheckProfileName = string.Empty;
             _logger.LogInformation("Saved check profile {ProfileId} ('{ProfileName}'): Channels={ChannelCount}, Playlists={PlaylistCount}, Folders={FolderCount}",
-                profile.Id, profile.Name, profile.ChannelIds.Count, profile.PlaylistIds.Count, profile.FolderIds?.Count);
+                profile.Id, profile.Name, profile.ChannelIds.Count, profile.PlaylistIds.Count, profile.FolderIds?.Count ?? 0);
         }
     }
 

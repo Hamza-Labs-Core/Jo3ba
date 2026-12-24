@@ -1547,7 +1547,7 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "button:Clear Ticks");
         // Library folders: ticked for a run too, and saved in a check profile
-        await app.SeedLibraryFolderVideoAsync("Tour ticked folder video", "Tour ticked folder");
+        await app.SeedLibraryFolderVideoAsync(null, "Tour ticked folder");
         await DoAsync("open", "library");
         await DoAsync("open", "subscriptions");
         await DoAsync("click", "tab:Folders");

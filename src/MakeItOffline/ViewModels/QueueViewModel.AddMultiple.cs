@@ -239,7 +239,7 @@ public partial class QueueViewModel
         }
 
         _logger.LogInformation("Added URLs for a library folder: AddOnly={AddOnly}, Folder={Folder}, AlreadyThere={AlreadyThere}",
-            MultipleAddOnly, MultipleFolder?.Id, present.Count);
+            MultipleAddOnly, MultipleFolder?.Id?.ToString() ?? "none", present.Count);
         return present;
     }
 

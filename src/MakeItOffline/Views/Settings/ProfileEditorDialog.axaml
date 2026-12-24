@@ -109,7 +109,7 @@
 
                         <!-- Where the thumbnail, description, video details and subtitles go once the download is done -->
                         <StackPanel Spacing="6">
-                            <TextBlock Text="{DynamicResource Loc.Settings.Downloads.WhereTheyGo}" Classes="SectionHeader"/>
+                            <TextBlock Text="{DynamicResource Loc.Settings.Downloads.SavedWithEachVideo}" Classes="SectionHeader"/>
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                                 <StackPanel Grid.Column="0" Spacing="4">
                                     <TextBlock Text="{DynamicResource Loc.Settings.Downloads.ThumbnailPlacement}"/>
