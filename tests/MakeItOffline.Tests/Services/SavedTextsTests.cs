@@ -327,6 +327,142 @@ public sealed class SavedTextsTests : IDisposable
         Assert.DoesNotContain(lines, line => System.Text.RegularExpressions.Regex.IsMatch(line, @"\bLoc\.(T|F|Text|Join|Together)\("));
     }
 
+    /// <summary>What a schedule writes about its run, as one text of several parts.</summary>
+    [Theory]
+    [InlineData("Checked 38 of 40: queued 12 of 34 videos; 2 failed (ERROR: [youtube] abc: gone)",
+        "38 von 40 geprüft: 12 von 34 Videos eingereiht; 2 fehlgeschlagen (ERROR: [youtube] abc: gone)")]
+    [InlineData("Checked 3 of 4: no new videos; 1 failed (Cancelled by user)",
+        "3 von 4 geprüft: keine neuen Videos; 1 fehlgeschlagen (Vom Benutzer abgebrochen)")]
+    [InlineData("Checked 3 of 4: 5 new videos wait for Download All on their checks; 1 failed (ERROR: a. b; c)",
+        "3 von 4 geprüft: 5 neue Videos warten auf „Alle herunterladen“ bei ihren Prüfungen; 1 fehlgeschlagen (ERROR: a. b; c)")]
+    [InlineData("Queued 20 of 34 videos; stopped at limit (20 videos)", "20 von 34 Videos eingereiht; am Limit angehalten (20 Videos)")]
+    [InlineData("Checked 3 of 4: no new videos; 1 failed (ERROR: gone); stopped at limit (90 minutes, 1.5 GB)",
+        "3 von 4 geprüft: keine neuen Videos; 1 fehlgeschlagen (ERROR: gone); am Limit angehalten (90 Minuten, 1,5 GB)")]
+    [InlineData("Its custom download was removed, so it checked and downloaded as usual. Checked 3 of 4: queued 1 of 2 videos; 1 failed (ERROR: gone)",
+        "Der benutzerdefinierte Download wurde entfernt, daher wurde wie gewohnt geprüft und geladen. 3 von 4 geprüft: 1 von 2 Videos eingereiht; 1 fehlgeschlagen (ERROR: gone)")]
+    [InlineData("Check failed: Cancelled by user", "Prüfung fehlgeschlagen: Vom Benutzer abgebrochen")]
+    public void TheResultOfAScheduleIsTranslatedToItsEnd(string saved, string shown)
+    {
+        _language.SetLanguage("de");
+        Assert.Equal(shown, Loc.Shown(saved));
+
+        // English keeps the numbers of the computer
+        _language.SetLanguage("en");
+        Assert.Equal(saved.Replace("1.5 GB", Loc.Text($"{1.5:0.0} GB")), Loc.Shown(saved));
+    }
+
+    /// <summary>The same words can be a title, which stays as it is inside another text.</summary>
+    [Theory]
+    [InlineData("The Movie; the end (20 videos)")]
+    [InlineData("Berlin. 20 videos")]
+    [InlineData("10 videos; 3 failed (Paused)")]
+    [InlineData("Season 1; stopped at noon (Paused)")]
+    public void ATitleThatLooksLikeAResultStaysAsItIs(string title)
+    {
+        _language.SetLanguage("de");
+
+        Assert.Contains(title, Loc.F("Operation.RefreshMetadata", title));
+        Assert.Contains(title, Loc.Text($"1. {title}"));
+    }
+
+    /// <summary>
+    /// Results of several parts, saved by an older version in its language, are shown in every other one as if they had
+    /// been written there. The names and errors in them have full stops, brackets and semicolons of their own.
+    /// </summary>
+    [Fact]
+    public void ResultsOfSeveralPartsAreReadBackFromEveryLanguage()
+    {
+        const string error = "ERROR: [youtube] abc: Sign in. Use --cookies (see the FAQ). Bye; now";
+        var results = ResultsOfSeveralParts(error).ToList();
+        var wrong = new System.Collections.Generic.List<string>();
+        foreach (var from in Languages)
+        {
+            _language.SetLanguage(from);
+            // Without its memory of how it was made, as after a restart
+            var saved = results.Select(result => new string(result().AsSpan())).ToList();
+            foreach (var to in Languages)
+            {
+                _language.SetLanguage(to);
+                for (var i = 0; i < results.Count; i++)
+                {
+                    if (Loc.Shown(saved[i]) != results[i]())
+                        wrong.Add($"{from} to {to}: {saved[i]}\n    is {Loc.Shown(saved[i])}\nand not {results[i]()}");
+                }
+            }
+        }
+
+        Assert.True(wrong.Count == 0, string.Join("\n\n", wrong));
+    }
+
+    private static System.Collections.Generic.IEnumerable<Func<string>> ResultsOfSeveralParts(string error)
+    {
+        foreach (var name in new[] { "Night", "Mr. Bean. Part 2; (all)" })
+        {
+            var set = new CustomDownload { Name = name };
+            // Every mix of the sentences it can have; fewer of them for the second name
+            for (var parts = 0; parts < 64; parts += name == "Night" ? 1 : 9)
+            {
+                var has = parts;
+                var outcome = new CustomDownloadOutcome(3, 3, 12, (has & 2) != 0 ? 2 : 0, (has & 4) != 0 ? 4 : 0)
+                {
+                    Videos = (has & 1) != 0 ? 1234 : 0,
+                    LeftOut = (has & 8) != 0 ? 5 : 0,
+                    NotStarted = (has & 16) != 0 ? 6 : 0,
+                    FailedChecks = (has & 32) != 0 ? 7 : 0,
+                    LastError = error
+                };
+                yield return () => outcome.Describe(set);
+                if (parts % 9 == 0)
+                    yield return () => Loc.F("Saved.StoppedAtLimit", outcome.Describe(set), Loc.F("Saved.Videos", 20));
+            }
+
+            yield return () => Loc.F("Schedule.CustomDownloadNotRun", name, Loc.T("CustomDownloads.NeedsName"));
+        }
+
+        yield return () => Loc.F("Schedule.CustomDownloadRemoved", Loc.T("Saved.NoNewVideos"));
+        yield return () => Loc.F("Schedule.CustomDownloadRemoved", Loc.F("Saved.CheckFailed", error));
+        yield return () => Loc.F("Saved.StoppedAtLimit", Loc.F("Schedule.CustomDownloadRemoved", Loc.T("Saved.NoNewVideos")), Loc.F("Saved.Minutes", 90));
+        yield return () => Loc.F("Download.LastError", Loc.F("Download.NoProxyWorked", 3), error);
+        yield return () => Loc.F("Download.LastError", Loc.T("Download.OnlyProxyFailed"), Loc.T("Saved.CancelledByUser"));
+        yield return () => Loc.F("Clips.SplitProblem", Loc.Together("Mr. Bean: Intro", ": ", Loc.T("Clips.ClipIsEmpty")));
+        yield return () => Loc.F("Clips.SplitProblem", Loc.F("Clips.StoppedAfter", 2, 5));
+        yield return () => Loc.F("Clips.SplitProblem", Loc.T("Clips.NoNewFile"));
+        yield return () => Loc.F("Clips.SplitProblem", Loc.F("Clips.CouldNotMakeFolder", "D:/x. y", "Access denied."));
+        yield return () => Loc.F("Clips.SplitProblem", Loc.Together("Intro", ": ", Loc.T("Clips.NoClipsChosen")));
+    }
+
+    /// <summary>The row an older version wrote in German, with the words of its time, in an Arabic window.</summary>
+    [Fact]
+    public void AGermanCustomDownloadRowIsReadInArabic()
+    {
+        _language.SetLanguage("ar");
+
+        Assert.Equal(
+            Loc.Join(" ", [
+                Loc.F("CustomDownloads.QueuedVideos", 3, 5, "Nacht"), Loc.F("CustomDownloads.DontDownloadSkipped", 2),
+                Loc.F("CustomDownloads.ChecksFailed", 1, "ERROR: gone. Try again")
+            ]),
+            Loc.Shown("3 von 5 Video(s) mit „Nacht“ eingereiht. 2 ausgelassen, weil „Nicht laden“ an ist. 1 Prüfung(en) fehlgeschlagen (ERROR: gone. Try again)."));
+    }
+
+    /// <summary>The details of a channel and a playlist, also after the language changed while they are open.</summary>
+    [Fact]
+    public void TheProblemsOfACheckAreShownInTheLanguage()
+    {
+        var channel = new MakeItOffline.Avalonia.Models.Data.Channel { Name = "C", Url = "https://example.com/c", LastCheckError = "Cancelled by user", LastCheckWarnings = "It stalled again after 2 restarts.\nWARNING: x" };
+        var playlist = new MakeItOffline.Avalonia.Models.Data.Playlist { Name = "P", Url = "https://example.com/p", LastCheckError = "Cancelled by user" };
+        var told = new System.Collections.Generic.List<string?>();
+        ((System.ComponentModel.INotifyPropertyChanged)channel).PropertyChanged += (_, e) => told.Add(e.PropertyName);
+        ((System.ComponentModel.INotifyPropertyChanged)playlist).PropertyChanged += (_, e) => told.Add(e.PropertyName);
+        Assert.StartsWith("Cancelled by user\n\nIt stalled", channel.CheckProblemsText);
+
+        _language.SetLanguage("de");
+
+        Assert.Equal("Vom Benutzer abgebrochen\n\nNach 2 Neustarts hing er wieder.\nWARNING: x", channel.CheckProblemsText);
+        Assert.Equal("Vom Benutzer abgebrochen", playlist.CheckProblemsText);
+        Assert.Equal(2, told.Count(name => name == "CheckProblemsText"));
+    }
+
     [Fact]
     public void NoSavedTextIsThereTwice()
     {

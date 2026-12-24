@@ -120,7 +120,7 @@ public partial class DownloadProfilesViewModel : ViewModelBase
         var path = await FilePickers.PickSaveFileAsync(window, new FilePickerSaveOptions
         {
             Title = Loc.T("Settings.DownloadProfiles.ExportDownloadProfiles"),
-            SuggestedFileName = $"download-profiles-{DateTime.Now:yyyyMMdd}.json",
+            SuggestedFileName = FormattableString.Invariant($"download-profiles-{DateTime.Now:yyyyMMdd}.json"),
             DefaultExtension = "json",
             FileTypeChoices =
             [

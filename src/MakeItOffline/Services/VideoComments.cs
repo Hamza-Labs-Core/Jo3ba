@@ -387,9 +387,9 @@ public sealed record CommentFilter(string? Text, bool IsRegex = false, bool Auth
             return null;
 
         var regex = IsRegex
-            ? new System.Text.RegularExpressions.Regex(text, System.Text.RegularExpressions.RegexOptions.IgnoreCase, RegexTimeout)
+            ? new System.Text.RegularExpressions.Regex(text, System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant, RegexTimeout)
             : null;
-        bool Holds(string value) => regex?.IsMatch(value) ?? value.Contains(text, StringComparison.CurrentCultureIgnoreCase);
+        bool Holds(string value) => regex?.IsMatch(value) ?? value.Contains(text, StringComparison.InvariantCultureIgnoreCase);
         return c => (Creator && c.ByUploader) || (Author && Holds(c.Author)) || (Comment && Holds(c.Text));
     }
 }

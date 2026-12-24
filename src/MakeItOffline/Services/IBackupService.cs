@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models;
@@ -80,7 +81,7 @@ public sealed record BackupInfo(string Path, DateTime CreatedAt, long SizeBytes,
 
     /// <summary>How the backup is listed.</summary>
     public string DisplayName =>
-        $"{CreatedAt:yyyy-MM-dd HH:mm:ss}  ·  {BackupService.FormatSize(SizeBytes)}  ·  {Describe()}";
+        $"{CreatedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)}  ·  {BackupService.FormatSize(SizeBytes)}  ·  {Describe()}";
 
     public string Describe() => Kind switch
     {

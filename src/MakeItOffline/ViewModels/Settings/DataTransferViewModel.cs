@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.IO;
 using System.Threading.Tasks;
@@ -439,7 +440,7 @@ public partial class ImportDataViewModel : ViewModelBase
             Loc.F("DataTransfer.ExportDetails", metadata.PlaylistCount, metadata.FolderCount, metadata.TagCount,
                 metadata.CollectionCount, metadata.DownloadRuleCount, metadata.ScheduledDownloadCount));
 
-    private static string DateText(DateTime exportedAt) => Loc.Text($"{exportedAt.ToLocalTime():yyyy-MM-dd HH:mm}");
+    private static string DateText(DateTime exportedAt) => exportedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
 
     [RelayCommand(CanExecute = nameof(CanImport))]
     private async Task ImportAsync()

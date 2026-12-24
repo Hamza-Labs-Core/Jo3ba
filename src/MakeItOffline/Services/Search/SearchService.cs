@@ -103,7 +103,7 @@ public class SearchService : ISearchService
             return 0;
         }
 
-        var searchTerms = query.ToLower()
+        var searchTerms = query.ToLowerInvariant()
             .Split(new[] { ' ', ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
             .Where(t => t.Length > 2)
             .ToList();
@@ -115,9 +115,9 @@ public class SearchService : ISearchService
 
         double score = 0;
 
-        var title = video.Title.ToLower();
-        var description = (video.Description ?? "").ToLower();
-        var uploader = (video.Uploader ?? "").ToLower();
+        var title = video.Title.ToLowerInvariant();
+        var description = (video.Description ?? "").ToLowerInvariant();
+        var uploader = (video.Uploader ?? "").ToLowerInvariant();
 
         foreach (var term in searchTerms)
         {
@@ -141,7 +141,7 @@ public class SearchService : ISearchService
 
             foreach (var tag in video.Tags)
             {
-                if (tag.Name.ToLower().Contains(term))
+                if (tag.Name.ToLowerInvariant().Contains(term))
                 {
                     score += 8;
                 }
@@ -162,7 +162,7 @@ public class SearchService : ISearchService
         }
 
         var fields = SearchMatchedFields.None;
-        var queryLower = query.ToLower();
+        var queryLower = query.ToLowerInvariant();
         var terms = queryLower.Split(new[] { ' ', ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
 
         foreach (var term in terms)
@@ -196,7 +196,7 @@ public class SearchService : ISearchService
     /// </summary>
     private void ApplyHighlighting(SearchResult result, string query)
     {
-        var terms = query.ToLower()
+        var terms = query.ToLowerInvariant()
             .Split(new[] { ' ', ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
             .Where(t => t.Length > 1)
             .ToList();
@@ -220,7 +220,7 @@ public class SearchService : ISearchService
         {
             var regex = new System.Text.RegularExpressions.Regex(
                 $@"\b({System.Text.RegularExpressions.Regex.Escape(term)})\b",
-                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
             text = regex.Replace(text, "<mark>$1</mark>");
         }

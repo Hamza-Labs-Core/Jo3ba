@@ -15,9 +15,12 @@ namespace MakeItOffline.Avalonia.Services;
 /// </remarks>
 public static class SettingsDefaults
 {
+    /// <summary>The settings of a new installation. A settings file that names no language is older and keeps English.</summary>
+    public static AppSettings NewInstallation() => new() { Language = LocalizationService.ComputersLanguage };
+
     public static void Reset(AppSettings settings, SettingsSection section)
     {
-        var defaults = new AppSettings();
+        var defaults = NewInstallation();
         switch (section)
         {
             case SettingsSection.General:

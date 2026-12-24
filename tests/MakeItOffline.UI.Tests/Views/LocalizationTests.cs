@@ -77,9 +77,24 @@ public partial class LocalizationTests
         }
     }
 
+    /// <summary>
+    /// The formats and the language of the computer the test needs, whatever computer runs it: English keeps the
+    /// computer's own format, and so does the computer's language.
+    /// </summary>
+    private sealed class Computer : IDisposable
+    {
+        private readonly (CultureInfo Format, CultureInfo Language) _before = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
+
+        public Computer(string culture) =>
+            (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = (CultureInfo.GetCultureInfo(culture), CultureInfo.GetCultureInfo(culture));
+
+        public void Dispose() => (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = _before;
+    }
+
     [AvaloniaFact]
     public void LanguageSwitchReformatsTheNumbersAndDatesThatAreShown()
     {
+        using var computer = new Computer("en-US");
         var settings = new AppSettings();
         using var localization = new LocalizationService(settings, new LoggerService());
         Loc.Use(localization);
@@ -103,11 +118,7 @@ public partial class LocalizationTests
             Assert.Equal(plain.Amount.ToString("N1", own), summary.Text);
 
             // A language other than the computer's changes the format, without reopening the window
-            var language = new[] { "de", "fr", "ar" }.First(code =>
-            {
-                localization.SetLanguage(code);
-                return localization.DisplayCulture.Name != own.Name;
-            });
+            localization.SetLanguage("de");
             var culture = localization.DisplayCulture;
 
             Assert.Equal(culture.Name, CultureInfo.CurrentCulture.Name);
@@ -128,6 +139,7 @@ public partial class LocalizationTests
     [AvaloniaFact]
     public void NumberBoxesWriteAndReadNumbersAsTheLanguageDoes()
     {
+        using var computer = new Computer("en-US");
         using var localization = new LocalizationService(new AppSettings(), new LoggerService());
         Loc.Use(localization);
         NumberBoxFormat.Register();
@@ -153,6 +165,74 @@ public partial class LocalizationTests
             Loc.Use(null);
             window.Close();
         }
+    }
+
+    /// <summary>The choice of the General page, without the rest of the main window.</summary>
+    private sealed class LanguageChoice : ShownObject
+    {
+        private readonly LocalizationService _localization;
+
+        public LanguageChoice(LocalizationService localization)
+        {
+            _localization = localization;
+            localization.LanguageChanged += (_, _) => OnPropertyChanged(nameof(SelectedLanguage));
+        }
+
+        public IReadOnlyList<InterfaceLanguage> AvailableLanguages => _localization.Choices;
+
+        public InterfaceLanguage SelectedLanguage
+        {
+            get => _localization.Choice;
+            set => _localization.SetLanguage(value.Code);
+        }
+    }
+
+    /// <summary>The first choice shows the computer's language, and is called so in the language that is shown.</summary>
+    [AvaloniaFact]
+    public void TheComputersLanguageCanBeChosenAndItsNameFollowsTheLanguage()
+    {
+        using var computer = new Computer("de-DE");
+        var settings = new AppSettings();
+        using var localization = new LocalizationService(settings, new LoggerService());
+        Loc.Use(localization);
+        var resources = Application.Current!.Resources.MergedDictionaries;
+        resources.Add(localization.Resources);
+        var model = new LanguageChoice(localization);
+        var box = new ComboBox { DataContext = model, DisplayMemberBinding = new Binding(nameof(InterfaceLanguage.DisplayName)) };
+        box.Bind(ItemsControl.ItemsSourceProperty, new Binding(nameof(model.AvailableLanguages)));
+        box.Bind(SelectingItemsControl.SelectedItemProperty, new Binding(nameof(model.SelectedLanguage)) { Mode = BindingMode.TwoWay });
+        var window = new Window { Content = box };
+        try
+        {
+            window.Show();
+            Assert.Equal("English", ShownIn(box));
+
+            box.SelectedIndex = 0;
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal("system", settings.Language);
+            Assert.Equal("de", localization.CurrentLanguage);
+            Assert.Equal("Sprache des Computers", ShownIn(box));
+
+            box.SelectedItem = model.AvailableLanguages.Single(language => language.Code == "fr");
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal("fr", settings.Language);
+            Assert.Equal("Langue de l’ordinateur", model.AvailableLanguages[0].DisplayName);
+
+            // A reset of the page chooses it again
+            SettingsDefaults.Reset(settings, SettingsSection.General);
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal(0, box.SelectedIndex);
+            Assert.Equal("Sprache des Computers", ShownIn(box));
+        }
+        finally
+        {
+            localization.SetLanguage("en");
+            Loc.Use(null);
+            window.Close();
+            resources.Remove(localization.Resources);
+        }
+
+        static string? ShownIn(ComboBox box) => box.GetVisualDescendants().OfType<TextBlock>().First(text => text.IsEffectivelyVisible).Text;
     }
 
     /// <summary>A number box reads what is typed, whichever sign stands before the decimals and whatever the language is.</summary>

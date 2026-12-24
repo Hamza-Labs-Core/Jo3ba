@@ -109,7 +109,7 @@ public class NotificationService : INotificationService
     }
 
     /// <summary>Details for a toast about an exception: its type, message and when it happened.</summary>
-    public static string DescribeException(Exception ex) => $"{ex.GetType().Name}: {ex.Message}\nAt {DateTime.Now:yyyy-MM-dd HH:mm:ss}";
+    public static string DescribeException(Exception ex) => FormattableString.Invariant($"{ex.GetType().Name}: {ex.Message}\nAt {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
 
     /// <inheritdoc />
     public void ShowEvent(DesktopNotifications.AppEvent appEvent, AppNotification notification, bool showToast = true, string? screen = null)

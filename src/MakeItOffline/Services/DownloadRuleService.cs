@@ -189,7 +189,7 @@ public class DownloadRuleService : IDownloadRuleService
 
         try
         {
-            var regex = new Regex(condition.Value, RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(100));
+            var regex = new Regex(condition.Value, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
             var result = regex.IsMatch(video.Title);
             _logger.LogDebug("TitleMatchesRegex: '{Title}' matches '{Pattern}' = {Result}",
                 video.Title, condition.Value, result);

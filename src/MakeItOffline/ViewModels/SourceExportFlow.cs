@@ -35,7 +35,7 @@ internal static class SourceExportFlow
     internal static string DefaultFileName(bool isChannel, string name)
     {
         var kind = isChannel ? "channel" : "playlist";
-        return $"jo3ba-{kind}-{SafeFileNamePart(name, kind)}-{DateTime.Now:yyyy-MM-dd-HHmmss}.json";
+        return FormattableString.Invariant($"jo3ba-{kind}-{SafeFileNamePart(name, kind)}-{DateTime.Now:yyyy-MM-dd-HHmmss}.json");
     }
 
     /// <summary>Asks where to write the export; null when there is no window or the picker was cancelled.</summary>

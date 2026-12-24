@@ -108,10 +108,10 @@ public partial class VideoRepository
             return (query, null);
 
         // Tags are not in the full-text index: they are matched through the join, by whole name, ignoring case
-        foreach (var tag in search.Tags.Select(t => t.ToLower()))
+        foreach (var tag in search.Tags.Select(t => t.ToLowerInvariant()))
             query = query.Where(v => v.Tags.Any(t => t.Name.ToLower() == tag));
 
-        foreach (var tag in search.ExcludedTags.Select(t => t.ToLower()))
+        foreach (var tag in search.ExcludedTags.Select(t => t.ToLowerInvariant()))
             query = query.Where(v => !v.Tags.Any(t => t.Name.ToLower() == tag));
 
         return useSearchIndex && await LibraryIndexSetup.IsSearchIndexReadyAsync(context)
@@ -143,7 +143,7 @@ public partial class VideoRepository
             return (query, null);
 
         var match = string.Join(" AND ", rankBy);
-        var first = search.Groups[0][0].Text.ToLower();
+        var first = search.Groups[0][0].Text.ToLowerInvariant();
         return (query, videos =>
         {
             // A match counts 10 in the title, 5 in the uploader and 1 in the description. The LIMIT makes the database
@@ -274,7 +274,7 @@ public partial class VideoRepository
 
     private static IQueryable<int> CommentsContaining(MakeItOfflineDbContext context, string text)
     {
-        var lower = text.ToLower();
+        var lower = text.ToLowerInvariant();
         return context.VideoCommentTexts.Where(c => c.Text.ToLower().Contains(lower)).Select(c => c.VideoId);
     }
 
@@ -381,7 +381,7 @@ public partial class VideoRepository
             return (query, null);
 
         // Without the index there is no score: matches in the title come first, then in the uploader
-        var first = search.Groups[0][0].Text.ToLower();
+        var first = search.Groups[0][0].Text.ToLowerInvariant();
         return (query, videos => videos
             .OrderByDescending(v => v.Title.ToLower().Contains(first))
             .ThenByDescending(v => v.Uploader != null && v.Uploader.ToLower().Contains(first))
@@ -424,7 +424,7 @@ public partial class VideoRepository
     /// <summary>The text found in the video's own title, description or uploader, ignoring case.</summary>
     private static Expression<Func<Video, bool>> Contains(string term, SearchFields fields)
     {
-        var text = term.ToLower();
+        var text = term.ToLowerInvariant();
         var parts = new List<Expression<Func<Video, bool>>>();
         if (fields.HasFlag(SearchFields.Titles))
             parts.Add(v => v.Title.ToLower().Contains(text));
@@ -444,7 +444,7 @@ public partial class VideoRepository
     private static Expression<Func<Video, bool>> Not(Expression<Func<Video, bool>> predicate) =>
         Expression.Lambda<Func<Video, bool>>(Expression.Not(predicate.Body), predicate.Parameters);
 
-    private static string? Lower(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim().ToLower();
+    private static string? Lower(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim().ToLowerInvariant();
 
     private sealed class ReplaceParameter(ParameterExpression from, ParameterExpression to) : ExpressionVisitor
     {

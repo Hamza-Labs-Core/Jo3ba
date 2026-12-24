@@ -72,7 +72,7 @@ public partial class SettingsViewModel
         var path = await FilePickers.PickSaveFileAsync(owner, new FilePickerSaveOptions
         {
             Title = Loc.T("Settings.Transfer.Export"),
-            SuggestedFileName = $"jo3ba-settings-{DateTime.Now:yyyy-MM-dd}.json",
+            SuggestedFileName = FormattableString.Invariant($"jo3ba-settings-{DateTime.Now:yyyy-MM-dd}.json"),
             DefaultExtension = "json",
             FileTypeChoices =
             [

@@ -39,7 +39,7 @@ internal static class SavedTexts
             ("Download.ProxyListNoUsableProxy", "Die Proxy-Liste hat keinen nutzbaren Proxy. Fügen Sie einen unter Einstellungen → Netzwerk hinzu oder schalten Sie den Proxy aus."),
             ("Download.EveryProxyRestingNoCount", "Alle Proxys der Liste pausieren nach einer Sperre oder einer fehlgeschlagenen Verbindung. Versuchen Sie es später erneut."),
             ("CustomDownloads.NeedsName", "Geben Sie dem Download einen Namen."),
-            ("CustomDownloads.DontDownloadSkipped", "{0} ausgelassen, weil „Nicht laden“ an ist."),
+            ("CustomDownloads.DontDownloadSkipped", "{0:N0} ausgelassen, weil „Nicht laden“ an ist."),
             ("Redownload.OldCopyWaiting", "Die alte Kopie dieses Videos konnte noch nicht zurückgelegt werden: {0}. Schließen Sie das Programm, das sie verwendet, und versuchen Sie es erneut."),
             ("Redownload.OldFileInUse", "Die alte Datei wird gerade verwendet, daher wurde das Video nicht erneut heruntergeladen: {0}. Schließen Sie das Programm, das sie verwendet, und versuchen Sie es erneut."),
             ("Redownload.OldFileBack", "Die alte Datei des Videos ist wieder in der Bibliothek."),
@@ -57,11 +57,36 @@ internal static class SavedTexts
         ["ar"] =
         [
             ("SettingsValidator.StallMinutesRange", "يُعد التنزيل متوقفًا بعد {0} إلى {1} دقيقة بلا تقدم."),
-            ("CustomDownloads.QueuedVideos", "أُضيف {0} من {1} فيديو إلى قائمة الانتظار بـ \"{2}\"."),
+            ("CustomDownloads.QueuedVideos", "أُضيف {0:N0} من {1:N0} فيديو إلى قائمة الانتظار بـ \"{2}\"."),
             ("Clips.StoppedAfter", "توقف بعد {0} من {1} مقاطع."),
             ("Queue.ListSkippedAfterErrors", "فشل. فشلت {0} من تنزيلات قناته أو قائمة تشغيله، لذلك أُزيلت {1} تنزيلات منتظرة من قائمة الانتظار (ملف التنزيل الشخصي)"),
         ],
     };
+
+    /// <summary>
+    /// The places that never hold a title but a result, a reason or an error of ours: they are read like a text of their
+    /// own. An older version can have saved the words around it in the interface language.
+    /// </summary>
+    private static readonly Dictionary<string, int[]> Parts = new()
+    {
+        ["Saved.StoppedAtLimit"] = [0],
+        ["Download.LastError"] = [0, 1],
+        ["Saved.Failed2"] = [0, 2],
+        ["Schedule.CustomDownloadRemoved"] = [0],
+        ["Schedule.CustomDownloadNotRun"] = [1],
+        ["Saved.CheckedOf"] = [2],
+        ["Saved.CheckFailed"] = [0],
+        ["Saved.LastError"] = [0],
+        ["Saved.CompletedWithWarnings"] = [0],
+        ["CustomDownloads.ChecksFailed"] = [1],
+        ["Clips.SplitProblem"] = [0],
+    };
+
+    /// <summary>
+    /// The texts that go on behind a whole result: "{0}; 2 failed (…)". They are looked for first, the last one written
+    /// first, because the result in front also fits a text that ends with a place: "Checked 38 of 40: …".
+    /// </summary>
+    private static readonly string[] BehindAResult = ["Saved.StoppedAtLimit", "Download.LastError", "Saved.Failed2"];
 
     // Longer than any of ours, e.g. the output of a tool; only its lines are looked at
     private const int LongestText = 2000;
@@ -69,8 +94,14 @@ internal static class SavedTexts
 
     private static readonly Regex Place = new(@"\{(\d+)(?::([^}]*))?\}", RegexOptions.CultureInvariant);
 
-    private static readonly Lazy<Dictionary<string, List<Pattern>>> English = new(() => Read("en"));
-    private static readonly Lazy<Dictionary<string, List<Pattern>>[]> Others =
+    // More sentences than any result has
+    private const int MostSentences = 20;
+
+    /// <summary>The texts of a language by their first word, and those of <see cref="BehindAResult"/>.</summary>
+    private sealed record Texts(Dictionary<string, List<Pattern>> ByFirstWord, List<Pattern> BehindAResult);
+
+    private static readonly Lazy<Texts> English = new(() => Read("en"));
+    private static readonly Lazy<Texts[]> Others =
         new(() => LocalizationService.Codes.Where(code => code != "en").Select(Read).ToArray());
 
     /// <summary>A text of the catalog, and how to read its places back out of a finished sentence.</summary>
@@ -221,8 +252,18 @@ internal static class SavedTexts
         var isLong = text.Length > LongestText;
         if (text.Length > LongestList || (isLong && !text.Contains('\n')) || string.IsNullOrWhiteSpace(text))
             return null;
-        if (!isLong && Find(text, reasonsOnly) is { } whole)
-            return Sentences(text, whole.Values, reasonsOnly) ?? Loc.F(whole.Key, whole.Values);
+        text = WithoutMarks(text);
+        if (!isLong)
+        {
+            if (FindBehindAResult(text, reasonsOnly) is { } result)
+                return Loc.F(result.Key, result.Values);
+            var whole = Find(text, reasonsOnly);
+            // "It cannot use the proxy {0}." also fits that sentence and all that follow it
+            if ((whole == null || whole.Value.Values.OfType<string>().Any(value => value.Contains(". "))) && Sentences(text, reasonsOnly) is { } all)
+                return all;
+            if (whole is { } found)
+                return Loc.F(found.Key, found.Values);
+        }
 
         foreach (var separator in Separators)
         {
@@ -257,59 +298,113 @@ internal static class SavedTexts
     }
 
     /// <summary>
-    /// The sentences of <paramref name="text"/>, when each is one of ours: "It cannot use the proxy {0}." also fits that
-    /// sentence and all that follow it. Null when the text is one sentence.
+    /// The sentences of <paramref name="text"/>, when each is one of ours. A name or an error in one can hold a full stop
+    /// itself, so a sentence ends at the first full stop that leaves only sentences of ours behind it. Null when the text
+    /// is one sentence.
     /// </summary>
-    private static string? Sentences(string text, object?[] values, bool reasonsOnly)
+    private static string? Sentences(string text, bool reasonsOnly)
     {
-        if (!values.OfType<string>().Any(value => value.Contains(". ")))
+        var ends = new List<int>();
+        for (var at = text.IndexOf(". ", StringComparison.Ordinal); at >= 0; at = text.IndexOf(". ", at + 2, StringComparison.Ordinal))
+            ends.Add(at + 1);
+        if (ends.Count is 0 or >= MostSentences)
             return null;
-        var sentences = text.Split(". ");
-        var shown = new string[sentences.Length];
-        for (var i = 0; i < sentences.Length; i++)
-        {
-            if (Find(sentences[i] + (i < sentences.Length - 1 ? "." : string.Empty), reasonsOnly) is not { } found)
-                return null;
-            shown[i] = Loc.F(found.Key, found.Values);
-        }
+        ends.Add(text.Length);
 
-        return Loc.Join(" ", shown);
+        // The sentences from each start that was looked at; null when what follows it is not all ours
+        var known = new Dictionary<int, List<string>?>();
+        return From(0) is { Count: > 1 } sentences ? Loc.Join(" ", sentences) : null;
+
+        List<string>? From(int start)
+        {
+            if (known.TryGetValue(start, out var before))
+                return before;
+            foreach (var end in ends.Where(end => end > start))
+            {
+                if (start == 0 && end == text.Length)
+                    break;
+                if (Find(text[start..end], reasonsOnly) is not { } found)
+                    continue;
+                var rest = end == text.Length ? [] : From(end + 1);
+                if (rest != null)
+                    return known[start] = [Loc.F(found.Key, found.Values), .. rest];
+            }
+
+            return known[start] = null;
+        }
     }
+
+    /// <summary>"20 videos, 1.5 GB": the limits a run stopped at.</summary>
+    private static string Limits(string text) => Loc.Join(", ", text.Split(", ").Select(limit =>
+        Size.Of(limit) is Size size ? Loc.Text($"{size}") : Translate(limit) ?? limit));
 
     /// <summary>The key and the values of its places for <paramref name="sentence"/>, or null when it is not one of ours.</summary>
     /// <param name="reasonsOnly">
     /// The sentence stands inside another text, where it can also be the title of a video: only what is clearly ours
     /// counts, and only in English, as the services write it.
     /// </param>
-    public static (string Key, object?[] Values)? Find(string sentence, bool reasonsOnly = false)
-    {
-        return Find(English.Value, sentence, reasonsOnly)
-               ?? (reasonsOnly ? null : Others.Value.Select(texts => Find(texts, sentence, false)).FirstOrDefault(found => found != null));
-    }
+    public static (string Key, object?[] Values)? Find(string sentence, bool reasonsOnly = false) =>
+        InLanguages(texts => Find(texts, sentence, reasonsOnly), reasonsOnly);
 
-    private static (string Key, object?[] Values)? Find(Dictionary<string, List<Pattern>> texts, string sentence, bool reasonsOnly)
+    private static (string Key, object?[] Values)? InLanguages(Func<Texts, (string Key, object?[] Values)?> find, bool reasonsOnly) =>
+        find(English.Value) ?? (reasonsOnly ? null : Others.Value.Select(find).FirstOrDefault(found => found != null));
+
+    /// <summary>One of <see cref="BehindAResult"/>, with a text of ours in front.</summary>
+    private static (string Key, object?[] Values)? FindBehindAResult(string text, bool reasonsOnly) => InLanguages(texts =>
+    {
+        foreach (var pattern in texts.BehindAResult)
+        {
+            if (pattern.Match(text) is { } values && values[0] is string result && Translate(result, reasonsOnly) is { } shown)
+            {
+                values[0] = shown;
+                return (pattern.Key, WithParts(pattern.Key, values, reasonsOnly));
+            }
+        }
+
+        return null;
+    }, reasonsOnly);
+
+    private static (string Key, object?[] Values)? Find(Texts texts, string sentence, bool reasonsOnly)
     {
         sentence = WithoutMarks(sentence);
         foreach (var start in new[] { FirstWord(sentence), string.Empty })
         {
-            foreach (var pattern in texts.GetValueOrDefault(start) ?? [])
+            foreach (var pattern in texts.ByFirstWord.GetValueOrDefault(start) ?? [])
             {
                 if ((!reasonsOnly || pattern.IsReason) && pattern.Match(sentence) is { } values)
-                    return (pattern.Key, values);
+                    return (pattern.Key, WithParts(pattern.Key, values, reasonsOnly));
             }
         }
 
         return null;
     }
 
-    private static Dictionary<string, List<Pattern>> Read(string code) =>
-        LocalizationService.ReadCatalog(code, key => Prefixes.Any(prefix => key.StartsWith(prefix, StringComparison.Ordinal)))
+    /// <summary><paramref name="values"/> with those that are a text of ours (<see cref="Parts"/>) in the interface language.</summary>
+    private static object?[] WithParts(string key, object?[] values, bool reasonsOnly)
+    {
+        foreach (var part in Parts.GetValueOrDefault(key) ?? [])
+        {
+            if (values[part] is string text)
+                values[part] = Loc.Again(text) ?? Translate(text, reasonsOnly) ?? text;
+        }
+
+        if (key == "Saved.StoppedAtLimit" && values[1]?.ToString() is { } limits)
+            values[1] = Limits(limits);
+        return values;
+    }
+
+    private static Texts Read(string code)
+    {
+        var texts = LocalizationService.ReadCatalog(code, key => Prefixes.Any(prefix => key.StartsWith(prefix, StringComparison.Ordinal)))
             .Concat(OlderWordings.GetValueOrDefault(code) ?? [])
             .Select(text => (Value: WithoutMarks(text.Text), Pattern: new Pattern(text.Key, text.Text)))
             // The text that says the most comes first: "Failed: {0}" also fits "Failed: no space on {0}"
             .OrderByDescending(text => text.Pattern.FixedLength)
-            .GroupBy(text => FirstWord(text.Value), text => text.Pattern)
-            .ToDictionary(group => group.Key, group => group.ToList());
+            .ToList();
+        return new Texts(
+            texts.GroupBy(text => FirstWord(text.Value), text => text.Pattern).ToDictionary(group => group.Key, group => group.ToList()),
+            BehindAResult.SelectMany(key => texts.Where(text => text.Pattern.Key == key).Select(text => text.Pattern)).ToList());
+    }
 
     /// <summary>The first word, by which the texts are kept; empty when a place is a part of it.</summary>
     private static string FirstWord(string text)

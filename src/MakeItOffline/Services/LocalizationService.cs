@@ -17,6 +17,14 @@ public sealed record InterfaceLanguage(string Code, string DisplayName, bool IsR
 public interface ILocalizationService
 {
     IReadOnlyList<InterfaceLanguage> AvailableLanguages { get; }
+
+    /// <summary>What can be chosen: the computer's language (<see cref="LocalizationService.ComputersLanguage"/>), or one of <see cref="AvailableLanguages"/>.</summary>
+    IReadOnlyList<InterfaceLanguage> Choices { get; }
+
+    /// <summary>The one of <see cref="Choices"/> that is on.</summary>
+    InterfaceLanguage Choice { get; }
+
+    /// <summary>The code of the language that is shown.</summary>
     string CurrentLanguage { get; }
     bool IsRightToLeft { get; }
     FlowDirection CurrentFlowDirection { get; }
@@ -30,7 +38,11 @@ public interface ILocalizationService
 
     ResourceDictionary Resources { get; }
     string this[string key] { get; }
+
+    /// <summary>Another language is shown, or <see cref="Choice"/> is another one.</summary>
     event EventHandler? LanguageChanged;
+
+    /// <param name="code">The code of one of <see cref="Choices"/>.</param>
     void SetLanguage(string code);
 }
 
@@ -40,10 +52,14 @@ public interface ILocalizationService
 /// </summary>
 public sealed class LocalizationService : ILocalizationService, IDisposable
 {
+    /// <summary>The choice, and what the settings keep for it, to show the computer's language when Jo3ba has it, else English.</summary>
+    public const string ComputersLanguage = "system";
+
     private readonly AppSettings _settings;
     private readonly SettingsService? _settingsService;
     private readonly ILoggerService _logger;
     private readonly CultureInfo _systemCulture = (CultureInfo)CultureInfo.CurrentCulture.Clone();
+    private readonly CultureInfo _systemLanguage = CultureInfo.CurrentUICulture;
     private IReadOnlyDictionary<string, string> _strings;
     private InterfaceLanguage _language;
     private readonly FollowingCulture? _threadCulture;
@@ -58,6 +74,9 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
         new("de", "Deutsch")
     ];
 
+    public IReadOnlyList<InterfaceLanguage> Choices { get; }
+    public InterfaceLanguage Choice { get; private set; }
+
     private static readonly Lazy<IReadOnlyDictionary<string, string>> EnglishTexts = new(() => LoadCatalog("en"));
 
     /// <summary>The English catalog, which every other language falls back to.</summary>
@@ -71,7 +90,9 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
         _settings = settings;
         _logger = logger;
         _settingsService = settingsService;
-        _language = ResolveLanguage(settings.Language, logUnknown: true);
+        Choices = [new(ComputersLanguage, Loc.T("General.ComputersLanguage")), .. AvailableLanguages];
+        Choice = ResolveChoice(settings.Language);
+        _language = LanguageOf(Choice);
         _strings = _language.Code == "en" ? English : LoadCatalog(_language.Code);
         ApplyResources();
         // Bindings, controls and view models on the UI thread format with CultureInfo.CurrentCulture, so the window
@@ -79,11 +100,11 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
         // are not touched. Without an application (unit tests) no thread is changed
         if (global::Avalonia.Application.Current != null)
             CultureInfo.CurrentCulture = _threadCulture = new FollowingCulture(() => DisplayCulture);
-        if (!string.Equals(_settings.Language, _language.Code, StringComparison.Ordinal))
-            _settings.Language = _language.Code;
+        if (!string.Equals(_settings.Language, Choice.Code, StringComparison.Ordinal))
+            _settings.Language = Choice.Code;
 
-        _logger.LogInformation("Interface language initialized: Language={Language}, RTL={IsRightToLeft}",
-            _language.Code, _language.IsRightToLeft);
+        _logger.LogInformation("Interface language initialized: Language={Language}, RTL={IsRightToLeft}, Choice={Choice}, ComputersLanguage={ComputersLanguage}",
+            _language.Code, _language.IsRightToLeft, Choice.Code, _systemLanguage.Name);
 
         _settings.PropertyChanged += OnSettingsPropertyChanged;
     }
@@ -126,7 +147,7 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
             return;
 
         var target = _settings.Language;
-        if (string.Equals(target, CurrentLanguage, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(target, Choice.Code, StringComparison.OrdinalIgnoreCase))
             return;
 
         if (global::Avalonia.Application.Current != null && !Dispatcher.UIThread.CheckAccess())
@@ -141,8 +162,11 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
 
     private void ApplyLanguageCore(string? code, bool persist)
     {
-        var next = ResolveLanguage(code, logUnknown: true);
+        var choice = ResolveChoice(code);
+        var next = LanguageOf(choice);
         var previous = CurrentLanguage;
+        var previousChoice = Choice.Code;
+        Choice = choice;
         if (previous != next.Code)
         {
             _strings = next.Code == "en" ? English : LoadCatalog(next.Code);
@@ -150,32 +174,35 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
             ApplyResources();
         }
 
-        if (!string.Equals(_settings.Language, next.Code, StringComparison.Ordinal))
-            _settings.Language = next.Code;
+        if (!string.Equals(_settings.Language, choice.Code, StringComparison.Ordinal))
+            _settings.Language = choice.Code;
 
-        if (previous == next.Code)
+        if (previous == next.Code && previousChoice == choice.Code)
             return;
 
         if (persist)
             _settingsService?.SaveSettings();
 
-        _logger.LogInformation("Interface language changed from {PreviousLanguage} to {Language}", previous, next.Code);
+        _logger.LogInformation("Interface language changed from {PreviousLanguage} to {Language}, Choice={Choice}", previous, next.Code, choice.Code);
         LanguageChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private InterfaceLanguage ResolveLanguage(string? code, bool logUnknown)
+    private InterfaceLanguage ResolveChoice(string? code)
     {
         if (string.IsNullOrWhiteSpace(code))
             return AvailableLanguages[0];
 
-        var match = AvailableLanguages.FirstOrDefault(l => string.Equals(l.Code, code.Trim(), StringComparison.OrdinalIgnoreCase));
+        var match = Choices.FirstOrDefault(l => string.Equals(l.Code, code.Trim(), StringComparison.OrdinalIgnoreCase));
         if (match != null)
             return match;
 
-        if (logUnknown)
-            _logger.LogWarning("Unknown interface language '{Code}'; falling back to 'en'", code);
+        _logger.LogWarning("Unknown interface language '{Code}'; falling back to 'en'", code);
         return AvailableLanguages[0];
     }
+
+    private InterfaceLanguage LanguageOf(InterfaceLanguage choice) => choice.Code != ComputersLanguage
+        ? choice
+        : AvailableLanguages.FirstOrDefault(l => l.Code == _systemLanguage.TwoLetterISOLanguageName) ?? AvailableLanguages[0];
 
     /// <summary>
     /// The culture for dates, times and numbers in the window for <paramref name="code"/>: the computer's own
@@ -191,7 +218,7 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
 
     private void ApplyResources()
     {
-        DisplayCulture = DisplayCultureFor(CurrentLanguage, _systemCulture, CultureInfo.CurrentUICulture);
+        DisplayCulture = DisplayCultureFor(CurrentLanguage, _systemCulture, _systemLanguage);
 
         // Build off-tree so one switch doesn't invalidate the entire UI once per key.
         var catalog = new ResourceDictionary { ["Loc.FlowDirection"] = CurrentFlowDirection };

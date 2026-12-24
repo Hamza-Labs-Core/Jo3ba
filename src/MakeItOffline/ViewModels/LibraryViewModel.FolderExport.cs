@@ -22,7 +22,7 @@ public partial class LibraryViewModel
 
     /// <summary>The file name offered: "jo3ba-folder-Talks-2026-12-17-101500.json".</summary>
     internal static string DefaultFolderExportFileName(string folderName) =>
-        $"jo3ba-folder-{SourceExportFlow.SafeFileNamePart(folderName, "folder")}-{DateTime.Now:yyyy-MM-dd-HHmmss}.json";
+        FormattableString.Invariant($"jo3ba-folder-{SourceExportFlow.SafeFileNamePart(folderName, "folder")}-{DateTime.Now:yyyy-MM-dd-HHmmss}.json");
 
     private async Task ExportLibraryFolderAsync(FolderViewModel folder)
     {

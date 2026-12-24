@@ -193,7 +193,7 @@ public class CollectionRepository : ICollectionRepository
     public async Task<bool> NameExistsAsync(string name, int? excludeCollectionId = null)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
-        var lower = name.Trim().ToLower();
+        var lower = name.Trim().ToLowerInvariant();
         return await context.Collections
             .AnyAsync(c => c.Name.ToLower() == lower && (excludeCollectionId == null || c.Id != excludeCollectionId));
     }

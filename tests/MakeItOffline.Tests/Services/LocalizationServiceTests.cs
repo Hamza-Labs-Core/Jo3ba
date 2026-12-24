@@ -85,7 +85,7 @@ public class LocalizationServiceTests
         try
         {
             var storage = new SettingsService(path);
-            Assert.Equal("en", storage.Settings.Language);
+            Assert.Equal("system", storage.Settings.Language);
             using var service = new LocalizationService(storage.Settings, Mock.Of<ILoggerService>(), storage);
             service.SetLanguage("ar");
             var restored = new SettingsService(path).Settings;
@@ -93,12 +93,78 @@ public class LocalizationServiceTests
             using var restarted = new LocalizationService(restored, Mock.Of<ILoggerService>());
             Assert.True(restarted.IsRightToLeft);
             SettingsDefaults.Reset(restored, SettingsSection.General);
-            Assert.Equal("en", restarted.CurrentLanguage);
+            Assert.Equal("system", restarted.Choice.Code);
         }
         finally
         {
             if (File.Exists(path))
                 File.Delete(path);
+        }
+    }
+
+    /// <summary>Jo3ba speaks the computer's language when it has it, and the settings keep the choice, not the language.</summary>
+    [Theory]
+    [InlineData("de-AT", "de")]
+    [InlineData("ar-SA", "ar")]
+    [InlineData("en-GB", "en")]
+    [InlineData("ja-JP", "en")]
+    [InlineData("", "en")]
+    public void TheComputersLanguageIsShownWhenJo3baHasIt(string computer, string language)
+    {
+        var before = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(computer);
+        try
+        {
+            _settings.Language = "system";
+            using var service = Create();
+            Assert.Equal(language, service.CurrentLanguage);
+            Assert.Equal("system", _settings.Language);
+            Assert.Same(service.Choices[0], service.Choice);
+            Assert.Equal(language == "ar", service.IsRightToLeft);
+
+            // Chosen again after another one, also when the same language stays
+            service.SetLanguage(language);
+            var told = 0;
+            service.LanguageChanged += (_, _) => told++;
+            service.SetLanguage("system");
+            Assert.Equal(1, told);
+            Assert.Equal("system", _settings.Language);
+            Assert.Equal(language, service.CurrentLanguage);
+            Assert.Equal("system", service.Choice.Code);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = before;
+        }
+    }
+
+    /// <summary>
+    /// As in Tartube, a new installation follows the computer. Whoever used Jo3ba before keeps the language they had, which
+    /// is English for a file from before there were others.
+    /// </summary>
+    [Theory]
+    [InlineData(null, "system", "de")]
+    [InlineData("{}", "en", "en")]
+    [InlineData("""{ "Language": "en" }""", "en", "en")]
+    [InlineData("""{ "Language": "fr" }""", "fr", "fr")]
+    public void OnlyANewInstallationStartsWithTheComputersLanguage(string? file, string choice, string language)
+    {
+        var before = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("de-DE");
+        var path = Path.Combine(Path.GetTempPath(), $"mio-loc-{Guid.NewGuid():N}.json");
+        try
+        {
+            if (file != null)
+                File.WriteAllText(path, file);
+            var settings = new SettingsService(path).Settings;
+            using var service = new LocalizationService(settings, Mock.Of<ILoggerService>());
+            Assert.Equal(choice, settings.Language);
+            Assert.Equal(language, service.CurrentLanguage);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = before;
+            File.Delete(path);
         }
     }
 

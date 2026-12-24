@@ -50,9 +50,10 @@ public class TagRepository : ITagRepository
     public async Task<Tag?> GetByNameAsync(string name)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
+        var lower = name.ToLowerInvariant();
         return await context.Tags
             .AsNoTracking()
-            .Where(t => t.Name.ToLower() == name.ToLower())
+            .Where(t => t.Name.ToLower() == lower)
             .FirstOrDefaultAsync();
     }
 
@@ -68,7 +69,7 @@ public class TagRepository : ITagRepository
                 .ToListAsync();
         }
 
-        var lowerQuery = searchQuery.ToLower();
+        var lowerQuery = searchQuery.ToLowerInvariant();
         return await context.Tags
             .AsNoTracking()
             .Where(t => t.Name.ToLower().Contains(lowerQuery))
@@ -203,8 +204,9 @@ public class TagRepository : ITagRepository
     public async Task<bool> NameExistsAsync(string name, int? excludeTagId = null)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
+        var lower = name.ToLowerInvariant();
         var query = context.Tags
-            .Where(t => t.Name.ToLower() == name.ToLower());
+            .Where(t => t.Name.ToLower() == lower);
 
         if (excludeTagId.HasValue)
         {

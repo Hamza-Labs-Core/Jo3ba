@@ -601,7 +601,7 @@ public class DownloadProfile
             parts.Add(Loc.T("Profile.BestQuality"));
 
         if (!string.IsNullOrEmpty(Format))
-            parts.Add(Format.ToUpper());
+            parts.Add(Format.ToUpperInvariant());
 
         if (EmbedThumbnail)
             parts.Add(Loc.T("Profile.WithThumbnail"));

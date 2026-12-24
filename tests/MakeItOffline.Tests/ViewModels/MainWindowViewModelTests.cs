@@ -96,6 +96,26 @@ public class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
+    public void InterfaceLanguage_ShouldOfferTheComputersLanguageAndKeepThatChoice()
+    {
+        using var localization = new LocalizationService(_settingsService.Settings, Mock.Of<ILoggerService>());
+        var viewModel = CreateViewModel();
+        viewModel.InitializeLocalization(localization);
+        viewModel.AvailableLanguages.Select(language => language.Code).Should().Equal("system", "en", "ar", "es", "fr", "de");
+        viewModel.SelectedLanguage!.Code.Should().Be("system", "it is a new installation");
+
+        viewModel.SelectedLanguage = viewModel.AvailableLanguages.Single(language => language.Code == "fr");
+        new SettingsService(_settingsPath).Settings.Language.Should().Be("fr");
+
+        var told = new List<string?>();
+        viewModel.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+        viewModel.SelectedLanguage = viewModel.AvailableLanguages[0];
+        new SettingsService(_settingsPath).Settings.Language.Should().Be("system");
+        viewModel.SelectedLanguage!.Code.Should().Be("system");
+        told.Should().Contain(nameof(viewModel.SelectedLanguage));
+    }
+
+    [Fact]
     public async Task ListFormats_WhenOnlyTheSubtitlesFail_ShouldSayWhatWasFoundAndWhatWentWrong()
     {
         const string json = "{\"formats\":[{\"format_id\":\"22\",\"ext\":\"mp4\"}]}";

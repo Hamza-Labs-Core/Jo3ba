@@ -226,7 +226,7 @@ public static class SettingsPortabilityService
     {
         Directory.CreateDirectory(folder);
         var when = nowLocal ?? DateTime.Now;
-        var path = Path.Combine(folder, $"settings-before-import-{when:yyyyMMdd-HHmmss}.json");
+        var path = Path.Combine(folder, FormattableString.Invariant($"settings-before-import-{when:yyyyMMdd-HHmmss}.json"));
         await File.WriteAllTextAsync(path, JsonSerializer.Serialize(current, JsonOptions));
         foreach (var old in Directory.GetFiles(folder, "settings-before-import-*.json")
                      .OrderByDescending(f => Path.GetFileName(f), StringComparer.Ordinal)

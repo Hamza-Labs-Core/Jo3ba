@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -136,7 +137,7 @@ public class UpdateService : IUpdateService
             var htmlUrl = root.GetProperty("html_url").GetString();
             var body = root.TryGetProperty("body", out var bodyProp) ? bodyProp.GetString() : null;
             var publishedAt = root.TryGetProperty("published_at", out var publishedProp)
-                ? DateTime.Parse(publishedProp.GetString()!)
+                ? DateTime.Parse(publishedProp.GetString()!, CultureInfo.InvariantCulture)
                 : (DateTime?)null;
 
             // Store the latest version

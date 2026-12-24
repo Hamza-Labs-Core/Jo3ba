@@ -15,7 +15,7 @@ internal sealed class SubscriptionMatcher
 {
     private readonly Dictionary<string, Channel> _channelsById = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Channel> _channelsByUrl = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, Channel> _channelsByName = new(StringComparer.CurrentCultureIgnoreCase);
+    private readonly Dictionary<string, Channel> _channelsByName = new(StringComparer.InvariantCultureIgnoreCase);
     private readonly Dictionary<string, Playlist> _playlistsById = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Playlist> _playlistsByUrl = new(StringComparer.Ordinal);
 

@@ -75,8 +75,8 @@ public sealed class SourceUrlReplace
 
         replace ??= string.Empty;
         var pattern = regex
-            ? new Regex(find, matchCase ? RegexOptions.None : RegexOptions.IgnoreCase, MatchTimeout)
-            : new Regex(Regex.Escape(find), matchCase ? RegexOptions.None : RegexOptions.IgnoreCase, MatchTimeout);
+            ? new Regex(find, matchCase ? RegexOptions.None : RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeout)
+            : new Regex(Regex.Escape(find), matchCase ? RegexOptions.None : RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeout);
         // Plain text: "$" in the replacement is text, not a group
         var replacement = regex ? replace : replace.Replace("$", "$$");
 

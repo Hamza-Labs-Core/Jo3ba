@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -297,7 +298,7 @@ public class TartubeImportCoordinator
         Directory.CreateDirectory(appDataPath);
 
         // Use timestamp in filename for easy identification
-        var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
+        var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
         var dbFileName = Path.GetFileNameWithoutExtension(dbPath);
         var tempJsonPath = Path.Combine(
             appDataPath,
