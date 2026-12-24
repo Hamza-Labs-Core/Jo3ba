@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Data;
@@ -53,6 +54,7 @@ public sealed class StoredCommentsTests : IAsyncLifetime
         _settings = new AppSettings { DownloadFolder = _folder, DelayBetweenDownloadsMs = 0 };
         _settings.Download.WriteComments = true;
         _settings.Download.StoreComments = true;
+        _settings.Download.CheckComments = true;
         _index = new CommentSearchIndex(_factory, _settings);
     }
 
@@ -221,9 +223,10 @@ public sealed class StoredCommentsTests : IAsyncLifetime
     [InlineData(true, true, true)]
     [InlineData(true, false, false)]
     [InlineData(false, true, false)]
-    public async Task RefreshMetadata_ShouldAskForCommentsOnlyWhenDownloadsDoAndTheDatabaseKeepsThem(bool write, bool store, bool asks)
+    public async Task RefreshMetadata_ShouldAskForCommentsOnlyWhenChecksGetThemAndTheDatabaseKeepsThem(bool check, bool store, bool asks)
     {
-        _settings.Download.WriteComments = write;
+        _settings.Download.CheckComments = check;
+        _settings.Download.WriteComments = !check;
         _settings.Download.StoreComments = store;
         var video = await AddAsync(withFile: false);
         var subscriptions = new Mock<ISubscriptionService>();
@@ -239,6 +242,115 @@ public sealed class StoredCommentsTests : IAsyncLifetime
 
         subscriptions.Verify(s => s.FetchVideoWithCommentsAsync(Url, null), asks ? Times.Once() : Times.Never());
         (await ThreadsAsync()).Should().Be(asks ? 1 : 0);
+    }
+
+    private const string NewVideo = "https://www.youtube.com/watch?v=bbbbbbbbbbb";
+    private const string BrokenVideo = "https://www.youtube.com/watch?v=ccccccccccc";
+
+    /// <summary>A list with the downloaded video, a new one, and one that cannot be read; gives the runs for one video.</summary>
+    private List<string> AnswerAList(Action<string>? onVideo = null)
+    {
+        var asked = new List<string>();
+        _runner.FetchHandler = (url, options, _) =>
+        {
+            if (!url.Contains("watch?v=", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new RunResult<VideoData>(true, [], new VideoData
+                {
+                    ID = "list",
+                    Title = "List",
+                    Entries =
+                    [
+                        new VideoData { ID = "aaaaaaaaaaa", Title = "Talk", Url = Url },
+                        new VideoData { ID = "ccccccccccc", Title = "Broken", Url = BrokenVideo },
+                        new VideoData { ID = "bbbbbbbbbbb", Title = "New", Url = NewVideo }
+                    ]
+                }));
+            }
+
+            options!.ToString().Should().Contain("--write-comments").And.Contain("youtube:max_comments=500");
+            asked.Add(url);
+            onVideo?.Invoke(url);
+            return Task.FromResult(url == BrokenVideo
+                ? new RunResult<VideoData>(false, ["ERROR: [youtube] ccccccccccc: Video unavailable"], null!)
+                : new RunResult<VideoData>(true, [], new VideoData { Title = "x", Comments = [new CommentData { ID = "c", Author = "Ann", Text = "Great roses" }] }));
+        };
+        return asked;
+    }
+
+    private SubscriptionService Subscriptions() => new(new ChannelRepository(_factory), new PlaylistRepository(_factory), _videos, _settings, _runner);
+
+    private async Task<int> AddSourceAsync(bool playlist) => playlist
+        ? (await new PlaylistRepository(_factory).AddAsync(new Playlist { Url = "https://www.youtube.com/playlist?list=PL1", Name = "P", IsSubscribed = true, CreatedAt = DateTime.UtcNow })).Id
+        : (await new ChannelRepository(_factory).AddAsync(new Channel { Url = "https://www.youtube.com/@c/videos", Name = "C", IsSubscribed = true, CreatedAt = DateTime.UtcNow })).Id;
+
+    private static async Task CheckAsync(SubscriptionService service, bool playlist, int id, string way)
+    {
+        switch (way)
+        {
+            case "background" when playlist: await service.CheckPlaylistForNewVideosAsync(id); break;
+            case "background": await service.CheckChannelForNewVideosAsync(id); break;
+            case "output" when playlist: await service.CheckPlaylistForNewVideosWithDetailsAsync(id); break;
+            case "output": await service.CheckChannelForNewVideosWithDetailsAsync(id); break;
+            case "live" when playlist: await service.CheckPlaylistForNewVideosStreamingAsync(id, _ => { }); break;
+            default: await service.CheckChannelForNewVideosStreamingAsync(id, _ => { }); break;
+        }
+    }
+
+    [Theory]
+    [InlineData(false, "background")]
+    [InlineData(false, "output")]
+    [InlineData(false, "live")]
+    [InlineData(true, "background")]
+    [InlineData(true, "output")]
+    [InlineData(true, "live")]
+    public async Task CheckOfAWholeList_ShouldKeepTheCommentsOfEveryVideoWithoutAny(bool playlist, string way)
+    {
+        var talk = await AddAsync();
+        var asked = AnswerAList();
+        var id = await AddSourceAsync(playlist);
+        var service = Subscriptions();
+
+        await CheckAsync(service, playlist, id, way);
+
+        asked.Should().BeEquivalentTo(Url, BrokenVideo, NewVideo);
+        (await _videos.HasCommentsAsync(talk.Id)).Should().BeTrue("a downloaded video is checked too");
+        (await FoundAsync("roses")).Should().Be(2, "a video that cannot be read does not stop the others");
+
+        asked.Clear();
+        await CheckAsync(service, playlist, id, way);
+        asked.Should().Equal([BrokenVideo], "comments the database has are not read again");
+    }
+
+    [Theory]
+    [InlineData(false, true, "yt-dlp")]
+    [InlineData(true, false, "yt-dlp")]
+    [InlineData(true, true, "youtube-dl")]
+    public async Task CheckOfAWholeList_ShouldNotAskForComments_WhenOffOrImpossible(bool check, bool store, string program)
+    {
+        _settings.Download.CheckComments = check;
+        _settings.Download.StoreComments = store;
+        _settings.YtDlpPath = program;
+        var asked = AnswerAList();
+
+        await CheckAsync(Subscriptions(), false, await AddSourceAsync(false), "background");
+
+        asked.Should().BeEmpty();
+        (await _videos.GetByUrlAsync(NewVideo)).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task CheckCancelledWhileReadingComments_ShouldKeepWhatItFound()
+    {
+        using var stop = new CancellationTokenSource();
+        var asked = AnswerAList(_ => stop.Cancel());
+        var lines = new List<string>();
+
+        var result = await Subscriptions().CheckChannelForNewVideosStreamingAsync(await AddSourceAsync(false), lines.Add, stop.Token);
+
+        asked.Should().ContainSingle();
+        result.NewVideos.Should().HaveCount(3);
+        lines.Should().Contain(line => line.Contains("Stopped while reading comments"));
     }
 
     [Fact]
@@ -387,6 +499,9 @@ public sealed class StoredCommentsTests : IAsyncLifetime
     public void Setting_ShouldBeOffAtFirst_AndBeCopied()
     {
         new DownloadSettings().StoreComments.Should().BeFalse();
-        new DownloadSettings { StoreComments = true }.Clone().StoreComments.Should().BeTrue();
+        new DownloadSettings().CheckComments.Should().BeFalse();
+        var copy = new DownloadSettings { StoreComments = true, CheckComments = true }.Clone();
+        copy.StoreComments.Should().BeTrue();
+        copy.CheckComments.Should().BeTrue();
     }
 }

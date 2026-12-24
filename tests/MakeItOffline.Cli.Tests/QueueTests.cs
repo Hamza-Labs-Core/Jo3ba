@@ -168,6 +168,7 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
         {
             await SetCommentsAsync("on");
             app.ReadSettings().Download.StoreComments.Should().BeTrue();
+            app.ReadSettings().Download.CheckComments.Should().BeTrue();
             await app.RunAsync("open", "queue");
             await app.RunAsync("click", "tab:Downloads");
             await AddAsync(id);
@@ -198,8 +199,8 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
         async Task SetCommentsAsync(string value)
         {
             await app.RunAsync("open", "settings", "Downloads");
-            await app.RunAsync("set", "Save video comments", value);
             await app.RunAsync("set", "Keep comments in the database too", value);
+            await app.RunAsync("set", "Get comments with checks", value);
             await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
         }
     }

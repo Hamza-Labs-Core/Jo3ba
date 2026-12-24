@@ -479,6 +479,8 @@
   "Settings.Downloads.MostCommentsPerVideo": "Máximo de comentarios a guardar por vídeo",
   "Settings.Downloads.StoreComments": "Guardar los comentarios también en la base de datos",
   "Settings.Downloads.StoreCommentsDescription": "Guarda también en la base de datos los comentarios que Jo3ba obtiene de un vídeo, para poder leerlos cuando el archivo .info.json ya no esté. La base de datos puede crecer mucho. Para los vídeos que ya tienes, usa Leer de nuevo los comentarios en Biblioteca y almacenamiento.",
+  "Settings.Downloads.CheckComments": "Obtener comentarios en las comprobaciones",
+  "Settings.Downloads.CheckCommentsDescription": "Las comprobaciones y Actualizar metadatos obtienen también los comentarios de cada vídeo que aún no los tiene en la base de datos. Solo funciona mientras los comentarios se guardan en la base de datos. Cada vídeo es una petición más, así que las comprobaciones tardan mucho más.",
   "Settings.Downloads.SaveTheVideoDetails": "Guardar los detalles del vídeo",
   "Settings.Downloads.TitleChannelDatesAndChapters": "Título, canal, fechas y capítulos, como archivo .info.json. Permite reconstruir la biblioteca después.",
   "Settings.Downloads.VideoDetails": "Detalles del vídeo",

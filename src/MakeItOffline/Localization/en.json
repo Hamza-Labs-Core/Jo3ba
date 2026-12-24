@@ -479,6 +479,8 @@
   "Settings.Downloads.MostCommentsPerVideo": "Most comments to save per video",
   "Settings.Downloads.StoreComments": "Keep comments in the database too",
   "Settings.Downloads.StoreCommentsDescription": "Keeps the comments Jo3ba gets for a video in its database as well, so you can read them after the .info.json file is gone. The database can grow a lot. Use Read comments again in Library & storage for videos you already have.",
+  "Settings.Downloads.CheckComments": "Get comments with checks",
+  "Settings.Downloads.CheckCommentsDescription": "Checks and Refresh metadata also get the comments of each video that has none in the database yet. Works only while comments are kept in the database. Each video is one more request, so checks take much longer.",
   "Settings.Downloads.SaveTheVideoDetails": "Save the video details",
   "Settings.Downloads.TitleChannelDatesAndChapters": "Title, channel, dates and chapters, as an .info.json file. Lets the library be rebuilt later.",
   "Settings.Downloads.VideoDetails": "Video details",

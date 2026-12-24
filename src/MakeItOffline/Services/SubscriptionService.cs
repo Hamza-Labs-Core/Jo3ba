@@ -307,7 +307,8 @@ public partial class SubscriptionService : ISubscriptionService
     /// <inheritdoc />
     public Task<RunResult<VideoData>> FetchVideoWithCommentsAsync(string url, string? vpnRoute) => FetchVideoAsync(url, vpnRoute, withComments: true);
 
-    private async Task<RunResult<VideoData>> FetchVideoAsync(string url, string? vpnRoute, bool withComments)
+    private async Task<RunResult<VideoData>> FetchVideoAsync(
+        string url, string? vpnRoute, bool withComments, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("Fetching one video: Url={Url}, Route={Route}, Comments={Comments}", url, vpnRoute ?? "(app default)", withComments);
         var result = await FetchThroughRouteAsync(url, vpnRoute, route =>
@@ -318,7 +319,7 @@ public partial class SubscriptionService : ISubscriptionService
             if (withComments)
                 VideoComments.AddFetchOptions(options, _settings.Download.MaxComments);
             return options;
-        });
+        }, cancellationToken);
         _logger.LogInformation("Fetched one video: Url={Url}, Success={Success}, LiveStatus={LiveStatus}",
             url, result.Success, result.Data?.LiveStatus.ToString() ?? "(none)");
         return result;
@@ -1513,7 +1514,11 @@ public partial class SubscriptionService : ISubscriptionService
             return (existing, true);
         }
         if (!placeholder && existing?.IsMissing != true)
+        {
+            if (existing?.IsDownloaded == true)
+                files.Downloaded.Add(existing);
             return (existing, false);
+        }
 
         // Preserve membership for a library copy, but never create a row for a placeholder.
         if (existing != null)
@@ -1638,6 +1643,7 @@ public partial class SubscriptionService : ISubscriptionService
                     }
 
                     await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, background: true);
+                    await SaveCommentsAsync(files, pictures, channel.VpnRoute, cancellationToken: cancellationToken);
                 }
             }
 
@@ -1823,6 +1829,7 @@ public partial class SubscriptionService : ISubscriptionService
             await CompareWithListAsync(channel, nested.Listed, nested.Errors(fetchResult.ErrorOutput), result.ToolOutput.Add);
             result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, log: result.ToolOutput.Add);
+            await SaveCommentsAsync(files, pictures, channel.VpnRoute, log: result.ToolOutput.Add);
 
             stopwatch.Stop();
             result.Success = true;
@@ -2020,6 +2027,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, log: Log, cancellationToken: cancellationToken);
+            await SaveCommentsAsync(files, pictures, channel.VpnRoute, log: Log, cancellationToken: cancellationToken);
 
             stopwatch.Stop();
             result.Success = true;
@@ -2193,6 +2201,7 @@ public partial class SubscriptionService : ISubscriptionService
                     }
 
                     await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, background: true);
+                    await SaveCommentsAsync(files, pictures, playlist.VpnRoute, cancellationToken: cancellationToken);
                 }
             }
 
@@ -2392,6 +2401,7 @@ public partial class SubscriptionService : ISubscriptionService
             await CompareWithListAsync(playlist, nested.Listed, nested.Errors(fetchResult.ErrorOutput), result.ToolOutput.Add);
             result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, log: result.ToolOutput.Add);
+            await SaveCommentsAsync(files, pictures, playlist.VpnRoute, log: result.ToolOutput.Add);
 
             stopwatch.Stop();
             result.Success = true;
@@ -2615,6 +2625,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, log: Log, cancellationToken: cancellationToken);
+            await SaveCommentsAsync(files, pictures, playlist.VpnRoute, log: Log, cancellationToken: cancellationToken);
 
             stopwatch.Stop();
             result.Success = true;
@@ -3179,6 +3190,59 @@ public partial class SubscriptionService : ISubscriptionService
         catch (Exception ex)
         {
             _logger.LogWarning("Could not save the pictures of a check: Error={Error}", ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Keeps the comments of the videos a check read that have none yet, as Tartube's <c>check_fetch_comments</c>. The
+    /// list itself does not hold them, so each video is asked for on its own. Never fails the check, also not when it is
+    /// cancelled here.
+    /// </summary>
+    private async Task SaveCommentsAsync(
+        SubscriptionFileCheck files,
+        List<(Video Video, VideoData Entry)> found,
+        string? vpnRoute,
+        Action<string>? log = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (!CommentThreads.WantedByChecks(_settings) || DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath))
+            return;
+
+        var read = 0;
+        try
+        {
+            foreach (var video in files.Downloaded.Concat(found.Select(item => item.Video)).DistinctBy(video => video.Id))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (await _videoRepository.HasCommentsAsync(video.Id))
+                    continue;
+
+                var fetched = await FetchVideoAsync(video.Url, vpnRoute, withComments: true, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!fetched.Success || fetched.Data == null)
+                {
+                    var error = GetCheckError(fetched.ErrorOutput);
+                    log?.Invoke($"  Comments not read: {video.Title}: {error}");
+                    _logger.LogWarning("Could not read the comments of a checked video: VideoId={VideoId}, Error={Error}", video.Id, error);
+                    continue;
+                }
+
+                var comments = VideoComments.FromFetched(fetched.Data.Comments);
+                await _videoRepository.SaveCommentsAsync(video.Id, comments, cancellationToken);
+                read++;
+                log?.Invoke($"  Comments read: {video.Title}: {comments.Count}");
+            }
+
+            _logger.LogInformation("Comments of a check read: Videos={Count}", read);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            log?.Invoke($"[{DateTime.Now:HH:mm:ss}] Stopped while reading comments; the list itself was read and saved");
+            _logger.LogInformation("Reading the comments of a check was cancelled; the found videos are kept: CommentsRead={Count}", read);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Could not keep the comments of a check: Error={Error}", ex.Message);
         }
     }
 

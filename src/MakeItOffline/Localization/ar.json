@@ -479,6 +479,8 @@
   "Settings.Downloads.MostCommentsPerVideo": "أقصى عدد للتعليقات المحفوظة لكل فيديو",
   "Settings.Downloads.StoreComments": "الاحتفاظ بالتعليقات في قاعدة البيانات أيضًا",
   "Settings.Downloads.StoreCommentsDescription": "يحتفظ أيضًا في قاعدة البيانات بالتعليقات التي يجلبها Jo3ba للفيديو، لتتمكن من قراءتها بعد فقدان ملف ‎.info.json. قد يكبر حجم قاعدة البيانات كثيرًا. للفيديوهات الموجودة لديك، استخدم «قراءة التعليقات مجددًا» في المكتبة والتخزين.",
+  "Settings.Downloads.CheckComments": "جلب التعليقات مع عمليات الفحص",
+  "Settings.Downloads.CheckCommentsDescription": "تجلب عمليات الفحص و«تحديث البيانات الوصفية» أيضًا تعليقات كل فيديو ليست له تعليقات في قاعدة البيانات بعد. يعمل هذا فقط ما دامت التعليقات محفوظة في قاعدة البيانات. كل فيديو طلب إضافي، لذلك يستغرق الفحص وقتًا أطول بكثير.",
   "Settings.Downloads.SaveTheVideoDetails": "حفظ تفاصيل الفيديو",
   "Settings.Downloads.TitleChannelDatesAndChapters": "العنوان والقناة والتواريخ والفصول، كملف ‎.info.json. يتيح إعادة بناء المكتبة لاحقًا.",
   "Settings.Downloads.VideoDetails": "تفاصيل الفيديو",

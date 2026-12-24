@@ -186,6 +186,12 @@
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.StoreComments}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.Download.StoreComments}"/>
         </settings:SettingRow>
+        <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Downloads.CheckComments}"
+                             Description="{DynamicResource Loc.Settings.Downloads.CheckCommentsDescription}"
+                             Keywords="comments check subscription channel playlist write-comments database">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.CheckComments}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.Download.CheckComments}"/>
+        </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.DubbedAudioTracks}"
                              Description="{DynamicResource Loc.Settings.Downloads.OtherLanguageSoundtracksTheCreator}"
                              Keywords="dub language audio track">

@@ -76,6 +76,7 @@ public static class SettingsDefaults
                     download.WriteComments = defaults.Download.WriteComments;
                     download.MaxComments = defaults.Download.MaxComments;
                     download.StoreComments = defaults.Download.StoreComments;
+                    download.CheckComments = defaults.Download.CheckComments;
                     download.DownloadDubs = defaults.Download.DownloadDubs;
                     download.AudioTracks = defaults.Download.AudioTracks;
                     download.AudioLanguages = defaults.Download.AudioLanguages;
