@@ -20,6 +20,7 @@ public sealed class LimitedRun
     private IDownloadQueueManager? _queue;
     private volatile DownloadBatch? _batch;
     private int _found;
+    private volatile bool _timeIsUp;
 
     /// <param name="downloads">Whether the run downloads what its checks find; then the downloads count, not the finds.</param>
     public LimitedRun(BatchLimits limits, bool downloads, Func<DateTime>? utcNow = null)
@@ -45,11 +46,17 @@ public sealed class LimitedRun
     /// <summary>The limit reached by the time or by the videos that checks found, without a look at the downloads.</summary>
     private string? ReachedByChecks =>
         Limits.MaxVideos > 0 && Volatile.Read(ref _found) >= Limits.MaxVideos ? $"{Limits.MaxVideos} videos"
-        : TimeLeft <= TimeSpan.Zero ? $"{Limits.MaxMinutes} minutes"
+        : _timeIsUp || TimeLeft <= TimeSpan.Zero ? $"{Limits.MaxMinutes} minutes"
         : null;
 
     /// <summary>What is left of the time limit; null without one.</summary>
     public TimeSpan? TimeLeft => Limits.MaxMinutes > 0 ? _startedUtc.AddMinutes(Limits.MaxMinutes) - _utcNow() : null;
+
+    /// <summary>
+    /// The timer of the time limit ended a check. A timer can be a moment ahead of the clock, which would then say that
+    /// there is still time left.
+    /// </summary>
+    public void EndTime() => _timeIsUp = true;
 
     /// <summary>
     /// A check found a video that was not in the library, and nothing downloads it. Returns the limit reached, if any.
