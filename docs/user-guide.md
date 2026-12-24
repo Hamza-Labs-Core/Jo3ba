@@ -124,6 +124,8 @@ away.
 - **Add Multiple** has two more choices. **Classic mode (don't add to library)** saves the files to the folder you
   choose, without library entries. **Remember URLs I haven't added** keeps what you typed for the next time, also after
   Jo3ba closes.
+- **Add Multiple** and **Import File** can also put the videos into a library folder, and **Add to the library without
+  downloading** only lists them as not downloaded. Videos that are there already stay in the list.
 - **Download outside the library…**, in the menu of a video or a queue row and in the bar of selected videos, opens
   **Add Multiple** with those URLs and **Classic mode** ticked.
 - **Drag and drop**: drop a link from a browser, selected URL text, a `.url`, `.webloc` or `.desktop` shortcut, or a
@@ -361,9 +363,12 @@ The strip above the list switches views: **All videos**, **Not downloaded**, **N
 - **Video clips** lists the clips you cut from downloaded videos with **Create clips…** (see
   [Timestamps, clips and slices](#timestamps-clips-and-slices)), like Tartube's Video Clips folder.
 - **Temporary** lists the videos in the Temporary folder. See [Temporary folder](#temporary-folder).
-- **Recent** lists the videos downloaded in the last 7 days. **Settings → General → Recent view shows the last …
-  days** changes the days; 0 shows only the videos downloaded since the latest download session started (the first
-  download after the queue was empty).
+- **Recent** lists the videos downloaded, or found by a check, in the last 7 days. **Settings → General → Recent
+  view shows the last … days** changes the days; 0 shows only the videos downloaded or found since the latest check or
+  download started.
+
+Right-click a view for **Mark all videos as**, **Descriptions**, **Export…** and **Details…**. They work on the videos
+the view shows now, with the selected channel, the search and the filters.
 
 ### Temporary folder
 
@@ -388,8 +393,10 @@ named `Temporary Videos` inside the download folder.
 
 Type in the search box. The search understands:
 
-- `"exact phrase"`
-- `-word` or `NOT word` to leave out a word, `a OR b` for either word
+- `word`, which is also found inside longer words: `tube` finds YouTube
+- `"exact phrase"`, or a word in quotes, to find whole words only
+- `-word` or `NOT word` to leave out a word, `a OR b` for either word. `-cat` also leaves out "education"; `-"cat"` leaves
+  out only the whole word
 - `title:word`, `uploader:word`, `description:word`, `comments:word`, `tag:name`
 - `re:/pattern/` for a regular expression. It ignores case and looks in the title, uploader and description. For
   example, `re:/episode \d+/` finds "Episode 12". Spaces are allowed between the slashes.
@@ -401,7 +408,8 @@ reads the comments saved in every video's `.info.json` in the background; after 
 comments** keep them up to date. `comments:word` always looks in the comments.
 
 A pattern that is not valid shows a message under the search box. The rest of the search still runs. Regex search
-checks each video, so it is slower than word search on a large library. Add a word or a filter to make it faster.
+checks each video, so it is slower than word search on a large library. It stops after 10 seconds and says so. Add a
+word or a filter to make it faster.
 
 **Filters** narrows by uploader, length, file size, upload or download dates, quality, format and tag. **Find
 videos near date** finds videos within a number of days of a date. **Save search…** keeps the search and filters
@@ -419,7 +427,7 @@ the gallery's cards and thumbnails tiny, small, medium, large or enormous.
 
 Drag videos from the list or the gallery out of Jo3ba into another app, such as a file manager, a player or a chat:
 **Settings → General → Dragging videos into other apps** chooses what they get: the video file (on at first), its
-web address, its name and its thumbnail's path, with a line before each video.
+web address, its name, its thumbnail's path and the errors of its last download, with a line before each video.
 
 ### Organize
 
@@ -453,6 +461,14 @@ A library folder's menu also has **Details…** (its counts, size and length, ne
 errors and warnings of the last checks of its channels and playlists, its subfolders included), **Schedule checks…**
 (a new schedule for the channels and playlists in it) and **Hide folder**. A hidden folder and its subfolders leave
 the tree; their videos stay in the library. **Show hidden folders** under the tree shows them all again.
+
+**Mark the folder's own videos as** and **Remove the folder's own videos…** work on the videos put in the folder itself,
+not on those of its channels, playlists and subfolders. **Empty folder…** takes everything in it out of the library, and
+asks whether to keep or delete the files. The folder itself stays.
+
+**Descriptions → Update from saved files**, in the menu of a video, channel, playlist, folder or view, reads the
+description again from the `.description` or `.info.json` file saved with the video. **Clear descriptions** asks first; it
+also clears descriptions you typed. The saved files are not changed.
 
 **Select** lets you tick several videos and then tag them, add them to a folder or collection, mark them, refresh
 their metadata, mark them downloaded or not downloaded, **Remove…** them, or **Export…** their details to JSON.
@@ -548,7 +564,9 @@ info file of another video is refused. For several videos, select them and use t
 **Comments…** in a video's menu shows the comments saved with it: author, date, likes and text, with replies
 indented under the comment they answer. Marks show the creator's own comments, a pinned comment and comments the
 creator hearted. Sort by **Top comments** (pinned first, then the most liked) or **Newest first**, and type in
-**Search comments** to find text or an author; a matching reply is shown with the comment it answers.
+**Search comments** to find text or an author; a matching reply is shown with the comment it answers. **Search in**
+chooses authors, comments or the creator, and **Regular expression** reads the search as a pattern. **Clear comments**
+removes them from the database; if the `.info.json` file holds comments, they show again next time.
 
 Comments are saved in the video's `.info.json` file, next to the video, as Tartube and yt-dlp do. There are two ways
 to get them:
@@ -636,7 +654,8 @@ kept. If a video's file can't be deleted (it is open, or its drive is not connec
 library and Jo3ba says why. Every deleted file is written to the log.
 
 To skip the question, turn off **Settings → General → Confirm before removing a video**. Videos are then removed
-from the library and their files are kept.
+from the library and their files are kept, unless you turn on **Delete its files too**. Removing channels and playlists
+has the same two settings.
 
 ### Rename a video
 
@@ -756,6 +775,9 @@ Click **+ Add**, paste one or more channel or playlist URLs (one per line), opti
 videos**, a **VPN route** and a **Download profile**, and click **Add Subscription**. The dialog then shows what
 happened to each URL. A URL of a channel you already have is added to that channel instead of making a second one.
 
+With several URLs, each gets a line where you can choose its type, name and library folder, or leave it out.
+**Library folder for all** puts them all in one folder.
+
 You can subscribe to a channel or playlist on any site yt-dlp can list. If a page gives its videos no address of their
 own, the check skips them and says so in its output. If a page lists albums or collections, a check opens each one and
 adds its videos. Lists inside those are skipped.
@@ -808,7 +830,9 @@ the usual export format, so **Import Data…** reads it, or choose CSV or a URL 
 - **Check** on a row checks that channel or playlist. **Check All** checks all of them. **Cancel** stops.
 - Tick rows, then **Check Selected (N)**, or **Download Selected (N)** to check them and queue the new videos at once
   (rows set to **Don't download** are checked but nothing is queued). To reuse a selection, type a name and click **Save Check Profile**. Later,
-  pick it from **Check profiles** and click **Check Profile**.
+  pick it from **Check profiles** and click **Check Profile**. Jo3ba chooses your last one again when it starts.
+- The **Folders** tab lists the library folders. A ticked folder stands for the channels and playlists in it and its
+  subfolders, for the same buttons and in a saved check profile.
 - While the app runs, all subscriptions are checked every **Settings → Subscriptions → Check for new videos
   every** minutes (30 by default). The first check runs when the app starts. A new interval applies at once: the
   next check is counted from the moment you change it. The time of the next check shows under the setting, for
@@ -1135,12 +1159,14 @@ to the usual single track.
 On **Settings → General**:
 
 - **Show tray icon** (on by default). Its menu has Show/Hide window, Add download…, Pause all, Resume all, Check all
-  subscriptions, Open downloads folder and Quit.
+  subscriptions, Download all, Stop checks and downloads, Open downloads folder and Quit. **Download all** resumes the
+  queue, checks every subscription and downloads what is waiting. **Stop checks and downloads** ends every running check
+  and pauses the queue. Schedules run again at their next time; a one-time schedule counts as run.
 - **Close to tray** is on by default: closing the window keeps the app running. Quit from the tray menu or **More
   options → Exit**. **Minimise to tray** is off by default.
 - On Linux desktops without a tray (GNOME needs the AppIndicator extension), the window is never hidden.
 - **Show system notifications**, with a switch each for finished and failed downloads, new videos, failed backups,
-  livestreams, and low disk space or auto-delete. By default they appear only when the window is hidden or not
+  livestreams, low disk space or auto-delete, and every operation that ends (off at first). By default they appear only when the window is hidden or not
   focused.
 
 Error messages have **Copy**, **Copy log** and **Open log folder** buttons. **Copy log** copies the end of the
@@ -1227,7 +1253,8 @@ All in **Settings → Library & storage**.
 
 - **Export Data** saves the library as a JSON backup (channels, playlists, videos, marks, tags, folders, rules and
   schedules, never site logins), a CSV spreadsheet or a plain list of URLs. **Settings → Library & storage** chooses
-  whether the CSV uses commas or vertical bars. Imports recognise either one.
+  whether the CSV uses commas or vertical bars. Imports recognise either one. The CSV also holds the channels, playlists
+  and folders, and where each video came from.
 - **Import Data…** reads a JSON export. Choose **Skip existing**, **Update existing** or **Replace** for what is
   already in the library. The library is backed up first.
 
@@ -1254,7 +1281,8 @@ makes a copy. **Restore from backup…** replaces the library with a backup and 
 
 You can keep several libraries, each in its own database file. Under **Databases**: **Create new database**, **Add
 existing .db file…**, **Switch**, **Rename**, **Open folder** and **Remove from list** (the file stays on disk).
-Switching reloads the Library, Subscriptions and Queue.
+Switching reloads the Library, Subscriptions and Queue. **Download folder…** sets where the open database's downloads go.
+Files already downloaded stay where they are.
 
 ### Maintenance
 
@@ -1262,13 +1290,16 @@ Switching reloads the Library, Subscriptions and Queue.
 - **Check database** checks the database for errors. **Tidy & compact** cleans broken links and frees unused space.
 - **Timestamps of all videos**: **Read timestamps again** saves each video's chapters, or the times in its description.
   Timestamps you typed are replaced where a video has its own. **Clear timestamps** forgets the saved ones.
+- **Descriptions of all videos**: **Update from saved files** reads them again, and **Clear descriptions** clears them, also
+  those you typed. The saved files are not changed.
 - **Comments of all videos**: **Read comments again** and **Clear comments** are about the copy kept for searching and
   the comments kept in the database, when that is on. The `.info.json` files are never changed.
 
 ### Storage and auto-delete
 
 - **Drives** shows the free space of every drive the library uses. **Library size → Analyze** shows the largest
-  videos and the size per channel.
+  videos, the size per channel, and how many videos, channels, playlists and folders the library has.
+- **Warn below** N GB free (4 by default, 0 is off): the status bar and a notification say so, and downloads go on.
 - **Pause downloads below** N GB free (2 by default, 0 is off): the queue pauses when a drive gets too full. Free
   space, then **Resume All**.
 - **Auto-delete** deletes old downloaded files every day. It is off by default and needs two switches: the master

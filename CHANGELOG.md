@@ -7,6 +7,48 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The Library search finds text inside words: `tube` finds YouTube. Text in quotes finds whole words. A large library
+  is prepared for this in the background after the update.
+- **Recent** also shows videos found by a check.
+- Each database can have its own download folder, used when you switch to it. No files are moved.
+- With the question before removing a video or a channel turned off, **Delete its files too** can be turned on. It is
+  off at first.
+- Descriptions can be updated from the saved files, or cleared, for a video, a selection, a channel, a playlist, a
+  folder, a view or the whole library.
+- Library folders: mark or remove the folder's own videos, and **Empty folder…** with or without the files. Views: mark
+  all, descriptions, export and details.
+- **Subscriptions → Folders**: tick folders to check, download or export what is in them, also in a saved check set.
+  Jo3ba chooses your last set again when it starts.
+- Each address in **+ Add** can have its own type, name and library folder.
+- **Add Multiple** and **Import File** can put videos into a library folder, and can add them without downloading.
+- A download profile can choose where thumbnails, descriptions, video details and subtitles are saved.
+- The lists of formats and of subtitles can each have their own yt-dlp arguments.
+- The library's CSV file keeps channels, playlists and folders, and which of them each video came from. Importing it in
+  **Subscriptions** offers the channels and playlists you were subscribed to.
+- **Show yt-dlp command…** for channels and playlists.
+- Tray: **Download all**, and **Stop checks and downloads**, which also stops scheduled and background checks.
+- **Comments…** searches authors, comments or the creator, also with a regular expression, and can clear them.
+- Download history per hour and per quarter.
+- **Settings → Library & storage → Warn below** warns of low disk space on its own, without pausing downloads.
+- **Every operation that ends** can give a system notification. It is off at first.
+- Errors in the queue can be dragged into another app as text.
+- **Analyze** also counts channels, playlists and library folders.
+
+### Changed
+
+- Marking a channel, playlist or folder as favourite marks its videos too, and unmarking it unmarks them.
+- Marking all videos of a large channel no longer freezes the window.
+- **Tidy & compact** repairs every broken link in the database, and removes what deleted channels and playlists left.
+
+### Fixed
+
+- A regular expression search that stops after 10 seconds says that videos may be missing.
+- Importing a library with folders that differ only in upper and lower case stopped. Their contents now go into one
+  folder.
+- When only the formats or only the subtitles of a video could be listed, the ones found were not shown.
+
 ## [1.0.0-beta.34] - 2026-12-23
 
 ### Added
