@@ -124,7 +124,7 @@ public partial class LibraryViewModel
             var (loaded, shownTotal) = (Videos.Count, TotalCount);
             var skip = continuous ? _windowStartOffset : (page - 1) * pageSize;
             var chosenId = SelectedVideo?.Id;
-            var (count, videos, chosen) = await UiThread.QueryAsync("finished library downloads", async () =>
+            var (count, videos, chosen) = await UiThread.QueryAsync("finished downloads", async () =>
             {
                 var total = await _videoRepository.CountAsync(filter);
                 // Continuous scroll: the rows that were loaded, and room for the added ones
