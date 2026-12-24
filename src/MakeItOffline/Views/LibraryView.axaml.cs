@@ -57,10 +57,16 @@ public partial class LibraryView : UserControl
                 viewModel.FiltersRestored += OnFiltersRestored;
                 viewModel.PageLoaded -= OnPageLoaded;
                 viewModel.PageLoaded += OnPageLoaded;
+                viewModel.DownloadsAdding -= OnDownloadsAdding;
+                viewModel.DownloadsAdding += OnDownloadsAdding;
+                viewModel.DownloadsAdded -= OnDownloadsAdded;
+                viewModel.DownloadsAdded += OnDownloadsAdded;
+                viewModel.IsListInUse = () => IsListInUse;
                 UpdateGalleryWidth();
             }
         };
         SetupDragAndDrop();
+        WatchListUse();
 
         // Subscribe to loaded/unloaded events to hook up virtualization and hover preview cleanup
         this.AttachedToLogicalTree += OnAttachedToLogicalTree;
@@ -201,7 +207,11 @@ public partial class LibraryView : UserControl
     /// The same when the menu is opened without a right-click (as commands open it): Opening is raised only for a
     /// right-click.
     /// </summary>
-    private void VideoContextMenu_Opened(object? sender, RoutedEventArgs e) => FillQuickTags(sender);
+    private void VideoContextMenu_Opened(object? sender, RoutedEventArgs e)
+    {
+        _openVideoMenu = sender as ContextMenu;
+        FillQuickTags(sender);
+    }
 
     private void FillQuickTags(object? sender)
     {
