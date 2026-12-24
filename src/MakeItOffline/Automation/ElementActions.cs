@@ -371,6 +371,12 @@ public static class ElementActions
     private static bool IsInWindow(Control control) =>
         control.GetVisualRoot() != null && ((ILogical)control).IsAttachedToLogicalTree;
 
+    /// <summary>
+    /// Whether the control has no menu because it has left the window: a row taken out of a list that is rebuilt is empty.
+    /// </summary>
+    public static bool LostItsMenu(Control owner) =>
+        !IsInWindow(owner) && owner is not Button { Flyout: MenuFlyout } && FindContextMenu(owner) == null;
+
     public static IEnumerable<MenuItem> GetMenuItems(Control owner)
     {
         if (owner is Button { Flyout: MenuFlyout flyout })

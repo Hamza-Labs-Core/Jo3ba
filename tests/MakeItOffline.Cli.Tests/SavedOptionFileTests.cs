@@ -47,6 +47,8 @@ public sealed class SavedOptionFileTests(AppFixture app)
         await app.RunAsync("set", "Show", "All Videos");
         await app.RunAsync("type", "Search videos...", "A seeded video 02");
         await app.RunAsync("wait", "#VideoListBox >> row:A seeded video 02");
+        // The search has run once the others are gone; until then it can still rebuild the list
+        await app.RunAsync("wait", "#VideoListBox >> row:A seeded video 01", "--gone");
         await app.RunAsync("menu", "#VideoListBox >> row:A seeded video 02", "Convert format…");
         try
         {
