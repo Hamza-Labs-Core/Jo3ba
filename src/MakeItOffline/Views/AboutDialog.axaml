@@ -147,6 +147,7 @@
                                                    FontSize="12"
                                                    Foreground="{DynamicResource TextPrimaryBrush}"/>
                                         <SelectableTextBlock Text="{Binding Value}"
+                                                             FlowDirection="LeftToRight" HorizontalAlignment="Left"
                                                              FontSize="11"
                                                              FontFamily="Consolas, monospace"
                                                              TextWrapping="Wrap"

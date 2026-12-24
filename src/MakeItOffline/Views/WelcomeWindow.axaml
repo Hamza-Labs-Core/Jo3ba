@@ -44,6 +44,7 @@
             <StackPanel Spacing="8">
                 <!-- Jo3ba logo: the icon and the wordmark on their backing; gold on black, or dark gold on cream in the Light theme -->
                 <Border x:Name="BrandLockup"
+                        FlowDirection="LeftToRight"
                         Background="{DynamicResource BrandLockupBrush}"
                         CornerRadius="14"
                         Padding="8,8,20,8"
@@ -72,8 +73,9 @@
         </Border>
 
         <!-- Content -->
-        <ScrollViewer Grid.Row="1" Padding="30,20">
-            <StackPanel Spacing="20">
+        <!-- The space around it is the panel's: with Padding on the ScrollViewer long texts run past the window's edge -->
+        <ScrollViewer Grid.Row="1">
+            <StackPanel Spacing="20" Margin="30,20">
 
                 <!-- Getting Started Section -->
                 <StackPanel Spacing="10">
@@ -301,11 +303,11 @@
                     <Button Content="{DynamicResource Loc.Common.Skip}"
                            Classes="SecondaryButton"
                            Command="{Binding SkipCommand}"
-                           Width="120"/>
+                           MinWidth="120"/>
                     <Button Content="{DynamicResource Loc.Welcome.GetStarted}"
                            Classes="PrimaryButton"
                            Command="{Binding GetStartedCommand}"
-                           Width="140"/>
+                           MinWidth="140"/>
                 </StackPanel>
             </Grid>
         </Border>

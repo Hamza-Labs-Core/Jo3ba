@@ -53,6 +53,7 @@
 
                 <!-- Jo3ba logo: the icon and the wordmark on their backing; gold on black, or dark gold on cream in the Light theme -->
                 <Border x:Name="BrandLockup"
+                        FlowDirection="LeftToRight"
                         Background="{DynamicResource BrandLockupBrush}"
                         CornerRadius="14"
                         Padding="8,8,18,8"

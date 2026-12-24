@@ -287,7 +287,7 @@
                 <Button Content="{DynamicResource Loc.ImportWizard.HideImportWindow}"
                         Command="{Binding HideWindowCommand}"
                         HorizontalAlignment="Center"
-                        Width="180"
+                        MinWidth="180"
                         Margin="10,5,10,0"
                         ToolTip.Tip="{DynamicResource Loc.ImportWizard.HideThisWindowImportContinues}"/>
             </StackPanel>
@@ -470,20 +470,20 @@
                     Content="{DynamicResource Loc.Common.Back}"
                     Command="{Binding GoBackCommand}"
                     IsVisible="{Binding CanGoBack}"
-                    Width="100"/>
+                    MinWidth="100"/>
 
             <Button Grid.Column="2"
                     Content="{DynamicResource Loc.ImportWizard.Next}"
                     Command="{Binding GoNextCommand}"
                     IsVisible="{Binding CanGoNext}"
-                    Width="100"
+                    MinWidth="100"
                     Margin="5,0"/>
 
             <Button Grid.Column="3"
                     Content="{DynamicResource Loc.ImportWizard.StartImport}"
                     Command="{Binding StartImportCommand}"
                     IsVisible="{Binding CanStartImport}"
-                    Width="120"
+                    MinWidth="120"
                     Margin="5,0"
                     Classes="accent"/>
 
@@ -491,7 +491,7 @@
                     Content="{DynamicResource Loc.Action.Close}"
                     Click="Close_Click"
                     IsEnabled="{Binding CanClose}"
-                    Width="100"
+                    MinWidth="100"
                     Margin="5,0"/>
         </Grid>
     </Grid>

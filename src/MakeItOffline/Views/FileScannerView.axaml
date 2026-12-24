@@ -208,7 +208,7 @@
                     <Button Content="{DynamicResource Loc.FileScanner.CancelScan}"
                             Command="{Binding CancelScanCommand}"
                             HorizontalAlignment="Center"
-                            Width="150"
+                            MinWidth="150"
                             Padding="15,8"
                             Background="{DynamicResource ErrorBrush}"
                             Foreground="{DynamicResource OnAccentBrush}"
@@ -259,7 +259,7 @@
                     Content="{DynamicResource Loc.FileScanner.StartScan}"
                     Command="{Binding StartScanCommand}"
                     IsVisible="{Binding !IsScanning}"
-                    Width="120"
+                    MinWidth="120"
                     Margin="5,0"
                     Classes="accent"/>
 
@@ -267,7 +267,7 @@
                     Content="{DynamicResource Loc.Action.Close}"
                     Click="Close_Click"
                     IsEnabled="{Binding !IsScanning}"
-                    Width="100"
+                    MinWidth="100"
                     Margin="5,0"/>
         </Grid>
     </Grid>

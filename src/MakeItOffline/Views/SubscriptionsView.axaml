@@ -204,7 +204,7 @@
                     IsEnabled="{Binding CanCheckProfile}" />
             <Button Classes="ChipButton" Margin="0,2,12,2" Content="{DynamicResource Loc.Subscriptions.DeleteCheckProfile}" Command="{Binding DeleteCheckProfileCommand}"
                     IsEnabled="{Binding SelectedCheckProfile, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <TextBox Width="230" Margin="0,2,6,2" Watermark="{DynamicResource Loc.Subscriptions.CheckProfileName}" Text="{Binding CheckProfileName, Mode=TwoWay}" />
+            <TextBox Width="250" Margin="0,2,6,2" Watermark="{DynamicResource Loc.Subscriptions.CheckProfileName}" Text="{Binding CheckProfileName, Mode=TwoWay}" />
             <Button Classes="ChipButton" Margin="0,2,12,2" Content="{DynamicResource Loc.Subscriptions.SaveCheckProfile}" Command="{Binding SaveCheckProfileCommand}" />
             <Button Classes="ChipButton" Margin="0,2,0,2" Content="{Binding Stats.TotalPendingDownloads, FallbackValue=0, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.DownloadPendingFormat}"
                     IsVisible="{Binding Stats.HasPendingDownloads, FallbackValue=False}" Command="{Binding DownloadPendingCommand}" />
