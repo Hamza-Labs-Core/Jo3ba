@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,8 +10,7 @@ using YoutubeDLSharp.Options;
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>
-/// Abstraction over YoutubeDLSharp's <see cref="YoutubeDL"/> runner so download workflows
-/// can be verified deterministically in unit tests without spawning external yt-dlp processes.
+/// Runs yt-dlp or a fork, behind an interface so that download workflows can be verified deterministically in unit tests without spawning external yt-dlp processes.
 /// </summary>
 internal interface IYtDlpRunner
 {
@@ -36,10 +36,8 @@ internal interface IYtDlpRunner
 /// <param name="maxProcesses">How many runs at once; more wait for one to end.</param>
 internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProcesses = 4) : IYtDlpRunner
 {
-    // YoutubeDLSharp reads the details itself, with the default settings
-    static YoutubeDlRunner() => Newtonsoft.Json.JsonConvert.DefaultSettings = () => VideoDataJson.Settings;
-
-    private readonly YoutubeDL _ytdl = new(maxProcesses);
+    private readonly Defaults _ytdl = new();
+    private readonly SemaphoreSlim _places = new(maxProcesses);
 
     public string YoutubeDLPath
     {
@@ -79,7 +77,25 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProce
             return HideProxyLogin(fetched);
         }
 
-        var result = await _ytdl.RunVideoDataFetch(url, ct: ct, overrideOptions: overrideOptions?.Escaped()).ConfigureAwait(false);
+        var options = _ytdl.Options();
+        options.DumpSingleJson = true;
+        options.FlatPlaylist = true;
+        options.WriteComments = false;
+        VideoData? data = null;
+        var unread = new List<string>();
+        var (success, errors) = await RunAsync(url, With(options, overrideOptions), line =>
+        {
+            try
+            {
+                data = Newtonsoft.Json.JsonConvert.DeserializeObject<VideoData>(line, VideoDataJson.Settings) ?? data;
+            }
+            catch (Newtonsoft.Json.JsonException)
+            {
+                // Not the details, but it may say why there are none
+                unread.Add(line);
+            }
+        }, null, ct).ConfigureAwait(false);
+        var result = new RunResult<VideoData>(success, [.. errors, .. unread], data!);
         log.Finish(result.Success, result.ErrorOutput, result.Data);
         return HideProxyLogin(result);
     }
@@ -100,13 +116,17 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProce
             return HideProxyLogin(downloaded);
         }
 
-        var result = await _ytdl.RunVideoDownload(
-            url,
-            format: FormatFor(overrideOptions)!,
-            progress: log.Track(progress),
-            output: log.Observe(output),
-            ct: ct,
-            overrideOptions: overrideOptions?.Escaped()).ConfigureAwait(false);
+        var options = _ytdl.Options();
+        options.Format = FormatFor(overrideOptions)!;
+        options.MergeOutputFormat = DownloadMergeFormat.Unspecified;
+        options.RecodeVideo = VideoRecodeFormat.None;
+        var file = string.Empty;
+        var (success, errors) = await DownloadAsync(url, With(options, overrideOptions), log.Track(progress), log.Observe(output), line =>
+        {
+            if (line.StartsWith(FileLine, StringComparison.Ordinal))
+                file = line[FileLine.Length..].Trim('"');
+        }, ct).ConfigureAwait(false);
+        var result = new RunResult<string>(success, errors, file);
         log.Finish(result.Success, result.ErrorOutput);
         return HideProxyLogin(result);
     }
@@ -119,7 +139,56 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProce
     private static string? FormatFor(OptionSet? options) =>
         options is { Format: null, SkipDownload: not true } ? null : "bestvideo+bestaudio/best";
 
-    // ===== youtube-dl and its forks: YoutubeDLSharp's own calls add options only yt-dlp has =====
+    /// <summary>How the line that names the finished file begins, see <c>--print</c> in YoutubeDLSharp's options.</summary>
+    private const string FileLine = "outfile: ";
+
+    private static OptionSet With(OptionSet options, OptionSet? overrideOptions) =>
+        overrideOptions == null ? options : options.OverrideOptions(overrideOptions.Escaped());
+
+    private static string CommandLine(string url, OptionSet options) => $"{options} -- \"{url}\"";
+
+    private Task<(bool Success, string[] Errors)> DownloadAsync(string url, OptionSet options, IProgress<DownloadProgress>? progress,
+        IProgress<string>? output, Action<string>? read, CancellationToken ct)
+    {
+        output?.Report($"Arguments: {CommandLine(url, options)}\n");
+        var steps = progress == null ? null : new YtDlpProcess.ProgressReader(progress);
+        return RunAsync(url, options, line =>
+        {
+            steps?.Read(line);
+            read?.Invoke(line);
+            output?.Report(line);
+        }, progress, ct);
+    }
+
+    /// <summary>One run, once there is a place for it.</summary>
+    private async Task<(bool Success, string[] Errors)> RunAsync(string url, OptionSet options, Action<string> output,
+        IProgress<DownloadProgress>? progress, CancellationToken ct)
+    {
+        await _places.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var errors = new List<string>();
+            progress?.Report(new DownloadProgress(DownloadState.PreProcessing));
+            var exitCode = await YtDlpProcess.RunAsync(YoutubeDLPath, CommandLine(url, options), output, line =>
+            {
+                errors.Add(line);
+                progress?.Report(new DownloadProgress(DownloadState.Error, data: line));
+            }, ct).ConfigureAwait(false);
+            return (exitCode == 0, [.. errors]);
+        }
+        finally
+        {
+            _places.Release();
+        }
+    }
+
+    /// <summary>The paths, and the options YoutubeDLSharp gives every run of yt-dlp.</summary>
+    private sealed class Defaults : YoutubeDL
+    {
+        public OptionSet Options() => GetDownloadOptions();
+    }
+
+    // ===== youtube-dl and its forks: these options are only for yt-dlp =====
 
     private async Task<RunResult<VideoData>> FetchWithYoutubeDlAsync(string url, OptionSet? overrideOptions, CancellationToken ct)
     {
@@ -127,8 +196,9 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProce
         defaults.DumpSingleJson = true;
         defaults.FlatPlaylist = true;
         using var prepared = Prepare(defaults, overrideOptions, null);
-        var run = await _ytdl.RunWithOptions([url], prepared.Options, ct).ConfigureAwait(false);
-        return new RunResult<VideoData>(run.Success, run.ErrorOutput, YoutubeDlOptions.ReadVideoData(run.Data)!);
+        var lines = new List<string>();
+        var (success, errors) = await RunAsync(url, prepared.Options, lines.Add, null, ct).ConfigureAwait(false);
+        return new RunResult<VideoData>(success, errors, YoutubeDlOptions.ReadVideoData(lines)!);
     }
 
     private async Task<RunResult<string>> DownloadWithYoutubeDlAsync(
@@ -137,9 +207,9 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProce
         var defaults = YoutubeDlDefaults();
         defaults.Format = FormatFor(overrideOptions);
         using var prepared = Prepare(defaults, overrideOptions, output);
-        var run = await _ytdl.RunWithOptions(url, prepared.Options, ct, progress, output).ConfigureAwait(false);
-        // The library's own result has no spaces left in the path; the download reads the path from the output lines
-        return new RunResult<string>(run.Success, run.ErrorOutput, string.Empty);
+        var (success, errors) = await DownloadAsync(url, prepared.Options, progress, output, null, ct).ConfigureAwait(false);
+        // It has no line that names only the file; the download reads the path from the other lines
+        return new RunResult<string>(success, errors, string.Empty);
     }
 
     private OptionSet YoutubeDlDefaults()

@@ -377,12 +377,9 @@ public sealed class OtherSiteSubscriptionTests : IDisposable
     }
 
     [Fact]
-    public void TheDetailsYoutubeDlSharpReads_ShouldNameTheExtractorOfAListedVideo()
+    public void TheDetails_ShouldNameTheExtractorOfAListedVideo()
     {
-        _ = new YoutubeDlRunner(_settings);
-
-        // YoutubeDLSharp reads yt-dlp's output with the default settings
-        var data = JsonConvert.DeserializeObject<VideoData>(Vimeo)!;
+        var data = JsonConvert.DeserializeObject<VideoData>(Vimeo, VideoDataJson.Settings)!;
 
         data.ExtractorKey.Should().Be("VimeoUser");
         data.Entries.Should().OnlyContain(e => e.ExtractorKey == "Vimeo");
