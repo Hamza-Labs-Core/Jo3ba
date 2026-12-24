@@ -8,9 +8,12 @@ namespace MakeItOffline.Avalonia.Models;
 /// <summary>
 /// Application settings model
 /// </summary>
-public partial class AppSettings : ObservableObject
+public partial class AppSettings : ShownObject
 {
     public List<SubscriptionCheckProfile> SubscriptionCheckProfiles { get; set; } = [];
+
+    /// <summary>The check profile chosen last; it is chosen again when the app starts.</summary>
+    public Guid? LastCheckProfileId { get; set; }
 
     /// <summary>
     /// Named custom downloads (Tartube's custom downloads), made in Settings → Downloads and run from the menus of
@@ -176,6 +179,12 @@ public partial class AppSettings : ObservableObject
     /// <summary>Stop each batch this many minutes after it was queued; 0 = no limit.</summary>
     [ObservableProperty]
     private int _batchStopAfterMinutes;
+
+    /// <summary>
+    /// The status bar and a notification warn when the download drive has less free space than this, in GB; 0 = off.
+    /// </summary>
+    [ObservableProperty]
+    private double _warnBelowFreeGb = 4;
 
     /// <summary>
     /// A download waits (the queue pauses) when the drive it goes to has less free space than this, in GB; 0 = off.
@@ -510,6 +519,20 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty]
     private bool _confirmBeforeRemoveChannel = true;
 
+    /// <summary>
+    /// With <see cref="ConfirmBeforeDeleteVideo"/> off: also delete the files of a removed video (Tartube's
+    /// delete_video_files_flag). Off keeps them.
+    /// </summary>
+    [ObservableProperty]
+    private bool _deleteVideoFilesWithoutAsking;
+
+    /// <summary>
+    /// With <see cref="ConfirmBeforeRemoveChannel"/> off: also delete the files of a removed channel or playlist
+    /// (Tartube's delete_container_files_flag). Off keeps them.
+    /// </summary>
+    [ObservableProperty]
+    private bool _deleteChannelFilesWithoutAsking;
+
     /// <summary>Ask for confirmation before clearing all items from the download queue.</summary>
     [ObservableProperty]
     private bool _confirmBeforeClearQueue = true;
@@ -525,6 +548,13 @@ public partial class AppSettings : ObservableObject
     /// <summary>Ask for confirmation before videos dragged to a library folder are moved into it.</summary>
     [ObservableProperty]
     private bool _confirmBeforeMoveVideos = true;
+
+    /// <summary>
+    /// Leave out the options only yt-dlp has when another downloader is chosen (Tartube's
+    /// <c>ytdlp_filter_options_flag</c>). Off for a fork that knows them. Default: true.
+    /// </summary>
+    [ObservableProperty]
+    private bool _filterYtDlpOptions = true;
 
     /// <summary>The JavaScript runtime yt-dlp uses for YouTube (Settings → Tools). Default: automatic.</summary>
     [ObservableProperty]
@@ -604,6 +634,10 @@ public partial class AppSettings : ObservableObject
     /// <summary>Dragging videos out of the Library gives the paths of their thumbnails as text.</summary>
     [ObservableProperty]
     private bool _dragThumbnailPath;
+
+    /// <summary>Dragging videos out of the Library gives the errors and warnings of their last download as text.</summary>
+    [ObservableProperty]
+    private bool _dragVideoMessages;
 
     /// <summary>A line of dashes goes before each video's text when videos are dragged out of the Library.</summary>
     [ObservableProperty]

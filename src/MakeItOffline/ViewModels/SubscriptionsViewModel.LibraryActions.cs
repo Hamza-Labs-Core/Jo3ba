@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MakeItOffline.Avalonia.Logging;
@@ -48,6 +49,29 @@ public partial class SubscriptionsViewModel
             await DownloadPendingAsync(rows);
         else
             await RunChecksAsync(rows.Channels.ToList(), rows.Playlists.ToList());
+    }
+
+    /// <summary>
+    /// Checks every channel and playlist, then queues all their videos that are not downloaded yet (Tartube's Download
+    /// all). A check that was stopped queues nothing.
+    /// </summary>
+    internal async Task DownloadAllAsync()
+    {
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "DownloadAllSubscriptions" });
+        if (await RunChecksAsync(Channels.ToList(), Playlists.ToList()))
+            await DownloadPendingAsync(new FolderRows(Loc.T("TrayIconController.DownloadAll"), Channels.ToList(), Playlists.ToList()));
+    }
+
+    private CancellationTokenSource _rowChecks = new();
+
+    /// <summary>Ends every check: those started here, scheduled ones and the background check; and the queueing of pending videos.</summary>
+    internal void StopChecks()
+    {
+        CancelCheckAll();
+        Interlocked.Exchange(ref _rowChecks, new CancellationTokenSource()).Cancel();
+        _pollingService.StopCheck();
+        Schedules?.StopChecks();
+        _downloadPendingCts?.Cancel();
     }
 
     /// <summary>The pending videos of a library folder: each once, without those of a channel or playlist with "Don't download" on.</summary>

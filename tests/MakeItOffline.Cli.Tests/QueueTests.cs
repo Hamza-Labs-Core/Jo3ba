@@ -168,6 +168,7 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
         {
             await SetCommentsAsync("on");
             app.ReadSettings().Download.StoreComments.Should().BeTrue();
+            app.ReadSettings().Download.CheckComments.Should().BeTrue();
             await app.RunAsync("open", "queue");
             await app.RunAsync("click", "tab:Downloads");
             await AddAsync(id);
@@ -198,8 +199,12 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
         async Task SetCommentsAsync(string value)
         {
             await app.RunAsync("open", "settings", "Downloads");
-            await app.RunAsync("set", "Save video comments", value);
+            // The switch of checks shows only while comments are kept
+            if (value == "off")
+                await app.RunAsync("set", "Get comments with checks", value);
             await app.RunAsync("set", "Keep comments in the database too", value);
+            if (value == "on")
+                await app.RunAsync("set", "Get comments with checks", value);
             await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
         }
     }
@@ -296,6 +301,8 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
 
         await app.RunAsync("pick", file);
         await app.RunAsync("click", "Import URLs from file");
+        // The addresses are shown first, with the library folder and "Add to the library without downloading" to choose
+        await app.RunAsync("click", "button:Add All");
 
         await AppFixture.EventuallyAsync(async () => (await app.RowsAsync(Items)).Count(r => r.Contains("import0000")) == 2, "both are added");
     }

@@ -1,11 +1,12 @@
 using System;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Models.Translation;
 
 /// <summary>
 /// API usage statistics for translation service
 /// </summary>
-public class TranslationUsageStats
+public class TranslationUsageStats : ShownItem
 {
     /// <summary>
     /// Total characters translated this month

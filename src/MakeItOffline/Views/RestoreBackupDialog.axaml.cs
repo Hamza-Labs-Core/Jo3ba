@@ -30,8 +30,8 @@ public partial class RestoreBackupDialog : Window
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("Jo3ba database") { Patterns = ["*.db"] },
-                new FilePickerFileType("All files") { Patterns = ["*.*"] }
+                new FilePickerFileType(Loc.T("Common.Jo3baDatabase")) { Patterns = ["*.db"] },
+                new FilePickerFileType(Loc.T("SubscriptionImport.AllFiles")) { Patterns = ["*.*"] }
             ]
         });
         if (path != null)

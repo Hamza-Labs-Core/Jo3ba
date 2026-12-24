@@ -153,7 +153,7 @@ public partial class LibraryViewModel
             NewOnly = shown.NewOnly,
             WatchLaterOnly = shown.WatchLaterOnly,
             BookmarksOnly = shown.BookmarksOnly,
-            DownloadedSince = shown.DownloadedSince,
+            RecentSince = shown.RecentSince,
             UnsortedOnly = shown.UnsortedOnly,
             MissingOnly = shown.MissingOnly,
             ClipsOnly = shown.ClipsOnly,
@@ -345,7 +345,7 @@ public partial class LibraryViewModel
                 : Loc.F("Library.CheckedFileSMissingOn", audit.CheckedLocalFiles, audit.MissingOnDiskIds.Count, audit.UnavailableOnlineIds.Count, audit.RestoredOnDiskIds.Count);
             // Files remuxed, converted or renamed after the download: the library now points at them
             if (audit.Relinked.Count > 0)
-                summary += " " + Loc.F("Library.FoundFilesUnderAnotherName", audit.Relinked.Count);
+                summary = Loc.Text($"{summary} {Loc.F("Library.FoundFilesUnderAnotherName", audit.Relinked.Count)}");
             ShowResult(summary);
         }
         catch (Exception ex)
@@ -378,7 +378,7 @@ public partial class LibraryViewModel
                 SelectedVideos.Clear();
             ShowResult(video != null
                 ? done($"\"{video.Title}\"")
-                : $"{done(ids.Count == 1 ? "1 video" : $"{ids.Count} videos").TrimEnd('.')} ({changed} changed).");
+                : Loc.Together(done(ids.Count == 1 ? Loc.T("Library.T1Video") : Loc.F("Library.CountVideos", ids.Count)), Loc.F("Library.NChanged", changed)));
         }
         catch (Exception ex)
         {

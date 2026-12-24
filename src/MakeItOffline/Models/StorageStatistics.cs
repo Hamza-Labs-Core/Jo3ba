@@ -6,7 +6,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// Represents storage statistics for the download folder and video library
 /// Provides comprehensive metrics about disk usage, video files, thumbnails, subtitles, and orphaned files
 /// </summary>
-public class StorageStatistics
+public class StorageStatistics : ShownItem
 {
     /// <summary>
     /// Total disk space available on the download folder's drive (in bytes)

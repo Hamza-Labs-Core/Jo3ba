@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 namespace MakeItOffline.Avalonia.ViewModels;
 
 public partial class LibraryDownloadOptionsViewModel(
-    IDbContextFactory<MakeItOfflineDbContext> factory, ILoggerService logger, Func<string?> gateways) : ObservableObject
+    IDbContextFactory<MakeItOfflineDbContext> factory, ILoggerService logger, Func<string?> gateways) : ShownObject
 {
     private object? _target;
     private int _id;
@@ -24,7 +24,10 @@ public partial class LibraryDownloadOptionsViewModel(
     [ObservableProperty] private string _error = "";
     [ObservableProperty] private List<ProfileChoice> _profiles = [];
     [ObservableProperty] private ProfileChoice? _profile;
-    [ObservableProperty] private List<string> _routes = [];
+    [ObservableProperty] private List<FormChoice<string>> _routes = [];
+
+    /// <summary>The value of the first route: the one of the folder or channel above.</summary>
+    private const string Inherit = "";
     [ObservableProperty] private string? _route;
     [ObservableProperty] private bool _dontCheck;
     [ObservableProperty] private bool _dontDownload;
@@ -78,16 +81,16 @@ public partial class LibraryDownloadOptionsViewModel(
             Profiles = choices;
             Profile = choices.FirstOrDefault(p => p.Id == current.DownloadProfileId) ?? choices[0];
             var routes = VpnRoutes.Choices(gateways());
-            routes[0] = inherit;
-            if (current.VpnRoute is { Length: > 0 } saved && !routes.Contains(saved))
-                routes.Add(saved);
+            routes[0] = new(Inherit, inherit);
+            if (current.VpnRoute is { Length: > 0 } saved && routes.All(r => r.Value != saved))
+                routes.Add(new(saved, saved));
             Routes = routes;
-            Route = string.IsNullOrWhiteSpace(current.VpnRoute) ? inherit : current.VpnRoute;
+            Route = string.IsNullOrWhiteSpace(current.VpnRoute) ? Inherit : current.VpnRoute;
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Could not load library download options for {Id}", _id);
-            Error = ex.Message;
+            Error = Loc.Shown(ex.Message);
         }
         IsOpen = true;
     }
@@ -123,7 +126,7 @@ public partial class LibraryDownloadOptionsViewModel(
             return;
 
         var profile = Profile.Id;
-        var route = Route == Routes[0] ? null : Route;
+        var route = Route == Inherit ? null : Route;
         try
         {
             await using var db = await factory.CreateDbContextAsync();

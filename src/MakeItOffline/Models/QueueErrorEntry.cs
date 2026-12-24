@@ -11,7 +11,7 @@ public sealed record QueueErrorEntry(
     string Message,
     string? Url,
     DateTime Timestamp,
-    Guid? DownloadQueueId)
+    Guid? DownloadQueueId) : ShownRecord
 {
     public bool CanRetry => DownloadQueueId.HasValue;
     public string TimestampFormatted => Timestamp.ToLocalTime().ToString("HH:mm:ss");

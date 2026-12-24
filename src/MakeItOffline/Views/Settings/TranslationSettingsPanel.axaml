@@ -85,7 +85,7 @@
                                        Minimum="1"
                                        Maximum="3650"
                                        Increment="30"
-                                       FormatString="N0"
+                                       FormatString="0"
                                        Width="150"
                                        HorizontalAlignment="Left" />
                     </StackPanel>
@@ -113,7 +113,7 @@
                                        Minimum="1"
                                        Maximum="20"
                                        Increment="1"
-                                       FormatString="N0"
+                                       FormatString="0"
                                        Width="150"
                                        HorizontalAlignment="Left"
                                        ToolTip.Tip="{DynamicResource Loc.Settings.TranslationSettings.NumberOfParallelAPIRequests}" />
@@ -125,7 +125,7 @@
                                        Minimum="1"
                                        Maximum="50"
                                        Increment="5"
-                                       FormatString="N0"
+                                       FormatString="0"
                                        Width="150"
                                        HorizontalAlignment="Left"
                                        ToolTip.Tip="{DynamicResource Loc.Settings.TranslationSettings.NumberOfTextsToTranslate}" />

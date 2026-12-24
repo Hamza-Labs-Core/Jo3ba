@@ -9,7 +9,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// in plain text, and reach yt-dlp through a config file of the download (<see cref="Services.LoginConfigFiles"/>),
 /// never on its command line or in a log.
 /// </summary>
-public sealed partial class OtherLoginSettings : ObservableObject
+public sealed partial class OtherLoginSettings : ShownObject
 {
     /// <summary>Read user names and passwords from a .netrc file (<c>--netrc</c>). Observable: Settings shows its place with it.</summary>
     [ObservableProperty]

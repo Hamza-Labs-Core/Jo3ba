@@ -30,7 +30,7 @@ public enum ChannelSourceKinds
 /// <summary>
 /// A tab or a playlist of a channel that can be added as its own playlist subscription, under the channel.
 /// </summary>
-public sealed partial class ChannelSource(ChannelSourceKind kind, string title, string url, string? playlistId) : ObservableObject
+public sealed partial class ChannelSource(ChannelSourceKind kind, string title, string url, string? playlistId) : ShownObject
 {
     public ChannelSourceKind Kind { get; } = kind;
 
@@ -97,7 +97,7 @@ public sealed record ChannelSourcesAddResult(
                 parts.Add(Loc.F("ChannelSources.CountAlreadyAdded", AlreadyAdded.Count));
             if (Failed.Count > 0)
                 parts.Add(Loc.F("ChannelSources.CountFailed", Failed.Count));
-            return parts.Count == 0 ? Loc.T("ChannelSources.NothingAdded") : string.Join(", ", parts);
+            return parts.Count == 0 ? Loc.T("ChannelSources.NothingAdded") : Loc.Join(", ", parts);
         }
     }
 

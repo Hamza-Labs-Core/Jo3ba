@@ -152,7 +152,7 @@ public partial class LibraryViewModel
                 {
                     // One at a time: the queue's database work must not overlap
                     await queue.RemoveEndedAsync(video.Url);
-                    await queue.AddToQueueAsync(video.Url, Models.DownloadPriority.High);
+                    await QueueByHandAsync(queue, video, Models.DownloadPriority.High);
                     downloads[video] = DownloadAndWatch.WaitForFileAsync(queue, video.Url, cancellationToken);
                 }
                 catch (Exception ex)
@@ -225,6 +225,11 @@ public partial class LibraryViewModel
     private Task ShowVideoCommandAsync(Video? video) => video == null || string.IsNullOrWhiteSpace(video.Url)
         ? Task.CompletedTask
         : VideoCommand.OpenAsync(video);
+
+    /// <summary>Show yt-dlp command… of a channel or playlist in the sidebar.</summary>
+    [RelayCommand]
+    private Task ShowSourceCommandAsync(LibrarySidebarItem? item) =>
+        ((object?)item?.Channel ?? item?.Playlist) is { } source ? VideoCommand.OpenAsync(source) : Task.CompletedTask;
 
     /// <summary>Raised to download videos into a folder of their own, outside the library (the queue screen asks where).</summary>
     public event Action<IReadOnlyList<string>>? DownloadOutsideRequested;

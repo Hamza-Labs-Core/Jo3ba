@@ -112,7 +112,7 @@ public sealed class FileScannerKnownVideosTests : IDisposable
         await new AutoDeleteService(_factory, () => settings).DeleteAsync();
 
         files.Should().OnlyContain(f => File.Exists(f));
-        (await VideosAsync()).Should().OnlyContain(v => v.DownloadedAt > DateTime.UtcNow.AddMinutes(-5) && v.UploadDate == null);
+        (await VideosAsync()).Should().OnlyContain(v => v.DownloadedAt > DateTime.UtcNow.AddMinutes(-5) && v.KnownUploadDate == null);
     }
 
     [Theory]

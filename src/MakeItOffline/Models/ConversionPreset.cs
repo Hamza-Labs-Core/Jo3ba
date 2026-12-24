@@ -5,7 +5,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// <summary>
 /// Represents a video/audio format conversion preset with encoding parameters
 /// </summary>
-public class ConversionPreset
+public class ConversionPreset : ShownItem
 {
     /// <summary>
     /// User-friendly name for this preset

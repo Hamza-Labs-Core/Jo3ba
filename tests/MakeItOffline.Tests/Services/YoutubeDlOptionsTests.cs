@@ -157,8 +157,22 @@ public sealed class YoutubeDlOptionsTests : IDisposable
     {
         var options = Custom("--sponsorblock-remove sponsor", "--write-subs");
 
-        YoutubeDlOptions.For("yt-dlp", options).ToString().Should().Be(options.Escaped().ToString());
+        YoutubeDlOptions.For(new AppSettings { YtDlpPath = "yt-dlp" }, options).ToString().Should().Be(options.Escaped().ToString());
         YoutubeDlOptions.For(null, options).ToString().Should().Contain("--sponsorblock-remove");
+    }
+
+    [Theory]
+    [InlineData("youtube-dl", true, false)]
+    [InlineData("my-fork", true, false)]
+    [InlineData("youtube-dl", false, true)]
+    [InlineData("my-fork", false, true)]
+    [InlineData("yt-dlp", true, true)]
+    public void For_AnotherDownloader_ShouldFilterUnlessTurnedOff(string program, bool filter, bool all)
+    {
+        var settings = new AppSettings { YtDlpPath = program, FilterYtDlpOptions = filter };
+
+        YoutubeDlOptions.For(settings, Custom("--sponsorblock-remove sponsor", "--write-subs")).ToString().Trim()
+            .Should().Be(all ? "--sponsorblock-remove \"sponsor\" --write-subs" : "--write-sub");
     }
 
     [Fact]
@@ -202,9 +216,9 @@ public sealed class YoutubeDlOptionsTests : IDisposable
 
     // ===== The runner, with a stand-in program that saves what it was given =====
 
-    private string StandIn(string output)
+    private string StandIn(string output, string name = "youtube-dl")
     {
-        var program = Path.Combine(_folder, OperatingSystem.IsWindows() ? "youtube-dl.cmd" : "youtube-dl");
+        var program = Path.Combine(_folder, OperatingSystem.IsWindows() ? name + ".cmd" : name);
         File.WriteAllText(Path.Combine(_folder, "output.txt"), output + "\n");
         if (OperatingSystem.IsWindows())
         {
@@ -221,9 +235,9 @@ public sealed class YoutubeDlOptionsTests : IDisposable
 
     private string Given => File.ReadAllText(Path.Combine(_folder, "given.txt"));
 
-    private YoutubeDlRunner Runner(string output) => new(new AppSettings())
+    private YoutubeDlRunner Runner(string output, string name = "youtube-dl", bool filter = true) => new(new AppSettings { FilterYtDlpOptions = filter })
     {
-        YoutubeDLPath = StandIn(output),
+        YoutubeDLPath = StandIn(output, name),
         FFmpegPath = "ffmpeg",
         OutputFolder = _folder,
         OutputFileTemplate = "%(title)s.%(ext)s"
@@ -244,6 +258,22 @@ public sealed class YoutubeDlOptionsTests : IDisposable
             .And.NotContain("--print").And.NotContain("--progress").And.NotContain("--force-overwrites").And.NotContain("sponsor");
         lines.Should().Contain("Left out, youtube-dl does not have them: --sponsorblock-remove");
         progress.Should().Contain(p => Math.Abs(p - 0.42f) < 0.001f);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnotherFork_ShouldGetYtDlpsOptions_OnlyWhenTheFilterIsOff(bool filter)
+    {
+        var runner = Runner("""{"id":"abc","title":"A film","formats":[]}""", "my-fork", filter);
+        var lines = new List<string>();
+
+        await runner.RunVideoDataFetchAsync("https://example.com/1", overrideOptions: Custom("--write-comments"));
+        Given.Contains("--write-comments").Should().Be(!filter, Given);
+
+        await runner.RunVideoDownloadAsync("https://example.com/1", null, new Direct<string>(lines.Add), default, Custom("--sponsorblock-remove sponsor"));
+        Given.Contains("--sponsorblock-remove").Should().Be(!filter, Given);
+        lines.Contains("Left out, my-fork does not have them: --sponsorblock-remove").Should().Be(filter);
     }
 
     [Theory]

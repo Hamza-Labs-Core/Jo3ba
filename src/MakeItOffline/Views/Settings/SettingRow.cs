@@ -95,6 +95,28 @@ public class SettingsPage : ContentControl
     public static readonly StyledProperty<Models.SettingsSection> SectionProperty =
         AvaloniaProperty.Register<SettingsPage, Models.SettingsSection>(nameof(Section));
 
+    /// <summary>What the button that puts the settings back is called: "Reset Downloads to defaults".</summary>
+    public static readonly StyledProperty<string?> ResetTextProperty =
+        AvaloniaProperty.Register<SettingsPage, string?>(nameof(ResetText));
+
+    public SettingsPage() => ShownText.Follow(this, WriteResetText);
+
+    public string? ResetText
+    {
+        get => GetValue(ResetTextProperty);
+        private set => SetValue(ResetTextProperty, value);
+    }
+
+    // Also when the title stays: "Downloads" is the same word in German
+    private void WriteResetText() => ResetText = Loc.F("SettingsStyles.ResetToDefaultsFormat", Title);
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == TitleProperty)
+            WriteResetText();
+    }
+
     public string? Title
     {
         get => GetValue(TitleProperty);

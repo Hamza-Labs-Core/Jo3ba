@@ -26,7 +26,7 @@ public static class AppRestart
         var executable = Environment.ProcessPath;
         if (string.IsNullOrEmpty(executable))
         {
-            error = "The app could not find its own program file to start again. Close and open it yourself.";
+            error = Loc.T("AppRestart.CouldNotFindItsOwnProgram");
             Log.Error("Restart failed: no process path");
             return false;
         }
@@ -48,7 +48,7 @@ public static class AppRestart
         }
         catch (Exception ex)
         {
-            error = $"The app could not start again: {ex.Message}. Close and open it yourself.";
+            error = Loc.F("AppRestart.CouldNotStartAgain", ex.Message);
             Log.Error(ex, "Restart failed");
             return false;
         }

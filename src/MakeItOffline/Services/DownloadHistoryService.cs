@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Data;
+using MakeItOffline.Avalonia.Models;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,35 +17,47 @@ public enum HistoryPeriod
 {
     Day,
     Week,
-    Month
+    Month,
+    Hour,
+    Quarter
 }
 
 /// <summary>Downloads in one stretch of time: from SQL, in UTC, a quarter of an hour long.</summary>
 public readonly record struct HistorySlot(DateTime StartUtc, int Videos, long Bytes);
 
 /// <summary>
-/// One bar of the history: the videos downloaded (or uploaded) in a day, week or month, and their size; or, for the file
+/// One bar of the history: the videos downloaded (or uploaded) in an hour, day, week, month or quarter, and their size; or, for the file
 /// size and duration graphs, the videos in one range of sizes or lengths (<see cref="Category"/>).
 /// </summary>
-public sealed record HistoryBucket(DateTime Start, HistoryPeriod Period, int Videos, long Bytes, string? Category = null)
+public sealed record HistoryBucket(DateTime Start, HistoryPeriod Period, int Videos, long Bytes, string? Category = null) : ShownRecord
 {
     /// <summary>The bar's label under the chart, in the interface's culture.</summary>
     public string Label => Category ?? Period switch
     {
-        HistoryPeriod.Month => Start.ToString("MMM yyyy", CultureInfo.CurrentCulture),
-        _ => Start.ToString("MMM d", CultureInfo.CurrentCulture)
+        HistoryPeriod.Month => Start.ToString("MMM yyyy", Loc.Culture),
+        HistoryPeriod.Quarter => QuarterName,
+        HistoryPeriod.Hour => Start.ToString("t", Loc.Culture),
+        _ => Start.ToString("MMM d", Loc.Culture)
     };
+
+    private string QuarterName => Loc.F("DownloadHistory.QuarterName", (Start.Month + 2) / 3, Start.Year);
 
     /// <summary>What the bar's tooltip says.</summary>
     public string Text => Category != null
-        ? Loc.F("DownloadHistory.CategoryText", Category, Videos.ToString("N0", CultureInfo.CurrentCulture), DiskSpace.Format(Bytes))
+        ? Loc.F("DownloadHistory.CategoryText", Category, Videos.ToString("N0", Loc.Culture), DiskSpace.Format(Bytes))
         : Loc.F(Period switch
         {
             HistoryPeriod.Week => "DownloadHistory.WeekOf",
             HistoryPeriod.Month => "DownloadHistory.MonthOf",
             _ => "DownloadHistory.DayOf"
-        }, Period == HistoryPeriod.Month ? Start.ToString("MMMM yyyy", CultureInfo.CurrentCulture) : Start.ToString("D", CultureInfo.CurrentCulture),
-            Videos.ToString("N0", CultureInfo.CurrentCulture), DiskSpace.Format(Bytes));
+        }, Period switch
+        {
+            HistoryPeriod.Month => Start.ToString("MMMM yyyy", Loc.Culture),
+            HistoryPeriod.Quarter => QuarterName,
+            HistoryPeriod.Hour => Start.ToString("f", Loc.Culture),
+            _ => Start.ToString("D", Loc.Culture)
+        },
+            Videos.ToString("N0", Loc.Culture), DiskSpace.Format(Bytes));
 }
 
 /// <summary>What a history graph shows, like Tartube's graph data types.</summary>
@@ -123,14 +136,14 @@ public static class HistoryCategories
     }
 
     private static string SizeName(long bytes) => bytes >= 1_000_000_000
-        ? (bytes / 1_000_000_000).ToString(CultureInfo.CurrentCulture) + " GB"
-        : (bytes / 1_000_000).ToString(CultureInfo.CurrentCulture) + " MB";
+        ? (bytes / 1_000_000_000).ToString(Loc.Culture) + " GB"
+        : (bytes / 1_000_000).ToString(Loc.Culture) + " MB";
 
     private static string DurationName(long seconds) => seconds switch
     {
-        >= 3600 => (seconds / 3600).ToString(CultureInfo.CurrentCulture) + " h",
-        >= 60 => (seconds / 60).ToString(CultureInfo.CurrentCulture) + " min",
-        _ => seconds.ToString(CultureInfo.CurrentCulture) + " s"
+        >= 3600 => (seconds / 3600).ToString(Loc.Culture) + " h",
+        >= 60 => (seconds / 60).ToString(Loc.Culture) + " min",
+        _ => seconds.ToString(Loc.Culture) + " s"
     };
 
     /// <summary>One bar per range, empty ones too, smallest first.</summary>
@@ -151,17 +164,19 @@ public static class HistoryCategories
 }
 
 /// <summary>
-/// Puts downloads into days, weeks or months of the person's own time zone. SQL adds up the downloads per quarter
+/// Puts downloads into hours, days, weeks, months or quarters of the person's own time zone. SQL adds up the downloads per quarter
 /// hour in UTC (every time zone's offset is a whole number of quarter hours), so the days are cut at local midnight,
 /// also across a change of summer time.
 /// </summary>
 public static class DownloadHistoryBuckets
 {
-    /// <summary>How many bars each period shows: a month of days, half a year of weeks, two years of months.</summary>
+    /// <summary>How many bars each period shows: a day of hours, a month of days, half a year of weeks, two years of months, ten years of quarters.</summary>
     public static int BarCount(HistoryPeriod period) => period switch
     {
         HistoryPeriod.Week => 26,
         HistoryPeriod.Month => 24,
+        HistoryPeriod.Hour => 24,
+        HistoryPeriod.Quarter => 40,
         _ => 30
     };
 
@@ -169,6 +184,8 @@ public static class DownloadHistoryBuckets
     public static DateTime StartOf(DateTime local, HistoryPeriod period, DayOfWeek firstDay) => period switch
     {
         HistoryPeriod.Month => new DateTime(local.Year, local.Month, 1),
+        HistoryPeriod.Quarter => new DateTime(local.Year, (local.Month - 1) / 3 * 3 + 1, 1),
+        HistoryPeriod.Hour => local.Date.AddHours(local.Hour),
         HistoryPeriod.Week => local.Date.AddDays(-(((int)local.DayOfWeek - (int)firstDay + 7) % 7)),
         _ => local.Date
     };
@@ -176,6 +193,8 @@ public static class DownloadHistoryBuckets
     private static DateTime Step(DateTime start, HistoryPeriod period, int count) => period switch
     {
         HistoryPeriod.Month => start.AddMonths(count),
+        HistoryPeriod.Quarter => start.AddMonths(3 * count),
+        HistoryPeriod.Hour => start.AddHours(count),
         HistoryPeriod.Week => start.AddDays(7 * count),
         _ => start.AddDays(count)
     };
@@ -220,7 +239,7 @@ public static class DownloadHistoryBuckets
 /// <summary>The history graphs of the whole library, a channel, a playlist or a library folder.</summary>
 public interface IDownloadHistoryService
 {
-    /// <summary>The bars of one graph: per day, week or month for downloads and uploads, per range for size and duration.</summary>
+    /// <summary>The bars of one graph: per hour, day, week, month or quarter for downloads and uploads, per range for size and duration.</summary>
     Task<IReadOnlyList<HistoryBucket>> GetAsync(HistoryScope scope, HistoryGraph graph, HistoryPeriod period, CancellationToken cancellationToken = default);
 }
 

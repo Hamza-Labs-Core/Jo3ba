@@ -4,12 +4,12 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
         xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
-        mc:Ignorable="d" d:DesignWidth="500" d:DesignHeight="400"
+        mc:Ignorable="d" d:DesignWidth="620" d:DesignHeight="400"
         x:Class="MakeItOffline.Avalonia.Views.ErrorDialog"
         x:DataType="vm:ErrorDialogViewModel"
         Title="{Binding Title}"
         Icon="/Assets/Brand/jo3ba.ico"
-        Width="500" Height="400"
+        Width="620" Height="400"
         WindowStartupLocation="CenterOwner"
         CanResize="False"
         Background="{DynamicResource SurfaceRaisedBrush}">
@@ -71,10 +71,10 @@
         </Expander>
 
         <!-- Action Buttons -->
-        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+        <WrapPanel Grid.Row="4" HorizontalAlignment="Right" ItemSpacing="10" LineSpacing="8">
             <controls:LogActions/>
             <Button Content="{DynamicResource Loc.Error.CopyError}" Command="{Binding CopyErrorCommand}" />
             <Button Content="{DynamicResource Loc.Action.Close}" Command="{Binding CloseCommand}" IsDefault="True" />
-        </StackPanel>
+        </WrapPanel>
     </Grid>
 </Window>

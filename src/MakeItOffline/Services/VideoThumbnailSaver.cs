@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -17,7 +16,8 @@ internal sealed record ThumbnailRequest(int VideoId, string Url, string TargetWi
 
 /// <summary>
 /// Saves the pictures of videos a check found. A source that uses a VPN route has its pictures fetched through
-/// that route too; when no route answers they are left for the next check and never fetched directly.
+/// that route too, any other through the proxy of Settings → Network. When no route answers, or the proxy list has no
+/// usable proxy, they are left for the next check and never fetched directly.
 /// </summary>
 internal sealed class VideoThumbnailSaver
 {
@@ -36,8 +36,11 @@ internal sealed class VideoThumbnailSaver
     {
         _settings = settings;
         _vpnGatewayManager = vpnGatewayManager;
-        _createHandler = createHandler ?? CreateHandler;
+        _createHandler = createHandler ?? (proxy => SettingsProxyHandler.CreateHandler(proxy));
     }
+
+    /// <summary>Hands out the proxies of the proxy list, as for checks.</summary>
+    internal ProxyRotator ProxyRotator { get; set; } = new();
 
     /// <summary>The longest one check waits for pictures; the rest are saved by the next check.</summary>
     public TimeSpan TimeLimit { get; init; } = TimeSpan.FromSeconds(60);
@@ -74,17 +77,9 @@ internal sealed class VideoThumbnailSaver
         var failures = 0;
         try
         {
-            Uri? proxy = null;
-            if (VpnRoutes.UsesVpn(vpnRoute, _settings.VpnGateways))
-            {
-                proxy = await FindProxyAsync(vpnRoute, workingRoute, limit.Token);
-                if (proxy == null)
-                {
-                    _logger.LogWarning("Pictures not saved: no VPN route answers. Route={Route}, Count={Count}",
-                        vpnRoute ?? VpnRoutes.Default, requests.Count);
-                    return saved;
-                }
-            }
+            var (usable, proxy) = await WayOutAsync(vpnRoute, workingRoute, "Pictures", limit.Token);
+            if (!usable)
+                return saved;
 
             using var client = new HttpClient(_createHandler(proxy)) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = MaxBytes };
             await System.Threading.Tasks.Parallel.ForEachAsync(requests,
@@ -110,23 +105,16 @@ internal sealed class VideoThumbnailSaver
     }
 
     /// <summary>
-    /// The text at a web address, read through the same route as the pictures; null when it cannot be read or no VPN
-    /// route answers (it is then never read directly).
+    /// The text at a web address, read through the same route or proxy as the pictures; null when it cannot be read or no
+    /// VPN route or proxy can be used (it is then never read directly).
     /// </summary>
     public async Task<string?> ReadTextAsync(string url, string? vpnRoute, string? workingRoute, CancellationToken cancellationToken)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(TimeLimit);
-        Uri? proxy = null;
-        if (VpnRoutes.UsesVpn(vpnRoute, _settings.VpnGateways))
-        {
-            proxy = await FindProxyAsync(vpnRoute, workingRoute, limit.Token);
-            if (proxy == null)
-            {
-                _logger.LogWarning("Not read: no VPN route answers. Route={Route}, Url={Url}", vpnRoute ?? VpnRoutes.Default, url);
-                return null;
-            }
-        }
+        var (usable, proxy) = await WayOutAsync(vpnRoute, workingRoute, url, limit.Token);
+        if (!usable)
+            return null;
 
         using var client = new HttpClient(_createHandler(proxy)) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = MaxBytes };
         using var response = await client.GetAsync(url, limit.Token);
@@ -140,17 +128,43 @@ internal sealed class VideoThumbnailSaver
     }
 
     /// <summary>
-    /// The proxy of the first route that answers. Takes no lease: a few pictures do not disturb a download on the
-    /// same connection, and waiting for a free one could hold the check up for as long as a download takes.
+    /// How requests of a source go out: through its VPN route, else the proxy of Settings, else directly (no proxy). Not
+    /// usable when no route answers or the proxy list has no usable proxy.
     /// </summary>
-    private async Task<Uri?> FindProxyAsync(string? vpnRoute, string? workingRoute, CancellationToken cancellationToken)
+    private async Task<(bool Usable, Uri? Proxy)> WayOutAsync(string? vpnRoute, string? workingRoute, string what, CancellationToken cancellationToken)
+    {
+        if (VpnRoutes.UsesVpn(vpnRoute, _settings.VpnGateways))
+        {
+            var route = await FindRouteAsync(vpnRoute, workingRoute, cancellationToken);
+            var address = route == null ? null : VpnRoutes.ProxyAddress(_settings.VpnGateways, route);
+            if (address == null)
+                _logger.LogWarning("Not fetched: no VPN route answers. Route={Route}, What={What}", vpnRoute ?? VpnRoutes.Default, what);
+            return (address != null, address);
+        }
+
+        try
+        {
+            return (true, SettingsProxy.WebAddress(SettingsProxy.AddressForFetch(_settings, ProxyRotator, vpnRoute, _logger)));
+        }
+        catch (InvalidOperationException ex)
+        {
+            _logger.LogWarning("Not fetched: {Problem} What={What}", ex.Message, what);
+            return (false, null);
+        }
+    }
+
+    /// <summary>
+    /// The first route that answers. Takes no lease: a few pictures do not disturb a download on the same connection, and
+    /// waiting for a free one could hold the check up for as long as a download takes.
+    /// </summary>
+    internal async Task<string?> FindRouteAsync(string? vpnRoute, string? workingRoute, CancellationToken cancellationToken)
     {
         var routes = SubscriptionService.CheckRoutes(vpnRoute, _settings.VpnGateways).OfType<string>()
             .OrderByDescending(route => route.Equals(workingRoute, StringComparison.OrdinalIgnoreCase))
             .Take(MaxRoutesToTry);
         foreach (var route in routes)
         {
-            if (VpnRoutes.ProxyAddress(_settings.VpnGateways, route) is not { } proxy)
+            if (VpnRoutes.ProxyAddress(_settings.VpnGateways, route) == null)
                 continue;
             if (_vpnGatewayManager != null)
             {
@@ -162,7 +176,7 @@ internal sealed class VideoThumbnailSaver
                 }
             }
 
-            return proxy;
+            return route;
         }
 
         return null;
@@ -219,8 +233,4 @@ internal sealed class VideoThumbnailSaver
             return ".jpg";
         return url.Contains(".png", StringComparison.OrdinalIgnoreCase) ? ".png" : ".webp";
     }
-
-    private static HttpMessageHandler CreateHandler(Uri? proxy) => proxy == null
-        ? new HttpClientHandler()
-        : new HttpClientHandler { Proxy = new WebProxy(proxy), UseProxy = true };
 }

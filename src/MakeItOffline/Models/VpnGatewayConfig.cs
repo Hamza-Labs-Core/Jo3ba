@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models;
 
@@ -10,7 +11,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// The private WireGuard .conf file is stored separately under LocalAppData/Jo3ba/vpn/configs/
 /// so private keys are never written into settings.json or library exports.
 /// </summary>
-public partial class ManagedVpnRoute : ObservableObject
+public partial class ManagedVpnRoute : ShownObject
 {
     [ObservableProperty]
     private string _name = string.Empty;
@@ -61,19 +62,19 @@ public partial class ManagedVpnRoute : ObservableObject
     private string? _lastExitIp;
 
     [JsonIgnore]
-    public string ToggleButtonText => IsRunning ? "Stop" : "Start";
+    public string ToggleButtonText => IsRunning ? Loc.T("Queue.Stop") : Loc.T("Queue.Start");
 
     [JsonIgnore]
     public string StatusDisplayText => IsBusy
-        ? StatusMessage
+        ? Loc.Shown(StatusMessage)
         : IsRunning
-            ? string.Join(" · ", new[]
+            ? Loc.Join(" · ", new[]
                 {
-                    "Running",
+                    Loc.Shown("Running"),
                     CurrentServer,
                     string.IsNullOrWhiteSpace(LastExitIp) && CurrentServer == null ? $"127.0.0.1:{Port}" : LastExitIp
                 }.Where(part => !string.IsNullOrWhiteSpace(part)))
-            : StatusMessage;
+            : Loc.Shown(StatusMessage);
 }
 
 /// <summary>
@@ -82,8 +83,7 @@ public partial class ManagedVpnRoute : ObservableObject
 public sealed record ProtonPoolResult(int Connections, int ServersAdded, int UsableServers, int BlockedServers)
 {
     public string Message =>
-        $"{UsableServers} Proton servers ready ({ServersAdded} new, {BlockedServers} blocked). " +
-        $"Up to {Connections} {(Connections == 1 ? "connection" : "connections")} at once.";
+        Loc.F(Connections == 1 ? "Vpn.ProtonReadyOne" : "Vpn.ProtonReady", UsableServers, ServersAdded, BlockedServers, Connections);
 }
 
 /// <summary>
@@ -100,10 +100,10 @@ public sealed record VpnBulkImportResult(
     public bool Success => Failed == 0 && (Imported > 0 || Skipped > 0);
 
     public string Message => Imported > 0
-        ? $"Imported {Imported} VPN {(Imported == 1 ? "server" : "servers")}. {Skipped} already existed; {Failed} failed."
+        ? Loc.F(Imported == 1 ? "Vpn.ImportedOne" : "Vpn.Imported", Imported, Skipped, Failed)
         : Skipped > 0 && Failed == 0
-            ? $"All {Skipped} VPN servers were already imported."
-            : $"No VPN servers imported. {Failed} failed.";
+            ? Loc.F("Vpn.AllImportedAlready", Skipped)
+            : Loc.F("Vpn.NothingImported", Failed);
 }
 
 /// <summary>

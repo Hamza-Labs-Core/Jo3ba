@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -80,7 +81,8 @@ public partial class LibraryFiltersViewModel : ViewModelBase
     [ObservableProperty]
     private string _nearDateField = "Uploaded";
 
-    public static string[] NearDateFieldChoices { get; } = ["Uploaded", "Downloaded"];
+    public static IReadOnlyList<FormChoice<string>> NearDateFieldChoices { get; } =
+        [new("Uploaded", Loc.T("Library.NearDateUploaded")), new("Downloaded", Loc.T("Common.Downloaded"))];
 
     public bool CanApplyNearDate => NearDate.HasValue;
 
@@ -112,7 +114,7 @@ public partial class LibraryFiltersViewModel : ViewModelBase
     /// <summary>"Filters", or "Filters (2)" when two are in effect.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ButtonLabel))]
-    private string _filtersLabel = "Filters";
+    private string _filtersLabel = Loc.T("Action.Filters");
 
     public string ButtonLabel => ActiveCount == 0 ? FiltersLabel : $"{FiltersLabel} ({ActiveCount})";
 

@@ -41,7 +41,7 @@ public enum GeoBypassMode
 /// An empty value keeps yt-dlp's own default.
 /// A download profile's own timeout, retries, source address and IP version, and its extra arguments, win over these (see <see cref="Services.NetworkArguments"/>).
 /// </summary>
-public partial class NetworkOptions : ObservableObject
+public partial class NetworkOptions : ShownObject
 {
     /// <summary>Lowest and highest wait for a silent connection, in seconds.</summary>
     public const int MinSocketTimeoutSeconds = 1;

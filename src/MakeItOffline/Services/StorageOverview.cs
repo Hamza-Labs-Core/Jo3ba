@@ -6,25 +6,34 @@ using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Models.Data;
 using Microsoft.EntityFrameworkCore;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>One video in the "largest videos" list.</summary>
-public sealed record StorageVideo(string Title, long Bytes)
+public sealed record StorageVideo(string Title, long Bytes) : ShownRecord
 {
     public string Text => $"{DiskSpace.Format(Bytes)}  {Title}";
 }
 
 /// <summary>Space used by the videos of one channel (or of no channel).</summary>
-public sealed record StorageChannel(string Name, int Count, long Bytes)
+public sealed record StorageChannel(string Name, int Count, long Bytes) : ShownRecord
 {
-    public string Text => $"{DiskSpace.Format(Bytes)}  {Name} ({Count} video{(Count == 1 ? "" : "s")})";
+    public string Text => Loc.F(Count == 1 ? "StorageSettings.ChannelSizeOne" : "StorageSettings.ChannelSize", DiskSpace.Format(Bytes), Name, Count);
 }
 
+/// <summary>How much of everything the library holds (Tartube's Statistics).</summary>
+public sealed record LibraryCounts(int Videos, int Downloaded, int Channels, int Playlists, int Folders);
+
 /// <summary>The library totals Settings > Storage shows after Analyze.</summary>
-public sealed record StorageTotals(int VideoCount, long TotalBytes, IReadOnlyList<StorageVideo> Largest, IReadOnlyList<StorageChannel> ByChannel)
+public sealed record StorageTotals(int VideoCount, long TotalBytes, IReadOnlyList<StorageVideo> Largest, IReadOnlyList<StorageChannel> ByChannel,
+    LibraryCounts Counts)
 {
-    public string Summary => $"{VideoCount} downloaded video{(VideoCount == 1 ? "" : "s")}, {DiskSpace.Format(TotalBytes)}";
+    /// <summary>"1,200 videos (900 downloaded, 300 not), 12 channels, 4 playlists and 3 library folders".</summary>
+    public string Contents => Loc.F("StorageSettings.Contents", Counts.Videos, Counts.Downloaded, Counts.Videos - Counts.Downloaded,
+        Counts.Channels, Counts.Playlists, Counts.Folders);
+
+    public string Summary => Loc.F(VideoCount == 1 ? "StorageSettings.TotalOne" : "StorageSettings.Total", VideoCount, DiskSpace.Format(TotalBytes));
 }
 
 /// <summary>
@@ -69,7 +78,7 @@ public sealed class StorageOverview
         _logger.LogInformation("Storage analysis started");
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
         var downloaded = context.Videos.AsNoTracking()
-            .Where(v => v.Status == DownloadStatus.Complete && v.FilePath != null && v.FileRemovedAt == null);
+            .Where(v => v.Status == Models.Data.DownloadStatus.Complete && v.FilePath != null && v.FileRemovedAt == null);
 
         var count = await downloaded.CountAsync(cancellationToken);
         var total = await downloaded.SumAsync(v => v.FileSizeBytes ?? 0, cancellationToken);
@@ -88,11 +97,15 @@ public sealed class StorageOverview
             .ToDictionaryAsync(c => c.Id, c => c.Name, cancellationToken);
         var byChannel = groups
             .Select(g => new StorageChannel(
-                g.ChannelId is int id && names.TryGetValue(id, out var name) ? name : "No channel", g.Count, g.Bytes))
+                g.ChannelId is int id && names.TryGetValue(id, out var name) ? name : Loc.T("StorageSettings.NoChannel"), g.Count, g.Bytes))
             .OrderByDescending(c => c.Bytes)
             .ToList();
 
-        var totals = new StorageTotals(count, total, top, byChannel);
+        var counts = new LibraryCounts(await context.Videos.CountAsync(cancellationToken),
+            await context.Videos.CountAsync(v => v.Status == Models.Data.DownloadStatus.Complete, cancellationToken),
+            await context.Channels.CountAsync(cancellationToken), await context.Playlists.CountAsync(cancellationToken),
+            await context.Folders.CountAsync(cancellationToken));
+        var totals = new StorageTotals(count, total, top, byChannel, counts);
         _logger.LogInformation("Storage analysis done: {Summary}, {Channels} channels", totals.Summary, byChannel.Count);
         return totals;
     }

@@ -31,7 +31,7 @@
                              Keywords="aria2c streamlink ffmpeg custom executable arguments">
             <StackPanel Spacing="8">
                 <ComboBox ItemsSource="{Binding SettingsScreen.DownloaderChoices}" HorizontalAlignment="Stretch"
-                          SelectedItem="{Binding SettingsScreen.DownloaderChoice, Mode=TwoWay}"
+                          SelectedValue="{Binding SettingsScreen.DownloaderChoice, Mode=TwoWay}" SelectedValueBinding="{Binding Value}"
                           AutomationProperties.Name="{DynamicResource Loc.Common.ExternalDownloader}"/>
                 <Grid IsVisible="{Binding SettingsScreen.CanBrowseDownloader}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <TextBox Text="{Binding SettingsScreen.DownloaderPath}" Watermark="{DynamicResource Loc.Settings.Downloads.ExecutablePathOptionalForPresets}"
@@ -184,7 +184,14 @@
                              Description="{DynamicResource Loc.Settings.Downloads.StoreCommentsDescription}"
                              Keywords="comments database store keep info json">
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.StoreComments}" OnContent="" OffContent=""
-                          IsChecked="{Binding Settings.Download.StoreComments}"/>
+                          IsChecked="{Binding SettingsScreen.StoreComments}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Downloads.CheckComments}"
+                             IsVisible="{Binding SettingsScreen.StoreComments}"
+                             Description="{DynamicResource Loc.Settings.Downloads.CheckCommentsDescription}"
+                             Keywords="comments check subscription channel playlist write-comments database">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.CheckComments}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.Download.CheckComments}"/>
         </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.DubbedAudioTracks}"
                              Description="{DynamicResource Loc.Settings.Downloads.OtherLanguageSoundtracksTheCreator}"
@@ -347,7 +354,7 @@
                                 <TextBlock Text="{DynamicResource Loc.CustomDownloads.Livestreams}" VerticalAlignment="Center"/>
                                 <ComboBox Width="300" SelectedIndex="{Binding LivestreamsIndex}"
                                           ToolTip.Tip="{DynamicResource Loc.CustomDownloads.LivestreamsTip}"
-                                          AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.Livestreams}">
+                                          AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.Livestreams}" SelectionBoxItemTemplate="{StaticResource ChosenComboBoxItem}">
                                     <ComboBoxItem Content="{DynamicResource Loc.CustomDownloads.LivestreamsAll}"/>
                                     <ComboBoxItem Content="{DynamicResource Loc.CustomDownloads.LivestreamsSkip}"/>
                                     <ComboBoxItem Content="{DynamicResource Loc.CustomDownloads.LivestreamsOnly}"/>
@@ -507,11 +514,19 @@
             <StackPanel>
                 <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Settings.Downloads.FormatListingArguments}"
                                      Description="{DynamicResource Loc.Settings.Downloads.FormatListingArgumentsDescription}"
-                                     Keywords="list formats subtitles arguments options yt-dlp extra"
+                                     Keywords="list formats arguments options yt-dlp extra"
                                      Problem="{Binding SettingsScreen.Problems.FormatListingArguments}">
                     <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.FormatListingArguments}" FlowDirection="LeftToRight"
                              MaxLength="1000" Watermark="{DynamicResource Loc.Settings.Downloads.FormatListingArgumentsExample}"
                              Text="{Binding Settings.Download.FormatListingArguments}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Settings.Downloads.SubtitleListingArguments}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.SubtitleListingArgumentsDescription}"
+                                     Keywords="list subtitles arguments options yt-dlp extra"
+                                     Problem="{Binding SettingsScreen.Problems.SubtitleListingArguments}">
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.SubtitleListingArguments}" FlowDirection="LeftToRight"
+                             MaxLength="1000" Watermark="{DynamicResource Loc.Settings.Downloads.FormatListingArgumentsExample}"
+                             Text="{Binding Settings.Download.SubtitleListingArguments}"/>
                 </settings:SettingRow>
             </StackPanel>
         </Expander>

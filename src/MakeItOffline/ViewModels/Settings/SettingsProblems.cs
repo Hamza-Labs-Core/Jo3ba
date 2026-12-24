@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels.Settings;
@@ -8,7 +9,7 @@ namespace MakeItOffline.Avalonia.ViewModels.Settings;
 /// <summary>
 /// The problem of each checked field of Settings, for the message under that field. Null when it is fine.
 /// </summary>
-public partial class SettingsProblems : ObservableObject
+public partial class SettingsProblems : ShownObject
 {
     [ObservableProperty]
     private SettingsProblem? _downloadFolder;
@@ -68,6 +69,9 @@ public partial class SettingsProblems : ObservableObject
     private SettingsProblem? _formatListingArguments;
 
     [ObservableProperty]
+    private SettingsProblem? _subtitleListingArguments;
+
+    [ObservableProperty]
     private SettingsProblem? _bandwidthSchedule;
 
     [ObservableProperty]
@@ -109,6 +113,7 @@ public partial class SettingsProblems : ObservableObject
         YtDlpWaits = Find(SettingsFields.YtDlpWaits);
         StalledDownloads = Find(SettingsFields.StalledDownloads);
         FormatListingArguments = Find(SettingsFields.FormatListingArguments);
+        SubtitleListingArguments = Find(SettingsFields.SubtitleListingArguments);
         BandwidthSchedule = Find(SettingsFields.BandwidthSchedule);
         Splunk = Find(SettingsFields.Splunk);
         ExternalPlayer = Find(SettingsFields.ExternalPlayer);

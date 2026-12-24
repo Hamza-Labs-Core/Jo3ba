@@ -151,7 +151,7 @@ public partial class StorageSettingsViewModel : ViewModelBase
     }
 
     /// <summary>What Preview found, per channel, playlist and library folder.</summary>
-    public ObservableCollection<string> PreviewGroups { get; } = new();
+    public ObservableCollection<ShownLabel> PreviewGroups { get; } = new();
 
     public ObservableCollection<DriveUsage> Drives { get; } = new();
 
@@ -216,7 +216,8 @@ public partial class StorageSettingsViewModel : ViewModelBase
             Drives.Clear();
             foreach (var drive in drives)
                 Drives.Add(drive);
-            DrivesText = drives.Count == 0 ? Loc.T("StorageSettings.NoDownloadFoldersFound") : $"{drives.Count} drive{(drives.Count == 1 ? "" : "s")} used by the library";
+            DrivesText = drives.Count == 0 ? Loc.T("StorageSettings.NoDownloadFoldersFound")
+                : Loc.F(drives.Count == 1 ? "StorageSettings.OneDriveUsed" : "StorageSettings.DrivesUsed", drives.Count);
         }
         catch (Exception ex)
         {
@@ -262,8 +263,10 @@ public partial class StorageSettingsViewModel : ViewModelBase
                 PreviewGroups.Add(group.Text);
             var items = candidates.Count == 0 ? await _autoDelete.GetItemsAsync() : [];
             PreviewText = candidates.Count > 0
-                ? $"{candidates.Count} video{(candidates.Count == 1 ? "" : "s")} would be deleted, freeing {DiskSpace.Format(candidates.Sum(c => c.Bytes))}."
-                  + (Settings.AutoDeleteEnabled ? "" : Loc.T("StorageSettings.AutoDeleteIsOffSo"))
+                ? Loc.Together(
+                    Loc.F(candidates.Count == 1 ? "StorageSettings.OneVideoWouldBeDeleted" : "StorageSettings.VideosWouldBeDeleted",
+                        candidates.Count, DiskSpace.Format(candidates.Sum(c => c.Bytes))),
+                    Settings.AutoDeleteEnabled ? null : Loc.T("StorageSettings.AutoDeleteIsOffSo"))
                 : items.Count == 0
                     ? Loc.T("StorageSettings.NothingToDeleteNoChannel")
                     : Loc.T("StorageSettings.NothingToDeleteWithThese");

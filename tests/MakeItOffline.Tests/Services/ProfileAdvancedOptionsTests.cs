@@ -66,7 +66,11 @@ public sealed class ProfileAdvancedOptionsTests : IDisposable
         KeepFullInfoJson = true,
         HlsSplitDiscontinuity = true,
         ForceWriteArchive = true,
-        ExtractorArguments = "youtube:skip=dash,hls;player_client=android\nyoutubetab:skip=webpage"
+        ExtractorArguments = "youtube:skip=dash,hls;player_client=android\nyoutubetab:skip=webpage",
+        ThumbnailPlacement = CompanionPlacement.SubFolder,
+        DescriptionPlacement = CompanionPlacement.DeleteAfterDownload,
+        InfoJsonPlacement = CompanionPlacement.NextToVideo,
+        SubtitlePlacement = CompanionPlacement.SubFolder
     };
 
     /// <summary>The new fields of a profile, so a copy, an import or a saved one can be compared.</summary>
@@ -85,6 +89,10 @@ public sealed class ProfileAdvancedOptionsTests : IDisposable
         p.HlsSplitDiscontinuity,
         p.ForceWriteArchive,
         p.ExtractorArguments,
+        p.ThumbnailPlacement,
+        p.DescriptionPlacement,
+        p.InfoJsonPlacement,
+        p.SubtitlePlacement,
         p.OnlyCustomArguments
     };
 

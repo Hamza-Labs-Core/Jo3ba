@@ -1,4 +1,5 @@
 using MakeItOffline.Avalonia.ViewModels;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Serilog;
@@ -132,7 +133,7 @@ public class InitializationService
             },
             new InitializationTask
             {
-                StatusMessage = "Finalizing...",
+                StatusMessage = Loc.T("Initialization.Finalizing"),
                 Action = async () => await Task.Delay(300), // Brief delay for smooth UX
                 IsCritical = false
             }
@@ -158,51 +159,6 @@ public class InitializationService
             {
                 System.IO.Directory.CreateDirectory(logsDir);
                 Log.Information("Created logs directory: {Path}", logsDir);
-            }
-        });
-    }
-
-    /// <summary>
-    /// A large library is indexed for search after startup, as a job in the status bar, so that startup is not slower.
-    /// Until the job is done, searches use LIKE.
-    /// </summary>
-    private void StartSearchIndexBuild()
-    {
-        var jobs = _serviceProvider.GetService<IBackgroundJobService>();
-        var contextFactory = _serviceProvider.GetService<Microsoft.EntityFrameworkCore.IDbContextFactory<Data.MakeItOfflineDbContext>>();
-        if (contextFactory == null)
-        {
-            return;
-        }
-
-        _ = Task.Run(async () =>
-        {
-            await Task.Delay(TimeSpan.FromSeconds(3));
-            Models.BackgroundJob? job = null;
-            if (jobs != null)
-            {
-                job = await global::Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => jobs.CreateDatabaseJob(Loc.T("Initialization.BuildingSearchIndex")));
-            }
-
-            try
-            {
-                using var activity = new LibraryActivity();
-                await using var context = await contextFactory.CreateDbContextAsync();
-                var result = await new Data.LibraryIndexSetup(context).BuildSearchIndexAsync();
-                Log.Information("Search index ready: {Videos} videos in {Elapsed} ms", result.Videos, result.ElapsedMilliseconds);
-                if (job != null)
-                {
-                    await global::Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => jobs!.CompleteJob(job));
-                }
-            }
-            catch (Exception ex)
-            {
-                // Searches keep using LIKE; Settings > Rebuild search index tries again
-                Log.Error(ex, "Could not build the search index");
-                if (job != null)
-                {
-                    await global::Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => jobs!.FailJob(job, ex.Message));
-                }
             }
         });
     }
@@ -238,9 +194,16 @@ public class InitializationService
             // SQLite works synchronously, so on the window's thread a large library would freeze the window
             await Task.Run(dbService.InitializeAsync);
             Log.Information("Database initialized at: {Path}", dbService.GetDatabasePath());
-            if (dbService.SearchIndexPending)
+            if (_serviceProvider.GetService<IDbContextFactory<Data.MakeItOfflineDbContext>>() is { } library)
             {
-                StartSearchIndexBuild();
+                var searchIndex = new SearchIndexBuild(library, _serviceProvider.GetService<BackgroundJobService>());
+                if (dbService.SearchIndexPending)
+                    searchIndex.Start();
+                if (_serviceProvider.GetService<DatabaseProfileService>() is { } databases)
+                {
+                    databases.BuildSearchIndex = searchIndex.Start;
+                    databases.StopSearchIndexBuild = searchIndex.StopAsync;
+                }
             }
         }
 
@@ -378,7 +341,7 @@ public class InitializationService
         {
             Type = Models.NotificationType.Error,
             Title = title,
-            Message = $"{message} The details are in Settings → Backups and in the log.",
+            Message = Loc.Together(message, Loc.T("Initialization.DetailsInBackupsAndLog")),
             Details = message
         });
     }
@@ -462,7 +425,7 @@ public class InitializationService
                     if (updateSuccess)
                     {
                         Log.Information("yt-dlp auto-update completed successfully");
-                        notificationService?.ShowSuccess("yt-dlp Updated", Loc.F("Initialization.UpdatedToVersion", result.LatestVersion));
+                        notificationService?.ShowSuccess(Loc.T("Initialization.YtDlpUpdated"), Loc.F("Initialization.UpdatedToVersion", result.LatestVersion));
                         // Save updated version after update
                         if (settingsService != null)
                         {
@@ -479,7 +442,7 @@ public class InitializationService
                 {
                     // Show notification with action button
                     notificationService?.ShowUpdate(
-                        "yt-dlp Update Available",
+                        Loc.T("Initialization.YtDlpUpdateAvailable"),
                         Loc.F("Initialization.VersionIsAvailableYouHave2", result.LatestVersion, result.CurrentVersion),
                         async () =>
                         {
@@ -487,7 +450,7 @@ public class InitializationService
                             var success = await updateService.UpdateYtDlpAsync();
                             if (success)
                             {
-                                notificationService?.ShowSuccess("yt-dlp Updated", Loc.T("Initialization.UpdateCompletedSuccessfully"));
+                                notificationService?.ShowSuccess(Loc.T("Initialization.YtDlpUpdated"), Loc.T("Initialization.UpdateCompletedSuccessfully"));
                             }
                             else
                             {

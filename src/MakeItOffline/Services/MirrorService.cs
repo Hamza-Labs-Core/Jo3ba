@@ -137,51 +137,51 @@ public class MirrorService : IMirrorService
 
         if (string.IsNullOrWhiteSpace(baseUrl))
         {
-            error = "Mirror URL is required.";
+            error = Loc.T("MirrorSettings.URLRequired");
             return false;
         }
 
         var trimmed = baseUrl.Trim();
         if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri))
         {
-            error = "Enter a valid URL starting with https:// or http://.";
+            error = Loc.T("MirrorSettings.EnterAValidURLStarting");
             return false;
         }
 
         if (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)
         {
-            error = $"Unsupported URL scheme '{uri.Scheme}'. Only http:// and https:// are allowed.";
+            error = Loc.F("MirrorSettings.UnsupportedURLScheme", uri.Scheme);
             return false;
         }
 
         if (string.IsNullOrWhiteSpace(uri.Host) || Uri.CheckHostName(uri.Host) == UriHostNameType.Unknown)
         {
-            error = "Mirror URL must include a valid host name.";
+            error = Loc.T("MirrorSettings.URLMustIncludeHost");
             return false;
         }
 
         if (!string.IsNullOrEmpty(uri.UserInfo))
         {
-            error = "Mirror base URL must not include credentials or user info.";
+            error = Loc.T("MirrorSettings.URLMustNotIncludeCredentials");
             return false;
         }
 
         if (YouTubeHosts.Contains(uri.Host) || ShortYouTubeHosts.Contains(uri.Host))
         {
-            error = "Mirror base URL cannot point to YouTube itself.";
+            error = Loc.T("MirrorSettings.URLCannotPointToYouTube");
             return false;
         }
 
         if (!string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
         {
-            error = "Mirror base URL must not include a query string or fragment.";
+            error = Loc.T("MirrorSettings.URLMustNotIncludeQuery");
             return false;
         }
 
         var leftPath = uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
         if (string.IsNullOrWhiteSpace(leftPath))
         {
-            error = "Enter a valid URL starting with https:// or http://.";
+            error = Loc.T("MirrorSettings.EnterAValidURLStarting");
             return false;
         }
 
@@ -297,7 +297,7 @@ public class MirrorService : IMirrorService
             instance.LastHealthy = false;
             instance.LastLatencyMs = null;
             instance.LastHealthCheckUtc = checkedAt;
-            return new MirrorHealthCheckResult(false, 0, null, validationError ?? "Invalid mirror base URL.", checkedAt);
+            return new MirrorHealthCheckResult(false, 0, null, validationError ?? Loc.T("MirrorSettings.InvalidBaseURL"), checkedAt);
         }
 
         var probeUrl = instance.Kind == MirrorKind.Invidious
@@ -365,7 +365,7 @@ public class MirrorService : IMirrorService
         {
             stopwatch.Stop();
             var latencyMs = stopwatch.ElapsedMilliseconds;
-            var error = $"Timed out after {_timeout.TotalSeconds:0.#}s";
+            var error = Loc.F("MirrorSettings.TimedOutAfterSeconds", _timeout.TotalSeconds.ToString("0.#", Loc.Culture));
             checkedAt = DateTime.UtcNow;
             instance.LastHealthy = false;
             instance.LastLatencyMs = latencyMs;

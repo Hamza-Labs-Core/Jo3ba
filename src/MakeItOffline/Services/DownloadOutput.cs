@@ -98,7 +98,7 @@ internal sealed partial class DownloadOutput(TerminalInstance terminal, Download
     public void ReportCommand(YoutubeDLSharp.Options.OptionSet options, string url)
     {
         if (settings is not { TerminalCommands: false })
-            ShowOpen(DownloadService.CommandText(options, url, program: settings?.YtDlpPath));
+            ShowOpen(DownloadService.CommandText(options, url, settings: settings));
     }
 
     /// <summary>An error or warning yt-dlp printed, when the Terminal tab shows those of downloads.</summary>

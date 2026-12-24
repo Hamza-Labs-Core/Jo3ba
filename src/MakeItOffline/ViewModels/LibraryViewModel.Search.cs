@@ -50,6 +50,17 @@ public partial class LibraryViewModel
         SearchError = error;
     }
 
+    /// <summary>Says when the regex of the search just shown ran out of time, so that videos may be missing (SE3).</summary>
+    private void UpdateSearchStopped(string? text)
+    {
+        if (Services.Search.LibrarySearchQuery.Parse(text).PatternError == null)
+        {
+            SearchError = _videoRepository.WasSearchStopped(text)
+                ? Loc.F("Library.RegexSearchStopped", (int)VideoRepository.DefaultPatternScanLimit.TotalSeconds)
+                : null;
+        }
+    }
+
     /// <summary>The saved searches in the sidebar: favourites first, then the most recently used.</summary>
     public ObservableCollection<SavedSearch> SavedSearches { get; } = new();
 
@@ -261,27 +272,27 @@ public partial class LibraryViewModel
                 ? await context.Channels.AsNoTracking().FirstOrDefaultAsync(c => c.Id == channelId)
                 : null;
             if (filter.ChannelId != null && channel == null)
-                missing.Add("channel");
+                missing.Add(Loc.T("SavedSearch.Channel"));
 
             var playlist = filter.PlaylistId is { } playlistId
                 ? await context.Playlists.AsNoTracking().FirstOrDefaultAsync(p => p.Id == playlistId)
                 : null;
             if (filter.PlaylistId != null && playlist == null)
-                missing.Add("playlist");
+                missing.Add(Loc.T("SavedSearch.Playlist"));
 
             var folder = filter.LibraryFolderId is { } folderId ? FolderTreeViewModel?.FindFolder(folderId) : null;
             if (filter.LibraryFolderId != null && folder == null)
-                missing.Add("library folder");
+                missing.Add(Loc.T("SavedSearch.LibraryFolder"));
 
             if (filter.TagId is { } tagId && !await context.Tags.AnyAsync(t => t.Id == tagId))
             {
-                missing.Add("tag");
+                missing.Add(Loc.T("SavedSearch.Tag"));
                 filter = filter with { TagId = null };
             }
 
             if (filter.CollectionId is { } collectionId && !await context.Collections.AnyAsync(c => c.Id == collectionId))
             {
-                missing.Add("collection");
+                missing.Add(Loc.T("SavedSearch.Collection"));
                 filter = filter with { CollectionId = null };
             }
 
@@ -330,7 +341,7 @@ public partial class LibraryViewModel
 
         if (missing.Count > 0)
         {
-            ShowResult($"Some parts of this search no longer exist ({string.Join(", ", missing)}); the rest is shown.", isError: false);
+            ShowResult(Loc.F("Library.SomePartsOfThisSearch", Loc.Join(", ", missing)), isError: false);
             _logger.LogWarning("Saved search {Id} refers to parts that no longer exist: {Missing}", search.Id, string.Join(", ", missing));
         }
 

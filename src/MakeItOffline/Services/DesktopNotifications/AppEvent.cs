@@ -25,7 +25,10 @@ public enum AppEvent
     LowDiskSpace,
 
     /// <summary>Auto-delete removed old downloads by itself (the daily run).</summary>
-    AutoDeleted
+    AutoDeleted,
+
+    /// <summary>An operation ended, also a check that found nothing.</summary>
+    OperationEnded
 }
 
 /// <summary>An operating-system notification: its text, and the screen a click on it shows.</summary>

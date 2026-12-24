@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
@@ -18,7 +19,7 @@ public partial class LogActions : UserControl
         AvaloniaProperty.Register<LogActions, string?>(nameof(Text));
 
     public static readonly StyledProperty<string> CopyLabelProperty =
-        AvaloniaProperty.Register<LogActions, string>(nameof(CopyLabel), "Copy");
+        AvaloniaProperty.Register<LogActions, string>(nameof(CopyLabel), string.Empty);
 
     /// <summary>What "Copy" puts on the clipboard; the button is hidden when empty.</summary>
     public string? Text
@@ -27,25 +28,32 @@ public partial class LogActions : UserControl
         set => SetValue(TextProperty, value);
     }
 
-    /// <summary>The label of the copy button, e.g. "Copy result".</summary>
+    /// <summary>The label of the copy button, e.g. "Copy result"; "Copy" when empty.</summary>
     public string CopyLabel
     {
         get => GetValue(CopyLabelProperty);
         set => SetValue(CopyLabelProperty, value);
     }
 
+    private string CopyButtonText => CopyLabel.Length > 0 ? CopyLabel : Loc.T("Common.Copy");
+
     public LogActions()
     {
         InitializeComponent();
-        ToolTip.SetTip(CopyLogButton,
-            Loc.F("LogActions.CopyTheNewestLinesOf2", AppLog.CopiedLines, AppLog.Folder) +
-            Loc.T("LogActions.AddressesTitlesNamesAndPaths") +
-            Loc.T("LogActions.RightClickToCopyThe"));
-        ToolTip.SetTip(CopyFullLogItem,
-            Loc.F("LogActions.CopyTheNewestLinesOf", AppLog.CopiedLines) +
-            Loc.T("LogActions.ItShowsTheAddressesTitles"));
+        ShownText.Follow(this, () =>
+        {
+            ToolTip.SetTip(CopyLogButton,
+                Loc.F("LogActions.CopyTheNewestLinesOf2", AppLog.CopiedLines, AppLog.Folder) +
+                Loc.T("LogActions.AddressesTitlesNamesAndPaths") +
+                Loc.T("LogActions.RightClickToCopyThe"));
+            ToolTip.SetTip(CopyFullLogItem,
+                Loc.F("LogActions.CopyTheNewestLinesOf", AppLog.CopiedLines) +
+                Loc.T("LogActions.ItShowsTheAddressesTitles"));
+            CopyLogButton.Content = Loc.T("LogActions.CopyLog");
+            OpenLogFolderButton.Content = Loc.T("LogActions.OpenLogFolder");
+            Update();
+        });
         ToolTip.SetTip(OpenLogFolderButton, AppLog.Folder);
-        Update();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -59,31 +67,31 @@ public partial class LogActions : UserControl
     {
         if (CopyTextButton == null)
             return;
-        CopyTextButton.Content = CopyLabel;
-        AutomationProperties.SetName(CopyTextButton, CopyLabel);
+        CopyTextButton.Content = CopyButtonText;
+        AutomationProperties.SetName(CopyTextButton, CopyButtonText);
         CopyTextButton.IsVisible = !string.IsNullOrEmpty(Text);
     }
 
     private async void CopyText_Click(object? sender, RoutedEventArgs e) =>
-        await ShowAsync(CopyTextButton, CopyLabel, await AppLog.CopyAsync(Text) ? Loc.T("Subscriptions.Copied") : Loc.T("LogActions.NothingToCopy"));
+        await ShowAsync(CopyTextButton, () => CopyButtonText, await AppLog.CopyAsync(Text) ? Loc.T("Subscriptions.Copied") : Loc.T("LogActions.NothingToCopy"));
 
     private async void CopyLog_Click(object? sender, RoutedEventArgs e) =>
-        await ShowAsync(CopyLogButton, Loc.T("LogActions.CopyLog"), await AppLog.CopyLatestAsync() ? Loc.T("LogActions.LogCopied") : Loc.T("LogActions.NoLogToCopy"));
+        await ShowAsync(CopyLogButton, () => Loc.T("LogActions.CopyLog"), await AppLog.CopyLatestAsync() ? Loc.T("LogActions.LogCopied") : Loc.T("LogActions.NoLogToCopy"));
 
     private async void CopyFullLog_Click(object? sender, RoutedEventArgs e) =>
-        await ShowAsync(CopyLogButton, Loc.T("LogActions.CopyLog"),
+        await ShowAsync(CopyLogButton, () => Loc.T("LogActions.CopyLog"),
             await AppLog.CopyLatestAsync(LogKind.Full) ? Loc.T("LogActions.FullLogCopied") : Loc.T("LogActions.NoLogToCopy"));
 
     private async void OpenLogFolder_Click(object? sender, RoutedEventArgs e)
     {
         if (!AppLog.OpenFolder())
-            await ShowAsync(OpenLogFolderButton, Loc.T("LogActions.OpenLogFolder"), Loc.T("LogActions.NoLogFolderYet"));
+            await ShowAsync(OpenLogFolderButton, () => Loc.T("LogActions.OpenLogFolder"), Loc.T("LogActions.NoLogFolderYet"));
     }
 
-    private static async Task ShowAsync(Button button, string label, string message)
+    private static async Task ShowAsync(Button button, Func<string> label, string message)
     {
         button.Content = message;
         await Task.Delay(1500);
-        button.Content = label;
+        button.Content = label();
     }
 }

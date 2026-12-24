@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Models;
@@ -26,7 +27,7 @@ public class BackgroundPollingServiceTests : IDisposable
     public BackgroundPollingServiceTests()
     {
         _subscriptions
-            .Setup(s => s.CheckAllSubscriptionsForNewVideosAsync())
+            .Setup(s => s.CheckAllSubscriptionsForNewVideosAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(() =>
             {
                 _checks++;
@@ -46,14 +47,6 @@ public class BackgroundPollingServiceTests : IDisposable
         if (_service.CurrentCheck != null)
             await _service.CurrentCheck;
     }
-
-    private static string English(string key) => key switch
-    {
-        "Subscriptions.NextCheckAt" => "Next check at {0}",
-        "Subscriptions.BackgroundChecksOff" => "Background checks are off",
-        "Subscriptions.CheckingNow" => "Checking subscriptions now",
-        _ => key
-    };
 
     [Fact]
     public void GetPollingIntervalMinutes_ShouldReturnConfiguredInterval()
@@ -142,7 +135,7 @@ public class BackgroundPollingServiceTests : IDisposable
         _service.NextCheckAt.Should().BeNull();
         _clock.Advance(TimeSpan.FromDays(2));
         _checks.Should().Be(1);
-        _service.DescribeNextCheck(English).Should().Be("Background checks are off");
+        _service.DescribeNextCheck().Should().Be("Background checks are off");
     }
 
     [Fact]
@@ -168,7 +161,7 @@ public class BackgroundPollingServiceTests : IDisposable
     {
         var running = new TaskCompletionSource<IEnumerable<Video>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _subscriptions.Setup(s => s.CheckAllSubscriptionsForNewVideosAsync()).Returns(() =>
+        _subscriptions.Setup(s => s.CheckAllSubscriptionsForNewVideosAsync(It.IsAny<CancellationToken>())).Returns(() =>
         {
             _checks++;
             entered.TrySetResult();
@@ -180,7 +173,7 @@ public class BackgroundPollingServiceTests : IDisposable
 
         _settings.SubscriptionPollingIntervalMinutes = 10;
         _service.NextCheckAt.Should().BeNull();
-        _service.DescribeNextCheck(English).Should().Be("Checking subscriptions now");
+        _service.DescribeNextCheck().Should().Be("Checking subscriptions now");
         _clock.Advance(TimeSpan.FromHours(2));
         _checks.Should().Be(1, "a second check never starts while one runs");
 
@@ -192,9 +185,29 @@ public class BackgroundPollingServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task StopCheck_ShouldEndTheRunningCheck_AndPlanTheNextOne()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _subscriptions.Setup(s => s.CheckAllSubscriptionsForNewVideosAsync(It.IsAny<CancellationToken>())).Returns(async (CancellationToken stop) =>
+        {
+            entered.TrySetResult();
+            await Task.Delay(Timeout.Infinite, stop);
+            return Array.Empty<Video>();
+        });
+        _service.Start();
+        await entered.Task;
+
+        _service.StopCheck();
+        await _service.CurrentCheck!.WaitAsync(TimeSpan.FromSeconds(20));
+
+        _service.IsChecking.Should().BeFalse();
+        _service.NextCheckAt.Should().Be(_clock.GetUtcNow().AddMinutes(30));
+    }
+
+    [Fact]
     public async Task AFailedCheck_ShouldStillPlanTheNextOne()
     {
-        _subscriptions.Setup(s => s.CheckAllSubscriptionsForNewVideosAsync()).ThrowsAsync(new InvalidOperationException("offline"));
+        _subscriptions.Setup(s => s.CheckAllSubscriptionsForNewVideosAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new InvalidOperationException("offline"));
 
         await StartAsync();
 
@@ -224,7 +237,7 @@ public class BackgroundPollingServiceTests : IDisposable
         _service.NextCheckAt.Should().BeNull();
         _clock.Advance(TimeSpan.FromDays(1));
         _checks.Should().Be(1);
-        _service.DescribeNextCheck(English).Should().BeEmpty();
+        _service.DescribeNextCheck().Should().BeEmpty();
     }
 
     [Fact]
@@ -269,7 +282,7 @@ public class BackgroundPollingServiceTests : IDisposable
         await StartAsync();
 
         var expected = _clock.GetUtcNow().AddMinutes(30).ToString("t", CultureInfo.CurrentCulture);
-        _service.DescribeNextCheck(English).Should().Be($"Next check at {expected}");
+        _service.DescribeNextCheck().Should().Be($"Next check at {expected}");
     }
 
     [Fact]
@@ -281,7 +294,7 @@ public class BackgroundPollingServiceTests : IDisposable
         await StartAsync();
 
         var expected = new DateTimeOffset(2026, 12, 17, 1, 0, 0, TimeSpan.Zero).ToString("g", CultureInfo.CurrentCulture);
-        _service.DescribeNextCheck(English).Should().Be($"Next check at {expected}");
+        _service.DescribeNextCheck().Should().Be($"Next check at {expected}");
     }
 
     [Fact]
@@ -313,13 +326,13 @@ public class BackgroundPollingServiceTests : IDisposable
     {
         await _service.CheckAllSubscriptionsAsync();
 
-        _subscriptions.Verify(s => s.CheckAllSubscriptionsForNewVideosAsync(), Times.Once);
+        _subscriptions.Verify(s => s.CheckAllSubscriptionsForNewVideosAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task CheckAllSubscriptionsAsync_WhenServiceThrows_ShouldRethrow()
     {
-        _subscriptions.Setup(s => s.CheckAllSubscriptionsForNewVideosAsync()).ThrowsAsync(new Exception("Test error"));
+        _subscriptions.Setup(s => s.CheckAllSubscriptionsForNewVideosAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new Exception("Test error"));
 
         await Assert.ThrowsAsync<Exception>(() => _service.CheckAllSubscriptionsAsync());
     }

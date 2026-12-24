@@ -344,6 +344,9 @@ public partial class LibraryViewModel : ViewModelBase
         FolderTreeViewModel.TidyRequested += scope => _ = OpenTidyAsync(scope);
         FolderTreeViewModel.RunRequested += (folder, download) => _ = RunLibraryFolderAsync(folder, download);
         FolderTreeViewModel.MarkAllRequested += request => _ = MarkAllAsync(request);
+        FolderTreeViewModel.DescriptionsRequested += request => _ = DescriptionsAsync(request);
+        FolderTreeViewModel.EmptyRequested += folder => _ = RequestEmptyFolderAsync(folder);
+        FolderTreeViewModel.RemoveVideosRequested += folder => _ = RemoveFolderVideosAsync(folder);
 
         // Initialize batch operation service if not provided
         if (batchOperationService == null)
@@ -729,6 +732,7 @@ public partial class LibraryViewModel : ViewModelBase
             if (_pendingPage == null)
             {
                 TotalCount = count;
+                UpdateSearchStopped(filter.SearchText);
                 foreach (var video in pageVideos)
                     Videos.Add(video);
 
@@ -1270,6 +1274,15 @@ public partial class LibraryViewModel : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// Queues a video the user chose. One whose file was deleted is downloaded again: yt-dlp's archive lists it, which
+    /// keeps only automatic downloads from it.
+    /// </summary>
+    private static Task QueueByHandAsync(IDownloadQueueManager queue, Video video, Models.DownloadPriority priority) =>
+        video.IsFileRemoved
+            ? queue.AddToQueueAsync(video.Url, priority, null, null, null, false, null, new Models.DownloadChoices(IsRedownload: true))
+            : queue.AddToQueueAsync(video.Url, priority);
+
     [RelayCommand]
     private async Task AddToQueueAsync(Video? video)
     {
@@ -1292,11 +1305,11 @@ public partial class LibraryViewModel : ViewModelBase
 
         try
         {
-            var queueManager = App.ServiceProvider?.GetService<IDownloadQueueManager>();
+            var queueManager = WatchQueue();
             if (queueManager != null)
             {
                 await queueManager.RemoveEndedAsync(video.Url);
-                await queueManager.AddToQueueAsync(video.Url, Models.DownloadPriority.Normal);
+                await QueueByHandAsync(queueManager, video, Models.DownloadPriority.Normal);
                 _logger.LogInformation("Video added to queue: {Title}", video.Title);
             }
             else
@@ -1412,12 +1425,18 @@ public partial class LibraryViewModel : ViewModelBase
             return;
         }
 
+        if (_settings.DeleteChannelFilesWithoutAsking)
+        {
+            await SourceRemoval.RemoveWithoutAskingAsync(channel);
+            return;
+        }
+
         _logger.LogInformation("Removing channel from library (confirmation skipped): {ChannelId} {Name}", channel.Id, channel.Name);
         await RemoveChannelCoreAsync(channel);
     }
 
     /// <summary>
-    /// Marks or unmarks a channel as a favourite so new videos from it are automatically marked as favourites.
+    /// Marks or unmarks a channel as a favourite with the videos it has; new videos from it are marked too.
     /// </summary>
     [RelayCommand]
     private async Task ToggleChannelFavoriteAsync(Channel? channel)
@@ -1426,21 +1445,10 @@ public partial class LibraryViewModel : ViewModelBase
             return;
 
         var next = !channel.IsFavorite;
-        try
-        {
-            await using var context = await _contextFactory.CreateDbContextAsync();
-            await context.Channels
-                .Where(c => c.Id == channel.Id)
-                .ExecuteUpdateAsync(u => u.SetProperty(c => c.IsFavorite, next));
-
-            channel.IsFavorite = next;
-            _logger.LogInformation("Channel favourite toggled from Library: ChannelId={ChannelId}, Name={Name}, IsFavorite={IsFavorite}",
-                channel.Id, channel.Name, next);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to toggle favourite state for channel {ChannelId}", channel.Id);
-        }
+        if (!await new FavoriteContainers(_contextFactory).SetAsync(FavoriteContainerKind.Channel, channel.Id, next))
+            return;
+        channel.IsFavorite = next;
+        await LoadPageAsync(CurrentPage);
     }
 
     [RelayCommand]
@@ -1497,6 +1505,12 @@ public partial class LibraryViewModel : ViewModelBase
         if (_settings?.ConfirmBeforeRemoveChannel != false)
         {
             PlaylistPendingRemoval = playlist;
+            return;
+        }
+
+        if (_settings.DeleteChannelFilesWithoutAsking)
+        {
+            await SourceRemoval.RemoveWithoutAskingAsync(playlist);
             return;
         }
 
@@ -1674,7 +1688,7 @@ public partial class LibraryViewModel : ViewModelBase
             using var progress = new OperationProgress<BatchOperationProgress>(p =>
             {
                 BatchOperationProgress = p.PercentageComplete;
-                BatchOperationStatus = $"{p.Status} ({p.CompletedItems}/{p.TotalItems})";
+                BatchOperationStatus = Loc.Text($"{p.Status} ({p.CompletedItems}/{p.TotalItems})");
             });
 
             var videoIds = SelectedVideos.Select(v => v.Id).ToList();
@@ -1710,7 +1724,7 @@ public partial class LibraryViewModel : ViewModelBase
             using var progress = new OperationProgress<BatchOperationProgress>(p =>
             {
                 BatchOperationProgress = p.PercentageComplete;
-                BatchOperationStatus = $"{p.Status} ({p.CompletedItems}/{p.TotalItems})";
+                BatchOperationStatus = Loc.Text($"{p.Status} ({p.CompletedItems}/{p.TotalItems})");
             });
 
             var videoIds = SelectedVideos.Select(v => v.Id).ToList();
@@ -1762,7 +1776,9 @@ public partial class LibraryViewModel : ViewModelBase
         _videosToFile = ids;
         _channelToFile = null;
         PickedLibraryFolder = null;
-        LibraryFolderPickerTitle = ids.Count == 1 ? $"Add \"{video?.Title ?? SelectedVideos[0].Title}\" to:" : Loc.F("Library.AddVideosTo", ids.Count);
+        LibraryFolderPickerTitle = ids.Count == 1
+            ? Loc.F("Library.AddVideoTo", video?.Title ?? SelectedVideos[0].Title)
+            : Loc.F("Library.AddVideosTo", ids.Count);
         IsLibraryFolderPickerOpen = true;
         _logger.LogInformation("Choosing a library folder for {Count} videos", ids.Count);
     }
@@ -1830,18 +1846,19 @@ public partial class LibraryViewModel : ViewModelBase
             using var progress = new OperationProgress<BatchOperationProgress>(p =>
             {
                 BatchOperationProgress = p.PercentageComplete;
-                BatchOperationStatus = $"{p.Status} ({p.CompletedItems}/{p.TotalItems})";
+                BatchOperationStatus = Loc.Text($"{p.Status} ({p.CompletedItems}/{p.TotalItems})");
             });
 
             var count = await _batchOperationService.MoveToFolderAsync(videoIds, folderId, progress);
-            var videos = count == 1 ? Loc.T("Library.T1Video") : $"{count} videos";
+            var videos = count == 1 ? Loc.T("Library.T1Video") : Loc.F("Library.CountVideos", count);
             if (folderId is { } target && _settings?.MoveFilesWithLibraryFolder == true)
             {
                 BatchOperationStatus = Loc.T("Library.MovingFilesToFolder");
                 var files = await Task.Run(() => new LibraryFolderFiles(_contextFactory, () => DownloadService.AppDownloadFolder(_settings), _logger)
                     .MoveAsync(videoIds, target));
-                ShowResult(Loc.F("Library.AddedToLibraryFolderMoved", videos, folderName, files.Moved, files.Folder) +
-                           string.Concat(files.Problems.Select(p => Environment.NewLine + p)), isError: files.Problems.Count > 0);
+                ShowResult(Loc.Together(
+                    Loc.F("Library.AddedToLibraryFolderMoved", videos, folderName, files.Moved, files.Folder),
+                    string.Concat(files.Problems.Select(p => Environment.NewLine + p))), isError: files.Problems.Count > 0);
             }
             else
             {
@@ -1899,7 +1916,7 @@ public partial class LibraryViewModel : ViewModelBase
                 ? archived
                     ? Loc.F("Library.ArchivedItIsKeptAnd", video.Title)
                     : Loc.F("Library.Unarchived2", video.Title)
-                : $"{(archived ? "Archived" : Loc.T("Library.Unarchived"))} {ids.Count} videos ({changed} changed). Files did not move.");
+                : Loc.F(archived ? "Library.ArchivedVideosFilesDidNot" : "Library.UnarchivedVideosFilesDidNot", ids.Count, changed));
             _logger.LogInformation("{State} {Changed} of {Count} videos", state, changed, ids.Count);
         }
         catch (Exception ex)
@@ -1927,15 +1944,17 @@ public partial class LibraryViewModel : ViewModelBase
     [RelayCommand]
     private Task MarkNotDownloadedAsync(Video? video) => SetDownloadedAsync(video, false);
 
-    /// <summary>Makes a playlist a favourite, or not: new videos a check finds in it are marked as favourites.</summary>
+    /// <summary>Makes a playlist a favourite, or not, with the videos it has; new videos a check finds in it are marked too.</summary>
     [RelayCommand]
     private async Task TogglePlaylistFavoriteAsync(Playlist? playlist)
     {
         if (playlist == null)
             return;
         var next = !playlist.IsFavorite;
-        if (await new FavoriteContainers(_contextFactory).SetAsync(FavoriteContainerKind.Playlist, playlist.Id, next))
-            playlist.IsFavorite = next;
+        if (!await new FavoriteContainers(_contextFactory).SetAsync(FavoriteContainerKind.Playlist, playlist.Id, next))
+            return;
+        playlist.IsFavorite = next;
+        await LoadPageAsync(CurrentPage);
     }
 
     private async Task SetDownloadedAsync(Video? video, bool downloaded)
@@ -1944,7 +1963,7 @@ public partial class LibraryViewModel : ViewModelBase
         if (ids.Count == 0)
             return;
 
-        var state = downloaded ? "downloaded" : "not downloaded";
+        var state = downloaded ? Loc.T("Library.StateDownloaded") : Loc.T("Library.StateNotDownloaded");
         try
         {
             var changed = await _videoStateService.SetDownloadedAsync(ids, downloaded);
@@ -1969,7 +1988,7 @@ public partial class LibraryViewModel : ViewModelBase
         if (ids.Count == 0)
             return;
 
-        var state = watched ? "watched" : "unwatched";
+        var state = watched ? Loc.T("Library.StateWatched") : Loc.T("Library.StateUnwatched");
         try
         {
             var changed = await _videoStateService.SetWatchedAsync(ids, watched);
@@ -2022,7 +2041,7 @@ public partial class LibraryViewModel : ViewModelBase
             using var progress = new OperationProgress<BatchOperationProgress>(p =>
             {
                 BatchOperationProgress = p.PercentageComplete;
-                BatchOperationStatus = $"{p.Status} ({p.CompletedItems}/{p.TotalItems})";
+                BatchOperationStatus = Loc.Text($"{p.Status} ({p.CompletedItems}/{p.TotalItems})");
             });
 
             var videoIds = SelectedVideos.Select(v => v.Id).ToList();
@@ -2031,7 +2050,8 @@ public partial class LibraryViewModel : ViewModelBase
             _logger.LogInformation("Batch export completed: {ExportedCount} videos exported to {ExportPath}", exportedCount, exportPath);
             SelectedVideos.Clear();
             IsActionError = false;
-            ActionResult = $"Exported {exportedCount} video{(exportedCount == 1 ? "" : "s")} to {System.IO.Path.GetFileName(exportPath)}.";
+            ActionResult = Loc.F(exportedCount == 1 ? "Library.Exported1VideoTo" : "Library.ExportedVideosTo",
+                exportedCount, System.IO.Path.GetFileName(exportPath));
         }
         catch (Exception ex)
         {

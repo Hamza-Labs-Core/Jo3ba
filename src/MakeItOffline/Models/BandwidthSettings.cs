@@ -34,7 +34,7 @@ public enum TimedLimitDays
 /// and end is the whole day. The speed limit is read when a download starts; the number of downloads at once each
 /// time the queue starts the next download.
 /// </summary>
-public partial class BandwidthSettings : ObservableObject
+public partial class BandwidthSettings : ShownObject
 {
     /// <summary>Lowest and highest speed limit, in KB/s, as Settings offers them.</summary>
     public const int MinKbps = 64;

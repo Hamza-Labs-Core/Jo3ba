@@ -9,15 +9,16 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.ViewModels.Settings;
 
 /// <summary>
 /// One profile in the Download profiles list of Settings.
 /// </summary>
-public sealed class DownloadProfileRow(DownloadProfile profile, int usageCount)
+public sealed class DownloadProfileRow(DownloadProfile profile, int usageCount) : ShownItem
 {
-    public const string BuiltInEditTip = "Built-in profiles cannot be changed — clone it";
+    public static string BuiltInEditTip => Loc.T("DownloadProfiles.BuiltInProfilesCannotBeChanged");
 
     public DownloadProfile Profile { get; } = profile;
 
@@ -123,7 +124,7 @@ public partial class DownloadProfilesViewModel : ViewModelBase
             DefaultExtension = "json",
             FileTypeChoices =
             [
-                new FilePickerFileType("JSON files") { Patterns = ["*.json"] }
+                new FilePickerFileType(Loc.T("Common.JSONFiles")) { Patterns = ["*.json"] }
             ]
         });
 
@@ -176,8 +177,8 @@ public partial class DownloadProfilesViewModel : ViewModelBase
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType("JSON files") { Patterns = ["*.json"] },
-                new FilePickerFileType("All files") { Patterns = ["*.*"] }
+                new FilePickerFileType(Loc.T("Common.JSONFiles")) { Patterns = ["*.json"] },
+                new FilePickerFileType(Loc.T("SubscriptionImport.AllFiles")) { Patterns = ["*.*"] }
             ]
         });
 
@@ -201,7 +202,7 @@ public partial class DownloadProfilesViewModel : ViewModelBase
             }
             else if (result.SkippedCount > 0)
             {
-                StatusMessage = $"Imported {result.ImportedCount} profile(s); skipped {result.SkippedCount} ({string.Join("; ", result.SkippedReasons.Take(3))}).";
+                StatusMessage = Loc.F("DownloadProfiles.ImportedAndSkipped", result.ImportedCount, result.SkippedCount, Loc.Join("; ", result.SkippedReasons.Take(3)));
             }
             else
             {
@@ -298,7 +299,7 @@ public partial class DownloadProfilesViewModel : ViewModelBase
         }
         catch (InvalidOperationException ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = Loc.Shown(ex.Message);
             _logger.LogWarning("Download profile {ProfileId} ({ProfileName}) was not deleted: {Error}", row.Id, row.Name, ex.Message);
         }
         catch (Exception ex)

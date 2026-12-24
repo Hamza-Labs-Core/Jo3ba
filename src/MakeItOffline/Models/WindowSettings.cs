@@ -5,7 +5,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// <summary>
 /// The tray icon, and whether minimising or closing the window keeps the app running there.
 /// </summary>
-public partial class WindowSettings : ObservableObject
+public partial class WindowSettings : ShownObject
 {
     /// <summary>An icon in the system tray (menu bar on macOS) with a menu. On by default.</summary>
     [ObservableProperty]

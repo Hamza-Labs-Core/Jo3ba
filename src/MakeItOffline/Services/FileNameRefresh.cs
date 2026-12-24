@@ -32,7 +32,7 @@ public enum FileNameRefreshState
 /// <param name="State">Whether it can be renamed.</param>
 /// <param name="Problem">Why not, for <see cref="FileNameRefreshState.Problem"/>.</param>
 public sealed record FileNameRefreshItem(int VideoId, string Title, string OldPath, string NewStem, FileNameRefreshState State,
-    string? Problem = null)
+    string? Problem = null) : ShownRecord
 {
     public string OldName => Path.GetFileName(OldPath);
 
@@ -201,7 +201,7 @@ public sealed class FileNameRefresh
             "title" or "fulltitle" => video.OriginalTitle ?? video.Title,
             "uploader" => video.Uploader,
             "channel" => video.Channel?.Name ?? video.Uploader,
-            "upload_date" => video.UploadDate?.ToString("yyyyMMdd", CultureInfo.InvariantCulture),
+            "upload_date" => video.KnownUploadDate?.ToString("yyyyMMdd", CultureInfo.InvariantCulture),
             "duration" => video.Duration is { } duration
                 ? ((long)duration.TotalSeconds).ToString(CultureInfo.InvariantCulture)
                 : null,

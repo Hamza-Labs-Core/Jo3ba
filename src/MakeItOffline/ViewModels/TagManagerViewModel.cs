@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Data.Repositories;
+using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 
@@ -52,14 +53,14 @@ public partial class TagManagerViewModel : ViewModelBase
     /// <summary>The colours a tag can have, by name.</summary>
     public static IReadOnlyList<TagColor> Colors { get; } =
     [
-        new("Grey", "#94A3B8"),
-        new("Red", "#EF4444"),
-        new("Orange", "#F97316"),
-        new("Yellow", "#EAB308"),
-        new("Green", "#22C55E"),
-        new("Blue", "#3B82F6"),
-        new("Purple", "#A855F7"),
-        new("Pink", "#EC4899")
+        new(Loc.T("TagColor.Grey"), "#94A3B8"),
+        new(Loc.T("TagColor.Red"), "#EF4444"),
+        new(Loc.T("TagColor.Orange"), "#F97316"),
+        new(Loc.T("TagColor.Yellow"), "#EAB308"),
+        new(Loc.T("TagColor.Green"), "#22C55E"),
+        new(Loc.T("TagColor.Blue"), "#3B82F6"),
+        new(Loc.T("TagColor.Purple"), "#A855F7"),
+        new(Loc.T("TagColor.Pink"), "#EC4899")
     ];
 
     /// <summary>The colour chosen for the tag being edited.</summary>
@@ -389,7 +390,7 @@ public partial class TagManagerViewModel : ViewModelBase
 }
 
 /// <summary>A colour a tag can have, with its name for the colour list.</summary>
-public sealed record TagColor(string Name, string Hex)
+public sealed record TagColor(string Name, string Hex) : ShownRecord
 {
     public override string ToString() => Name;
 }

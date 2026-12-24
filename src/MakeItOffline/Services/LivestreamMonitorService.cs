@@ -20,13 +20,13 @@ public sealed record LivestreamCheckResult(int Watched, int WentLive, int Ended,
     {
         get
         {
-            var parts = new List<string> { $"{Watched} watched" };
-            if (WentLive > 0) parts.Add($"{WentLive} went live");
-            if (Ended > 0) parts.Add($"{Ended} ended");
-            if (GaveUp > 0) parts.Add($"{GaveUp} no longer watched");
-            if (Queued > 0) parts.Add($"{Queued} queued for download");
-            if (Failed > 0) parts.Add($"{Failed} could not be checked");
-            return $"Livestream check: {string.Join(", ", parts)}";
+            var parts = new List<string> { Loc.F("LivestreamCheck.Watched", Watched) };
+            if (WentLive > 0) parts.Add(Loc.F("LivestreamCheck.WentLive", WentLive));
+            if (Ended > 0) parts.Add(Loc.F("LivestreamCheck.Ended", Ended));
+            if (GaveUp > 0) parts.Add(Loc.F("LivestreamCheck.NoLongerWatched", GaveUp));
+            if (Queued > 0) parts.Add(Loc.F("LivestreamCheck.QueuedForDownload", Queued));
+            if (Failed > 0) parts.Add(Loc.F("LivestreamCheck.CouldNotBeChecked", Failed));
+            return Loc.F("LivestreamCheck.Summary", Loc.Join(", ", parts));
         }
     }
 }
@@ -309,7 +309,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         // Only a check that changed something is shown in the operations list, so the list stays tidy
         if (result.HasChanges)
         {
-            var log = _operationLog("Livestream check");
+            var log = _operationLog(Loc.T("LivestreamCheck.Title"));
             foreach (var line in tick.Lines)
                 log.Line(line);
             log.Finish(tick.Failed == 0, result.Summary);

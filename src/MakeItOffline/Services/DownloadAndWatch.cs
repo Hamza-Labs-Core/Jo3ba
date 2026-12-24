@@ -68,7 +68,7 @@ public sealed class DownloadAndWatch
     {
         // Check availability before handing a signed address to LibVLC. Some formats resolve but return HTTP 403.
         var args = new List<string> { "--get-url", "--format", StreamFormat, "--no-playlist" };
-        if (!DownloaderChoice.IsYoutubeDl(settings?.YtDlpPath))
+        if (!DownloaderChoice.IsFiltered(settings))
             args.Insert(3, "--check-formats");
         if (settings != null)
         {

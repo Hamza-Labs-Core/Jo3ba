@@ -74,7 +74,7 @@ public partial class DatabaseMaintenanceViewModel : ViewModelBase
                 IsError = true;
                 var integrityDetail = report.IntegrityMessages.Count == 1 &&
                                       string.Equals(report.IntegrityMessages[0], "ok", StringComparison.OrdinalIgnoreCase)
-                    ? "SQLite pages OK"
+                    ? Loc.T("DatabaseMaintenance.SQLitePagesOK")
                     : string.Join("; ", report.IntegrityMessages.Take(3));
                 StatusText = Loc.F("DatabaseMaintenance.IssuesFoundForeignKeyIssue", integrityDetail, report.ForeignKeyIssues, report.OrphanedLinks);
             }
@@ -106,11 +106,12 @@ public partial class DatabaseMaintenanceViewModel : ViewModelBase
         {
             var result = await Task.Run(_tidy);
             var orphanText = result.OrphanedRowsRemoved == 0
-                ? "no orphaned links"
-                : $"{result.OrphanedRowsRemoved} orphaned {(result.OrphanedRowsRemoved == 1 ? "link" : "links")} cleaned";
+                ? Loc.T("DatabaseMaintenance.NoOrphanedLinks")
+                : Loc.F(result.OrphanedRowsRemoved == 1 ? "DatabaseMaintenance.OneOrphanedLinkCleaned" : "DatabaseMaintenance.OrphanedLinksCleaned",
+                    result.OrphanedRowsRemoved);
             var spaceText = result.BytesReclaimed > 0
-                ? $"{FormatBytes(result.BytesReclaimed)} reclaimed (now {FormatBytes(result.BytesAfter)})"
-                : $"size {FormatBytes(result.BytesAfter)}";
+                ? Loc.F("DatabaseMaintenance.SpaceReclaimed", FormatBytes(result.BytesReclaimed), FormatBytes(result.BytesAfter))
+                : Loc.F("DatabaseMaintenance.Size", FormatBytes(result.BytesAfter));
             StatusText = Loc.F("DatabaseMaintenance.DatabaseTidiedAndCompactedIn", orphanText, spaceText, result.ElapsedMilliseconds);
             _logger.LogInformation(
                 "Database tidy completed from Settings: OrphanedRowsRemoved={Removed}, BytesReclaimed={Reclaimed}, ElapsedMs={ElapsedMs}",
@@ -135,9 +136,9 @@ public partial class DatabaseMaintenanceViewModel : ViewModelBase
         if (bytes < 1024)
             return $"{bytes} B";
         if (bytes < 1024 * 1024)
-            return $"{bytes / 1024.0:F1} KB";
+            return Loc.Text($"{bytes / 1024.0:F1} KB");
         if (bytes < 1024L * 1024 * 1024)
-            return $"{bytes / (1024.0 * 1024.0):F2} MB";
-        return $"{bytes / (1024.0 * 1024.0 * 1024.0):F2} GB";
+            return Loc.Text($"{bytes / (1024.0 * 1024.0):F2} MB");
+        return Loc.Text($"{bytes / (1024.0 * 1024.0 * 1024.0):F2} GB");
     }
 }

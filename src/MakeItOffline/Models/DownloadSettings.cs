@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Serialization;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models;
 
@@ -17,20 +18,33 @@ public enum SponsorBlockMode
 }
 
 /// <summary>A SponsorBlock category: its yt-dlp name and the label shown in Settings.</summary>
-public sealed record SponsorBlockCategory(string Id, string Label)
+public sealed record SponsorBlockCategory(string Id)
 {
     /// <summary>Every category, in the order Settings shows them and yt-dlp is given them.</summary>
     public static IReadOnlyList<SponsorBlockCategory> All { get; } =
     [
-        new("sponsor", "Sponsor"),
-        new("selfpromo", "Self-promotion"),
-        new("interaction", "Interaction reminder"),
-        new("intro", "Intro"),
-        new("outro", "Outro"),
-        new("preview", "Preview"),
-        new("music_offtopic", "Off-topic music"),
-        new("filler", "Filler")
+        new("sponsor"),
+        new("selfpromo"),
+        new("interaction"),
+        new("intro"),
+        new("outro"),
+        new("preview"),
+        new("music_offtopic"),
+        new("filler")
     ];
+
+    /// <summary>Its name in Settings, in the interface language.</summary>
+    public string Label => Loc.T(Id switch
+    {
+        "sponsor" => "SponsorBlock.Sponsor",
+        "selfpromo" => "SponsorBlock.SelfPromotion",
+        "interaction" => "SponsorBlock.InteractionReminder",
+        "intro" => "SponsorBlock.Intro",
+        "outro" => "SponsorBlock.Outro",
+        "preview" => "SponsorBlock.Preview",
+        "music_offtopic" => "SponsorBlock.OffTopicMusic",
+        _ => "SponsorBlock.Filler"
+    });
 
     /// <summary>The categories ticked at first: sponsor reads, self-promotion and "like and subscribe" reminders.</summary>
     public static IReadOnlyList<string> Defaults { get; } = ["sponsor", "selfpromo", "interaction"];
@@ -108,6 +122,12 @@ public class DownloadSettings
     public bool StoreComments { get; set; }
 
     /// <summary>
+    /// Checks and metadata refreshes get the comments of every video that has none in the database yet (Tartube's
+    /// <c>check_fetch_comments</c>). Needs <see cref="StoreComments"/>, as a check writes no file. Default: false.
+    /// </summary>
+    public bool CheckComments { get; set; }
+
+    /// <summary>
     /// Embed the thumbnail as the video's cover picture (<c>--embed-thumbnail</c>) when no download profile is used.
     /// A profile's own choice wins. Default: false.
     /// </summary>
@@ -163,10 +183,17 @@ public class DownloadSettings
     public bool IgnoredMessagesAreRegex { get; set; }
 
     /// <summary>
-    /// Extra yt-dlp options used only to list a video's formats and subtitles before a download. Empty adds none.
+    /// Extra yt-dlp options used only to list a video's formats before a download (Tartube's
+    /// <c>fetch_formats_cmd_string</c>). Empty adds none.
     /// See <see cref="Services.FormatListingService.ValidateArguments"/>.
     /// </summary>
     public string? FormatListingArguments { get; set; }
+
+    /// <summary>
+    /// The same for listing its subtitles (Tartube's <c>fetch_subtitles_cmd_string</c>). Null in settings saved when one
+    /// box was used for both lists: loading them copies <see cref="FormatListingArguments"/>.
+    /// </summary>
+    public string? SubtitleListingArguments { get; set; }
 
     /// <summary>
     /// Keep the addresses typed in Add multiple URLs that were not added yet, also when Jo3ba closes (Tartube's
@@ -394,6 +421,7 @@ public class DownloadSettings
             WriteComments = WriteComments,
             MaxComments = MaxComments,
             StoreComments = StoreComments,
+            CheckComments = CheckComments,
             EmbedThumbnail = EmbedThumbnail,
             EmbedMetadata = EmbedMetadata,
             ConcurrentFragments = ConcurrentFragments,
@@ -407,6 +435,7 @@ public class DownloadSettings
             IgnoredMessages = IgnoredMessages,
             IgnoredMessagesAreRegex = IgnoredMessagesAreRegex,
             FormatListingArguments = FormatListingArguments,
+            SubtitleListingArguments = SubtitleListingArguments,
             RememberPendingUrls = RememberPendingUrls,
             PendingUrls = PendingUrls,
             NoOverwrites = NoOverwrites,

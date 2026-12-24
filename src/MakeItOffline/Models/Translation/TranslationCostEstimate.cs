@@ -1,11 +1,12 @@
 using System.Collections.Generic;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Models.Translation;
 
 /// <summary>
 /// Cost estimate for a translation operation
 /// </summary>
-public class TranslationCostEstimate
+public class TranslationCostEstimate : ShownItem
 {
     /// <summary>
     /// Total number of characters to translate

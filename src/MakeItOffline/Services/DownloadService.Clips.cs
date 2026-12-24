@@ -35,27 +35,27 @@ public partial class DownloadService
         {
             // The site's times no longer fit a file that parts were cut out of
             _logger.LogWarning("Not cut into clips: parts were removed while downloading, VideoId={VideoId}", video.Id);
-            notes.Add(Loc.T("Clips.NotSplitPartsRemoved"));
-            terminal.AppendLine(Loc.T("Clips.NotSplitPartsRemoved"));
+            notes.Add(Loc.Saved("Clips.NotSplitPartsRemoved"));
+            terminal.AppendLine(Loc.Saved("Clips.NotSplitPartsRemoved"));
             return;
         }
 
-        item.ProgressInfo = Loc.T("Clips.Splitting");
-        terminal.AppendLine(Loc.T("Clips.Splitting"));
+        item.ProgressInfo = Loc.Saved("Clips.Splitting");
+        terminal.AppendLine(Loc.Saved("Clips.Splitting"));
         try
         {
             var result = await cutter.SplitDownloadAsync(video, ChaptersOf(data), cancellationToken);
             if (result == null)
             {
-                terminal.AppendLine(Loc.T("Clips.NothingToSplit"));
+                terminal.AppendLine(Loc.Saved("Clips.NothingToSplit"));
                 return;
             }
 
-            terminal.AppendLine(Loc.F("Clips.SplitDone", result.Made.Count, result.Folder ?? string.Empty));
+            terminal.AppendLine(Loc.Saved("Clips.SplitDone", result.Made.Count, result.Folder ?? string.Empty));
             foreach (var problem in result.Problems)
             {
-                var text = string.IsNullOrEmpty(problem.Title) ? problem.Message : $"{problem.Title}: {problem.Message}";
-                notes.Add(Loc.F("Clips.SplitProblem", text));
+                var text = Loc.InEnglish(string.IsNullOrEmpty(problem.Title) ? problem.Message : Loc.Together(problem.Title, ": ", problem.Message));
+                notes.Add(Loc.Saved("Clips.SplitProblem", text));
                 terminal.AppendLine(text);
             }
         }
@@ -66,7 +66,7 @@ public partial class DownloadService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not cut video {VideoId} into clips", video.Id);
-            notes.Add(Loc.F("Clips.SplitProblem", ex.Message));
+            notes.Add(Loc.Saved("Clips.SplitProblem", ex.Message));
             terminal.AppendLine(ex.Message);
         }
     }

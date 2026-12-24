@@ -4,6 +4,7 @@ using Avalonia.Data.Core;
 using Avalonia.Data.Core.Plugins;
 using System;
 using System.Linq;
+using System.Net.Http;
 using Avalonia.Markup.Xaml;
 using MakeItOffline.Avalonia.Automation;
 using MakeItOffline.Avalonia.Data;
@@ -31,18 +32,22 @@ public partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
         Behaviors.CopyMenu.Register();
+        Behaviors.NumberBoxFormat.Register();
     }
 
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            Behaviors.LanguageLayout.Register(desktop);
             // Avoid duplicate validations from both Avalonia and the CommunityToolkit.
             // More info: https://docs.avaloniaui.net/docs/guides/development-guides/data-validation#manage-validationplugins
             DisableAvaloniaDataAnnotationValidation();
 
             // Configure DI container
             ServiceProvider = ConfigureServices();
+            // The windows load web pictures through the proxy of Settings too
+            SettingsProxyHandler.UseForWindows(WebPictureHandler(ServiceProvider, followRedirects: true));
             var localization = ServiceProvider.GetRequiredService<ILocalizationService>();
             Resources.MergedDictionaries.Add(localization.Resources);
             Loc.Use(localization);
@@ -134,9 +139,9 @@ public partial class App : Application
 
             // Show error and exit
             var errorViewModel = new ViewModels.ErrorDialogViewModel(
-                "Initialization Failed",
-                "The application failed to initialize and must close.",
-                "Copy the log or open the log folder (buttons below) for more details.",
+                Loc.T("ErrorDialog.InitializationFailed"),
+                Loc.T("ErrorDialog.TheApplicationFailedToInitialize"),
+                Loc.T("ErrorDialog.CopyTheLogOrOpen"),
                 ex.ToString());
 
             var errorDialog = new Views.ErrorDialog(errorViewModel);
@@ -236,6 +241,11 @@ public partial class App : Application
         }
     }
 
+    private static SettingsProxyHandler WebPictureHandler(IServiceProvider services, bool followRedirects) => new(
+        () => services.GetRequiredService<Models.AppSettings>(),
+        () => services.GetRequiredService<DownloadService>().ProxyRotator,
+        proxy => SettingsProxyHandler.CreateHandler(proxy, followRedirects));
+
     private ServiceProvider ConfigureServices()
     {
         var services = new ServiceCollection();
@@ -259,7 +269,8 @@ public partial class App : Application
         // Each repository creates its own short-lived DbContext per operation
         services.AddSingleton(sp => new DatabaseProfileService(AppPaths.DatabaseRegistryPath,
             AppPaths.DefaultDatabasePath, sp.GetRequiredService<ILoggerService>(),
-            getSettings: () => sp.GetRequiredService<Models.AppSettings>()));
+            getSettings: () => sp.GetRequiredService<Models.AppSettings>(),
+            saveSettings: settings => sp.GetRequiredService<ISettingsService>().SaveSettingsAsync(settings)));
         services.AddSingleton<IDatabaseProfileService>(sp => sp.GetRequiredService<DatabaseProfileService>());
         services.AddSingleton<IDbContextFactory<MakeItOfflineDbContext>>(sp => sp.GetRequiredService<DatabaseProfileService>());
 
@@ -375,12 +386,19 @@ public partial class App : Application
 
         // Register queue manager and subscription service with interfaces
         services.AddSingleton<IChannelAvatarService>(sp =>
-            new ChannelAvatarService(getVpnGateways: () => sp.GetRequiredService<Models.AppSettings>().VpnGateways));
-        services.AddSingleton<DownloadQueueManager>();
+            new ChannelAvatarService(new HttpClient(WebPictureHandler(sp, followRedirects: false)) { Timeout = TimeSpan.FromSeconds(20) },
+                getVpnGateways: () => sp.GetRequiredService<Models.AppSettings>().VpnGateways));
+        services.AddSingleton(sp =>
+        {
+            var queue = ActivatorUtilities.CreateInstance<DownloadQueueManager>(sp);
+            DownloadSessionTracker.Current = queue.Sessions;
+            return queue;
+        });
         services.AddSingleton<IDownloadQueueManager>(sp => sp.GetRequiredService<DownloadQueueManager>());
         services.AddSingleton(sp =>
         {
             var subscriptions = ActivatorUtilities.CreateInstance<SubscriptionService>(sp);
+            subscriptions.ProxyRotator = sp.GetRequiredService<DownloadService>().ProxyRotator;
             subscriptions.RemoveEndedDownload = async url =>
             {
                 var queue = sp.GetRequiredService<DownloadQueueManager>();

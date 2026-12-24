@@ -44,6 +44,7 @@ public sealed class SchemaRepairTests : IDisposable
             await old.Database.ExecuteSqlRawAsync("""
                 ALTER TABLE DownloadQueue DROP COLUMN IsRedownload;
                 ALTER TABLE DownloadQueue DROP COLUMN CheckOnly;
+                ALTER TABLE DownloadQueue DROP COLUMN LibraryFolderId;
                 DROP TABLE RedownloadCopies;
                 """);
         }
@@ -52,6 +53,7 @@ public sealed class SchemaRepairTests : IDisposable
         await using var upgraded = Open();
         (await upgraded.DownloadQueue.SingleAsync()).IsRedownload.Should().BeFalse();
         (await upgraded.DownloadQueue.SingleAsync()).CheckOnly.Should().BeFalse();
+        (await upgraded.DownloadQueue.SingleAsync()).LibraryFolderId.Should().BeNull();
         upgraded.RedownloadCopies.Add(new RedownloadCopy { VideoId = 7, SetAside = [new SetAsideFile("a.mp4", "a.mp4.old")] });
         await upgraded.SaveChangesAsync();
         (await upgraded.RedownloadCopies.AsNoTracking().SingleAsync()).SetAside.Should().Equal(new SetAsideFile("a.mp4", "a.mp4.old"));
@@ -138,6 +140,7 @@ public sealed class SchemaRepairTests : IDisposable
                 ALTER TABLE Playlists DROP COLUMN AlwaysSimulate;
                 ALTER TABLE Videos DROP COLUMN TemporaryEntry;
                 ALTER TABLE Videos DROP COLUMN FileAddedAt;
+                ALTER TABLE Videos DROP COLUMN UploadDateFromFile;
                 ALTER TABLE Videos DROP COLUMN TartubeMarksAt;
                 ALTER TABLE Videos DROP COLUMN MarkedNotDownloadedAt;
                 ALTER TABLE Folders DROP COLUMN DontAddVideos;
@@ -160,6 +163,7 @@ public sealed class SchemaRepairTests : IDisposable
         video.Folder.DontDownload.Should().BeFalse();
         video.AlwaysSimulate.Should().BeFalse();
         video.TemporaryEntry.Should().Be(TemporaryEntry.None);
+        video.UploadDateFromFile.Should().BeFalse();
         (video.FileAddedAt, video.TartubeMarksAt, video.MarkedNotDownloadedAt).Should().Be((null, null, null));
         video.Folder.AlwaysSimulate.Should().BeFalse();
         var channel = await upgraded.Channels.SingleAsync();
@@ -191,6 +195,10 @@ public sealed class SchemaRepairTests : IDisposable
                 ALTER TABLE DownloadProfiles DROP COLUMN ExternalDownloaderArgs;
                 ALTER TABLE DownloadProfiles DROP COLUMN Aria2Path;
                 ALTER TABLE DownloadProfiles DROP COLUMN StreamlinkPath;
+                ALTER TABLE DownloadProfiles DROP COLUMN ThumbnailPlacement;
+                ALTER TABLE DownloadProfiles DROP COLUMN DescriptionPlacement;
+                ALTER TABLE DownloadProfiles DROP COLUMN InfoJsonPlacement;
+                ALTER TABLE DownloadProfiles DROP COLUMN SubtitlePlacement;
                 """);
         }
         await new DatabaseService(_path).InitializeAsync();
@@ -202,6 +210,8 @@ public sealed class SchemaRepairTests : IDisposable
         var profile = await upgraded.DownloadProfiles.SingleAsync(p => p.Name == "Old");
         profile.ExternalDownloader.Should().BeNull();
         profile.ExternalDownloaderArgs.Should().BeNull();
+        profile.ThumbnailPlacement.Should().BeNull();
+        profile.SubtitlePlacement.Should().BeNull();
     }
 
     [Fact]

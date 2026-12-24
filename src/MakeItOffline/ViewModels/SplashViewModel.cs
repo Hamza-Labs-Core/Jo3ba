@@ -11,7 +11,7 @@ namespace MakeItOffline.Avalonia.ViewModels;
 public partial class SplashViewModel : ViewModelBase
 {
     [ObservableProperty]
-    private string _statusMessage = "Initializing...";
+    private string _statusMessage = Loc.T("Splash.Initializing");
 
     [ObservableProperty]
     private int _progressValue = 0;
@@ -36,7 +36,7 @@ public partial class SplashViewModel : ViewModelBase
         // Get version from assembly
         var version = Assembly.GetExecutingAssembly()
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
-            .InformationalVersion ?? "1.0.0-beta.34";
+            .InformationalVersion ?? "1.0.0-beta.35";
 
         // Clean up version string (remove commit hash if present)
         var plusIndex = version.IndexOf('+');
@@ -64,7 +64,7 @@ public partial class SplashViewModel : ViewModelBase
         IsIndeterminate = false;
         ProgressValue = current;
         ProgressMaximum = maximum;
-        ProgressText = $"{current} of {maximum}";
+        ProgressText = Loc.F("Splash.ProgressOf", current, maximum);
     }
 
     /// <summary>

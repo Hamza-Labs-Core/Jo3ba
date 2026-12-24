@@ -112,7 +112,7 @@ public partial class RenameDialogViewModel : ViewModelBase
         }
         catch (RenameRefusedException ex)
         {
-            Error = ex.Message;
+            Error = Loc.Shown(ex.Message);
         }
         catch (Exception ex)
         {

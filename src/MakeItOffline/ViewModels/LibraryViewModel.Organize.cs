@@ -151,7 +151,7 @@ public partial class LibraryViewModel
             await editor.InitializeForVideosAsync(ids);
 
         TagEditorTitle = ids.Count == 1
-            ? $"Tags of \"{video?.Title ?? SelectedVideos[0].Title}\""
+            ? Loc.F("Library.TagsOf", video?.Title ?? SelectedVideos[0].Title)
             : Loc.F("Library.TagsOfVideosATag", ids.Count);
         TagEditor = editor;
         _logger.LogInformation("Tag editor opened for {Count} videos", ids.Count);
@@ -462,7 +462,9 @@ public partial class LibraryViewModel
 
         _videosToCollect = ids;
         PickedCollection = null;
-        CollectionPickerTitle = ids.Count == 1 ? $"Add \"{video?.Title ?? SelectedVideos[0].Title}\" to:" : Loc.F("Library.AddVideosTo", ids.Count);
+        CollectionPickerTitle = ids.Count == 1
+            ? Loc.F("Library.AddVideoTo", video?.Title ?? SelectedVideos[0].Title)
+            : Loc.F("Library.AddVideosTo", ids.Count);
         IsCollectionPickerOpen = true;
         _logger.LogInformation("Choosing a collection for {Count} videos", ids.Count);
     }
@@ -483,12 +485,13 @@ public partial class LibraryViewModel
             using var progress = new OperationProgress<BatchOperationProgress>(p =>
             {
                 BatchOperationProgress = p.PercentageComplete;
-                BatchOperationStatus = $"{p.Status} ({p.CompletedItems}/{p.TotalItems})";
+                BatchOperationStatus = Loc.Text($"{p.Status} ({p.CompletedItems}/{p.TotalItems})");
             });
             var added = await _batchOperationService.AddToCollectionAsync(ids, collection.Id, progress);
             var already = ids.Count - added;
-            ShowResult(Loc.F("Library.AddedToTheCollection", CountVideos(added), collection.Name) +
-                       (already > 0 ? Loc.F("Library.AlreadyInIt", CountVideos(already)) : "."));
+            ShowResult(Loc.Together(
+                Loc.F("Library.AddedToTheCollection", CountVideos(added), collection.Name),
+                already > 0 ? Loc.F("Library.AlreadyInIt", CountVideos(already)) : "."));
             if (fromSelection)
                 SelectedVideos.Clear();
         }
@@ -543,7 +546,7 @@ public partial class LibraryViewModel
         await LoadPageAsync(CurrentPage);
     }
 
-    private static string CountVideos(int count) => count == 1 ? Loc.T("Library.T1Video") : $"{count} videos";
+    private static string CountVideos(int count) => count == 1 ? Loc.T("Library.T1Video") : Loc.F("Library.CountVideos", count);
 
     // ---------------------------------------------------------------- Dragging onto library folders
 

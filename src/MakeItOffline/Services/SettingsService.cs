@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -69,7 +70,7 @@ public class SettingsService : ISettingsService
             if (File.Exists(_settingsPath))
             {
                 var json = File.ReadAllText(_settingsPath);
-                return Migrate(JsonSerializer.Deserialize<AppSettings>(json, _jsonOptions) ?? new AppSettings());
+                return Migrate(JsonSerializer.Deserialize<AppSettings>(json, _jsonOptions) ?? new AppSettings(), json);
             }
         }
         catch (Exception ex)
@@ -91,7 +92,7 @@ public class SettingsService : ISettingsService
             if (File.Exists(_settingsPath))
             {
                 var json = await File.ReadAllTextAsync(_settingsPath);
-                return Migrate(JsonSerializer.Deserialize<AppSettings>(json, _jsonOptions) ?? new AppSettings());
+                return Migrate(JsonSerializer.Deserialize<AppSettings>(json, _jsonOptions) ?? new AppSettings(), json);
             }
         }
         catch (Exception ex)
@@ -114,6 +115,7 @@ public class SettingsService : ISettingsService
         {
             Settings.Window.CloseToTrayDefaultApplied = true;
             Settings.CopySubtitleChoiceToOldSwitch();
+            Settings.Download.SubtitleListingArguments ??= string.Empty;
             WriteFile(JsonSerializer.Serialize(Settings, _jsonOptions));
         }
         catch (Exception ex)
@@ -138,6 +140,7 @@ public class SettingsService : ISettingsService
             settings.Window.CloseToTrayDefaultApplied = true;
             // The old subtitle switch is written as a copy of the new one, for older builds
             settings.CopySubtitleChoiceToOldSwitch();
+            settings.Download.SubtitleListingArguments ??= string.Empty;
             WriteFile(JsonSerializer.Serialize(settings, _jsonOptions));
 
             // Keep the same object: other services hold on to it
@@ -200,8 +203,16 @@ public class SettingsService : ISettingsService
     /// <summary>
     /// Settings read from an older file, with their old choices moved to where they are kept now.
     /// </summary>
-    private AppSettings Migrate(AppSettings settings)
+    private AppSettings Migrate(AppSettings settings, string json)
     {
+        // A downloader with an unknown name got every option before the switch came: a renamed yt-dlp keeps them
+        if (DownloaderChoice.WasYtDlpBefore(settings.YtDlpPath) && !HasSetting(json, nameof(AppSettings.FilterYtDlpOptions)))
+        {
+            settings.FilterYtDlpOptions = false;
+            _logger.LogInformation("yt-dlp's own options stay on for the downloader {Program}, as before they could be left out",
+                DownloaderChoice.Name(settings.YtDlpPath));
+        }
+
         var wasSaving = settings.Download?.WriteSubtitles;
         if (settings.MigrateSubtitleChoices())
         {
@@ -209,6 +220,10 @@ public class SettingsService : ISettingsService
                 settings.Subtitle.AutoDownload, settings.Subtitle.DownloadAllLanguages,
                 string.Join(",", settings.Subtitle.PreferredLanguages), wasSaving ?? false);
         }
+
+        // One box was used for both lists before subtitles got their own
+        if (settings.Download is { SubtitleListingArguments: null } download)
+            download.SubtitleListingArguments = download.FormatListingArguments ?? string.Empty;
 
         if (!settings.Window.CloseToTrayDefaultApplied)
         {
@@ -228,6 +243,13 @@ public class SettingsService : ISettingsService
             _logger.LogInformation("Paths in the settings that name the Make-It-Offline data folder are used in the Jo3ba folder");
 
         return settings;
+    }
+
+    private static bool HasSetting(string json, string name)
+    {
+        using var file = JsonDocument.Parse(json);
+        return file.RootElement.ValueKind == JsonValueKind.Object &&
+               file.RootElement.EnumerateObject().Any(setting => setting.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>

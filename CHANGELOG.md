@@ -7,6 +7,70 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.35] - 2026-12-24
+
+### Added
+
+- The Library search finds text inside words: `tube` finds YouTube. Text in quotes finds whole words. A large library
+  is prepared for this in the background after the update.
+- **Recent** also shows videos found by a check.
+- Each database can have its own download folder, used when you switch to it. No files are moved.
+- With the question before removing a video or a channel turned off, **Delete its files too** can be turned on. It is
+  off at first.
+- Descriptions can be updated from the saved files, or cleared, for a video, a selection, a channel, a playlist, a
+  folder, a view or the whole library.
+- Library folders: mark or remove the folder's own videos, and **Empty folder…** with or without the files. Views: mark
+  all, descriptions, export and details.
+- **Subscriptions → Folders**: tick folders to check, download or export what is in them, also in a saved check set.
+  Jo3ba chooses your last set again when it starts.
+- Each address in **+ Add** can have its own type, name and library folder.
+- **Add Multiple** and **Import File** can put videos into a library folder, and can add them without downloading.
+- A download profile can choose where thumbnails, descriptions, video details and subtitles are saved.
+- The lists of formats and of subtitles can each have their own yt-dlp arguments.
+- The library's CSV file keeps channels, playlists and folders, and which of them each video came from. Importing it in
+  **Subscriptions** offers the channels and playlists you were subscribed to.
+- **Show yt-dlp command…** for channels and playlists.
+- Tray: **Download all**, and **Stop checks and downloads**, which also stops scheduled and background checks.
+- **Comments…** searches authors, comments or the creator, also with a regular expression, and can clear them.
+- Download history per hour and per quarter.
+- **Settings → Library & storage → Warn below** warns of low disk space on its own, without pausing downloads.
+- **Every operation that ends** can give a system notification. It is off at first.
+- Errors in the queue can be dragged into another app as text.
+- **Analyze** also counts channels, playlists and library folders.
+- **Get comments with checks** reads the comments of the videos in checked channels and playlists. They are read after
+  the check, so new videos and downloads don't wait. It is off at first.
+- Other youtube-dl forks can be used by name, and **Leave out yt-dlp's own options** can be turned off for forks that
+  know them. A renamed yt-dlp keeps all its options after this update.
+- **Scan Files**, **Scan** and **Scan All** read the length of files that have no `.info.json`, and use the file's date
+  while the upload date is unknown. That date is only for showing, sorting and searching.
+
+### Changed
+
+- Changing the interface language changes everything at once, without a restart: lists, drop-downs, tabs, queue states
+  and messages. Many texts that were still English are translated into German, Spanish, French and Arabic, and Arabic
+  uses the right plural forms.
+- Numbers, sizes and dates follow the interface language.
+- Marking a channel, playlist or folder as favourite marks its videos too, and unmarking it unmarks them.
+- Marking all videos of a large channel no longer freezes the window.
+- A scan marks a video as not downloaded when its file is gone, and keeps its watch state, tags and collections. Checks
+  do not download it again; **Download again** does. A clip whose file is gone is marked as missing. Videos in a folder
+  that cannot be reached, or in an empty library folder, stay as they are, and the result names the folder.
+- **Tidy & compact** repairs every broken link in the database, and removes what deleted channels and playlists left.
+
+### Fixed
+
+- Typing `0,5` in a number box gave 5. A point and a comma both work as the decimal sign now, in every language.
+- The proxy in Settings was used only by downloads. Checks, playlist lists, comments, metadata, channel feeds and
+  pictures now use it too, and so do the web pictures Jo3ba shows. When a proxy list has no usable proxy, nothing is
+  requested. **Play online** still does not use the proxy.
+- The update button updates a youtube-dl fork installed with pip, not yt-dlp.
+- A proxy password with an @ in it was partly visible in logs.
+- A regular expression search that stops after 10 seconds says that videos may be missing.
+- **Download again** did nothing for a video whose file was deleted when yt-dlp's download archive was on.
+- Importing a library with folders that differ only in upper and lower case stopped. Their contents now go into one
+  folder.
+- When only the formats or only the subtitles of a video could be listed, the ones found were not shown.
+
 ## [1.0.0-beta.34] - 2026-12-23
 
 ### Added

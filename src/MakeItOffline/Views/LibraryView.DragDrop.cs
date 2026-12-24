@@ -25,7 +25,7 @@ namespace MakeItOffline.Avalonia.Views;
 public partial class LibraryView
 {
     /// <summary>How far the mouse moves with the button held before a press becomes a drag.</summary>
-    private const double DragThreshold = 8;
+    internal const double DragThreshold = 8;
 
     private readonly ILoggerService _dragLogger = LoggerService.ForContext<LibraryView>();
 
@@ -187,7 +187,9 @@ public partial class LibraryView
         item.Classes.Set("dropRefused", refusal != null);
         library.DragHint = refusal ?? (_pressedFolder != null
             ? Loc.F("Library.PutInside", _pressedFolder.Name, target.Name)
-            : $"Add {(_draggedVideoIds.Count == 1 ? "this video" : $"{_draggedVideoIds.Count} videos")} to \"{target.Name}\"");
+            : _draggedVideoIds.Count == 1
+                ? Loc.F("Library.AddThisVideoTo", target.Name)
+                : Loc.F("Library.AddVideosToFolder", _draggedVideoIds.Count, target.Name));
     }
 
     private void ClearDropTarget()

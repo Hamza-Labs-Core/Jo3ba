@@ -475,7 +475,7 @@ public class AppUpdateService : IAppUpdateService
                     }
                 }
 
-                terminal.AppendLine($"Downloaded {received:N0} bytes.");
+                terminal.AppendLine(FormattableString.Invariant($"Downloaded {received:N0} bytes."));
                 Log.Information("Event: {Event}, Data: {@Data}", LogEvents.AppUpdateDownloadCompleted,
                     new { Version = targetVersion, Bytes = received, ArchivePath = archivePath });
             }
@@ -760,7 +760,7 @@ public class AppUpdateService : IAppUpdateService
         {
             Type = NotificationType.Error,
             Title = Loc.T("AppUpdate.AppUpdateFailed"),
-            Message = detail,
+            Message = Loc.Shown(detail),
             ActionText = Loc.T("AppUpdate.ViewUpdateOutput"),
             OnAction = () => Dispatcher.UIThread.Post(() =>
             {

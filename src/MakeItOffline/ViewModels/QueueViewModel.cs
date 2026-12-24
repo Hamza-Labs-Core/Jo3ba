@@ -33,7 +33,7 @@ public partial class QueueViewModel : ViewModelBase
     private readonly AppSettings? _settings;
     private readonly ProfilesService? _profilesService;
 
-    public List<string> AvailableVpnRoutes => VpnRoutes.Choices(_settings?.VpnGateways);
+    public List<FormChoice<string>> AvailableVpnRoutes => VpnRoutes.Choices(_settings?.VpnGateways);
 
     /// <summary>"Use settings (no profile)" and every download profile, loaded each time Add URL opens.</summary>
     [ObservableProperty]
@@ -152,19 +152,20 @@ public partial class QueueViewModel : ViewModelBase
             .First();
         var where = best.MatchType switch
         {
-            MatchType.Queued => $"is already in the download queue ({best.Details?.Replace("In the download queue (", "").TrimEnd(')') ?? "waiting"})",
-            MatchType.Channel => "is a channel already in your library",
-            _ => "is already in your library"
+            MatchType.Queued => Loc.F("Queue.IsAlreadyInTheDownloadQueue",
+                best.Details?.Replace("In the download queue (", "").TrimEnd(')') ?? Loc.T("Queue.Waiting")),
+            MatchType.Channel => Loc.T("Queue.IsAChannelAlreadyInYourLibrary"),
+            _ => Loc.T("Queue.IsAlreadyInYourLibrary")
         };
-        var text = $"'{best.VideoTitle}' {where}.";
+        var text = Loc.F("Queue.DuplicateFound", best.VideoTitle, where);
         if (!string.IsNullOrWhiteSpace(best.Source) && best.MatchType != MatchType.Channel)
-            text += $" {best.Source}.";
+            text = Loc.Together(text, $" {best.Source}.");
         if (!string.IsNullOrWhiteSpace(best.FilePath))
-            text += best.MatchType == MatchType.Channel ? Loc.F("Queue.Folder", best.FilePath) : Loc.F("Queue.File", best.FilePath);
+            text = Loc.Together(text, best.MatchType == MatchType.Channel ? Loc.F("Queue.Folder", best.FilePath) : Loc.F("Queue.File", best.FilePath));
         else if (best.MatchType is MatchType.UrlExact or MatchType.VideoId)
-            text += Loc.T("Queue.ItHasNotBeenDownloaded");
+            text = Loc.Together(text, Loc.T("Queue.ItHasNotBeenDownloaded"));
         if (result.Matches.Count > 1)
-            text += Loc.F("Queue.Matches", result.Matches.Count);
+            text = Loc.Together(text, Loc.F("Queue.Matches", result.Matches.Count));
         return text;
     }
 
@@ -436,12 +437,12 @@ public partial class QueueViewModel : ViewModelBase
 
             foreach (var item in QueueItems.Where(i => i.Status == DownloadStatus.Failed))
             {
-                var title = string.IsNullOrWhiteSpace(item.Title) || item.Title == "Loading..."
+                var title = DownloadItem.IsPlaceholderTitle(item.Title)
                     ? item.Url
                     : item.Title;
                 var message = string.IsNullOrWhiteSpace(item.ErrorMessage)
                     ? Loc.T("General.Failed")
-                    : item.ErrorMessage;
+                    : Loc.Shown(item.ErrorMessage);
                 var when = item.CompletedDate ?? item.StartedDate ?? item.AddedDate;
                 entries.Add(new QueueErrorEntry(Loc.T("Action.Download"), title, message, item.Url, when, item.QueueId));
             }
@@ -450,9 +451,9 @@ public partial class QueueViewModel : ViewModelBase
             {
                 var message = string.IsNullOrWhiteSpace(op.ErrorMessage)
                     ? (string.IsNullOrWhiteSpace(op.Description) ? Loc.T("Queue.OperationFailed") : op.Description)
-                    : op.ErrorMessage;
+                    : Loc.Shown(op.ErrorMessage);
                 var when = op.EndTime ?? op.StartTime;
-                entries.Add(new QueueErrorEntry(op.OperationType.ToString(), op.Title, message, null, when, null));
+                entries.Add(new QueueErrorEntry(Loc.Name(op.OperationType), op.Title, message, null, when, null));
             }
 
             entries.Sort((a, b) => b.Timestamp.CompareTo(a.Timestamp));
@@ -472,7 +473,7 @@ public partial class QueueViewModel : ViewModelBase
     private void ShowTotalSpeed()
     {
         var total = QueueItems.Where(i => i.Status == DownloadStatus.Downloading).Sum(i => i.DownloadSpeedBytesPerSecond);
-        FormattedTotalSpeed = FormatBytes((long)total) + "/s";
+        FormattedTotalSpeed = Loc.Text($"{FormatBytes((long)total)}/s");
     }
 
     private void NotifyQueueActionStates()
@@ -777,28 +778,29 @@ public partial class QueueViewModel : ViewModelBase
 
             _logger.LogInformation("Selected file for import: {FilePath}", filePath);
 
-            var urls = await _batchImportService.ParseUrlFileAsync(filePath);
-
-            if (urls.Count == 0)
-            {
-                _logger.LogWarning("No valid URLs found in file: {FilePath}", filePath);
-                return;
-            }
-
-            var beforeCount = QueueItems.Count;
-            await _queueManager.AddBatchToQueueAsync(urls);
-            var afterCount = QueueItems.Count;
-            var addedCount = afterCount - beforeCount;
-
-            _logger.LogInformation(
-                "Import completed: {ImportedCount} URLs imported from file, {AddedCount} URLs added to queue (duplicates skipped)",
-                urls.Count,
-                addedCount);
+            await ImportUrlFileAsync(filePath);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to import URLs from file");
         }
+    }
+
+    /// <summary>
+    /// Opens Add multiple URLs with the addresses of a file, where they are downloaded or only added to the library, and
+    /// into which library folder.
+    /// </summary>
+    internal async Task ImportUrlFileAsync(string filePath)
+    {
+        var urls = await _batchImportService.ParseUrlFileAsync(filePath);
+        if (urls.Count == 0)
+        {
+            _logger.LogWarning("No valid URLs found in file: {FilePath}", filePath);
+            return;
+        }
+
+        OpenAddMultiple(urls, skipLibrary: false);
+        _logger.LogInformation("Read {ImportedCount} URLs from file into Add multiple URLs", urls.Count);
     }
 
     #endregion
@@ -1026,7 +1028,7 @@ public partial class QueueViewModel : ViewModelBase
                 Loc.F("Queue.Status", DetailsItem.Status, DetailsItem.VpnRouteDisplay),
                 string.IsNullOrEmpty(DetailsItem.ErrorMessage) ? null : DetailsItem.ErrorMessage,
                 DetailsItem.PartialSummary,
-                DetailsItem.HasWarnings ? $"Warnings:{Environment.NewLine}{DetailsItem.Warnings}" : null,
+                DetailsItem.HasWarnings ? Loc.F("Queue.WarningsList", Environment.NewLine, DetailsItem.Warnings) : null,
                 "",
                 DetailsOutput
             }.Where(line => line != null));
@@ -1041,7 +1043,7 @@ public partial class QueueViewModel : ViewModelBase
             new { Action = "CopyOperationOutput", OperationId = entry.Id, entry.Title, entry.OperationType });
         var lines = new List<string?>
         {
-            $"{entry.Title} ({entry.OperationType}, {entry.Status}, {entry.DurationFormatted})",
+            $"{entry.Title} ({Loc.Name(entry.OperationType)}, {Loc.Name(entry.Status)}, {entry.DurationFormatted})",
             string.IsNullOrEmpty(entry.Description) ? null : entry.Description,
             string.IsNullOrEmpty(entry.ErrorMessage) ? null : Loc.F("Queue.Error", entry.ErrorMessage),
             entry.GetOutput() is { Length: > 0 } kept ? Environment.NewLine + kept : null
@@ -1107,7 +1109,7 @@ public partial class QueueViewModel : ViewModelBase
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
             new { Action = "ShowDownloadTerminal", item.QueueId, Attempt = attempt.Number, attempt.RunId });
 
-        var title = item.Attempts.Count > 1 ? $"{item.Title} (attempt {attempt.Number})" : item.Title;
+        var title = item.Attempts.Count > 1 ? Loc.F("Queue.TitleAttempt", item.ShownTitle, attempt.Number) : item.ShownTitle;
         TerminalState.ShowRun(attempt.RunId, TerminalOwner.For(item), title, attempt.GetOutput(),
             (attempt.Outcome ?? item.Status) == DownloadStatus.Failed);
         DetailsItem = null;
@@ -1202,7 +1204,7 @@ public partial class QueueViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(path) || !System.IO.File.Exists(path))
         {
             _logger.LogWarning("Downloaded file not found: QueueId={QueueId}, Url={Url}, Path={Path}", item.QueueId, item.Url, path ?? "(none)");
-            item.ErrorMessage = Loc.T("Queue.TheDownloadedFileWasNot");
+            item.ErrorMessage = Loc.Saved("Queue.TheDownloadedFileWasNot");
             return null;
         }
 
@@ -1563,7 +1565,7 @@ public partial class QueueViewModel : ViewModelBase
             order++;
             len /= 1024;
         }
-        return $"{len:0.##} {sizes[order]}";
+        return Loc.Text($"{len:0.##} {sizes[order]}");
     }
 
     /// <summary>
@@ -1637,13 +1639,19 @@ public partial class QueueViewModel : ViewModelBase
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
             new { Action = "CopyErrorEntry", entry.Source, entry.Title });
 
+        await CopyTextAsync(TextOf(entry));
+    }
+
+    /// <summary>An error's name, address and message as text: what copying it, or dragging it into another app, gives.</summary>
+    internal static string TextOf(QueueErrorEntry entry)
+    {
         var lines = new List<string?>
         {
             $"[{entry.TimestampFormatted}] [{entry.Source}] {entry.Title}",
             string.IsNullOrWhiteSpace(entry.Url) ? null : Loc.F("Queue.URL", entry.Url),
             Loc.F("Queue.Error", entry.Message)
         };
-        await CopyTextAsync(string.Join(Environment.NewLine, lines.Where(l => l != null)));
+        return string.Join(Environment.NewLine, lines.Where(l => l != null));
     }
 
     [RelayCommand]

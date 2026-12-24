@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.Services;
 
@@ -111,7 +112,7 @@ public sealed class SystemDriveInfoProvider : IDriveInfoProvider
 }
 
 /// <summary>One drive the library uses: the folders on it and its space (null when the drive is not available).</summary>
-public sealed record DriveUsage(string Root, IReadOnlyList<string> Folders, DriveSpace? Space)
+public sealed record DriveUsage(string Root, IReadOnlyList<string> Folders, DriveSpace? Space) : ShownRecord
 {
     public bool IsAvailable => Space != null;
 
@@ -178,7 +179,7 @@ public static class DiskSpace
     /// <summary>"Low disk space on D:\: 1.2 GB free, downloads pause below 2 GB."</summary>
     public static string LowSpaceMessage(DriveSpace space, double limitGb) =>
         $"Not enough free space on {space.Root}: {Format(space.FreeBytes)} free, downloads pause below " +
-        $"{limitGb.ToString("0.##", CultureInfo.InvariantCulture)} GB. Free up space or lower the limit in Settings > Storage, then Resume all.";
+        $"{limitGb.ToString("0.##", CultureInfo.InvariantCulture)} GB. Free up space or lower the limit in Settings → Library & storage, then Resume all.";
 
     public static string Format(long bytes)
     {

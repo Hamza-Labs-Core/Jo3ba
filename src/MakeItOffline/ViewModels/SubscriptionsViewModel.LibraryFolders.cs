@@ -75,7 +75,7 @@ public partial class SubscriptionsViewModel
     {
         LibraryFolderChanged?.Invoke(this, EventArgs.Empty);
         await ShowCheckStatusAsync(folder == null
-            ? $"{name} is no longer in a library folder. Files on disk were not moved."
-            : $"{name} is in library folder \"{folder.Name}\": the folder shows all of its videos. Files on disk were not moved.", 6000);
+            ? Loc.F("Subscriptions.NoLongerInALibraryFolder", name)
+            : Loc.F("Subscriptions.IsInLibraryFolder", name, folder.Name), 6000);
     }
 }

@@ -38,13 +38,13 @@ public partial class SubscriptionsViewModel
     [NotifyPropertyChangedFor(nameof(CanAddSubscription))]
     private bool _isAddingChannelSources;
 
-    /// <summary>The tab checkboxes show for one YouTube channel address.</summary>
+    /// <summary>The tab checkboxes show for one YouTube channel address that has no line saying what it is added as.</summary>
     public bool ShowNewChannelSourceChoices
     {
         get
         {
             var urls = Channel.ParseUrls(NewSubscriptionUrl);
-            return urls.Count == 1 && !SubscriptionUrls.IsPlaylistUrl(urls[0]) && ChannelTabs.IsSupported(urls[0]);
+            return !HasNewSubscriptionLines && urls.Count == 1 && !SubscriptionUrls.IsPlaylistUrl(urls[0]) && ChannelTabs.IsSupported(urls[0]);
         }
     }
 
@@ -52,7 +52,11 @@ public partial class SubscriptionsViewModel
         ? ChannelSource.KindsOf(NewSubscriptionAddVideos, NewSubscriptionAddShorts, NewSubscriptionAddStreams, NewSubscriptionAddPlaylists)
         : ChannelSourceKinds.None;
 
-    partial void OnNewSubscriptionUrlChanged(string value) => OnPropertyChanged(nameof(ShowNewChannelSourceChoices));
+    partial void OnNewSubscriptionUrlChanged(string value)
+    {
+        OnPropertyChanged(nameof(ShowNewChannelSourceChoices));
+        SyncNewSubscriptionLines();
+    }
 
     private void ClearNewChannelSourceChoices()
     {
@@ -79,7 +83,7 @@ public partial class SubscriptionsViewModel
                 listing.Sources.Where(s => !s.AlreadyAdded).ToList());
             var summary = Loc.F("ChannelSources.AddedWithChannel", name, result.Summary);
             if (listing.Problems.Count > 0)
-                summary += " " + Loc.F("ChannelSources.CountNotAvailable", listing.Problems.Count);
+                summary = Loc.Text($"{summary} {Loc.F("ChannelSources.CountNotAvailable", listing.Problems.Count)}");
             AddResultDetails = string.Join(Environment.NewLine,
                 new[] { result.Details }.Where(d => d.Length > 0)
                     .Concat(listing.Problems.Select(p => Loc.F("ChannelSources.LineNotAvailable", p))));
@@ -123,7 +127,7 @@ public partial class SubscriptionsViewModel
     public ObservableCollection<ChannelSource> ChannelSourceChoices { get; } = new();
 
     /// <summary>What the channel does not have or what could not be read, one line each.</summary>
-    public ObservableCollection<string> ChannelSourceProblems { get; } = new();
+    public ObservableCollection<ShownLabel> ChannelSourceProblems { get; } = new();
 
     public bool HasChannelSourceProblems => ChannelSourceProblems.Count > 0;
 
@@ -204,8 +208,8 @@ public partial class SubscriptionsViewModel
         try
         {
             var result = await _subscriptionService.AddChannelSourcesAsync(channel.Id, chosen);
-            ChannelSourcesResultDetails = result.Details;
-            ChannelSourcesResult = result.Summary;
+            ChannelSourcesResultDetails = Loc.Shown(result.Details);
+            ChannelSourcesResult = Loc.Shown(result.Summary);
             await LoadSubscriptionsAsync();
             await LoadStatsAsync();
         }

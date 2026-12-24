@@ -13,7 +13,7 @@
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource SecondaryBackgroundBrush}">
 
-    <Grid Margin="20" RowDefinitions="Auto,Auto,Auto,*,Auto">
+    <Grid Margin="20" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto">
         <!-- The video and how many comments -->
         <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,12">
             <TextBlock Text="{Binding Video.Title}"
@@ -33,7 +33,7 @@
                       AutomationProperties.Name="{DynamicResource Loc.Comments.SortBy}"
                       ToolTip.Tip="{DynamicResource Loc.Comments.SortBy}"
                       SelectedIndex="{Binding SortIndex}"
-                      MinWidth="150" Height="30" VerticalAlignment="Center">
+                      MinWidth="150" Height="30" VerticalAlignment="Center" SelectionBoxItemTemplate="{StaticResource ChosenComboBoxItem}">
                 <ComboBoxItem Content="{DynamicResource Loc.Comments.TopComments}" />
                 <ComboBoxItem Content="{DynamicResource Loc.Comments.NewestFirst}" />
             </ComboBox>
@@ -52,16 +52,37 @@
                     Height="30" Padding="12,4" VerticalAlignment="Center" />
         </Grid>
 
-        <!-- Why fetching failed -->
-        <TextBlock Grid.Row="2"
-                   Text="{Binding ErrorMessage}"
-                   IsVisible="{Binding HasError}"
-                   TextWrapping="Wrap"
-                   Foreground="{DynamicResource ErrorBrush}"
-                   Margin="0,0,0,8" />
+        <!-- Where and how to search -->
+        <WrapPanel Grid.Row="2" x:Name="CommentSearchOptions" Margin="0,0,0,8">
+            <TextBlock Text="{DynamicResource Loc.Comments.SearchIn}" VerticalAlignment="Center"
+                       Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,0,12,0" />
+            <CheckBox Content="{DynamicResource Loc.Comments.Author}" IsChecked="{Binding SearchAuthor}"
+                      ToolTip.Tip="{DynamicResource Loc.Comments.AuthorTip}" Margin="0,0,16,0" />
+            <CheckBox Content="{DynamicResource Loc.Comments.Text}" IsChecked="{Binding SearchComment}"
+                      ToolTip.Tip="{DynamicResource Loc.Comments.TextTip}" Margin="0,0,16,0" />
+            <CheckBox Content="{DynamicResource Loc.Comments.Creator}" IsChecked="{Binding ShowCreator}"
+                      ToolTip.Tip="{DynamicResource Loc.Comments.CreatorTip}" Margin="0,0,16,0" />
+            <CheckBox Content="{DynamicResource Loc.Comments.Regex}" IsChecked="{Binding IsRegex}"
+                      ToolTip.Tip="{DynamicResource Loc.Comments.RegexTip}" />
+        </WrapPanel>
+
+        <!-- Why fetching or searching failed -->
+        <StackPanel Grid.Row="3">
+            <TextBlock Text="{Binding ErrorMessage}"
+                       IsVisible="{Binding HasError}"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource ErrorBrush}"
+                       Margin="0,0,0,8" />
+            <TextBlock x:Name="CommentSearchError"
+                       Text="{Binding SearchError}"
+                       IsVisible="{Binding HasSearchError}"
+                       TextWrapping="Wrap"
+                       Foreground="{DynamicResource ErrorBrush}"
+                       Margin="0,0,0,8" />
+        </StackPanel>
 
         <!-- The comments, replies indented under the comment they answer -->
-        <ListBox Grid.Row="3"
+        <ListBox Grid.Row="4"
                  x:Name="CommentList"
                  AutomationProperties.Name="{DynamicResource Loc.Comments.Comments}"
                  ItemsSource="{Binding Lines}"
@@ -96,17 +117,22 @@
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <StackPanel Grid.Row="4"
-                    Orientation="Horizontal"
-                    HorizontalAlignment="Right"
-                    Margin="0,16,0,0">
-            <Button AutomationProperties.Name="{DynamicResource Loc.Comments.CloseComments}"
+        <DockPanel Grid.Row="5" LastChildFill="False" Margin="0,16,0,0">
+            <Button DockPanel.Dock="Left"
+                    AutomationProperties.Name="{DynamicResource Loc.Comments.ClearComments}"
+                    Content="{DynamicResource Loc.Comments.ClearComments}"
+                    ToolTip.Tip="{DynamicResource Loc.Comments.ClearCommentsTip}"
+                    Command="{Binding ClearCommentsCommand}"
+                    Classes="SecondaryButton"
+                    Height="32" Padding="12,4" />
+            <Button DockPanel.Dock="Right"
+                    AutomationProperties.Name="{DynamicResource Loc.Comments.CloseComments}"
                     Content="{DynamicResource Loc.Action.Close}"
                     Command="{Binding CloseCommand}"
                     Classes="PrimaryButton"
                     IsCancel="True"
                     Height="32"
                     Padding="24,4" />
-        </StackPanel>
+        </DockPanel>
     </Grid>
 </Window>

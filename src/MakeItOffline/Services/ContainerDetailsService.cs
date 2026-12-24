@@ -11,17 +11,18 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace MakeItOffline.Avalonia.Services;
 
-/// <summary>A playlist or a library folder, whose Details window shows.</summary>
+/// <summary>A playlist, a library folder or a system view, whose Details window shows.</summary>
 public enum ContainerKind
 {
     Playlist,
-    Folder
+    Folder,
+    View
 }
 
 /// <summary>One error or warning of a check: whose it is, and what it said.</summary>
 public sealed record ContainerProblem(string Source, string Text)
 {
-    public override string ToString() => $"{Source}: {Text}";
+    public override string ToString() => $"{Source}: {Loc.Shown(Text)}";
 }
 
 /// <summary>
@@ -169,6 +170,43 @@ public sealed class ContainerDetailsService
         _logger.LogInformation("Details of library folder {FolderName} ({FolderId}) read: {Subfolders} subfolders, {Channels} channels, {Playlists} playlists, {Videos} videos, {Problems} problems in {Duration}ms",
             details.Name, folderId, details.Subfolders, details.Channels, details.Playlists, statistics.TotalVideos, problems.Count, stopwatch.ElapsedMilliseconds);
         return details;
+    }
+
+    /// <summary>The numbers and newest videos of a system view.</summary>
+    public async Task<ContainerDetails?> GetViewAsync(string name, LibraryFilter filter)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var videos = await Data.Repositories.VideoRepository.QueryAsync(context, filter);
+        var counts = await videos.GroupBy(_ => 1).Select(g => new
+        {
+            Total = g.Count(),
+            Downloaded = g.Count(v => v.Status == Models.Data.DownloadStatus.Complete),
+            Missing = g.Count(v => v.IsMissing),
+            Favorites = g.Count(v => v.IsFavorite),
+            Bytes = g.Sum(v => v.FileSizeBytes > 0 ? v.FileSizeBytes : 0)
+        }).FirstOrDefaultAsync();
+        var watched = await videos.CountAsync(v => context.WatchHistories.Any(w => w.VideoId == v.Id && w.IsWatched));
+        // Durations are kept as seconds in the database, which EF cannot add up as times
+        var seconds = (await videos.Where(v => v.Duration != null).Select(v => v.Duration!.Value).ToListAsync()).Sum(d => (long)d.TotalSeconds);
+        return new ContainerDetails
+        {
+            Kind = ContainerKind.View,
+            Id = 0,
+            Name = name,
+            Statistics = new ChannelStatistics
+            {
+                TotalVideos = counts?.Total ?? 0,
+                DownloadedCount = counts?.Downloaded ?? 0,
+                PendingCount = (counts?.Total ?? 0) - (counts?.Downloaded ?? 0),
+                MissingCount = counts?.Missing ?? 0,
+                FavoritesCount = counts?.Favorites ?? 0,
+                WatchedCount = watched,
+                TotalSizeBytes = counts?.Bytes ?? 0,
+                TotalDurationSeconds = seconds
+            },
+            Scope = VideoScope.All,
+            RecentVideos = await videos.AsNoTracking().OrderByDescending(v => v.DownloadedAt ?? v.CreatedAt).Take(RecentVideoCount).ToListAsync()
+        };
     }
 
     /// <summary>The error and the warnings of one check, each as its own line.</summary>

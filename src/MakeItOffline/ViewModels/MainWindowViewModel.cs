@@ -231,7 +231,10 @@ public partial class MainWindowViewModel : ViewModelBase
             _listedUrl = url;
             OnPropertyChanged(nameof(HasAvailableFormats));
             OnPropertyChanged(nameof(HasAvailableSubtitles));
-            FormatListStatus = error ?? Loc.F("Download.FoundFormatsAndSubtitles", choices.Formats.Count, choices.Subtitles.Count);
+            var found = Loc.F("Download.FoundFormatsAndSubtitles", choices.Formats.Count, choices.Subtitles.Count);
+            // Formats and subtitles can be listed apart, and one of the two may fail
+            FormatListStatus = error == null ? found
+                : choices.Formats.Count + choices.Subtitles.Count == 0 ? error : Loc.Text($"{found} {error.Trim()}");
         }
         finally
         {
@@ -271,7 +274,7 @@ public partial class MainWindowViewModel : ViewModelBase
         return new DownloadChoices(TemporaryDownload && !SkipLibrary, format, languages, automatic, ChosenFileName.Normalize(DownloadFileName));
     }
 
-    public List<string> AvailableVpnRoutes => VpnRoutes.Choices(Settings.VpnGateways);
+    public List<FormChoice<string>> AvailableVpnRoutes => VpnRoutes.Choices(Settings.VpnGateways);
 
     [ObservableProperty]
     private string _selectedVpnRoute = VpnRoutes.Default;
@@ -326,7 +329,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 .ToList();
             _logger.LogInformation("Detected {Count} browsers for Proton sign-in: {Browsers}",
                 browsers.Count, string.Join(", ", browsers.Select(browser =>
-                    browser.IsSupported ? browser.Name : $"{browser.Name} (unsupported)")));
+                    browser.IsSupported ? browser.Name : Loc.F("MainWindow.NotSupported", browser.Name))));
             return browsers;
         }
         catch (Exception ex)
@@ -453,11 +456,11 @@ public partial class MainWindowViewModel : ViewModelBase
             if (kbps >= 1024)
             {
                 var mbps = kbps / 1024.0;
-                return $"{mbps:F1} MB/s";
+                return string.Create(Loc.Culture, $"{mbps:F1} MB/s");
             }
             else
             {
-                return $"{kbps:F1} KB/s";
+                return string.Create(Loc.Culture, $"{kbps:F1} KB/s");
             }
         }
     }
@@ -488,7 +491,7 @@ public partial class MainWindowViewModel : ViewModelBase
             foreach (var code in Settings.Subtitle.PreferredLanguages)
             {
                 var lang = SubtitleLanguage.GetByCode(code);
-                languageNames.Add(lang?.Name ?? code.ToUpperInvariant());
+                languageNames.Add(lang?.ShownName ?? code.ToUpperInvariant());
             }
 
             return string.Join(", ", languageNames);
@@ -591,7 +594,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(UpdateYtDlpCommand))]
     private bool _isUpdatingYtDlp;
 
-    public string YtDlpUpdateButtonText => IsUpdatingYtDlp ? Loc.T("MainWindow.Updating") : "Update yt-dlp";
+    public string YtDlpUpdateButtonText => IsUpdatingYtDlp ? Loc.T("MainWindow.Updating") : Loc.T("MainWindow.UpdateYtDlpButton");
 
     public bool IsYtDlpUpdateNotBusy => !IsUpdatingYtDlp;
 
@@ -627,22 +630,19 @@ public partial class MainWindowViewModel : ViewModelBase
 
         _localization = localization;
         OnPropertyChanged(nameof(AvailableLanguages));
-        ApplyLanguage(_localization);
+        ApplyLanguage();
         _localization.LanguageChanged += OnLocalizationLanguageChanged;
     }
 
     private void OnLocalizationLanguageChanged(object? sender, EventArgs e)
     {
-        if (_localization != null)
-            ApplyLanguage(_localization);
+        ApplyLanguage();
     }
 
-    private void ApplyLanguage(ILocalizationService localization)
+    private void ApplyLanguage()
     {
         OnPropertyChanged(nameof(SelectedLanguage));
         UpdateBackgroundCheckStatus();
-        SettingsScreen.ApplyLanguage(localization);
-        _libraryViewModel.Filters.FiltersLabel = localization["Action.Filters"];
     }
 
     private ViewModels.Settings.SettingsViewModel CreateSettingsScreen()
@@ -851,7 +851,7 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 Type = NotificationType.Warning,
                 Title = Loc.T("MainWindow.DownloadsPausedLowDiskSpace"),
-                Message = message,
+                Message = Loc.Shown(message),
                 AutoDismissSeconds = 20
             }, screen: "Queue");
         });
@@ -891,6 +891,7 @@ public partial class MainWindowViewModel : ViewModelBase
             mirrorService: _mirrorService);
         _subscriptionsViewModel.LibraryFolderChanged += (_, _) => _ = _libraryViewModel.ReloadLibraryFoldersAsync();
         _subscriptionsViewModel.LibraryItemRenamed += (_, _) => _ = _libraryViewModel.ReloadAfterRenameAsync();
+        _subscriptionsViewModel.VideosMarked += (_, _) => _ = _libraryViewModel.RefreshCurrentPageAsync();
         HookAutoDelete();
 
         // Wire up navigation events
@@ -988,11 +989,25 @@ public partial class MainWindowViewModel : ViewModelBase
         // The status bar shows the download drive's free space when it gets low (read off the UI thread every minute)
         _diskSpaceTimer = new System.Threading.Timer(_ =>
         {
-            var limit = Settings.PauseDownloadsBelowFreeGb;
+            var limit = Settings.WarnBelowFreeGb;
             var space = limit > 0 && SystemDriveInfoProvider.Instance.RootOf(Settings.DownloadFolder) is { } root
                 ? SystemDriveInfoProvider.Instance.Get(root)
                 : null;
-            Dispatcher.UIThread.Post(() => _statusBarViewModel.ShowDiskSpace(space, limit));
+            Dispatcher.UIThread.Post(() =>
+            {
+                var warned = _statusBarViewModel.HasLowDiskSpace;
+                _statusBarViewModel.ShowDiskSpace(space, limit);
+                if (warned || !_statusBarViewModel.HasLowDiskSpace)
+                    return;
+                _logger.LogWarning("The download drive is below the warning limit of {Limit} GB: {Space}", limit, _statusBarViewModel.LowDiskSpaceText);
+                _notificationService?.ShowEvent(Services.DesktopNotifications.AppEvent.LowDiskSpace, new AppNotification
+                {
+                    Type = NotificationType.Warning,
+                    Title = Loc.T("StatusBar.LowDiskSpace"),
+                    Message = _statusBarViewModel.LowDiskSpaceText,
+                    AutoDismissSeconds = 20
+                }, screen: "Queue");
+            });
         }, null, TimeSpan.FromSeconds(10), TimeSpan.FromMinutes(1));
 
         // Clipboard monitoring will be initialized later
@@ -1054,6 +1069,7 @@ public partial class MainWindowViewModel : ViewModelBase
             folderRepository: App.ServiceProvider?.GetService<IFolderRepository>());
         _subscriptionsViewModel.LibraryFolderChanged += (_, _) => _ = _libraryViewModel.ReloadLibraryFoldersAsync();
         _subscriptionsViewModel.LibraryItemRenamed += (_, _) => _ = _libraryViewModel.ReloadAfterRenameAsync();
+        _subscriptionsViewModel.VideosMarked += (_, _) => _ = _libraryViewModel.RefreshCurrentPageAsync();
 
         // Wire up navigation events from subscriptions to library
         _subscriptionsViewModel.NavigateToChannelVideos += OnNavigateToChannelVideos;
@@ -1590,7 +1606,6 @@ public partial class MainWindowViewModel : ViewModelBase
             FileName = ChosenFileName.Normalize(DownloadFileName),
             SkipLibrary = SkipLibrary,
             SaveFolder = SaveFolder,
-            Title = "Fetching video info...",
             Status = DownloadStatus.Queued,
             ProgressInfo = Loc.T("MainWindow.FetchingInfo")
         };
@@ -1676,6 +1691,15 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>Check all subscriptions, each as its own operation, as the Subscriptions screen does (for the tray).</summary>
     public Task CheckAllSubscriptionsAsync() => _subscriptionsViewModel.CheckAllNowCommand.ExecuteAsync(null);
 
+    public Task DownloadAllSubscriptionsAsync() => _subscriptionsViewModel.DownloadAllAsync();
+
+    /// <summary>Ends every check that runs, and a custom download that checks or queues.</summary>
+    public void StopSubscriptionChecks()
+    {
+        _subscriptionsViewModel.StopChecks();
+        RunCustomDownloadCommand.Cancel();
+    }
+
     internal Task RefreshLibraryAfterPlaybackAsync() => _libraryViewModel.RefreshCurrentPageAsync();
 
     [RelayCommand]
@@ -1706,7 +1730,12 @@ public partial class MainWindowViewModel : ViewModelBase
             NavigateToQueue();
             _queueViewModel?.OpenAddMultiple(urls, skipLibrary: true);
         };
-        _libraryViewModel.VideoCommand.Describe = video => _downloadService.DescribeCommandAsync(video);
+        _libraryViewModel.VideoCommand.Describe = source => source switch
+        {
+            Models.Data.Channel channel => _downloadService.DescribeSourceCommandAsync(isChannel: true, channel.Id),
+            Models.Data.Playlist playlist => _downloadService.DescribeSourceCommandAsync(isChannel: false, playlist.Id),
+            _ => _downloadService.DescribeCommandAsync((Models.Data.Video)source)
+        };
         _libraryViewModel.VideoCommand.RunTest = (command, token) => SystemInfo.SimulateAsync(Settings, command, cancellationToken: token);
         _libraryViewModel.DownloadOptions.EditProfileRequested += id => _ = _downloadProfiles.OpenEditorAsync(id);
         _subscriptionsViewModel.ProfileEditorRequested += id => _ = _downloadProfiles.OpenEditorAsync(id);
@@ -1753,6 +1782,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         CurrentView = "Subscriptions";
         CurrentContentViewModel = _subscriptionsViewModel;
+        _ = _subscriptionsViewModel.RefreshFoldersInUseAsync();
     }
 
     /// <summary>Playlists live in Subscriptions, on their own tab.</summary>
@@ -1831,7 +1861,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _logger.LogInformation("Proton setup requested: Browser={Browser}", browser?.Name ?? "automatic");
         try
         {
-            var progress = new Progress<string>(message => VpnImportStatus = message);
+            var progress = new Progress<string>(message => VpnImportStatus = Loc.Shown(message));
             var result = await _protonVpnExportService.RunSetupAsync(browser?.Path, progress);
             VpnImportStatus = result.Success
                 ? result.Message
@@ -1864,7 +1894,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var counts = await _vpnGatewayManager.GetProtonServerCountsAsync();
             ProtonServerSummary = counts.Usable == 0 && counts.Blocked == 0
                 ? string.Empty
-                : $"{counts.Usable} Proton servers usable, {counts.Blocked} blocked.";
+                : Loc.F("MainWindow.ProtonServersSummary", counts.Usable, counts.Blocked);
         }
         catch (Exception ex)
         {
@@ -1882,7 +1912,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var count = await _vpnGatewayManager.UnblockProtonServersAsync();
             VpnImportStatus = count == 0
                 ? Loc.T("MainWindow.NoProtonServersWereBlocked")
-                : $"Cleared {count} blocked Proton {(count == 1 ? "server" : "servers")}.";
+                : Loc.F(count == 1 ? "MainWindow.Cleared1BlockedProtonServer" : "MainWindow.ClearedBlockedProtonServers", count);
             await RefreshProtonServerSummaryAsync();
         }
         catch (Exception ex)
@@ -1906,8 +1936,8 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             var result = await _vpnGatewayManager.ImportWireGuardConfigsFromFolderAsync(folder);
             VpnImportStatus = result.Errors.Count > 0
-                ? $"{result.Message} {string.Join(" ", result.Errors)}"
-                : result.Message;
+                ? Loc.Join(" ", result.Errors.Prepend(result.Message).Select(Loc.Shown))
+                : Loc.Shown(result.Message);
             OnPropertyChanged(nameof(ManagedVpnRoutes));
             OnPropertyChanged(nameof(HasManagedVpnRoutes));
             OnPropertyChanged(nameof(AvailableVpnRoutes));
@@ -1973,7 +2003,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             item.Status = DownloadStatus.Queued;
             item.Progress = 0;
-            item.ProgressInfo = "Retrying...";
+            item.ProgressInfo = Loc.T("MainWindow.Retrying");
 
             // Restart download in background
             _ = Task.Run(async () =>
@@ -2142,7 +2172,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
             if (!result.Success)
             {
-                AppUpdateStatusText = result.ErrorMessage ?? Loc.T("MainWindow.FailedToCheckForApp");
+                AppUpdateStatusText = Loc.Shown(result.ErrorMessage) ?? Loc.T("MainWindow.FailedToCheckForApp");
                 _notificationService?.ShowWarning(Loc.T("MainWindow.AppUpdateCheckFailed"), AppUpdateStatusText);
                 return;
             }
@@ -2213,7 +2243,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
             if (!success)
             {
-                YtDlpUpdateStatusText = "yt-dlp update failed. See Queue → Terminal for the output.";
+                YtDlpUpdateStatusText = Loc.T("MainWindow.YtDlpUpdateFailedSeeTerminal");
                 YtDlpUpdateSucceeded = false;
                 _logger.LogWarning("yt-dlp update from Settings failed");
                 UpdateService.ShowUpdateFailure(_notificationService, updater);
@@ -2227,7 +2257,7 @@ public partial class MainWindowViewModel : ViewModelBase
             var updated = !string.IsNullOrEmpty(before) && !string.Equals(before, version, StringComparison.OrdinalIgnoreCase);
             YtDlpUpdateStatusText = updated
                 ? Loc.F("MainWindow.UpdatedYtDlpFromTo", before, version)
-                : $"yt-dlp {version} is the latest version.";
+                : Loc.F("MainWindow.YtDlpIsTheLatestVersion", version);
             YtDlpUpdateSucceeded = true;
             // A toast too, since the result line can be out of view and a check that finds nothing new is quick
             _notificationService?.ShowSuccess(updated ? Loc.T("MainWindow.YtDlpUpdated") : Loc.T("MainWindow.YtDlpIsUpToDate"), YtDlpUpdateStatusText);
@@ -2236,7 +2266,7 @@ public partial class MainWindowViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error updating yt-dlp from Settings");
-            YtDlpUpdateStatusText = $"yt-dlp update failed: {ex.Message}";
+            YtDlpUpdateStatusText = Loc.F("MainWindow.YtDlpUpdateFailedWith", ex.Message);
             YtDlpUpdateSucceeded = false;
         }
         finally
@@ -2268,7 +2298,7 @@ public partial class MainWindowViewModel : ViewModelBase
             using var progress = new Common.OperationProgress<AppUpdateDownloadProgress>(p =>
             {
                 AppUpdateProgress = p.Percentage;
-                AppUpdateStatusText = $"{p.Stage} ({p.Percentage:F0}%)";
+                AppUpdateStatusText = Loc.Text($"{p.Stage} ({p.Percentage:F0}%)");
             });
 
             var staged = await updater.DownloadAndStageUpdateAsync(_latestAppUpdateCheck, progress);
@@ -2347,7 +2377,7 @@ public partial class MainWindowViewModel : ViewModelBase
 /// <summary>
 /// An installed browser for the "Open in" menu. Unsupported browsers (no Chromium automation) are shown disabled.
 /// </summary>
-public sealed record ProtonBrowserOption(string Name, string Path, bool IsSupported = true)
+public sealed record ProtonBrowserOption(string Name, string Path, bool IsSupported = true) : ShownRecord
 {
-    public override string ToString() => IsSupported ? Name : $"{Name} (not supported)";
+    public override string ToString() => IsSupported ? Name : Loc.F("MainWindow.NotSupported", Name);
 }

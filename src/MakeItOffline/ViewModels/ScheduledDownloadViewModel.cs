@@ -15,7 +15,7 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>A channel, playlist or library folder that can be ticked as one of a schedule's targets.</summary>
-public partial class ScheduleTargetChoice : ObservableObject
+public partial class ScheduleTargetChoice : ShownObject
 {
     public int? ChannelId { get; init; }
 
@@ -27,31 +27,25 @@ public partial class ScheduleTargetChoice : ObservableObject
     public required string Name { get; init; }
 
     /// <summary>"Channel: Seeded channel", "Playlist: Lectures" or "Library folder: Music".</summary>
-    public string Label => $"{(FolderId.HasValue ? Loc.T("ScheduledDownload.LibraryFolder") : ChannelId.HasValue ? "Channel" : Loc.T("ClipboardNotification.Playlist"))}: {Name}";
+    public string Label => Loc.F("Common.KindAndName", FolderId.HasValue ? Loc.T("ScheduledDownload.LibraryFolder") : ChannelId.HasValue ? Loc.T("ClipboardNotification.Channel") : Loc.T("ClipboardNotification.Playlist"), Name);
 
     [ObservableProperty]
     private bool _isChosen;
 }
 
 /// <summary>A day a weekly schedule can run on.</summary>
-public partial class WeekdayChoice : ObservableObject
+public partial class WeekdayChoice : ShownObject
 {
     public required DayOfWeek Day { get; init; }
 
     /// <summary>"Mon".</summary>
-    public string Short => System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedDayNames[(int)Day];
+    public string Short => Loc.Culture.DateTimeFormat.AbbreviatedDayNames[(int)Day];
 
     /// <summary>"Monday".</summary>
-    public string Long => System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.DayNames[(int)Day];
+    public string Long => Loc.Culture.DateTimeFormat.DayNames[(int)Day];
 
     [ObservableProperty]
     private bool _isChecked;
-}
-
-/// <summary>A choice in one of the form's lists: its value and what the list shows.</summary>
-public sealed record FormChoice<T>(T Value, string Label)
-{
-    public override string ToString() => Label;
 }
 
 /// <summary>
@@ -182,9 +176,33 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
     [ObservableProperty]
     private decimal? _intervalValue = 6;
 
-    /// <summary>For Every N: minutes, hours or days.</summary>
+
+    /// <summary>
+    /// A unit for "Every N", named in the interface language. Its <see cref="Value"/> is what is compared and
+    /// saved: "minutes", "hours" or "days".
+    /// </summary>
+    public sealed record IntervalUnitItem(string Value) : ShownRecord
+    {
+        public string Name => Value switch
+        {
+            "days" => Loc.T("Common.Days"),
+            "hours" => Loc.T("Common.Hours"),
+            _ => Loc.T("Common.Minutes")
+        };
+
+        public override string ToString() => Name;
+    }
+
+    /// <summary>For Every N: the unit the form shows. <see cref="IntervalUnit"/> is its value.</summary>
     [ObservableProperty]
-    private string _intervalUnit = "hours";
+    private IntervalUnitItem _intervalUnitChoice = IntervalUnits[1];
+
+    /// <summary>For Every N: minutes, hours or days.</summary>
+    public string IntervalUnit
+    {
+        get => IntervalUnitChoice.Value;
+        set => IntervalUnitChoice = IntervalUnits.First(unit => unit.Value == value);
+    }
 
     /// <summary>For Weekly: the days it runs on; none ticked runs on the day of its date.</summary>
     public ObservableCollection<WeekdayChoice> WeekdayChoices { get; } = new(
@@ -253,10 +271,10 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
     /// <summary>The repeats offered in the form; cron is under Advanced.</summary>
     public static IReadOnlyList<FormChoice<ScheduleType>> RepeatChoices { get; } =
     [
-        new(ScheduleType.Once, "Once"),
-        new(ScheduleType.Daily, "Daily"),
-        new(ScheduleType.Weekly, "Weekly"),
-        new(ScheduleType.Monthly, "Monthly"),
+        new(ScheduleType.Once, Loc.T("ScheduledDownload.Once")),
+        new(ScheduleType.Daily, Loc.T("Common.Daily")),
+        new(ScheduleType.Weekly, Loc.T("ScheduledDownload.Weekly")),
+        new(ScheduleType.Monthly, Loc.T("ScheduledDownload.Monthly")),
         new(ScheduleType.AtStartup, Loc.T("ScheduledDownload.AtStartup")),
         new(ScheduleType.Interval, Loc.T("ScheduledDownload.Every"))
     ];
@@ -275,7 +293,8 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         new(ScheduleMode.CustomDownload, Loc.T("ScheduledDownload.CustomDownload"))
     ];
 
-    public static IReadOnlyList<string> IntervalUnits { get; } = ["minutes", "hours", "days"];
+    /// <summary>The units of "Every N".</summary>
+    public static IReadOnlyList<IntervalUnitItem> IntervalUnits { get; } = [new("minutes"), new("hours"), new("days")];
 
     /// <summary>The priorities a schedule can have, normal first.</summary>
     public static IReadOnlyList<FormChoice<SchedulePriority>> Priorities { get; } =
@@ -317,6 +336,9 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         _folderRepository = folderRepository;
         _schedulerService = schedulerService;
     }
+
+    /// <summary>Ends the checks of the schedules that run now.</summary>
+    internal void StopChecks() => _schedulerService.StopChecks();
 
     /// <summary>Loads the schedules the first time the tab is shown; later calls wait for that same load.</summary>
     internal Task ReloadDatabaseAsync() => _firstLoad = LoadAsync();
@@ -864,7 +886,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
                 if (schedule.ScheduleType == ScheduleType.Once)
                 {
                     schedule.IsEnabled = false;
-                    RunResult = $"{schedule.Name}: its time has passed. Edit it to choose a new time.";
+                    RunResult = Loc.F("ScheduledDownload.TimeHasPassed", schedule.Name);
                     return;
                 }
 
@@ -894,18 +916,18 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
             new { Action = "RunScheduleNow", ScheduleId = schedule.Id, ScheduleName = schedule.Name });
         IsRunning = true;
-        RunResult = $"{schedule.Name}: running…";
+        RunResult = Loc.F("ScheduledDownload.IsRunning", schedule.Name);
         try
         {
             var result = await Task.Run(() => _schedulerService.ExecuteScheduleAsync(schedule.Id, runNow: true));
-            RunResult = $"{schedule.Name}: {result ?? "it no longer exists"}";
+            RunResult = Loc.Text($"{schedule.Name}: {(result == null ? Loc.T("Schedules.NoLongerExists") : Loc.Shown(result))}");
             _logger.LogInformation("Schedule run by the user: {ScheduleName}: {Result}", schedule.Name, result ?? "not run");
             await LoadSchedulesAsync();
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error executing schedule: {ScheduleName}", schedule.Name);
-            RunResult = $"{schedule.Name} failed: {ex.Message}";
+            RunResult = Loc.F("ScheduledDownload.FailedWith", schedule.Name, ex.Message);
         }
         finally
         {

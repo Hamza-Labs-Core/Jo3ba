@@ -29,7 +29,7 @@ public partial class ToolsSection : UserControl
         {
             Title = Loc.F("ToolsSection.ChooseTheProgram", tool),
             AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType("Programs") { Patterns = patterns }]
+            FileTypeFilter = [new FilePickerFileType(Loc.T("Common.Programs")) { Patterns = patterns }]
         });
         if (path == null)
         {

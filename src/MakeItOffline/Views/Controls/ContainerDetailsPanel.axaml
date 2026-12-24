@@ -3,6 +3,7 @@
              xmlns:vm="clr-namespace:MakeItOffline.Avalonia.ViewModels"
              xmlns:data="using:MakeItOffline.Avalonia.Models.Data"
              xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
              x:Class="MakeItOffline.Avalonia.Views.Controls.ContainerDetailsPanel"
              x:DataType="vm:ContainerDetailsViewModel"
@@ -90,7 +91,7 @@
                             </StackPanel>
                         </Border>
                     </UniformGrid>
-                    <SelectableTextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}">
+                    <SelectableTextBlock FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" IsVisible="{Binding HasHistory}">
                         <Run Text="{DynamicResource Loc.ContainerDetails.LastChecked}" Foreground="{DynamicResource TextTertiaryBrush}" />
                         <Run Text="{Binding Statistics.LastCheckedFormatted}" FontWeight="SemiBold" />
                     </SelectableTextBlock>
@@ -112,7 +113,7 @@
                                                     <SelectableTextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                                     <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
                                                         <SelectableTextBlock Text="{Binding Duration, StringFormat='{}{0:hh\\:mm\\:ss}'}" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" />
-                                                        <TextBlock Text="{Binding Status}" FontSize="11" Foreground="{DynamicResource SuccessBrush}" />
+                                                        <TextBlock Text="{Binding Status, Converter={x:Static loc:EnumTextConverter.Instance}}" FontSize="11" Foreground="{DynamicResource SuccessBrush}" />
                                                     </StackPanel>
                                                 </StackPanel>
                                             </Grid>
@@ -122,7 +123,7 @@
                             </ItemsControl>
                         </ScrollViewer>
                     </TabItem>
-                    <TabItem Header="{DynamicResource Loc.DownloadHistory.Title}" FontSize="14">
+                    <TabItem Header="{DynamicResource Loc.DownloadHistory.Title}" FontSize="14" IsVisible="{Binding HasHistory}">
                         <controls:DownloadHistoryPanel DataContext="{Binding History}" Margin="0,8,0,0" />
                     </TabItem>
                     <TabItem Header="{DynamicResource Loc.ChannelDetailsPanel.ErrorsAndWarnings}" FontSize="14">

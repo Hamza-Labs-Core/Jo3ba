@@ -42,7 +42,13 @@ public class FormatListingArgumentsTests
         var settings = new AppSettings { DownloadFolder = System.IO.Path.GetTempPath() };
         settings.Download.FormatListingArguments = arguments;
         new SettingsValidator(_ => true, _ => true).Validate(settings)
-            .Should().Contain(p => p.Field == SettingsFields.FormatListingArguments && p.IsError);
+            .Should().Contain(p => p.Field == SettingsFields.FormatListingArguments && p.IsError)
+            .And.NotContain(p => p.Field == SettingsFields.SubtitleListingArguments);
+
+        settings.Download.FormatListingArguments = null;
+        settings.Download.SubtitleListingArguments = arguments;
+        new SettingsValidator(_ => true, _ => true).Validate(settings)
+            .Should().Contain(p => p.Field == SettingsFields.SubtitleListingArguments && p.IsError);
     }
 
     [Theory]

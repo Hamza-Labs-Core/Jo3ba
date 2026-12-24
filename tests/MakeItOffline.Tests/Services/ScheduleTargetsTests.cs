@@ -89,8 +89,8 @@ public sealed class ScheduleTargetsTests : IDisposable
             return new ChannelCheckRun(operation, new ChannelCheckResult { Success = true, NewVideos = videos });
         }
 
-        _runner.Setup(r => r.CheckChannelAsync(It.IsAny<int>(), trigger)).ReturnsAsync((int id, CheckTrigger _) => Run($"channel{id}"));
-        _runner.Setup(r => r.CheckPlaylistAsync(It.IsAny<int>(), trigger)).ReturnsAsync((int id, CheckTrigger _) => Run($"playlist{id}"));
+        _runner.Setup(r => r.CheckChannelAsync(It.IsAny<int>(), trigger, It.IsAny<CancellationToken>())).ReturnsAsync((int id, CheckTrigger _, CancellationToken _) => Run($"channel{id}"));
+        _runner.Setup(r => r.CheckPlaylistAsync(It.IsAny<int>(), trigger, It.IsAny<CancellationToken>())).ReturnsAsync((int id, CheckTrigger _, CancellationToken _) => Run($"playlist{id}"));
         _runner.Setup(r => r.CheckChannelAsync(It.IsAny<int>(), trigger, It.IsAny<LimitedRun>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((int id, CheckTrigger _, LimitedRun limited, CancellationToken _) => Run($"channel{id}", limited));
         _runner.Setup(r => r.CheckPlaylistAsync(It.IsAny<int>(), trigger, It.IsAny<LimitedRun>(), It.IsAny<CancellationToken>()))
@@ -174,7 +174,7 @@ public sealed class ScheduleTargetsTests : IDisposable
     {
         var channel = await AddChannelAsync("Quiet");
         OperationHistoryEntry? operation = null;
-        _runner.Setup(r => r.CheckChannelAsync(channel.Id, CheckTrigger.CheckOnlySchedule)).ReturnsAsync(() =>
+        _runner.Setup(r => r.CheckChannelAsync(channel.Id, CheckTrigger.CheckOnlySchedule, It.IsAny<CancellationToken>())).ReturnsAsync(() =>
         {
             operation = new OperationHistoryEntry();
             var videos = new List<Video> { new() { Url = "https://www.youtube.com/watch?v=a", Title = "a" }, new() { Url = "https://www.youtube.com/watch?v=b", Title = "b" } };
@@ -704,7 +704,7 @@ public sealed class ScheduleTargetsTests : IDisposable
 
         var result = await Scheduler().ExecuteScheduleAsync(schedule.Id);
 
-        result.Should().Be(Loc.T("Schedule.SkippedBusy"));
+        result.Should().Be("Skipped: downloads were still running or waiting");
         _checked.Should().BeEmpty();
         var saved = await _repository.GetByIdAsync(schedule.Id);
         saved!.LastResult.Should().Be(result);

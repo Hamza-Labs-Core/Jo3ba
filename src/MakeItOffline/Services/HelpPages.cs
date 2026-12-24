@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.Services;
 
@@ -13,7 +14,7 @@ namespace MakeItOffline.Avalonia.Services;
 /// <param name="Level">2 for a chapter (##), 3 for a part of one (###).</param>
 /// <param name="Anchor">The heading's anchor on GitHub ("download-videos").</param>
 /// <param name="Text">The section as plain text.</param>
-public sealed record HelpSection(string Title, int Level, string Anchor, string Text)
+public sealed record HelpSection(string Title, int Level, string Anchor, string Text) : ShownRecord
 {
     /// <summary>The section in the user guide on GitHub.</summary>
     public string OnlineUrl => HelpPages.GuideUrl + "#" + Anchor;

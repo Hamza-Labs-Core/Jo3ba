@@ -23,9 +23,9 @@ public sealed record MetadataRefreshResult(int Refreshed, int Unavailable, int F
     {
         get
         {
-            var parts = new List<string> { $"Refreshed {Refreshed}" };
-            if (Unavailable > 0) parts.Add($"{Unavailable} no longer available");
-            if (Failed > 0) parts.Add($"{Failed} failed");
+            var parts = new List<string> { Loc.F("Library.RefreshedN", Refreshed) };
+            if (Unavailable > 0) parts.Add(Loc.F("Library.NNoLongerAvailable", Unavailable));
+            if (Failed > 0) parts.Add(Loc.F("Library.NFailed", Failed));
             return string.Join(", ", parts);
         }
     }
@@ -73,6 +73,8 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     private readonly IYtDlpRunner _runner;
     private readonly Action<OptionSet> _siteAccess;
     private readonly Func<string?, CancellationToken, Task<string?>> _useRoute;
+    private readonly ProxyRotator _proxies;
+    private readonly HttpClient _http;
     private readonly Func<string, IOperationLog> _operationLog;
     private readonly Func<string, string, Task<bool>> _saveThumbnail;
     private readonly Func<DateTime> _now;
@@ -80,7 +82,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     private readonly ILoggerService _logger;
 
     public MetadataRefreshService(IVideoRepository videos, ISubscriptionService subscriptions, DownloadService downloads, AppSettings settings)
-        : this(videos, subscriptions, settings, null, downloads.ApplySiteAccessOptions, null, null, null, useRoute: downloads.UseRouteAsync)
+        : this(videos, subscriptions, settings, null, downloads.ApplySiteAccessOptions, null, null, null, useRoute: downloads.UseRouteAsync, proxies: downloads.ProxyRotator)
     {
     }
 
@@ -94,11 +96,14 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         Func<string, string, Task<bool>>? saveThumbnail,
         Func<DateTime>? now,
         Func<string, CancellationToken, Task<TimeSpan?>>? probeDuration = null,
-        Func<string?, CancellationToken, Task<string?>>? useRoute = null)
+        Func<string?, CancellationToken, Task<string?>>? useRoute = null,
+        ProxyRotator? proxies = null)
     {
+        _proxies = proxies ?? new ProxyRotator();
         _videos = videos;
         _subscriptions = subscriptions;
         _settings = settings;
+        _http = new HttpClient(new SettingsProxyHandler(() => _settings, () => _proxies)) { Timeout = TimeSpan.FromSeconds(30) };
         _runner = runner ?? new YoutubeDlRunner(settings);
         _siteAccess = siteAccess ?? (_ => { });
         _useRoute = useRoute ?? ((choice, _) => Task.FromResult(SubscriptionService.CheckRoutes(choice, _settings.VpnGateways)[0]));
@@ -114,7 +119,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     {
         using var activity = new LibraryActivity();
         _logger.LogInformation("Metadata refresh started: {Title}, Videos={Count}", title, videoIds.Count);
-        var log = _operationLog($"Refresh metadata: {title}");
+        var log = _operationLog(Loc.F("Operation.RefreshMetadata", title));
         var lines = new List<string>();
         int refreshed = 0, unavailable = 0, failed = 0;
 
@@ -136,7 +141,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
                 if (video == null)
                 {
                     failed++;
-                    Line($"[{index + 1}/{videoIds.Count}] Not in the library any more: {videoIds[index]}");
+                    Line(Loc.F("Library.NotInTheLibraryAnyMore", index + 1, videoIds.Count, videoIds[index]));
                     continue;
                 }
 
@@ -155,7 +160,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         catch (OperationCanceledException)
         {
             var cancelled = new MetadataRefreshResult(refreshed, unavailable, failed, lines);
-            log.Finish(false, $"Cancelled. {cancelled.Summary}");
+            log.Finish(false, Loc.F("Library.RefreshCancelledWith", cancelled.Summary));
             _logger.LogInformation("Metadata refresh cancelled: {Title}, {Summary}", title, cancelled.Summary);
             throw;
         }
@@ -170,7 +175,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     {
         using var activity = new LibraryActivity();
         _logger.LogInformation("Metadata reload from files started: {Title}, Videos={Count}", title, videoIds.Count);
-        var log = _operationLog($"Reload metadata from files: {title}");
+        var log = _operationLog(Loc.F("Operation.ReloadMetadata", title));
         var lines = new List<string>();
         var reloaded = 0;
         try
@@ -335,8 +340,8 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         }
 
         // Through the channel's route, like its checks: also tells whether the video is still on the site
-        // As in Tartube, a check keeps comments only for a video that has none yet
-        var withComments = CommentThreads.WantedByChecks(_settings) && !await _videos.HasCommentsAsync(video.Id);
+        // As in Tartube, a check reads comments only for a video that has none yet
+        var withComments = CommentThreads.WantedByChecks(_settings) && !await _videos.AreCommentsReadAsync(video.Id);
         var fetched = withComments
             ? await _subscriptions.FetchVideoWithCommentsAsync(video.Url, route)
             : await _subscriptions.FetchVideoAsync(video.Url, route);
@@ -349,16 +354,16 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
                 var note = $"No longer available on the site (checked {_now():yyyy-MM-dd})";
                 await _videos.UpdateMetadataAsync(video.Id, new VideoMetadataUpdate { Note = note });
                 _logger.LogWarning("Video no longer available: VideoId={VideoId}, Url={Url}, ErrorType={ErrorType}", video.Id, video.Url, errorType);
-                return (Outcome.Unavailable, $"No longer available: {video.Title}");
+                return (Outcome.Unavailable, Loc.F("Library.NoLongerAvailableTitle", video.Title));
             }
 
             var error = string.Join(" ", YtDlpOutput.GetErrors(fetched.ErrorOutput)).Trim();
             _logger.LogWarning("Metadata refresh failed: VideoId={VideoId}, Url={Url}, Error={Error}", video.Id, video.Url, error);
-            return (Outcome.Failed, $"Failed: {video.Title}: {error}");
+            return (Outcome.Failed, Loc.F("Library.RefreshFailedTitle", video.Title, error));
         }
 
         var data = fetched.Data;
-        // App default uses the VPN pool: a picture is then not fetched, or shown from the web, directly
+        // App default uses the VPN pool: a picture is then not fetched, or shown from the web. Else _http uses the Settings proxy
         var direct = route == null && !VpnRoutes.UsesVpn(route, _settings.VpnGateways);
         var companions = new List<string>();
         string? thumbnailFile = null;
@@ -367,7 +372,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         {
             var written = await WriteSideFilesAsync(video, route, cancellationToken);
             if (written == null)
-                return (Outcome.Failed, $"Failed to write the side files: {video.Title}");
+                return (Outcome.Failed, Loc.F("Library.FailedToWriteTheSideFiles", video.Title));
             companions.AddRange(written);
         }
         else if (!string.IsNullOrEmpty(video.ThumbnailFilePath) && !string.IsNullOrEmpty(data.Thumbnail) && direct)
@@ -390,17 +395,23 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         var renamed = !string.Equals(data.Title, video.Title, StringComparison.Ordinal) && !string.IsNullOrWhiteSpace(data.Title);
         _logger.LogInformation("Metadata refreshed: VideoId={VideoId}, Title={Title}, TitleChanged={Changed}, SideFiles={SideFiles}",
             video.Id, data.Title ?? video.Title, renamed, companions.Count);
-        return (Outcome.Refreshed, renamed ? $"Refreshed: {video.Title} → {data.Title}" : $"Refreshed: {data.Title ?? video.Title}");
+        return (Outcome.Refreshed, renamed
+            ? Loc.F("Library.RefreshedRenamed", video.Title, data.Title)
+            : Loc.F("Library.RefreshedTitle", data.Title ?? video.Title));
     }
 
     /// <summary>
-    /// Writes the info file, thumbnail and description under the video's own name, replacing the old ones, as Settings →
+    /// Writes the info file, thumbnail and description under the video's own name, replacing the old ones, as the video's profile or Settings →
     /// Downloads → Saved with each video say: a file that is off there, or deleted after a download, is not written, and
     /// one with a sub-folder goes there. Returns the side files now there, or null when yt-dlp failed.
     /// </summary>
     private async Task<IReadOnlyList<string>?> WriteSideFilesAsync(Video video, string? route, CancellationToken cancellationToken)
     {
-        var options = BuildSideFileOptions(video.FilePath!, _settings.Download);
+        var saved = await _videos.GetByUrlAsync(video.Url);
+        var profile = saved?.DownloadProfile ?? saved?.Channel?.DownloadProfile
+            ?? (await _videos.GetPlaylistProfileAsync(video.Id))?.Profile
+            ?? (await _videos.GetDownloadDefaultsAsync(video.Url))?.FolderProfile;
+        var options = BuildSideFileOptions(video.FilePath!, _settings.Download, profile);
         if (!options.WriteInfoJson && !options.WriteThumbnail && !options.WriteDescription)
         {
             _logger.LogInformation("No side files to write, as Settings say: VideoId={VideoId}", video.Id);
@@ -410,6 +421,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         try
         {
             route = await _useRoute(route, cancellationToken);
+            SettingsProxy.ApplyToFetch(options, _settings, _proxies, route, _logger);
         }
         catch (InvalidOperationException ex)
         {
@@ -442,7 +454,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         if (options.WriteDescription)
             written.Add(stem + ".description");
         written = written.Where(File.Exists).ToList();
-        var placed = CompanionFilePlacer.Arrange(video, video.FilePath!, written, _settings.Download, _logger);
+        var placed = CompanionFilePlacer.Arrange(video, video.FilePath!, written, _settings.Download, _logger, profile);
         written = written.Select(file => placed.FirstOrDefault(p => p.From == file)?.To ?? file).ToList();
 
         // The files written now are recorded last, and a separately named thumbnail after them: its picture is the one the library shows
@@ -480,12 +492,12 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     /// <summary>
     /// yt-dlp options that write only the side files, next to <paramref name="videoFile"/> and under its name, so they
     /// replace the old ones in the layout the library relies on (Title.info.json, Title.jpg, Title.description).
-    /// Only the files <paramref name="settings"/> keep are written.
+    /// Only the files <paramref name="profile"/> or <paramref name="settings"/> keep are written.
     /// </summary>
-    internal static OptionSet BuildSideFileOptions(string videoFile, DownloadSettings? settings)
+    internal static OptionSet BuildSideFileOptions(string videoFile, DownloadSettings? settings, DownloadProfile? profile = null)
     {
         bool Keeps(CompanionFilePlacer.Kind kind, bool written) =>
-            written && CompanionFilePlacer.PlacementFor(kind, settings) != CompanionPlacement.DeleteAfterDownload;
+            written && CompanionFilePlacer.PlacementFor(kind, settings, profile) != CompanionPlacement.DeleteAfterDownload;
 
         var thumbnail = Keeps(CompanionFilePlacer.Kind.Thumbnail, settings?.WriteThumbnail ?? true);
         var folder = Path.GetDirectoryName(videoFile) ?? string.Empty;
@@ -510,13 +522,11 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     /// <summary>Text taken as it is in a yt-dlp output template: "100%" becomes "100%%".</summary>
     internal static string EscapeTemplate(string text) => text.Replace("%", "%%", StringComparison.Ordinal);
 
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
-
     private async Task<bool> DownloadThumbnailAsync(string url, string path)
     {
         try
         {
-            var bytes = await Http.GetByteArrayAsync(url);
+            var bytes = await _http.GetByteArrayAsync(url);
             await File.WriteAllBytesAsync(path, bytes);
             return true;
         }

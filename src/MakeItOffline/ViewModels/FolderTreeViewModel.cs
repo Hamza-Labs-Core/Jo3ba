@@ -150,6 +150,7 @@ public partial class FolderTreeViewModel : ViewModelBase
             foreach (var folder in GetAllFolders())
             {
                 folder.IsExpandedChanged += OnFolderExpandedChanged;
+                folder.VideosMarked += (_, _) => ContentChanged?.Invoke(this, EventArgs.Empty);
             }
 
             await LoadSourcesAsync();
@@ -336,6 +337,36 @@ public partial class FolderTreeViewModel : ViewModelBase
     {
         if (request != null)
             MarkAllRequested?.Invoke(request);
+    }
+
+    /// <summary>Raised by the Descriptions menu of a library folder, or of a channel or playlist in one.</summary>
+    public event Action<DescriptionsRequest>? DescriptionsRequested;
+
+    [RelayCommand]
+    private void Descriptions(DescriptionsRequest? request)
+    {
+        if (request != null)
+            DescriptionsRequested?.Invoke(request);
+    }
+
+    /// <summary>Raised by Empty folder…; the Library asks and does it.</summary>
+    public event Action<FolderViewModel>? EmptyRequested;
+
+    /// <summary>Raised by Remove the folder's own videos…; the Library asks and does it.</summary>
+    public event Action<FolderViewModel>? RemoveVideosRequested;
+
+    [RelayCommand]
+    private void EmptyFolder(FolderViewModel? folder)
+    {
+        if ((folder ?? SelectedFolder) is { } chosen)
+            EmptyRequested?.Invoke(chosen);
+    }
+
+    [RelayCommand]
+    private void RemoveFolderVideos(FolderViewModel? folder)
+    {
+        if ((folder ?? SelectedFolder) is { } chosen)
+            RemoveVideosRequested?.Invoke(chosen);
     }
 
     /// <summary>Raised by Schedule checks… in a library folder's menu; the Library opens a new schedule for it.</summary>
@@ -579,7 +610,7 @@ public partial class FolderTreeViewModel : ViewModelBase
     /// </summary>
     public event EventHandler<LibraryFolderSourceViewModel>? SourceChosen;
 
-    /// <summary>Raised when what a library folder holds changed here (a channel or playlist was taken out, a folder moved).</summary>
+    /// <summary>Raised when what a library folder holds changed here (a channel or playlist was taken out, a folder moved or made a favourite).</summary>
     public event EventHandler? ContentChanged;
 
     /// <summary>Raised by Export folder… in a library folder's menu; the Library asks where and writes the file.</summary>
@@ -688,12 +719,12 @@ public partial class FolderTreeViewModel : ViewModelBase
             return null;
 
         if (target.Id == folder.Id)
-            return $"\"{folder.Name}\" cannot be put inside itself.";
+            return Loc.F("FolderTree.CannotBePutInsideItself", folder.Name);
 
         for (var parent = target.Parent; parent != null; parent = parent.Parent)
         {
             if (parent.Id == folder.Id)
-                return $"\"{folder.Name}\" cannot be put inside its own subfolder \"{target.Name}\".";
+                return Loc.F("FolderTree.CannotBePutInsideItsOwn", folder.Name, target.Name);
         }
 
         return null;
@@ -713,12 +744,12 @@ public partial class FolderTreeViewModel : ViewModelBase
         }
 
         if (folder.ParentFolderIdNow == target?.Id)
-            return ($"\"{folder.Name}\" is already there.", false);
+            return (Loc.F("FolderTree.IsAlreadyThere", folder.Name), false);
 
         try
         {
             if (target != null && await _folderRepository.NameExistsAsync(folder.Name, target.Id, folder.Id))
-                return ($"\"{target.Name}\" already has a library folder called \"{folder.Name}\".", true);
+                return (Loc.F("FolderTree.AlreadyHasALibraryFolder", target.Name, folder.Name), true);
 
             await _folderRepository.MoveAsync(folder.Id, target?.Id);
             _logger.LogInformation("Library folder {FolderId} {Name} moved into {TargetId}", folder.Id, folder.Name, target?.Id.ToString() ?? "top");

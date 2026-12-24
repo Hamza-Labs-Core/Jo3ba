@@ -47,7 +47,7 @@
                                  Description="{DynamicResource Loc.Settings.SubtitleSettings.TheFileFormatToAsk}"
                                  Keywords="srt vtt ass format">
                 <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.SubtitleSettings.SubtitleFormat}" Width="240"
-                          ItemsSource="{Binding FormatChoices}" SelectedItem="{Binding SelectedFormat}"/>
+                          ItemsSource="{Binding FormatChoices}" SelectedValue="{Binding SelectedFormat}" SelectedValueBinding="{Binding Value}"/>
             </settings:SettingRow>
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.SubtitleSettings.FormatList}"
                                  Description="{DynamicResource Loc.Settings.SubtitleSettings.FormatListDescription}"

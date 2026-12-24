@@ -39,8 +39,31 @@ public enum SearchFields
 /// <summary>One word or phrase of a search.</summary>
 /// <param name="Text">What was typed, without quotes or field name.</param>
 /// <param name="Field">Where it must be found.</param>
-/// <param name="IsPhrase">Typed in quotes: the words must be found together, as typed; otherwise it is a word start.</param>
-public sealed record SearchTerm(string Text, SearchField Field, bool IsPhrase);
+/// <param name="IsPhrase">Typed in quotes: the words must be found together, as whole words; otherwise anywhere in the text.</param>
+public sealed record SearchTerm(string Text, SearchField Field, bool IsPhrase)
+{
+    /// <summary>
+    /// Written without spaces (Chinese, Japanese), so there are no word starts to find: quoted or not, the text is
+    /// looked for anywhere.
+    /// </summary>
+    public bool IsCjk => Text.Any(IsCjkCharacter);
+
+    /// <summary>Found inside words too, not only as whole words.</summary>
+    public bool SearchesInside => !IsPhrase || IsCjk;
+
+    /// <summary>Too short for the three-letter index. Accents written as characters of their own do not count.</summary>
+    public bool IsShort => Text.EnumerateRunes().Count(r => r.Value is < 0x300 or > 0x36F) < 3;
+
+    /// <summary>Only letters and digits: then the text found inside words includes every word start.</summary>
+    public bool IsOneWord => Text.All(char.IsLetterOrDigit);
+
+    private static bool IsCjkCharacter(char c) =>
+        c is >= '\u3040' and <= '\u30FF'   // Hiragana and Katakana
+            or >= '\u3400' and <= '\u4DBF' // CJK Extension A
+            or >= '\u4E00' and <= '\u9FFF' // CJK Unified Ideographs
+            or >= '\uF900' and <= '\uFAFF' // CJK Compatibility Ideographs
+            or >= '\uFF66' and <= '\uFF9F'; // Halfwidth Katakana
+}
 
 /// <summary>One regular expression of a search, typed as <c>re:/pattern/</c>.</summary>
 /// <param name="Regex">The pattern, ignoring case, with a time limit for each match.</param>
@@ -50,7 +73,7 @@ public sealed record SearchPattern(Regex Regex, SearchField Field, bool Excluded
 
 /// <summary>
 /// What was typed in the Library search box, read into words that can be searched for with the full-text index or with
-/// LIKE. Every word must be found; <c>"exact phrase"</c> keeps words together; <c>-word</c> or <c>NOT word</c> leaves
+/// LIKE. Every word must be found, inside longer words too; <c>"exact phrase"</c> finds whole words together; <c>-word</c> or <c>NOT word</c> leaves
 /// videos out; <c>a OR b</c> needs either; <c>title:</c>, <c>description:</c>, <c>uploader:</c> (or <c>channel:</c>)
 /// search one field; <c>tag:</c> needs a tag; <c>re:/pattern/</c> needs a regular expression to match, and can follow a
 /// field name or a minus. Any text is safe: each word is quoted for the index, so no character can make the full-text
@@ -159,12 +182,6 @@ public sealed class LibrarySearchQuery
     }
 
     private static bool IsMatch(Regex regex, string? text) => !string.IsNullOrEmpty(text) && regex.IsMatch(text);
-
-    /// <summary>
-    /// Chinese and Japanese are written without spaces, so the index cannot find a word inside a sentence; such searches
-    /// use LIKE.
-    /// </summary>
-    public bool NeedsLikeSearch => _groups.SelectMany(g => g).Concat(_excluded).Any(t => t.Text.Any(IsCjk));
 
     /// <summary>
     /// The videos' full-text query that the found videos match, or none when no word must be found. Only for a search
@@ -401,13 +418,25 @@ public sealed class LibrarySearchQuery
     }
 
     /// <summary>The word for the videos' index, limited to the columns it is looked for in; none when it is only for comments.</summary>
-    private string? RenderMain(SearchTerm term)
+    private string? RenderMain(SearchTerm term) => InColumns(term, Quote(term));
+
+    /// <summary>The text for the three-letter index, found anywhere; none when it is only for comments.</summary>
+    public string? InsideExpression(SearchTerm term) => InColumns(term, "\"" + term.Text.Replace("\"", "\"\"") + "\"");
+
+    /// <summary>
+    /// A text of one or two letters for the three-letter index: any of the pieces that start with it
+    /// (<paramref name="pieces"/>, from the index's own list).
+    /// </summary>
+    public string? InsideExpression(SearchTerm term, IReadOnlyCollection<string> pieces) =>
+        InColumns(term, "(" + string.Join(" OR ", pieces.Select(p => "\"" + p.Replace("\"", "\"\"") + "\"")) + ")");
+
+    /// <summary>A full-text expression limited to the columns the term is looked for in; none when it is only for comments.</summary>
+    private string? InColumns(SearchTerm term, string text)
     {
         var fields = FieldsOf(term.Field) & SearchFields.VideoText;
         if (fields == SearchFields.None)
             return null;
 
-        var text = Quote(term);
         if (fields == SearchFields.VideoText)
             return text;
 
@@ -424,11 +453,4 @@ public sealed class LibrarySearchQuery
     /// <summary>The word for the comments' index, or none when it is not looked for in comments.</summary>
     private string? RenderComment(SearchTerm term) =>
         FieldsOf(term.Field).HasFlag(SearchFields.Comments) ? Quote(term) : null;
-
-    private static bool IsCjk(char c) =>
-        c is >= '぀' and <= 'ヿ'   // Hiragana and Katakana
-            or >= '㐀' and <= '䶿' // CJK Extension A
-            or >= '一' and <= '鿿' // CJK Unified Ideographs
-            or >= '豈' and <= '﫿' // CJK Compatibility Ideographs
-            or >= 'ｦ' and <= 'ﾟ'; // Halfwidth Katakana
 }

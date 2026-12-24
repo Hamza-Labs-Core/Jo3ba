@@ -19,23 +19,28 @@ public partial class LogViewerWindow : Window
         Closed += (_, _) => _request++;
         LogSource.SelectionChanged += async (_, _) => await RefreshAsync();
         LogFilter.TextChanged += (_, _) => Filter();
+        ShownText.Follow(this, DescribeSource);
     }
+
+    private LogKind Kind => LogSource.SelectedIndex switch
+    {
+        1 => LogKind.Full,
+        2 => LogKind.Downloader,
+        _ => LogKind.Shareable
+    };
+
+    private void DescribeSource() => Description.Text = Loc.T(Kind switch
+    {
+        LogKind.Full => "LogActions.ItShowsTheAddressesTitles",
+        LogKind.Downloader => "LogViewer.Enable",
+        _ => "LogViewer.Hidden"
+    });
 
     private async Task RefreshAsync()
     {
         int request = ++_request;
-        var kind = LogSource.SelectedIndex switch
-        {
-            1 => LogKind.Full,
-            2 => LogKind.Downloader,
-            _ => LogKind.Shareable
-        };
-        Description.Text = Loc.T(kind switch
-        {
-            LogKind.Full => "LogActions.ItShowsTheAddressesTitles",
-            LogKind.Downloader => "LogViewer.Enable",
-            _ => "LogViewer.Hidden"
-        });
+        var kind = Kind;
+        DescribeSource();
         _lines = [];
         LogText.Text = Status.Text = string.Empty;
         CopyLines.IsEnabled = false;

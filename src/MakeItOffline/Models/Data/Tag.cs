@@ -6,7 +6,7 @@ namespace MakeItOffline.Avalonia.Models.Data;
 /// <summary>
 /// Entity for categorizing and organizing videos
 /// </summary>
-public class Tag
+public class Tag : ShownItem
 {
     public int Id { get; set; }
     public required string Name { get; set; }

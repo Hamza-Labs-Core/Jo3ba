@@ -228,12 +228,13 @@ public partial class FileScannerService
             Description = details?.Description ?? ReadDescription(file.Path),
             ThumbnailUrl = details?.ThumbnailUrl,
             Timestamps = details?.Timestamps,
-            // The file's own date is no upload date: auto-delete would count from it
             UploadDate = details?.UploadDate ?? DateOf(name),
             ChannelId = owner is { IsPlaylist: true } ? owner.ChannelId : owner?.Id,
             IsFavorite = owner?.IsFavorite == true,
             CreatedAt = DateTime.UtcNow
         };
+        if (video.UploadDate == null)
+            (video.UploadDate, video.UploadDateFromFile) = (File.GetLastWriteTime(file.Path).Date, true);
         if (video.IsFavorite)
             video.FavoriteChangedAt = DateTime.UtcNow;
         Link(video, file.Path, disk);
@@ -562,6 +563,7 @@ public partial class FileScannerService
         private readonly Dictionary<string, List<Source>> _own = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, List<Source>> _named = new(StringComparer.OrdinalIgnoreCase);
         private HashSet<string> _libraries = [];
+        private HashSet<string> _scannedLibraries = [];
         private readonly Dictionary<string, (Source? Owner, bool Shared)> _answers = new(StringComparer.OrdinalIgnoreCase);
 
         public static async Task<FolderOwners> LoadAsync(
@@ -579,6 +581,7 @@ public partial class FileScannerService
             // A scan of any folder finds channels' folders in it by their names, as an old download folder has them
             var libraries = (scope == FileScanScope.All ? adding.LibraryFolders.Concat(roots) : adding.LibraryFolders)
                 .Select(Clean).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            owners._scannedLibraries = libraries.ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var source in sources)
             {
                 var hasFolder = !string.IsNullOrWhiteSpace(source.Folder);
@@ -631,6 +634,27 @@ public partial class FileScannerService
             }
 
             return _answers[folder] = (null, false);
+        }
+
+        /// <summary>
+        /// The folder that has to be there for a file below <paramref name="root"/> to count as gone: that of its channel or
+        /// playlist, else the one directly in the library folder, which is a source of its own there.
+        /// </summary>
+        public string SourceFolderOf(string file, string root)
+        {
+            string? below = null;
+            for (var at = Path.GetDirectoryName(file); !string.IsNullOrEmpty(at); at = Path.GetDirectoryName(at))
+            {
+                if (_own.ContainsKey(at) || _named.ContainsKey(at))
+                    return at;
+                if (_scannedLibraries.Contains(at))
+                    return below ?? at;
+                if (at.Equals(root, StringComparison.OrdinalIgnoreCase))
+                    break;
+                below = at;
+            }
+
+            return root;
         }
 
         /// <summary>The only one, else the one the folder is named after, else the channel whose playlists share it.</summary>

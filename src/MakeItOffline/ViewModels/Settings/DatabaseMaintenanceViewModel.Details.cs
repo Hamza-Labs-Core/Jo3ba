@@ -7,16 +7,18 @@ using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels.Settings;
 
-/// <summary>What to do with the timestamps or comments of every video.</summary>
+/// <summary>What to do with the descriptions, timestamps or comments of every video.</summary>
 public enum SavedDetailsAction
 {
+    UpdateDescriptions,
+    ClearDescriptions,
     RebuildTimestamps,
     ClearTimestamps,
     RebuildComments,
     ClearComments
 }
 
-/// <summary>Timestamps and comments of all videos (LI34): each command asks first, and reading can be stopped.</summary>
+/// <summary>Descriptions, timestamps and comments of all videos (LI34): each command asks first, and reading can be stopped.</summary>
 public partial class DatabaseMaintenanceViewModel
 {
     private CancellationTokenSource? _reading;
@@ -51,7 +53,7 @@ public partial class DatabaseMaintenanceViewModel
         PendingSavedDetails = null;
         IsBusy = true;
         IsError = false;
-        IsReadingDetails = action is SavedDetailsAction.RebuildTimestamps or SavedDetailsAction.RebuildComments;
+        IsReadingDetails = action is SavedDetailsAction.UpdateDescriptions or SavedDetailsAction.RebuildTimestamps or SavedDetailsAction.RebuildComments;
         StatusText = Loc.T("SavedDetails.Working");
         _logger.LogInformation("{Action} for every video chosen in Settings", action);
         using var reading = _reading = new CancellationTokenSource();
@@ -65,6 +67,8 @@ public partial class DatabaseMaintenanceViewModel
         {
             var result = await Task.Run(() => action switch
             {
+                SavedDetailsAction.UpdateDescriptions => details.UpdateDescriptionsAsync(progress: progress, cancellationToken: token),
+                SavedDetailsAction.ClearDescriptions => details.ClearDescriptionsAsync(cancellationToken: token),
                 SavedDetailsAction.RebuildTimestamps => details.RebuildTimestampsAsync(progress, token),
                 SavedDetailsAction.ClearTimestamps => details.ClearTimestampsAsync(token),
                 SavedDetailsAction.RebuildComments => details.RebuildCommentsAsync(token),

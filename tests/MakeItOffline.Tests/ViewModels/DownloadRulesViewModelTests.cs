@@ -179,7 +179,7 @@ public sealed class DownloadRulesViewModelTests : IDisposable
 
         await _viewModel.TestEditedRuleCommand.ExecuteAsync(null);
 
-        _viewModel.TestMatches.Should().BeEquivalentTo("A seeded video 10", "A seeded video 11", "A seeded video 12");
+        _viewModel.TestMatches.Select(m => m.Text).Should().BeEquivalentTo("A seeded video 10", "A seeded video 11", "A seeded video 12");
         _viewModel.TestResult.Should().StartWith("Video 1x: 3 of 12 videos match and would skip.");
         (await _repository.GetAllAsync()).Should().BeEmpty("testing saves nothing");
 

@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
              xmlns:settings="using:MakeItOffline.Avalonia.Views.Settings"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              x:Class="MakeItOffline.Avalonia.Views.Settings.Sections.ToolsSection"
              x:DataType="vm:MainWindowViewModel">
 
@@ -41,12 +42,18 @@
                 </ItemsControl>
             </StackPanel>
         </settings:SettingRow>
+        <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Tools.FilterYtDlpOptions}"
+                             Description="{DynamicResource Loc.Settings.Tools.FilterYtDlpOptionsDescription}"
+                             Keywords="ytdlp youtube-dl youtube-dlc yt-dlc fork filter options downloader">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.FilterYtDlpOptions}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.FilterYtDlpOptions}"/>
+        </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Tools.InstalledVersion}"
                              Description="{DynamicResource Loc.Settings.Tools.SitesChangeOftenANew}"
                              Keywords="ytdlp version update upgrade">
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <TextBlock VerticalAlignment="Center" FontWeight="SemiBold"
-                           Text="{Binding Settings.Update.InstalledYtDlpVersion, FallbackValue='Unknown', TargetNullValue='Unknown'}"/>
+                           Text="{Binding Settings.Update.InstalledYtDlpVersion, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Common.PlainFormat;Common.Unknown}"/>
                 <Button Content="{Binding YtDlpUpdateButtonText}" Classes="SecondaryButton"
                         AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.UpdateYtDlp}"
                         ToolTip.Tip="{DynamicResource Loc.Settings.Tools.UpdateYtDlpToIts}"
@@ -80,7 +87,7 @@
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Tools.JavaScriptRuntime}"
                              Description="{DynamicResource Loc.Settings.Tools.JavaScriptRuntimeDescription}"
                              Keywords="javascript runtime deno node nodejs bun quickjs js --js-runtimes youtube formats">
-            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.JavaScriptRuntime}" Width="200"
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.JavaScriptRuntime}" Width="250"
                       ItemsSource="{Binding SettingsScreen.JavaScriptRuntimeChoices}" SelectedIndex="{Binding SettingsScreen.JavaScriptRuntimeIndex}"/>
         </settings:SettingRow>
         <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Tools.JavaScriptRuntimePath}"
@@ -156,7 +163,7 @@
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Tools.Version}"
                              Keywords="app update version upgrade release">
             <StackPanel Orientation="Horizontal" Spacing="12">
-                <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding AppVersion}"/>
+                <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" FlowDirection="LeftToRight" Text="{Binding AppVersion}"/>
                 <Button Content="{DynamicResource Loc.Settings.Tools.CheckForAppUpdates}" Classes="SecondaryButton"
                         Command="{Binding CheckForAppUpdatesCommand}"
                         IsEnabled="{Binding IsAppUpdateNotBusy}"/>

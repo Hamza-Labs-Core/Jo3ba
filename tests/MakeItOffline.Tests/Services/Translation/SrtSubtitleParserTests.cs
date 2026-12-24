@@ -382,4 +382,30 @@ Second subtitle entry";
             Assert.Equal(document.Entries[i].Text, reloadedDoc.Entries[i].Text);
         }
     }
+
+    private sealed class Times : SubtitleParserBase
+    {
+        protected override string SupportedFormat => "x";
+        public override Task<SubtitleDocument> ParseAsync(string filePath) => throw new NotSupportedException();
+        public override Task WriteAsync(SubtitleDocument document, string filePath) => throw new NotSupportedException();
+        public TimeSpan Read(string time) => ParseTimeString(time);
+    }
+
+    [Theory]
+    [InlineData("00:00:01,500")]
+    [InlineData("00:00:01.500")]
+    public void TimesReadTheSameOnAGermanComputer(string time)
+    {
+        var before = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+            Assert.Equal(TimeSpan.FromSeconds(1.5), new Times().Read(time));
+            Assert.Equal(TimeSpan.FromSeconds(25 * 3600 + 1.5), new Times().Read(time.Replace("00:00:", "25:00:")));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = before;
+        }
+    }
 }

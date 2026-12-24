@@ -32,7 +32,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
     /// <summary>Clipboard copy delegate (overridable in unit tests so tests never touch the OS clipboard).</summary>
     internal Func<string?, Task<bool>> CopyTextAsync { get; set; } = AppLog.CopyAsync;
 
-    public List<string> AvailableVpnRoutes => VpnRoutes.Choices(_settings?.VpnGateways);
+    public List<FormChoice<string>> AvailableVpnRoutes => VpnRoutes.Choices(_settings?.VpnGateways);
 
     [ObservableProperty]
     private string _selectedVpnRoute = VpnRoutes.Default;
@@ -61,13 +61,14 @@ public partial class SubscriptionsViewModel : ViewModelBase
     [ObservableProperty]
     private string _activeTab = "Channels";
 
-    /// <summary>The tab shown: Channels, Playlists or Schedules.</summary>
+    /// <summary>The tab shown: Channels, Playlists, Folders, Schedules or Rules.</summary>
     [ObservableProperty]
     private int _selectedTabIndex;
 
     public const int ChannelsTab = 0;
     public const int PlaylistsTab = 1;
-    public const int SchedulesTab = 2;
+    public const int FoldersTab = 2;
+    public const int SchedulesTab = 3;
 
     /// <summary>The Schedules tab; null where the app's services are not available (designer).</summary>
     public ScheduledDownloadViewModel? Schedules { get; }
@@ -364,13 +365,15 @@ public partial class SubscriptionsViewModel : ViewModelBase
         {
             var version = Interlocked.Increment(ref _rowsVersion);
             // Counting pending videos reads the whole videos table; only the rows are swapped in on the UI thread
-            var (channels, playlists) = await UiThread.QueryAsync("subscription rows", async () => (
+            var (channels, playlists, folders) = await UiThread.QueryAsync("subscription rows", async () => (
                 (await _subscriptionService.GetAllChannelSubscriptionsAsync()).ToList(),
-                (await _subscriptionService.GetAllPlaylistSubscriptionsAsync()).ToList()), IsOnUiThread);
+                (await _subscriptionService.GetAllPlaylistSubscriptionsAsync()).ToList(),
+                await ReadLibraryFoldersAsync()), IsOnUiThread);
             if (version != Volatile.Read(ref _rowsVersion))
                 return;
             SyncCheckProfilesFromSettings();
-            ReplaceRows(channels, playlists);
+            ReplaceRows(channels, playlists, folders);
+            RestoreLastCheckProfile();
 
             ApplySearchFilter();
         }
@@ -389,6 +392,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
     {
         FilteredChannels.Clear();
         FilteredPlaylists.Clear();
+        FilterFolderRows();
 
         var query = SearchQuery?.Trim() ?? string.Empty;
 
@@ -443,6 +447,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
         NewSubscriptionAutoDownload = false;
         NewSubscriptionProfile = ProfileChoice.UseSettings;
         ClearNewChannelSourceChoices();
+        NewSubscriptionFolder = null;
+        FolderChoicesLoaded = LoadFolderChoicesAsync();
         ProfileChoicesLoaded = LoadProfileChoicesAsync();
         AddResultSummary = string.Empty;
         AddResultDetails = string.Empty;
@@ -498,9 +504,9 @@ public partial class SubscriptionsViewModel : ViewModelBase
         var urls = Channel.ParseUrls(NewSubscriptionUrl);
         if (urls.Count == 0 || !CanAddSubscription)
             return;
-        if (urls.Count > 1)
+        if (HasNewSubscriptionLines)
         {
-            await AddManySubscriptionsAsync(urls);
+            await AddManySubscriptionsAsync(NewSubscriptionLines.ToList());
             return;
         }
 
@@ -556,30 +562,30 @@ public partial class SubscriptionsViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Adds every pasted address at once: new ones are added, ones already in the library are merged or left
+    /// Adds every pasted address at once, each as the type and with the name and library folder of its line: new ones are added, ones already in the library are merged or left
     /// alone, and the dialog shows what happened to each.
     /// </summary>
-    private async Task AddManySubscriptionsAsync(IReadOnlyList<string> urls)
+    private async Task AddManySubscriptionsAsync(IReadOnlyList<NewSubscriptionLine> lines)
     {
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
-            new { Action = "AddSubscriptions", Count = urls.Count, AutoDownload = NewSubscriptionAutoDownload });
+            new { Action = "AddSubscriptions", Count = lines.Count, AutoDownload = NewSubscriptionAutoDownload });
         IsAddingMany = true;
         AddManyDone = 0;
-        AddManyTotal = urls.Count;
+        AddManyTotal = lines.Count;
         try
         {
-            var candidates = Services.Import.SubscriptionListParser.FromUrls(urls);
+            var candidates = Services.Import.SubscriptionListParser.Deduplicate(lines.Select(l => l.ToCandidate()).ToList());
             var result = await _subscriptionService.AddManyAsync(candidates, NewSubscriptionAutoDownload,
                 _settings == null ? null : SelectedVpnRoute, new Progress<int>(done => AddManyDone = done));
             foreach (var line in result.Lines.Where(l => l.Outcome is Models.Import.AddOutcome.Added or Models.Import.AddOutcome.Resubscribed))
                 await ApplyNewSubscriptionProfileAsync(line.ChannelId, line.PlaylistId);
-            AddResultDetails = result.Details;
-            AddResultSummary = result.Summary;
+            AddResultDetails = Loc.Shown(result.Details);
+            AddResultSummary = Loc.Shown(result.Summary);
             _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.SubscriptionAdded,
                 new
                 {
                     Type = "Many",
-                    Count = urls.Count,
+                    Count = lines.Count,
                     result.Added,
                     result.Merged,
                     result.Resubscribed,
@@ -593,7 +599,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Event: {Event}, Data: {@Data}", LogEvents.SubscriptionAdded,
-                new { Type = "Many", Count = urls.Count, Success = false, Error = ex.Message });
+                new { Type = "Many", Count = lines.Count, Success = false, Error = ex.Message });
             AddResultDetails = string.Empty;
             AddResultSummary = Loc.F("Subscriptions.AddingStoppedWhatWasAdded", ex.Message);
         }
@@ -714,6 +720,12 @@ public partial class SubscriptionsViewModel : ViewModelBase
             return;
         }
 
+        if (_settings.DeleteChannelFilesWithoutAsking)
+        {
+            await SourceRemoval.RemoveWithoutAskingAsync(channel);
+            return;
+        }
+
         _logger.LogInformation("Removing channel from library (confirmation skipped): {ChannelId} {Name}", channel.Id, channel.Name);
         await RemovePendingEntryCoreAsync(channel);
     }
@@ -727,6 +739,12 @@ public partial class SubscriptionsViewModel : ViewModelBase
         if (_settings?.ConfirmBeforeRemoveChannel != false)
         {
             PendingRemoval = playlist;
+            return;
+        }
+
+        if (_settings.DeleteChannelFilesWithoutAsking)
+        {
+            await SourceRemoval.RemoveWithoutAskingAsync(playlist);
             return;
         }
 
@@ -947,7 +965,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         if (existing == null)
         {
             _logger.LogWarning("Folder of {What} is not available: {Folder}", what, folder);
-            _ = ShowCheckStatusAsync($"{folder} is not available. Is its drive connected?", 5000);
+            _ = ShowCheckStatusAsync(Loc.F("Library.IsNotAvailableDrive", folder), 5000);
             return;
         }
 
@@ -956,7 +974,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
             SystemShell.Start(new System.Diagnostics.ProcessStartInfo { FileName = existing, UseShellExecute = true });
             _logger.LogInformation("Opened folder of {What}: {Folder}", what, existing);
             if (!string.Equals(existing, folder, StringComparison.OrdinalIgnoreCase))
-                _ = ShowCheckStatusAsync($"{folder} does not exist yet; opened {existing}", 5000);
+                _ = ShowCheckStatusAsync(Loc.F("Library.DoesNotExistYetOpened", folder, existing), 5000);
         }
         catch (Exception ex)
         {
@@ -1046,15 +1064,15 @@ public partial class SubscriptionsViewModel : ViewModelBase
                 .OrderByDescending(g => g.Count())
                 .ThenBy(g => g.Key.ChannelName, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
-            lines.Add($"{videos.Count} video(s) of {channels.Count} channel(s) are in {appFolder}. They move to:");
+            lines.Add(Loc.F("Subscriptions.VideosOfChannelsAreIn", videos.Count, channels.Count, appFolder));
             lines.AddRange(channels.Take(15).Select(g => $"• {g.Key.ChannelName} → {g.Key.TargetFolder} ({g.Count()})"));
             if (channels.Count > 15)
-                lines.Add($"…and {channels.Count - 15} more channel(s)");
+                lines.Add(Loc.F("Subscriptions.AndMoreChannels", channels.Count - 15));
             lines.Add(Loc.T("Subscriptions.ThumbnailsInfoFilesAndSubtitles"));
         }
 
         if (leftoverFiles > 0)
-            lines.Add($"{leftoverFiles} thumbnail, subtitle and info file(s) in {appFolder} belong to videos already in their folders. They move next to their videos.");
+            lines.Add(Loc.F("Subscriptions.CompanionFilesBelongToVideos", leftoverFiles, appFolder));
         lines.Add(Loc.T("Subscriptions.TheLibraryKeepsTrackOf"));
         return string.Join(Environment.NewLine, lines);
     }
@@ -1088,7 +1106,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
                 lines.Add(Loc.F("Subscriptions.MovedOfThumbnailSubtitleAnd", result.FilesMoved, leftovers.Count));
             if (result.Skipped.Count > 0)
             {
-                lines.Add($"{result.Skipped.Count} stayed where they are:");
+                lines.Add(Loc.F("Subscriptions.NStayedWhereTheyAre", result.Skipped.Count));
                 lines.AddRange(result.Skipped.Select(reason => "• " + reason));
             }
 
@@ -1249,7 +1267,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
             EditingProfileOf = null;
             EditProfileError = string.Empty;
             await LoadSubscriptionsAsync();
-            _ = ShowCheckStatusAsync($"{name}: {(choice.Id == null ? "follows Settings" : $"profile {choice.Name}")}");
+            _ = ShowCheckStatusAsync(choice.Id == null ? Loc.F("Subscriptions.NowFollowsSettings", name) : Loc.F("Subscriptions.NowUsesProfile", name, choice.Name));
         }
         catch (ArgumentException ex)
         {
@@ -1355,11 +1373,11 @@ public partial class SubscriptionsViewModel : ViewModelBase
                 await _subscriptionService.SetPlaylistDownloadFolderAsync(playlist.Id, raw);
 
             var name = EditingDownloadFolderName;
-            var savedLabel = string.IsNullOrWhiteSpace(raw) ? "default library folder" : raw.Trim();
+            var savedLabel = string.IsNullOrWhiteSpace(raw) ? Loc.T("Subscriptions.DefaultLibraryFolder") : raw.Trim();
             EditingDownloadFolderOf = null;
             EditDownloadFolderError = string.Empty;
             await LoadSubscriptionsAsync();
-            _ = ShowCheckStatusAsync($"{name}: folder set to {savedLabel}");
+            _ = ShowCheckStatusAsync(Loc.F("Subscriptions.FolderSetTo", name, savedLabel));
         }
         catch (ArgumentException ex)
         {
@@ -1443,7 +1461,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
             EditingVpnRouteOf = null;
             EditVpnRouteError = string.Empty;
             await LoadSubscriptionsAsync();
-            _ = ShowCheckStatusAsync($"{name}: VPN route set to {selected ?? VpnRoutes.Default}");
+            _ = ShowCheckStatusAsync(Loc.F("Subscriptions.VPNRouteSetTo", name, selected ?? VpnRoutes.Default));
         }
         catch (Exception ex)
         {
@@ -1518,7 +1536,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         }
         catch (ArgumentException ex)
         {
-            EditUrlsError = ex.Message;
+            EditUrlsError = Loc.Shown(ex.Message);
         }
         catch (Exception ex)
         {
@@ -1563,7 +1581,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not open the feed {Url}", address);
-            EditUrlsError = ex.Message;
+            EditUrlsError = Loc.Shown(ex.Message);
         }
     }
 
@@ -1646,32 +1664,6 @@ public partial class SubscriptionsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error updating channel settings: {ChannelId}", channel.Id);
-        }
-    }
-
-    [RelayCommand]
-    private async Task ToggleChannelFavoriteAsync(Channel? channel)
-    {
-        if (channel == null)
-            return;
-
-        var next = !channel.IsFavorite;
-        try
-        {
-            var factory = App.ServiceProvider?.GetService<Microsoft.EntityFrameworkCore.IDbContextFactory<MakeItOfflineDbContext>>()
-                          ?? new SimpleDbContextFactory();
-            await using var context = await factory.CreateDbContextAsync();
-            await context.Channels
-                .Where(c => c.Id == channel.Id)
-                .ExecuteUpdateAsync(u => u.SetProperty(c => c.IsFavorite, next));
-
-            channel.IsFavorite = next;
-            _logger.LogInformation("Channel favourite toggled: ChannelId={ChannelId}, Name={Name}, IsFavorite={IsFavorite}",
-                channel.Id, channel.Name, next);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to update favourite state for channel {ChannelId}", channel.Id);
         }
     }
 
@@ -1763,7 +1755,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         CheckingChannelId = channel.Id;
         try
         {
-            await RunChannelCheckAsync(channel);
+            await RunChannelCheckAsync(channel, _rowChecks.Token);
             await LoadSubscriptionsAsync();
             await LoadStatsAsync();
         }
@@ -1842,7 +1834,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         CheckingPlaylistId = playlist.Id;
         try
         {
-            await RunPlaylistCheckAsync(playlist);
+            await RunPlaylistCheckAsync(playlist, _rowChecks.Token);
             await LoadSubscriptionsAsync();
             await LoadStatsAsync();
         }
@@ -1889,7 +1881,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         if (IsChannelDetailsOpen)
             CloseChannelDetails();
 
-        NavigateToChannelVideos?.Invoke(channel.Id, channel.Name ?? "Channel");
+        NavigateToChannelVideos?.Invoke(channel.Id, channel.Name ?? Loc.T("ClipboardNotification.Channel"));
     }
 
     [RelayCommand]
@@ -1900,7 +1892,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
 
         // The Library hosts the playlist's details panel too: close it so it does not cover the videos
         PlaylistDetails.IsOpen = false;
-        NavigateToPlaylistVideos?.Invoke(playlist.Id, playlist.Name ?? "Playlist");
+        NavigateToPlaylistVideos?.Invoke(playlist.Id, playlist.Name ?? Loc.T("ClipboardNotification.Playlist"));
     }
 
 
@@ -2071,8 +2063,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
         {
             0 => IsCancellingCheck ? Loc.T("Subscriptions.CancellingCheck") : Loc.T("Subscriptions.FinishingChecks"),
             1 => Loc.F("Subscriptions.Checking", names[0]),
-            _ when activeCount <= 3 => $"Checking {activeCount} in parallel: {string.Join(", ", names)}...",
-            _ => $"Checking {activeCount} in parallel: {string.Join(", ", names)}..."
+            _ when activeCount <= 3 => Loc.F("Subscriptions.CheckingInParallel", activeCount, Loc.Join(", ", names)),
+            _ => Loc.F("Subscriptions.CheckingInParallel", activeCount, Loc.Join(", ", names))
         };
 
         PostToUi(() =>
@@ -2110,16 +2102,17 @@ public partial class SubscriptionsViewModel : ViewModelBase
     /// Download Selected: queue what each check finds, as its Download All button does, except for those with
     /// "Don't download" on.
     /// </param>
-    private async Task RunChecksAsync(List<Channel> channelsList, List<Playlist> playlistsList, bool download = false)
+    /// <returns>False when it was stopped, or another check was running.</returns>
+    private async Task<bool> RunChecksAsync(List<Channel> channelsList, List<Playlist> playlistsList, bool download = false)
     {
         if (IsCheckingSubscriptions || IsCheckingInProgress)
-            return;
+            return false;
 
         // "Don't check" leaves a channel or playlist out of Check All and of ticked checks; only its own Check runs it
         var askedFor = channelsList.Count + playlistsList.Count;
         var switches = await FolderSwitches.LoadAsync(_folderRepository);
         if (IsCheckingSubscriptions || IsCheckingInProgress)
-            return;
+            return false;
         channelsList = SubscriptionSwitches.Checkable(channelsList, "Check of subscriptions", _logger, switches.NoChecks);
         playlistsList = SubscriptionSwitches.Checkable(playlistsList, "Check of subscriptions", _logger, switches.NoChecks);
         if (!download)
@@ -2127,7 +2120,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         if (askedFor > 0 && channelsList.Count + playlistsList.Count == 0)
         {
             _ = ShowCheckStatusAsync(Loc.T("Subscriptions.NothingToCheckAllSkipped"));
-            return;
+            return true;
         }
 
         _checkAllCts?.Dispose();
@@ -2151,6 +2144,10 @@ public partial class SubscriptionsViewModel : ViewModelBase
         var totalCount = channelsList.Count + playlistsList.Count;
         var activeNames = new ConcurrentDictionary<string, byte>();
 
+        // One session for all of them, so the Recent view keeps what the first of them found; and one notice at the end
+        var session = DownloadSessionTracker.EnterCheck();
+        var notices = OperationNotices.Group();
+        var ended = string.Empty;
         try
         {
             CheckProgressTotal = totalCount;
@@ -2209,15 +2206,17 @@ public partial class SubscriptionsViewModel : ViewModelBase
                     ? Loc.F("Subscriptions.DownloadSelectedQueued", totalQueued, totalFound)
                     : Loc.F("Subscriptions.FoundVideoSToDownload", totalFound);
             if (limited?.Reached is { } reached)
-                CheckProgressMessage += " " + Loc.F("Subscriptions.CheckStoppedAtLimit", reached, completed, totalCount);
+                CheckProgressMessage = Loc.Together(CheckProgressMessage, " ", Loc.F("Subscriptions.CheckStoppedAtLimit", reached, completed, totalCount));
             _logger.LogInformation("Checked subscriptions: Found={Found}, Queued={Queued}, Checked={Checked}/{Total}, Limit={Limit}",
                 totalFound, totalQueued, completed, totalCount, limited?.Reached ?? "(not reached)");
+            ended = CheckProgressMessage;
 
             await LoadSubscriptionsAsync();
             await LoadStatsAsync();
 
             // Keep message visible briefly (abort immediately if cancelled)
             await Task.Delay(2000, ct);
+            return true;
         }
         catch (OperationCanceledException)
         {
@@ -2227,15 +2226,21 @@ public partial class SubscriptionsViewModel : ViewModelBase
             await LoadSubscriptionsAsync();
             await LoadStatsAsync();
             _ = ShowCheckStatusAsync(cancelledMsg, 5000);
+            ended = cancelledMsg;
+            return false;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error checking subscriptions");
             await RefreshAsync();
-            CheckProgressMessage = Loc.T("Subscriptions.ErrorDuringCheck");
+            CheckProgressMessage = ended = Loc.T("Subscriptions.ErrorDuringCheck");
+            return true;
         }
         finally
         {
+            session?.Dispose();
+            notices.Dispose();
+            OperationNotices.Raise(Loc.T("OperationNotices.SubscriptionCheck"), ended);
             _checkAllCts?.Dispose();
             _checkAllCts = null;
             IsCancellingCheck = false;

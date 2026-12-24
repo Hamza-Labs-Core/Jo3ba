@@ -8,7 +8,7 @@
     <Grid Margin="16" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
             <ComboBox x:Name="LogSource" SelectedIndex="0" MinWidth="150"
-                      AutomationProperties.Name="{DynamicResource Loc.LogViewer.Source}">
+                      AutomationProperties.Name="{DynamicResource Loc.LogViewer.Source}" SelectionBoxItemTemplate="{StaticResource ChosenComboBoxItem}">
                 <ComboBoxItem Content="{DynamicResource Loc.LogViewer.Shareable}"/>
                 <ComboBoxItem Content="{DynamicResource Loc.LogViewer.Full}"/>
                 <ComboBoxItem Content="{DynamicResource Loc.LogViewer.Downloader}"/>

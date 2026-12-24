@@ -33,7 +33,7 @@ public partial class DownloadQueueManager
                 foreach (var item in waiting)
                     await RemoveFromQueueAsync(item.QueueId);
                 if (waiting.Count > 0)
-                    ended.ProgressInfo = Loc.F("Queue.ListSkippedAfterErrors", errors, waiting.Count);
+                    ended.ProgressInfo = Loc.Saved("Queue.ListSkippedAfterErrors", errors, waiting.Count);
                 _logger.LogWarning("{Errors} downloads of {List} failed, the profile's limit: {Removed} waiting videos taken off the queue",
                     errors, ended.Source ?? list, waiting.Count);
             }

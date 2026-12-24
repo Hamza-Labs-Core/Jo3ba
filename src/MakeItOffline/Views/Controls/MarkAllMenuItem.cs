@@ -30,6 +30,21 @@ public sealed class MarkAllMenuItem : MenuItem
         }
     }
 
+    /// <summary>In the menu of a library folder: only the videos put in the folder itself (Tartube's Just folder videos).</summary>
+    public bool OnlyFolderVideos
+    {
+        get => _onlyFolderVideos;
+        set
+        {
+            _onlyFolderVideos = value;
+            this[!HeaderProperty] = new DynamicResourceExtension(value ? "Loc.MarkAll.FolderVideosMenu" : "Loc.MarkAll.Menu");
+            this[!ToolTip.TipProperty] = new DynamicResourceExtension(value ? "Loc.MarkAll.FolderVideosMenuTip" : "Loc.MarkAll.MenuTip");
+            UpdateEntries();
+        }
+    }
+
+    private bool _onlyFolderVideos;
+
     /// <summary>A plain menu item to the theme.</summary>
     protected override Type StyleKeyOverride => typeof(MenuItem);
 
@@ -42,14 +57,17 @@ public sealed class MarkAllMenuItem : MenuItem
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property != MarkCommandProperty && change.Property != DataContextProperty)
-            return;
+        if (change.Property == MarkCommandProperty || change.Property == DataContextProperty)
+            UpdateEntries();
+    }
 
+    private void UpdateEntries()
+    {
         foreach (var item in Items)
         {
             if (item is not MenuItem { Tag: VideoMarkChoice choice } entry)
                 continue;
-            entry.CommandParameter = new VideoMarkRequest(DataContext, choice);
+            entry.CommandParameter = new VideoMarkRequest(DataContext, choice, OnlyFolderVideos);
             entry.Command = MarkCommand;
         }
     }

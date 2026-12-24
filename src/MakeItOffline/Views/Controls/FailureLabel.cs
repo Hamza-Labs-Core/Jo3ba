@@ -13,7 +13,7 @@ public sealed class FailureLabel : TextBlock
     public static readonly StyledProperty<string?> SourceUrlProperty =
         AvaloniaProperty.Register<FailureLabel, string?>(nameof(SourceUrl));
 
-    public FailureLabel() => IsVisible = false;
+    public FailureLabel() => ShownText.Follow(this, ShowMessage);
 
     public string? Message
     {
@@ -30,9 +30,12 @@ public sealed class FailureLabel : TextBlock
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property != MessageProperty && change.Property != SourceUrlProperty)
-            return;
+        if (change.Property == MessageProperty || change.Property == SourceUrlProperty)
+            ShowMessage();
+    }
 
+    private void ShowMessage()
+    {
         var message = Message;
         IsVisible = !string.IsNullOrWhiteSpace(message);
         if (!IsVisible)
@@ -67,6 +70,6 @@ public sealed class FailureLabel : TextBlock
         Classes.Set("Access", category == "Access");
         Classes.Set("Provider", category == "Provider");
         Text = label;
-        ToolTip.SetTip(this, message);
+        ToolTip.SetTip(this, Loc.Shown(message));
     }
 }

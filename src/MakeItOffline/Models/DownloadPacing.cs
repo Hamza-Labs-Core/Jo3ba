@@ -7,7 +7,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// and restarting stalled downloads (Tartube's operation_auto_restart). Empty waits keep yt-dlp's defaults (none).
 /// A download profile's extra arguments win over the waits (see <see cref="Services.PacingArguments"/>).
 /// </summary>
-public partial class DownloadPacing : ObservableObject
+public partial class DownloadPacing : ShownObject
 {
     /// <summary>The longest wait allowed, in seconds.</summary>
     public const int MaxWaitSeconds = 3600;

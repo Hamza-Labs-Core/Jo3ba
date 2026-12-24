@@ -14,7 +14,7 @@ public class CostConverter : IValueConverter
         if (value is not decimal cost)
             return "$0.00";
 
-        return $"${cost:F2}";
+        return "$" + cost.ToString("F2", culture);
     }
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -23,6 +23,6 @@ public class CostConverter : IValueConverter
             return 0m;
 
         str = str.TrimStart('$');
-        return decimal.TryParse(str, out var result) ? result : 0m;
+        return decimal.TryParse(str, NumberStyles.Number, culture, out var result) ? result : 0m;
     }
 }

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -47,6 +46,9 @@ public sealed class HistoryChart : Control
     {
         AffectsRender<HistoryChart>(BucketsProperty, ShowsSizeProperty, IsLineProperty, BarBrushProperty, HighlightBrushProperty, AxisBrushProperty, TextBrushProperty);
     }
+
+    // The labels are drawn, not bound
+    public HistoryChart() => ShownText.Follow(this, InvalidateVisual);
 
     public IReadOnlyList<HistoryBucket>? Buckets
     {
@@ -96,7 +98,7 @@ public sealed class HistoryChart : Control
     private double ValueOf(HistoryBucket bucket) => ShowsSize ? bucket.Bytes : bucket.Videos;
 
     private string FormatValue(double value) =>
-        ShowsSize ? DiskSpace.Format((long)value) : value.ToString("N0", CultureInfo.CurrentCulture);
+        ShowsSize ? DiskSpace.Format((long)value) : value.ToString("N0", Loc.Culture);
 
     private Rect PlotArea => new(ValueWidth, 6, Math.Max(0, Bounds.Width - ValueWidth - 4), Math.Max(0, Bounds.Height - LabelHeight - 6));
 
@@ -177,7 +179,7 @@ public sealed class HistoryChart : Control
     }
 
     private FormattedText Text(string text) =>
-        new(text, CultureInfo.CurrentCulture, FlowDirection, Typeface.Default, LabelFontSize, TextBrush);
+        new(text, Loc.Culture, FlowDirection, Typeface.Default, LabelFontSize, TextBrush);
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {

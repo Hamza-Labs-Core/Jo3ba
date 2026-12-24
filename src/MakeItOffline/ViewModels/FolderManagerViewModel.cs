@@ -137,7 +137,7 @@ public partial class FolderManagerViewModel : ViewModelBase
             AvailableParents.Add(new FolderViewModel(new Folder
             {
                 Id = 0,
-                Name = "(Root)",
+                Name = Loc.T("FolderManager.Root"),
                 ParentFolderId = null
             }));
 

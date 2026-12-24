@@ -63,8 +63,8 @@ public partial class DownloadService
             ApplyListProxy(options, item);
             VpnRoutes.Apply(options, _settings.VpnGateways, activeRoute);
 
-            // As in Tartube, a check keeps comments only for a video that has none yet
-            var withComments = CommentThreads.WantedByChecks(_settings) && !await _videoRepository.HasCommentsAsync(simulated.VideoId);
+            // As in Tartube, a check reads comments only for a video that has none yet
+            var withComments = CommentThreads.WantedByChecks(_settings) && !await _videoRepository.AreCommentsReadAsync(simulated.VideoId);
             if (withComments)
                 VideoComments.AddFetchOptions(options, _settings.Download.MaxComments);
 
@@ -81,7 +81,7 @@ public partial class DownloadService
             {
                 if (data.ResultType == MetadataType.Playlist)
                 {
-                    FailCheck(item, terminal, YtDlpErrorType.ExtractorError, Loc.T("Queue.CannotAddAList"));
+                    FailCheck(item, terminal, YtDlpErrorType.ExtractorError, Loc.Saved("Queue.CannotAddAList"));
                     return false;
                 }
 
@@ -132,6 +132,7 @@ public partial class DownloadService
             Title = string.IsNullOrWhiteSpace(data.Title) ? item.Url : data.Title,
             Status = Models.Data.DownloadStatus.Queued,
             DownloadProfileId = item.ProfileId,
+            FolderId = await ChosenFolderAsync(item),
             CreatedAt = DateTime.UtcNow
         };
         KeepLiveStatus(video, data, LiveStatusText.FromVideoData(data));
@@ -147,7 +148,7 @@ public partial class DownloadService
             item.Title = data.Title;
         item.ErrorMessage = string.Empty;
         item.Warnings = string.Empty;
-        item.ProgressInfo = simulated.Reason;
+        item.ProgressInfo = Loc.InEnglish(simulated.Reason);
         item.CompletedDate = DateTime.Now;
         // Before the status: whoever sees the status change knows that nothing was cancelled
         item.CheckedOnly = true;

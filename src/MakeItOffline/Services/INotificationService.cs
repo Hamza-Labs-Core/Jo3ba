@@ -74,7 +74,7 @@ public interface INotificationService
     /// <param name="message">Notification message</param>
     /// <param name="onAction">Action to execute when button is clicked</param>
     /// <param name="actionText">Text for the action button</param>
-    void ShowUpdate(string title, string message, Action? onAction, string actionText = "Update Now");
+    void ShowUpdate(string title, string message, Action? onAction, string? actionText = null);
 
     /// <summary>
     /// Shows a custom notification

@@ -1,11 +1,12 @@
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MakeItOffline.Avalonia.Models;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels.Settings;
 
 /// <summary>One page of Settings in the navigation list.</summary>
-public partial class SettingsCategory : ObservableObject
+public partial class SettingsCategory : ShownObject
 {
     public SettingsCategory(SettingsSection section, string title, string description, string iconPath)
     {
@@ -37,7 +38,7 @@ public partial class SettingsCategory : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasNoMatches))]
     private int _matchCount = -1;
 
-    public string MatchText => MatchCount > 0 ? MatchCount.ToString(System.Globalization.CultureInfo.CurrentCulture) : string.Empty;
+    public string MatchText => MatchCount > 0 ? MatchCount.ToString(Loc.Culture) : string.Empty;
 
     /// <summary>True while searching, when nothing on the page matches.</summary>
     public bool HasNoMatches => MatchCount == 0;

@@ -12,10 +12,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
-/// <summary>File deletion always requires its own confirmation, even when ordinary removal prompts are off.</summary>
+/// <summary>
+/// Removes a channel or playlist with its files. It asks first, unless Settings say that sources removed without the
+/// question take their files with them (<see cref="RemoveWithoutAskingAsync"/>).
+/// </summary>
 public partial class SourceRemovalViewModel(
     Func<IDbContextFactory<MakeItOfflineDbContext>> factory, ILoggerService logger, Func<string?> downloadFolder,
-    Func<object, bool, Task> refresh, IFileTrash? trash = null) : ObservableObject
+    Func<object, bool, Task> refresh, IFileTrash? trash = null) : ShownObject
 {
     private sealed record RequestState(object Source, LibraryRemoval Removal, LibraryVideoRemover Remover,
         string? DownloadFolder, SourceRemovalPlan Plan);
@@ -74,7 +77,7 @@ public partial class SourceRemovalViewModel(
             var files = plan.Summary;
             Summary = Loc.F("Library.SourceFiles", files.VideoCount, files.FileCount, DiskSpace.Format(files.TotalBytes));
             if (files.SharedFiles > 0)
-                Summary += " " + (files.SharedFiles == 1 ? Loc.T("Library.OneSharedFileKept") : Loc.F("Library.SharedFilesKept", files.SharedFiles));
+                Summary = Loc.Together(Summary, " ", files.SharedFiles == 1 ? Loc.T("Library.OneSharedFileKept") : Loc.F("Library.SharedFilesKept", files.SharedFiles));
             _pending = new RequestState(source, removal, remover, folder, plan);
             Ready = true;
         }
@@ -88,6 +91,17 @@ public partial class SourceRemovalViewModel(
         {
             _preview = null;
         }
+    }
+
+    /// <summary>Removes the source and its files at once; the panel shows the progress, and what could not be deleted.</summary>
+    internal async Task RemoveWithoutAskingAsync(object source)
+    {
+        // The question that is open is about another source, and stays unanswered
+        if (IsOpen)
+            return;
+        await RequestAsync(source);
+        if (Ready)
+            await ConfirmAsync();
     }
 
     private bool CanCancel => !Removing;
@@ -116,7 +130,7 @@ public partial class SourceRemovalViewModel(
         var progress = new Progress<BatchOperationProgress>(p =>
         {
             if (Removing)
-                Summary = $"{p.Status} {p.CompletedItems}/{p.TotalItems}";
+                Summary = Loc.Text($"{p.Status} {p.CompletedItems}/{p.TotalItems}");
         });
         try
         {
@@ -130,7 +144,7 @@ public partial class SourceRemovalViewModel(
             {
                 HasError = true;
                 Summary = result.Files.Problems.Count == 0 ? Loc.T("Library.SourceChanged")
-                    : Loc.F("Library.CouldNotRemoveTheVideos", string.Join(Environment.NewLine, result.Files.Problems.Take(3)));
+                    : Loc.F("Library.CouldNotRemoveTheVideos", Loc.Join(Environment.NewLine, result.Files.Problems.Take(3)));
             }
         }
         catch (Exception ex)

@@ -35,7 +35,7 @@ public partial class LibrarySection : UserControl
         }
     }
 
-    private static readonly FilePickerFileType DatabaseFile = new("SQLite database") { Patterns = ["*.db", "*.sqlite", "*.sqlite3"] };
+    private static FilePickerFileType DatabaseFile => new(Loc.T("Common.SQLiteDatabase")) { Patterns = ["*.db", "*.sqlite", "*.sqlite3"] };
 
     private async void BrowseDatabase_Click(object? sender, RoutedEventArgs e)
     {
@@ -75,6 +75,14 @@ public partial class LibrarySection : UserControl
             Serilog.Log.Warning(ex, "Could not add an existing database");
             vm.Message = Loc.F("LibrarySection.CouldNotAddDatabase", ex.Message);
         }
+    }
+
+    /// <summary>Choose the folder one database downloads to.</summary>
+    private async void ChooseDatabaseFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is { } top && sender is Control { DataContext: DatabaseRow row } &&
+            await FilePickers.PickFolderAsync(top, new FolderPickerOpenOptions { Title = Loc.T("Settings.Downloads.ChooseTheDownloadFolder"), AllowMultiple = false }) is { } folder)
+            await row.SetDownloadFolderAsync(folder);
     }
 
     private void OpenDataFolder_Click(object? sender, RoutedEventArgs e) =>

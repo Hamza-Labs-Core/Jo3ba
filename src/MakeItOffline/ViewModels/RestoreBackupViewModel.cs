@@ -60,9 +60,9 @@ public partial class RestoreBackupViewModel : ViewModelBase
     public bool IsChoosing => !IsConfirming;
 
     public string ConfirmText =>
-        Loc.T("RestoreBackup.ThisReplacesTheWholeLibrary") +
-        $"{Path.GetFileName(ChosenPath)}. Changes made since that backup are lost. The current library is backed up " +
-        "first, and the app restarts to finish.";
+        Loc.Together(
+            Loc.T("RestoreBackup.ThisReplacesTheWholeLibrary"),
+            Loc.F("RestoreBackup.FileNameChangesMade", Path.GetFileName(ChosenPath)));
 
     /// <summary>Asks the window to close.</summary>
     public event Action? CloseRequested;
@@ -106,8 +106,8 @@ public partial class RestoreBackupViewModel : ViewModelBase
 
         CanRestore = check.IsValid;
         CheckText = check.IsValid
-            ? $"{Path.GetFileName(path)} is sound: {check.Message}."
-            : $"{Path.GetFileName(path)} cannot be restored. {check.Message}";
+            ? Loc.F("RestoreBackup.IsSound", Path.GetFileName(path), check.Message)
+            : Loc.F("RestoreBackup.CannotBeRestoredWith", Path.GetFileName(path), check.Message);
     }
 
     [RelayCommand(CanExecute = nameof(CanRestore))]
@@ -130,7 +130,7 @@ public partial class RestoreBackupViewModel : ViewModelBase
         try
         {
             var staged = await _backups.StageRestoreAsync(ChosenPath);
-            CheckText = staged.Message;
+            CheckText = Loc.Shown(staged.Message);
             if (!staged.Success)
             {
                 CanRestore = false;

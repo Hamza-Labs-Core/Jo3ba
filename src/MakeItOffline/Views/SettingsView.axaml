@@ -29,7 +29,7 @@
         </Border>
 
         <!-- Pages, on the left; a drop-down instead in a narrow window -->
-        <ListBox Name="Nav" Grid.Row="1" Grid.RowSpan="2" Grid.Column="0" Width="200"
+        <ListBox Name="Nav" Grid.Row="1" Grid.RowSpan="2" Grid.Column="0" MinWidth="200" MaxWidth="280"
                  Classes="SettingsNav" Padding="8" Background="Transparent"
                  BorderThickness="0,0,1,0" BorderBrush="{DynamicResource BorderBrush}"
                  AutomationProperties.Name="{DynamicResource Loc.Settings.SettingsPages}"

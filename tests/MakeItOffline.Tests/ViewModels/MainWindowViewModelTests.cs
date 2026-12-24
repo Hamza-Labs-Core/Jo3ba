@@ -96,6 +96,27 @@ public class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ListFormats_WhenOnlyTheSubtitlesFail_ShouldSayWhatWasFoundAndWhatWentWrong()
+    {
+        const string json = "{\"formats\":[{\"format_id\":\"22\",\"ext\":\"mp4\"}]}";
+        var ytDlp = Path.Combine(_tempDir, OperatingSystem.IsWindows() ? "yt-dlp.cmd" : "yt-dlp");
+        await File.WriteAllTextAsync(ytDlp, OperatingSystem.IsWindows()
+            ? $"@echo off\r\necho %* | findstr /C:force-ipv4 >nul && (echo ERROR: no subtitles here 1>&2 & exit /b 1)\r\necho {json}\r\n"
+            : $"#!/bin/sh\ncase \"$*\" in *force-ipv4*) echo 'ERROR: no subtitles here' >&2; exit 1;; esac\necho '{json}'\n");
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(ytDlp, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var viewModel = CreateViewModel();
+        viewModel.Settings.YtDlpPath = ytDlp;
+        viewModel.Settings.Download.SubtitleListingArguments = "--force-ipv4";
+        viewModel.NewDownloadUrl = "https://example.com/watch";
+
+        await viewModel.ListFormatsCommand.ExecuteAsync(null);
+
+        viewModel.HasAvailableFormats.Should().BeTrue();
+        viewModel.FormatListStatus.Should().Contain(Loc.F("Download.FoundFormatsAndSubtitles", 1, 0)).And.Contain("no subtitles here");
+    }
+
+    [Fact]
     public void ManagedVpnRoutes_ShouldBeANewListAfterAChange_SoTheSettingsListShowsImportsAfterARemove()
     {
         var viewModel = CreateViewModel();
@@ -703,6 +724,7 @@ public class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
+    [EnglishNumbers]
     public void Settings_ShouldBeObservableAndUpdateDisplayProperties()
     {
         // Arrange

@@ -12,7 +12,7 @@ namespace MakeItOffline.Avalonia.ViewModels;
 /// The file-name editor of Settings → Downloads, a download profile and a channel or playlist: a template with
 /// presets, a sample name that follows every change, its problem, and the options for characters and length.
 /// </summary>
-public partial class FileNameRulesEditorViewModel : ObservableObject
+public partial class FileNameRulesEditorViewModel : ShownObject
 {
     private readonly ILoggerService _logger;
     private readonly Action<FileNameRules>? _changed;
@@ -34,7 +34,7 @@ public partial class FileNameRulesEditorViewModel : ObservableObject
 
     private Dictionary<string, string> _types = new();
     private Dictionary<string, string> _folders = new();
-    public IReadOnlyList<string> TypeNames { get; } = FileTypeNames.FolderTypes.Select(FileTypeNames.Label).ToList();
+    public IReadOnlyList<ShownLabel> TypeNames { get; } = FileTypeNames.FolderTypes.Select(type => new ShownLabel(FileTypeNames.Label(type))).ToList();
 
     [ObservableProperty]
     private int _typeIndex;

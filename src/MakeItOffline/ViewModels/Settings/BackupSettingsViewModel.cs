@@ -15,7 +15,7 @@ using MakeItOffline.Avalonia.Views;
 namespace MakeItOffline.Avalonia.ViewModels.Settings;
 
 /// <summary>A backup mode as the Settings list shows it.</summary>
-public sealed record BackupModeOption(BackupMode Mode, string Label)
+public sealed record BackupModeOption(BackupMode Mode, string Label) : ShownRecord
 {
     public override string ToString() => Label;
 }
@@ -41,7 +41,7 @@ public partial class BackupSettingsViewModel : ViewModelBase
         _getSettings = getSettings;
         _queue = queue;
         _logger = LoggerService.ForContext<BackupSettingsViewModel>();
-        StatusText = backups.LastProblem;
+        StatusText = Loc.Shown(backups.LastProblem);
         Refresh();
     }
 
@@ -49,9 +49,9 @@ public partial class BackupSettingsViewModel : ViewModelBase
 
     public static IReadOnlyList<BackupModeOption> AllModes { get; } =
     [
-        new(BackupMode.Off, "Off"),
+        new(BackupMode.Off, Loc.T("Common.Off")),
         new(BackupMode.KeepOne, Loc.T("BackupSettings.KeepOne")),
-        new(BackupMode.Daily, "Daily"),
+        new(BackupMode.Daily, Loc.T("Common.Daily")),
         new(BackupMode.EveryStart, Loc.T("BackupSettings.EveryStart"))
     ];
 
@@ -106,7 +106,9 @@ public partial class BackupSettingsViewModel : ViewModelBase
         var size = BackupService.FormatSize(_backups.GetFolderSize());
         SummaryText = backups.Count == 0
             ? Loc.T("BackupSettings.NoBackupsYet")
-            : $"Last backup: {backups[0].CreatedAt:yyyy-MM-dd HH:mm}  ·  {backups.Count} backup{(backups.Count == 1 ? "" : "s")}, {size}";
+            : backups.Count == 1
+                ? Loc.F("BackupSettings.LastBackup1", Loc.Text($"{backups[0].CreatedAt:yyyy-MM-dd HH:mm}"), size)
+                : Loc.F("BackupSettings.LastBackupN", Loc.Text($"{backups[0].CreatedAt:yyyy-MM-dd HH:mm}"), backups.Count, size);
         OnPropertyChanged(nameof(Settings));
         OnPropertyChanged(nameof(BackupsFolder));
         OnPropertyChanged(nameof(SelectedMode));
@@ -122,7 +124,7 @@ public partial class BackupSettingsViewModel : ViewModelBase
         try
         {
             var result = await _backups.BackUpNowAsync();
-            StatusText = result.Success ? result.Message : $"{result.Message} The log has the details.";
+            StatusText = result.Success ? result.Message : Loc.F("BackupSettings.MessageLogHasDetails", result.Message);
             _logger.LogInformation("Back up now finished: Success={Success}, {Message}", result.Success, result.Message);
         }
         finally
@@ -149,7 +151,7 @@ public partial class BackupSettingsViewModel : ViewModelBase
         var existing = SubscriptionsViewModel.ExistingFolder(folder);
         if (existing == null)
         {
-            StatusText = $"{folder} is not available.";
+            StatusText = Loc.F("Common.IsNotAvailable", folder);
             _logger.LogWarning("Backups folder is not available: {Folder}", folder);
             return;
         }

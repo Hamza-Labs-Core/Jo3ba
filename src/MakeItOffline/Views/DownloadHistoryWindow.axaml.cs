@@ -16,8 +16,11 @@ public partial class DownloadHistoryWindow : Window
     public DownloadHistoryWindow(DownloadHistoryViewModel history, string name) : this()
     {
         DataContext = history;
-        Title = Loc.F("DownloadHistory.WindowTitle", name);
-        HistoryHeading.Text = Loc.F("DownloadHistory.Heading", name);
+        ShownText.Follow(this, () =>
+        {
+            Title = Loc.F("DownloadHistory.WindowTitle", name);
+            HistoryHeading.Text = Loc.F("DownloadHistory.Heading", name);
+        });
     }
 
     private void Close_Click(object? sender, RoutedEventArgs e) => Close();

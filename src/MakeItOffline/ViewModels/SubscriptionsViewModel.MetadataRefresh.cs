@@ -70,7 +70,7 @@ public partial class SubscriptionsViewModel
 
         MetadataRefreshResult = null;
         MetadataRefreshText = all.Count == 0
-            ? $"{channel.Name} has no videos in the library."
+            ? Loc.F("Subscriptions.HasNoVideosInTheLibrary", channel.Name)
             : Loc.F("Subscriptions.RefreshTheMetadataOfAll", all.Count, channel.Name, downloaded);
         MetadataRefreshChannel = channel;
     }
@@ -94,8 +94,8 @@ public partial class SubscriptionsViewModel
         {
             var result = await refresh.RefreshAsync(_videosToRefresh, channel.Name);
             await CacheAndPersistChannelMediaAsync(channel, forceRefresh: false);
-            MetadataRefreshText = result.Summary;
-            MetadataRefreshResult = result.Details;
+            MetadataRefreshText = Loc.Shown(result.Summary);
+            MetadataRefreshResult = Loc.Shown(result.Details);
         }
         catch (Exception ex)
         {

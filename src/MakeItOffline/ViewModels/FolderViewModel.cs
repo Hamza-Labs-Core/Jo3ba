@@ -85,7 +85,10 @@ public partial class FolderViewModel : ViewModelBase
     /// <summary>Whether auto-delete is on for this library folder (the tree shows an icon).</summary>
     public bool AutoDelete => _folder.AutoDelete;
 
-    /// <summary>Favourite library folder: new videos a check finds in its channels and playlists are marked as favourites.</summary>
+    /// <summary>
+    /// Favourite library folder: marked with the videos in it, and new videos a check finds in its channels and
+    /// playlists are marked as favourites.
+    /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FavoriteMenuHeader))]
     private bool _isFavorite;
@@ -96,6 +99,9 @@ public partial class FolderViewModel : ViewModelBase
     /// <summary>Saves the folder in the database; tests give their own.</summary>
     internal Func<FavoriteContainers> Favorites { get; set; } = () => FavoriteContainers.Default;
 
+    /// <summary>Raised when the folder's videos were marked as favourites, or not, with it.</summary>
+    public event EventHandler? VideosMarked;
+
     /// <summary>"Mark as favourite" of the folder menu.</summary>
     [RelayCommand]
     private async Task ToggleFavoriteAsync()
@@ -105,6 +111,7 @@ public partial class FolderViewModel : ViewModelBase
         {
             IsFavorite = next;
             _folder.IsFavorite = next;
+            VideosMarked?.Invoke(this, EventArgs.Empty);
         }
     }
 

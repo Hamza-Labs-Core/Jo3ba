@@ -363,6 +363,31 @@ public class SubscriptionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CheckAllSubscriptions_WhenStopped_ShouldEndTheCheckUnderWay_AndStartNoOther()
+    {
+        var first = await _channelRepository.AddAsync(new Channel { Url = "https://www.youtube.com/@first", Name = "First", IsSubscribed = true });
+        await _channelRepository.AddAsync(new Channel { Url = "https://www.youtube.com/@second", Name = "Second", IsSubscribed = true });
+        var playlist = await _playlistRepository.AddAsync(new Playlist { Url = "https://www.youtube.com/playlist?list=third", Name = "Third", IsSubscribed = true });
+        using var stop = new CancellationTokenSource();
+        var runner = new FakeYtDlpRunner
+        {
+            FetchHandler = async (_, _, token) =>
+            {
+                await stop.CancelAsync();
+                await Task.Delay(Timeout.Infinite, token);
+                throw new InvalidOperationException("not reached");
+            }
+        };
+        var service = new SubscriptionService(_channelRepository, _playlistRepository, _videoRepository, _settings, runner, folderRepository: new FolderRepository(_contextFactory));
+
+        await service.Invoking(s => s.CheckAllSubscriptionsForNewVideosAsync(stop.Token)).Should().ThrowAsync<OperationCanceledException>();
+
+        runner.FetchCalls.Should().ContainSingle();
+        (await _channelRepository.GetByIdAsync(first.Id))!.LastChecked.Should().BeNull("it was not checked");
+        (await _playlistRepository.GetByIdAsync(playlist.Id))!.LastChecked.Should().BeNull();
+    }
+
+    [Fact]
     public async Task CheckAllSubscriptions_ShouldSkipDontCheckSubscriptions()
     {
         // Only "Don't check" subscriptions: nothing is fetched, so nothing is marked as checked
@@ -1076,6 +1101,7 @@ public class SubscriptionServiceTests : IDisposable
         found.Select(video => video.Url).Should().BeEquivalentTo(
             "https://www.youtube.com/watch?v=aaaaaaaaaaa", "https://www.youtube.com/watch?v=bbbbbbbbbbb", "https://www.youtube.com/watch?v=ccccccccccc");
         (await _channelRepository.GetByIdAsync(channel.Id))!.LastCheckError.Should().BeNull("the other addresses answered");
+        found.Should().OnlyContain(video => video.FoundAt != null, "the Recent view shows what a check found");
     }
 
     [Fact]

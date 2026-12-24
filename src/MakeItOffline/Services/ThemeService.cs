@@ -28,14 +28,14 @@ public class ThemeService : IThemeService
     /// </summary>
     public static IReadOnlyList<ThemeInfo> DefaultThemes { get; } = new[]
     {
-        new ThemeInfo("ClassicDark", "Classic Dark", "Neutral dark studio", "#1C222C", "#4CABFF"),
-        new ThemeInfo("Jo3baGold", "Jo3ba Gold", "Black and gold, like the logo", "#1E1C17", "#E0B13C"),
-        new ThemeInfo("DeepOcean", "Deep Ocean", "Professional dark blue", "#002438", "#30C5F1"),
-        new ThemeInfo("ForestNight", "Forest Night", "Natural dark green", "#14251B", "#61C87C"),
-        new ThemeInfo("PurpleHaze", "Purple Haze", "Creative dark violet", "#271D34", "#C996F6"),
-        new ThemeInfo("CrimsonDark", "Crimson Dark", "Bold crimson dark", "#311C1D", "#FE7D94"),
-        new ThemeInfo("LightModern", "Light Modern", "Clean light theme", "#F6F8FB", "#1D5FD1"),
-        new ThemeInfo("HighContrast", "High Contrast", "Maximum accessibility", "#1A1C1E", "#FFD23F")
+        new ThemeInfo("ClassicDark", Loc.T("Theme.ClassicDark"), Loc.T("Theme.ClassicDarkDescription"), "#1C222C", "#4CABFF"),
+        new ThemeInfo("Jo3baGold", Loc.T("Theme.Jo3baGold"), Loc.T("Theme.Jo3baGoldDescription"), "#1E1C17", "#E0B13C"),
+        new ThemeInfo("DeepOcean", Loc.T("Theme.DeepOcean"), Loc.T("Theme.DeepOceanDescription"), "#002438", "#30C5F1"),
+        new ThemeInfo("ForestNight", Loc.T("Theme.ForestNight"), Loc.T("Theme.ForestNightDescription"), "#14251B", "#61C87C"),
+        new ThemeInfo("PurpleHaze", Loc.T("Theme.PurpleHaze"), Loc.T("Theme.PurpleHazeDescription"), "#271D34", "#C996F6"),
+        new ThemeInfo("CrimsonDark", Loc.T("Theme.CrimsonDark"), Loc.T("Theme.CrimsonDarkDescription"), "#311C1D", "#FE7D94"),
+        new ThemeInfo("LightModern", Loc.T("Theme.LightModern"), Loc.T("Theme.LightModernDescription"), "#F6F8FB", "#1D5FD1"),
+        new ThemeInfo("HighContrast", Loc.T("Theme.HighContrast"), Loc.T("Theme.HighContrastDescription"), "#1A1C1E", "#FFD23F")
     };
 
     /// <summary>

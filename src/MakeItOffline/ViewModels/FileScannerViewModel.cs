@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows.Input;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using MakeItOffline.Avalonia.Data;
@@ -18,7 +19,7 @@ namespace MakeItOffline.Avalonia.ViewModels;
 /// <summary>
 /// ViewModel for the File Scanner window
 /// </summary>
-public partial class FileScannerViewModel : ObservableObject
+public partial class FileScannerViewModel : ShownObject
 {
     private readonly ILogger<FileScannerService> _scannerLogger;
     private readonly ILogger<FileScannerViewModel>? _logger;
@@ -80,6 +81,23 @@ public partial class FileScannerViewModel : ObservableObject
     /// <summary>One path a line; the log has the rest of a long list.</summary>
     public string UncertainFilesText => string.Join('\n', UncertainFiles.Take(100)) + (UncertainFiles.Count > 100 ? "\n…" : string.Empty);
 
+    /// <summary>Videos marked as not downloaded because their file is gone.</summary>
+    [ObservableProperty]
+    private int _markedNotDownloaded;
+
+    /// <summary>How many clips were marked as missing because their file is gone; empty for none.</summary>
+    [ObservableProperty]
+    private string _clipsMarkedMissingText = string.Empty;
+
+    /// <summary>Folders that could not be read, so that their videos stay as they are.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUnreachedFolders), nameof(UnreachedFoldersText))]
+    private IReadOnlyList<string> _unreachedFolders = [];
+
+    public bool HasUnreachedFolders => UnreachedFolders.Count > 0;
+
+    public string UnreachedFoldersText => string.Join('\n', UnreachedFolders.Take(100)) + (UnreachedFolders.Count > 100 ? "\n…" : string.Empty);
+
     [ObservableProperty]
     private string _duration = string.Empty;
 
@@ -123,7 +141,7 @@ public partial class FileScannerViewModel : ObservableObject
     /// <summary>
     /// Recent match log messages (live feed during scanning)
     /// </summary>
-    public ObservableCollection<string> RecentMatches { get; } = new();
+    public ObservableCollection<ShownLabel> RecentMatches { get; } = new();
 
     public bool CanStartScan => !IsScanning && !string.IsNullOrWhiteSpace(DownloadsPath);
     public bool CanCancel => IsScanning;
@@ -182,7 +200,7 @@ public partial class FileScannerViewModel : ObservableObject
             {
                 Dispatcher.UIThread.Post(() =>
                 {
-                    StatusMessage = p.Message;
+                    StatusMessage = Loc.Shown(p.Message);
                     ProgressPercent = p.ProgressPercent;
                     ProcessedItems = p.ProcessedItems;
                     TotalItems = p.TotalItems;
@@ -203,7 +221,7 @@ public partial class FileScannerViewModel : ObservableObject
                     {
                         var dirName = System.IO.Path.GetFileName(p.CurrentDirectory);
                         var lastEntry = RecentMatches.LastOrDefault();
-                        var isDifferentDir = lastEntry == null || !lastEntry.Contains(dirName ?? "");
+                        var isDifferentDir = lastEntry == null || !lastEntry.Text.Contains(dirName ?? "");
                         if (!string.IsNullOrEmpty(dirName) && isDifferentDir)
                         {
                             RecentMatches.Add($"📁 {dirName}/");
@@ -226,7 +244,7 @@ public partial class FileScannerViewModel : ObservableObject
                 });
             });
 
-            RecentMatches.Add("🔍 Starting combined file + thumbnail scan...");
+            RecentMatches.Add(Loc.Text($"🔍 {Loc.T("FileScanner.ScanningForVideoFilesAnd")}"));
 
             FileScanResult result;
             try
@@ -236,7 +254,8 @@ public partial class FileScannerViewModel : ObservableObject
                     using var activity = new LibraryActivity();
                     await using var context = CreateContext();
                     var settings = App.ServiceProvider?.GetService(typeof(Models.AppSettings)) as Models.AppSettings;
-                    var scannerService = new FileScannerService(context, _scannerLogger, Models.FileMatchRule.From(settings));
+                    var scannerService = new FileScannerService(context, _scannerLogger, Models.FileMatchRule.From(settings),
+                        FileScannerService.LengthReader(settings));
                     return await scannerService.ScanAndMatchFilesAsync(
                         DownloadsPath,
                         progress,
@@ -246,12 +265,12 @@ public partial class FileScannerViewModel : ObservableObject
             }
             catch (Exception ex)
             {
-                RecentMatches.Add($"❌ Scan error: {ex.Message}");
+                RecentMatches.Add(Loc.Text($"❌ {Loc.T("FileScanner.ScanFailed2")}: {ex.Message}"));
                 _logger?.LogError(ex, "Scan threw exception");
                 throw;
             }
 
-            RecentMatches.Add($"✅ Scan complete: {result.MatchedVideos} files, {result.AddedVideos} added, {result.ThumbnailsMatched} thumbnails");
+            RecentMatches.Add(Loc.Text($"✅ {Loc.F("FileScanner.ScanCompleteMatchedFilesAnd", result.MatchedVideos, result.ThumbnailsMatched, result.AddedVideos)}"));
 
             // Update UI with results
             ScanSuccessful = result.Success;
@@ -261,6 +280,9 @@ public partial class FileScannerViewModel : ObservableObject
             MatchedVideos = result.MatchedVideos;
             AddedVideos = result.AddedVideos;
             UncertainFiles = result.UncertainFiles;
+            MarkedNotDownloaded = result.MarkedNotDownloaded;
+            ClipsMarkedMissingText = result.ClipsMarkedMissing > 0 ? Loc.F("Subscriptions.ClipsMarkedMissing", result.ClipsMarkedMissing) : string.Empty;
+            UnreachedFolders = result.UnreachedFolders;
             UnmatchedVideos = result.NotFound;
             MatchedById = result.MatchedById;
             MatchedByTitle = result.MatchedByTitle;
@@ -281,11 +303,11 @@ public partial class FileScannerViewModel : ObservableObject
 
             if (!result.Success)
             {
-                ErrorMessage = result.ErrorMessage;
+                ErrorMessage = Loc.Shown(result.ErrorMessage);
                 StatusMessage = Loc.T("FileScanner.ScanFailed2");
                 _logger?.LogError("Scan failed: {Error}", result.ErrorMessage);
-                // A stopped scan keeps the videos it added
-                if (result.AddedVideos > 0)
+                // A stopped scan keeps what it saved
+                if (result.HasChanges)
                     ScanCompletedSuccessfully?.Invoke(this, EventArgs.Empty);
                 return;
             }
@@ -298,7 +320,7 @@ public partial class FileScannerViewModel : ObservableObject
             StatusMessage = Loc.F("FileScanner.ScanCompleteMatchedFilesAnd", MatchedVideos, VideosWithThumbnailsUpdated, AddedVideos);
 
             // Raise event to notify parent window that scan completed successfully
-            if (result.MatchedVideos > 0 || result.AddedVideos > 0 || result.EntriesTakenOver > 0 || result.ThumbnailsMatched > 0)
+            if (result.HasChanges)
             {
                 ScanCompletedSuccessfully?.Invoke(this, EventArgs.Empty);
             }
@@ -306,12 +328,13 @@ public partial class FileScannerViewModel : ObservableObject
         catch (Exception ex)
         {
             ScanSuccessful = false;
-            ErrorMessage = ex.Message;
+            ErrorMessage = Loc.Shown(ex.Message);
             StatusMessage = Loc.T("FileScanner.ScanFailedWithError");
             _logger?.LogError(ex, "Error during scan");
         }
         finally
         {
+            OperationNotices.Raise(Loc.T("OperationNotices.Scan"), StatusMessage);
             IsScanning = false;
             ScanComplete = true;
             ThumbnailScanComplete = true;

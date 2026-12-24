@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>What one stream does when it starts and ends: each choice follows the settings, or is on or off for it.</summary>
-public partial class StreamChoicesViewModel : ObservableObject
+public partial class StreamChoicesViewModel : ShownObject
 {
     public StreamChoicesViewModel(Video video)
     {
@@ -22,7 +23,7 @@ public partial class StreamChoicesViewModel : ObservableObject
     public Video Video { get; }
 
     /// <summary>In this order: as in Settings, on, off.</summary>
-    public IReadOnlyList<string> Options { get; } = [Loc.T("Library.AsInSettings"), Loc.T("Library.OnForThisStream"), Loc.T("Library.OffForThisStream")];
+    public IReadOnlyList<ShownLabel> Options { get; } = [Loc.T("Library.AsInSettings"), Loc.T("Library.OnForThisStream"), Loc.T("Library.OffForThisStream")];
 
     [ObservableProperty]
     private int _notify;

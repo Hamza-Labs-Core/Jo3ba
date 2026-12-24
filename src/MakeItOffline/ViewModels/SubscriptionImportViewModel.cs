@@ -20,7 +20,7 @@ namespace MakeItOffline.Avalonia.ViewModels;
 /// One row of the import preview: a channel or playlist of the file and what importing it will do, or a line
 /// of the file that could not be read.
 /// </summary>
-public partial class SubscriptionImportRow : ObservableObject
+public partial class SubscriptionImportRow : ShownObject
 {
     private readonly Action _selectionChanged;
 
@@ -120,7 +120,7 @@ public partial class SubscriptionImportViewModel : ViewModelBase
 
     public ObservableCollection<SubscriptionImportRow> Rows { get; } = new();
 
-    public List<string> AvailableVpnRoutes => VpnRoutes.Choices(_settings?.VpnGateways);
+    public List<FormChoice<string>> AvailableVpnRoutes => VpnRoutes.Choices(_settings?.VpnGateways);
 
     [ObservableProperty]
     private bool _isOpen;
@@ -164,7 +164,7 @@ public partial class SubscriptionImportViewModel : ViewModelBase
     public bool HasResult => !string.IsNullOrEmpty(ResultSummary);
     public int SelectedCount => Rows.Count(r => r.IsSelected);
     public int SelectableCount => Rows.Count(r => r.CanSelect);
-    public string SelectionText => $"{SelectedCount} of {SelectableCount} selected";
+    public string SelectionText => Loc.F("SubscriptionImport.OfFileSelected", SelectedCount, SelectableCount);
     public bool CanImport => SelectedCount > 0 && !IsImporting && !HasResult;
 
     /// <summary>What "Copy result" copies.</summary>
@@ -236,8 +236,9 @@ public partial class SubscriptionImportViewModel : ViewModelBase
 
             var channels = list.Candidates.Count(c => c.Kind == SubscriptionKind.Channel);
             var playlists = list.Candidates.Count - channels;
-            Status = $"{channels} channel(s) and {playlists} playlist(s) in {FileName}"
-                     + (list.Unreadable.Count > 0 ? $"; {list.Unreadable.Count} line(s) not readable" : string.Empty);
+            Status = Loc.Together(
+                Loc.F("SubscriptionImport.ChannelsAndPlaylistsIn", channels, playlists, FileName),
+                list.Unreadable.Count > 0 ? Loc.F("SubscriptionImport.LinesNotReadable", list.Unreadable.Count) : string.Empty);
             _logger.LogInformation("Subscription file previewed: File={File}, Channels={Channels}, Playlists={Playlists}, Unreadable={Unreadable}, Selectable={Selectable}",
                 path, channels, playlists, list.Unreadable.Count, SelectableCount);
         }
@@ -302,8 +303,8 @@ public partial class SubscriptionImportViewModel : ViewModelBase
                 log.Line(line.Message);
             log.Finish(result.Failed == 0, result.Summary);
 
-            ResultDetails = result.Details;
-            ResultSummary = result.Summary;
+            ResultDetails = Loc.Shown(result.Details);
+            ResultSummary = Loc.Shown(result.Summary);
             _logger.LogInformation("Subscriptions imported: File={File}, {Summary}", FileName, result.Summary);
             await _refresh();
 

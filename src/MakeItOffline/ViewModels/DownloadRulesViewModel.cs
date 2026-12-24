@@ -16,7 +16,7 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>One rule in the list of the Rules tab.</summary>
-public sealed class RuleRow
+public sealed class RuleRow : ShownItem
 {
     public RuleRow(DownloadRule rule, IReadOnlyDictionary<int, string> channelNames, IReadOnlyDictionary<int, string> playlistNames)
     {
@@ -26,14 +26,15 @@ public sealed class RuleRow
             .Select(c => DownloadRulesViewModel.ReadScope(c.Value))
             .Where(s => s != null)
             .ToList();
-        var names = scope.SelectMany(s => s!.ChannelIds.Select(id => channelNames.TryGetValue(id, out var n) ? n : "a removed channel")
-                .Concat(s.PlaylistIds.Select(id => playlistNames.TryGetValue(id, out var n) ? n : "a removed playlist")))
+        var names = scope.SelectMany(s => s!.ChannelIds.Select(id => channelNames.TryGetValue(id, out var n) ? n : Loc.T("DownloadRules.ARemovedChannel"))
+                .Concat(s.PlaylistIds.Select(id => playlistNames.TryGetValue(id, out var n) ? n : Loc.T("DownloadRules.ARemovedPlaylist"))))
             .ToList();
-        ScopeText = names.Count == 0 ? Loc.T("DownloadRules.AllChannelsAndPlaylists") : $"Only {string.Join(", ", names)}";
+        ScopeText = names.Count == 0 ? Loc.T("DownloadRules.AllChannelsAndPlaylists")
+            : Loc.F("DownloadRules.Only", Loc.Join(", ", names));
         var rest = conditions.Where(c => c.Type != RuleConditionType.ChannelIs).Select(ConditionEditor.Describe).ToList();
         ConditionsText = rest.Count == 0
             ? Loc.T("DownloadRules.EveryVideo")
-            : string.Join(rule.LogicOperator == RuleLogicOperator.All ? Loc.T("DownloadRules.And") : Loc.T("DownloadRules.Or"), rest);
+            : Loc.Join(Loc.T(rule.LogicOperator == RuleLogicOperator.All ? "DownloadRules.And" : "DownloadRules.Or"), rest);
     }
 
     public DownloadRule Rule { get; }
@@ -54,11 +55,12 @@ public sealed class RuleRow
     /// <summary>"3 matches, last 01/12/2026 02:00", or "No matches yet".</summary>
     public string MatchText => Rule.MatchCount == 0
         ? Loc.T("DownloadRules.NoMatchesYet")
-        : $"{Rule.MatchCount} {(Rule.MatchCount == 1 ? "match" : "matches")}, last {(Rule.LastMatchedAt is { } last ? DateTime.SpecifyKind(last, DateTimeKind.Utc).ToLocalTime().ToString("g", CultureInfo.CurrentCulture) : "never")}";
+        : Loc.F(Rule.MatchCount == 1 ? "DownloadRules.MatchLast" : "DownloadRules.MatchesLast", Rule.MatchCount,
+            Rule.LastMatchedAt is { } last ? Loc.Text($"{DateTime.SpecifyKind(last, DateTimeKind.Utc).ToLocalTime():g}") : Loc.T("DownloadRules.Never"));
 }
 
 /// <summary>One condition being edited: its type and the value editor of that type.</summary>
-public partial class ConditionEditor : ObservableObject
+public partial class ConditionEditor : ShownObject
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsText), nameof(IsRegex), nameof(IsDuration), nameof(IsDateRange), nameof(IsDays), nameof(IsViews), nameof(IsSubtitles), nameof(IsFileSize), nameof(IsAge), nameof(TextWatermark))]
@@ -124,14 +126,14 @@ public partial class ConditionEditor : ObservableObject
 
     public string TextWatermark => Type.Value switch
     {
-        RuleConditionType.TitleMatchesRegex => @"e.g. ^\[LIVE\]",
-        RuleConditionType.UploaderMatches => "The uploader's name",
-        RuleConditionType.ResolutionMatches => "e.g. 1080p",
-        _ => "e.g. #shorts"
+        RuleConditionType.TitleMatchesRegex => Loc.T("DownloadRules.ExampleRegex"),
+        RuleConditionType.UploaderMatches => Loc.T("DownloadRules.TheUploadersName"),
+        RuleConditionType.ResolutionMatches => Loc.T("DownloadRules.ExampleResolution"),
+        _ => Loc.T("DownloadRules.ExampleShorts")
     };
 
     /// <summary>Why the regular expression cannot be used, checked as it is typed; empty when it can.</summary>
-    public string RegexError => IsRegex && Text.Length > 0 && !RuleEvaluator.IsValidPattern(Text) ? $"Not a valid regular expression: {Text}" : string.Empty;
+    public string RegexError => IsRegex && Text.Length > 0 && !RuleEvaluator.IsValidPattern(Text) ? Loc.F("DownloadRules.NotAValidRegularExpression", Text) : string.Empty;
 
     public bool HasRegexError => RegexError.Length > 0;
 
@@ -151,7 +153,7 @@ public partial class ConditionEditor : ObservableObject
                 break;
             case RuleConditionType.TitleMatchesRegex:
                 if (string.IsNullOrWhiteSpace(Text))
-                    return (null, $"Enter the pattern for '{label}'");
+                    return (null, Loc.F("DownloadRules.EnterThePatternFor", label));
                 if (HasRegexError)
                     return (null, RegexError);
                 value = Text;
@@ -249,6 +251,13 @@ public partial class ConditionEditor : ObservableObject
         return editor;
     }
 
+    /// <summary>The parts of a description that are there, separated by a space.</summary>
+    private static string Parts(string first, string second) =>
+        string.Join(" ", new[] { first, second }.Where(part => part.Length > 0));
+
+    /// <summary>What the list of conditions calls it, for one whose value cannot be read.</summary>
+    private static string NameOf(RuleConditionType type) => DownloadRulesViewModel.AllConditionTypes.FirstOrDefault(choice => choice.Value == type)?.Label ?? type.ToString();
+
     /// <summary>A condition in words, for the list.</summary>
     public static string Describe(RuleCondition condition)
     {
@@ -256,16 +265,22 @@ public partial class ConditionEditor : ObservableObject
         {
             return condition.Type switch
             {
-                RuleConditionType.TitleContains => $"title contains '{condition.Value}'",
-                RuleConditionType.TitleMatchesRegex => $"title matches /{condition.Value}/",
-                RuleConditionType.UploaderMatches => $"uploader is '{condition.Value}'",
-                RuleConditionType.ResolutionMatches => $"resolution {condition.Value}",
-                RuleConditionType.UploadedWithinDays => $"uploaded in the last {condition.Value} days",
-                RuleConditionType.HasSubtitles => condition.Value == "true" ? "has subtitles" : "has no subtitles",
+                RuleConditionType.TitleContains => Loc.F("DownloadRules.DescribeTitleContains", condition.Value),
+                RuleConditionType.TitleMatchesRegex => Loc.F("DownloadRules.DescribeTitleMatchesRegex", condition.Value),
+                RuleConditionType.UploaderMatches => Loc.F("DownloadRules.DescribeUploaderIs", condition.Value),
+                RuleConditionType.ResolutionMatches => Loc.F("DownloadRules.DescribeResolution", condition.Value),
+                RuleConditionType.UploadedWithinDays => Loc.F("DownloadRules.DescribeUploadedWithinDays", condition.Value),
+                RuleConditionType.HasSubtitles => condition.Value == "true"
+                    ? Loc.T("DownloadRules.DescribeHasSubtitles")
+                    : Loc.T("DownloadRules.DescribeHasNoSubtitles"),
                 RuleConditionType.DurationRange when JsonSerializer.Deserialize<DurationRange>(condition.Value) is { } d =>
-                    $"duration {(d.MinSeconds is int min ? $"from {min / 60} min" : "")}{(d.MinSeconds != null && d.MaxSeconds != null ? " " : "")}{(d.MaxSeconds is int max ? $"up to {max / 60} min" : "")}",
+                    Loc.F("DownloadRules.DescribeDuration", Parts(
+                        d.MinSeconds is int min ? Loc.F("DownloadRules.DescribeFromMinutes", min / 60) : string.Empty,
+                        d.MaxSeconds is int max ? Loc.F("DownloadRules.DescribeUpToMinutes", max / 60) : string.Empty)),
                 RuleConditionType.UploadDateRange when JsonSerializer.Deserialize<DateRange>(condition.Value) is { } r =>
-                    $"uploaded {(r.StartDate is { } s ? $"from {s:d}" : "")}{(r.StartDate != null && r.EndDate != null ? " " : "")}{(r.EndDate is { } e ? $"to {e:d}" : "")}",
+                    Loc.F("DownloadRules.DescribeUploaded", Parts(
+                        r.StartDate is { } s ? Loc.F("DownloadRules.DescribeFrom", Loc.Text($"{s:d}")) : string.Empty,
+                        r.EndDate is { } e ? Loc.F("DownloadRules.DescribeTo", Loc.Text($"{e:d}")) : string.Empty)),
                 RuleConditionType.AgeLimitAbove => Loc.F("DownloadRules.DescribeAgeLimitAbove", condition.Value),
                 RuleConditionType.FileSizeRange when JsonSerializer.Deserialize<FileSizeRange>(condition.Value) is { } f =>
                     (f.MinMegabytes, f.MaxMegabytes) switch
@@ -273,16 +288,18 @@ public partial class ConditionEditor : ObservableObject
                         (double min, double max) => Loc.F("DownloadRules.DescribeFileSizeBetween", min, max),
                         (double min, null) => Loc.F("DownloadRules.DescribeFileSizeFrom", min),
                         (null, double max) => Loc.F("DownloadRules.DescribeFileSizeUpTo", max),
-                        _ => condition.Type.ToString()
+                        _ => NameOf(condition.Type)
                     },
                 RuleConditionType.ViewCountRange when JsonSerializer.Deserialize<ViewCountRange>(condition.Value) is { } v =>
-                    $"views {(v.MinViews is long min ? $"from {min:N0}" : "")}{(v.MinViews != null && v.MaxViews != null ? " " : "")}{(v.MaxViews is long max ? $"up to {max:N0}" : "")}",
-                _ => condition.Type.ToString()
+                    Loc.F("DownloadRules.DescribeViews", Parts(
+                        v.MinViews is long min ? Loc.F("DownloadRules.DescribeFrom", Loc.Text($"{min:N0}")) : string.Empty,
+                        v.MaxViews is long max ? Loc.F("DownloadRules.DescribeUpTo", Loc.Text($"{max:N0}")) : string.Empty)),
+                _ => NameOf(condition.Type)
             };
         }
         catch (JsonException)
         {
-            return condition.Type.ToString();
+            return NameOf(condition.Type);
         }
     }
 }
@@ -316,10 +333,10 @@ public partial class DownloadRulesViewModel : ViewModelBase
     [
         new(RuleConditionType.TitleContains, Loc.T("DownloadRules.TitleContains")),
         new(RuleConditionType.UploaderMatches, Loc.T("DownloadRules.UploaderIs")),
-        new(RuleConditionType.DurationRange, "Duration"),
+        new(RuleConditionType.DurationRange, Loc.T("DownloadRules.Duration")),
         new(RuleConditionType.UploadedWithinDays, Loc.T("DownloadRules.UploadedInTheLastN")),
         new(RuleConditionType.UploadDateRange, Loc.T("DownloadRules.UploadDateBetween")),
-        new(RuleConditionType.ViewCountRange, "Views"),
+        new(RuleConditionType.ViewCountRange, Loc.T("DownloadRules.Views")),
         new(RuleConditionType.HasSubtitles, Loc.T("DownloadRules.HasSubtitles")),
         new(RuleConditionType.FileSizeRange, Loc.T("DownloadRules.FileSize")),
         new(RuleConditionType.AgeLimitAbove, Loc.T("DownloadRules.AgeLimitAbove"))
@@ -328,8 +345,8 @@ public partial class DownloadRulesViewModel : ViewModelBase
     /// <summary>The condition types under Advanced.</summary>
     public static IReadOnlyList<FormChoice<RuleConditionType>> AdvancedConditionTypes { get; } =
     [
-        new(RuleConditionType.TitleMatchesRegex, "Title matches a regular expression"),
-        new(RuleConditionType.ResolutionMatches, "Resolution is")
+        new(RuleConditionType.TitleMatchesRegex, Loc.T("DownloadRules.TitleMatchesARegularExpression")),
+        new(RuleConditionType.ResolutionMatches, Loc.T("DownloadRules.ResolutionIs"))
     ];
 
     public static IReadOnlyList<FormChoice<RuleConditionType>> AllConditionTypes { get; } = BasicConditionTypes.Concat(AdvancedConditionTypes).ToList();
@@ -413,7 +430,7 @@ public partial class DownloadRulesViewModel : ViewModelBase
     public bool HasTestResult => TestResult.Length > 0;
 
     /// <summary>The titles of the videos the last test matched.</summary>
-    public ObservableCollection<string> TestMatches { get; } = new();
+    public ObservableCollection<ShownLabel> TestMatches { get; } = new();
 
     // ===== Delete =====
 
@@ -793,14 +810,16 @@ public partial class DownloadRulesViewModel : ViewModelBase
             var context = new RuleContext(null, null, DateTime.UtcNow, FoundByCheck: false);
             var results = sample.Select(v => (Video: v, Result: RuleEvaluator.Evaluate(rule, v, context))).ToList();
             var matches = results.Where(r => r.Result.Matches).Select(r => r.Video.Title).ToList();
-            var unknown = results.Where(r => r.Result.Unknown != null).GroupBy(r => r.Result.Unknown!).Select(g => $"{g.Key} unknown for {g.Count()}").ToList();
+            var unknown = results.Where(r => r.Result.Unknown != null).GroupBy(r => r.Result.Unknown!)
+                .Select(g => Loc.F("DownloadRules.UnknownFor", g.Key, g.Count())).ToList();
             TestMatches.Clear();
             foreach (var title in matches)
                 TestMatches.Add(title);
-            var effect = rule.GetActions().Effect == RuleEffect.Skip ? "skip" : "download";
-            TestResult = $"{rule.Name}: {matches.Count} of {sample.Count} videos match and would {effect}" +
-                         (unknown.Count == 0 ? "." : $"; not judged: {string.Join(", ", unknown)}.") +
-                         (matches.Count == 0 ? string.Empty : $"{Environment.NewLine}{string.Join(Environment.NewLine, matches.Take(50))}");
+            var effect = rule.GetActions().Effect == RuleEffect.Skip ? Loc.T("DownloadRules.WouldSkip") : Loc.T("DownloadRules.WouldDownload");
+            TestResult = Loc.Together(
+                Loc.F("DownloadRules.TestResult", rule.Name, matches.Count, sample.Count, effect),
+                unknown.Count == 0 ? "." : Loc.F("DownloadRules.TestNotJudged", Loc.Join(", ", unknown)),
+                matches.Count == 0 ? string.Empty : $"{Environment.NewLine}{string.Join(Environment.NewLine, matches.Take(50))}");
             _logger.LogInformation("Rule test {RuleName}: {Matches} of {Count} match", rule.Name, matches.Count, sample.Count);
         }
         catch (Exception ex)

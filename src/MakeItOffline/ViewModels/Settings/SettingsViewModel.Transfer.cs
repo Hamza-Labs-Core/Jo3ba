@@ -8,6 +8,7 @@ using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Logging;
+using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels.Settings;
@@ -54,10 +55,11 @@ public partial class SettingsViewModel
         };
 
     /// <summary>Each change, then each setting the import leaves as it is.</summary>
-    public IReadOnlyList<string> SettingsImportLines => PendingSettingsImport is not { } preview
+    public IReadOnlyList<ShownLabel> SettingsImportLines => PendingSettingsImport is not { } preview
         ? []
-        : preview.Changes.Select(c => $"{c.Name}: {c.OldValue} → {c.NewValue}")
-            .Concat(preview.Skipped.Select(s => $"{s.Name}: {s.Reason}"))
+        : preview.Changes.Select(c => Loc.Text($"{c.Name}: {c.OldValue} → {c.NewValue}"))
+            .Concat(preview.Skipped.Select(s => Loc.Text($"{s.Name}: {s.Reason}")))
+            .Select(line => new ShownLabel(line))
             .ToList();
 
     [RelayCommand]
@@ -127,7 +129,7 @@ public partial class SettingsViewModel
             var preview = await SettingsPortabilityService.PreviewFileAsync(Settings, path);
             if (!preview.HasChanges)
             {
-                SettingsTransferStatus = Loc.T("Settings.Transfer.NothingToChange") + Notes(preview);
+                SettingsTransferStatus = Loc.Together(Loc.T("Settings.Transfer.NothingToChange"), Notes(preview));
                 return;
             }
 
@@ -182,18 +184,18 @@ public partial class SettingsViewModel
         AfterReset(null);
         await SaveNowAsync();
         SettingsTransferStatus =
-            (preview.Changes.Count == 1
+            Loc.Together(preview.Changes.Count == 1
                 ? Loc.F("Settings.Transfer.ImportedOneSetting", backup)
-                : Loc.F("Settings.Transfer.ImportedSettings", preview.Changes.Count, backup)) + Notes(preview);
+                : Loc.F("Settings.Transfer.ImportedSettings", preview.Changes.Count, backup), Notes(preview));
     }
 
     private static string Notes(SettingsImportPreview preview)
     {
         var notes = string.Empty;
         if (preview.Skipped.Count > 0)
-            notes += " " + Loc.F("Settings.Transfer.KeptAsTheyAre", preview.Skipped.Count, string.Join("; ", preview.Skipped.Select(s => $"{s.Name} ({s.Reason})")));
+            notes = Loc.Text($"{notes} {Loc.F("Settings.Transfer.KeptAsTheyAre", preview.Skipped.Count, Loc.Join("; ", preview.Skipped.Select(s => $"{s.Name} ({s.Reason})")))}");
         if (preview.Unknown.Count > 0)
-            notes += " " + Loc.F("Settings.Transfer.IgnoredUnknown", string.Join(", ", preview.Unknown));
+            notes = Loc.Text($"{notes} {Loc.F("Settings.Transfer.IgnoredUnknown", Loc.Join(", ", preview.Unknown))}");
         return notes;
     }
 }

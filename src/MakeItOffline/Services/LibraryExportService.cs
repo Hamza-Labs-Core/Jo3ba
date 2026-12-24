@@ -188,6 +188,13 @@ public class LibraryExportService : ILibraryExportService
         return await WriteSourceExportAsync(export, "selection", export.Metadata.Description ?? "chosen items", stream, cancellationToken);
     }
 
+    public async Task<LibraryExport> ExportVideosToStreamAsync(IReadOnlyCollection<string> urls, string name, Stream stream, CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation("Exporting the {Count} videos of {Name} on their own", urls.Count, name);
+        var export = LibraryFolderExport.ForVideos(await BuildExportAsync(includeSettings: false, cancellationToken), urls, name);
+        return await WriteSourceExportAsync(export, "view", name, stream, cancellationToken);
+    }
+
     private async Task<LibraryExport> WriteSourceExportAsync(LibraryExport export, string kind, string name, Stream stream,
         CancellationToken cancellationToken)
     {
@@ -1020,6 +1027,7 @@ public class LibraryExportService : ILibraryExportService
             FileHash = video.FileHash,
             Uploader = video.Uploader,
             UploadDate = video.UploadDate,
+            UploadDateFromFile = video.UploadDateFromFile,
             ListedDate = video.ListedDate,
             ListRank = video.ListRank,
             ViewCount = video.ViewCount,
@@ -1226,6 +1234,10 @@ public class LibraryExportService : ILibraryExportService
             HlsSplitDiscontinuity = profile.HlsSplitDiscontinuity,
             ForceWriteArchive = profile.ForceWriteArchive,
             ExtractorArguments = profile.ExtractorArguments,
+            ThumbnailPlacement = profile.ThumbnailPlacement,
+            DescriptionPlacement = profile.DescriptionPlacement,
+            InfoJsonPlacement = profile.InfoJsonPlacement,
+            SubtitlePlacement = profile.SubtitlePlacement,
             OnlyCustomArguments = profile.OnlyCustomArguments,
             EmbedThumbnail = profile.EmbedThumbnail,
             EmbedMetadata = profile.EmbedMetadata,
@@ -1264,6 +1276,7 @@ public class LibraryExportService : ILibraryExportService
         video.FileHash = export.FileHash;
         video.Uploader = export.Uploader;
         video.UploadDate = export.UploadDate;
+        video.UploadDateFromFile = export.UploadDateFromFile;
         video.ListedDate = export.ListedDate;
         video.ListRank = export.ListRank;
         video.ViewCount = export.ViewCount;
@@ -1587,6 +1600,10 @@ public class LibraryExportService : ILibraryExportService
         profile.HlsSplitDiscontinuity = export.HlsSplitDiscontinuity;
         profile.ForceWriteArchive = export.ForceWriteArchive;
         profile.ExtractorArguments = export.ExtractorArguments;
+        profile.ThumbnailPlacement = export.ThumbnailPlacement;
+        profile.DescriptionPlacement = export.DescriptionPlacement;
+        profile.InfoJsonPlacement = export.InfoJsonPlacement;
+        profile.SubtitlePlacement = export.SubtitlePlacement;
         profile.OnlyCustomArguments = export.OnlyCustomArguments;
         profile.EmbedThumbnail = export.EmbedThumbnail;
         profile.EmbedMetadata = export.EmbedMetadata;
@@ -1884,7 +1901,8 @@ public class LibraryExportService : ILibraryExportService
                 restored++;
         }
 
-        foreach (var exportFolder in export.Folders)
+        // Of folders whose paths differ only in case, the first counts, as when they were made
+        foreach (var exportFolder in export.Folders.DistinctBy(f => f.Path.Trim('/'), StringComparer.OrdinalIgnoreCase))
         {
             if (FolderIdOf(exportFolder.Path, folders) is not int folderId)
                 continue;
@@ -1942,7 +1960,10 @@ public class LibraryExportService : ILibraryExportService
             byPath.TryAdd(string.Join("/", parts), folder.Id);
         }
 
-        var described = exportFolders.ToDictionary(f => f.Path.Trim('/'), StringComparer.OrdinalIgnoreCase);
+        // Folders whose paths differ only in case are one here; the first says what it is like
+        var described = new Dictionary<string, ExportFolder>(StringComparer.OrdinalIgnoreCase);
+        foreach (var exportFolder in exportFolders)
+            described.TryAdd(exportFolder.Path.Trim('/'), exportFolder);
         var wanted = described.Keys
             .Concat(videos.Select(v => v.FolderPath).Concat(otherPaths ?? []).Select(p => p?.Trim('/'))
                 .Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!))

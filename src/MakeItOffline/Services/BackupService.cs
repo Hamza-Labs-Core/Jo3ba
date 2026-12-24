@@ -134,7 +134,7 @@ public sealed partial class BackupService : IBackupService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not tell whether the database is about to change");
-            beforeChange = BackupResult.Failed($"Could not check the database before opening it: {ex.Message}");
+            beforeChange = BackupResult.Failed(Loc.F("Backup.CouldNotCheckTheDatabaseBefore", ex.Message));
         }
 
         var problems = new[] { restore, beforeChange }.Where(r => r is { Success: false }).Select(r => r!.Message).ToList();
@@ -237,7 +237,7 @@ public sealed partial class BackupService : IBackupService
         _logger.LogInformation("Staging a restore from {Path}", path);
         if (SamePath(path, DatabasePath))
         {
-            return BackupResult.Failed("That is the database the app is using now. Pick a backup instead.");
+            return BackupResult.Failed(Loc.T("Backup.ThatIsTheDatabaseInUse"));
         }
 
         var check = await CheckAsync(path, cancellationToken).ConfigureAwait(false);
@@ -255,17 +255,17 @@ public sealed partial class BackupService : IBackupService
                 var copied = CopyChecked(path, PendingRestorePath);
                 if (copied != null)
                 {
-                    return BackupResult.Failed($"Could not prepare the restore: {copied}");
+                    return BackupResult.Failed(Loc.F("Backup.CouldNotPrepareTheRestore", copied));
                 }
 
                 _logger.LogInformation("Restore staged from {Path} to {Pending}; it is applied at the next start", path, PendingRestorePath);
-                return new BackupResult(true, $"Ready to restore {Path.GetFileName(path)} ({check.Message}). The app restarts to finish.", PendingRestorePath);
+                return new BackupResult(true, Loc.F("Backup.ReadyToRestore", Path.GetFileName(path), check.Message), PendingRestorePath);
             }, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not stage the restore from {Path}", path);
-            return BackupResult.Failed($"Could not prepare the restore: {ex.Message}");
+            return BackupResult.Failed(Loc.F("Backup.CouldNotPrepareTheRestore", ex.Message));
         }
         finally
         {
@@ -286,7 +286,7 @@ public sealed partial class BackupService : IBackupService
         if (!check.IsValid)
         {
             TryDelete(pending);
-            return Report(BackupResult.Failed($"The backup to restore could not be used, so your library was not changed: {check.Message}"));
+            return Report(BackupResult.Failed(Loc.F("Backup.CouldNotBeUsedLibraryUnchanged", check.Message)));
         }
 
         string? keptAs = null;
@@ -298,7 +298,7 @@ public sealed partial class BackupService : IBackupService
             {
                 TryDelete(pending);
                 return Report(BackupResult.Failed(
-                    $"The current library could not be backed up, so it was not replaced: {before.Message}"));
+                    Loc.F("Backup.LibraryNotBackedUpNotReplaced", before.Message)));
             }
 
             keptAs = before.Path;
@@ -312,7 +312,7 @@ public sealed partial class BackupService : IBackupService
             {
                 // Not tried again at every start; the user can stage it again
                 TryDelete(pending);
-                return Report(BackupResult.Failed($"The backup could not replace the library, so your library was not changed: {error}"));
+                return Report(BackupResult.Failed(Loc.F("Backup.CouldNotReplaceLibraryUnchanged", error)));
             }
         }
         finally
@@ -321,8 +321,8 @@ public sealed partial class BackupService : IBackupService
         }
 
         var message = keptAs == null
-            ? $"Restored the library from the backup ({check.Message})."
-            : $"Restored the library from the backup ({check.Message}). The library before the restore was kept as {Path.GetFileName(keptAs)}.";
+            ? Loc.F("Backup.RestoredTheLibrary", check.Message)
+            : Loc.F("Backup.RestoredLibraryKeptAs", check.Message, Path.GetFileName(keptAs));
         _logger.LogInformation("Restore applied: {Message}", message);
         return new BackupResult(true, message, keptAs);
 
@@ -372,7 +372,7 @@ public sealed partial class BackupService : IBackupService
         {
             if (!File.Exists(dbPath))
             {
-                return BackupResult.Failed($"There is no database to back up at {dbPath}.");
+                return BackupResult.Failed(Loc.F("Backup.NoDatabaseToBackUp", dbPath));
             }
 
             Directory.CreateDirectory(backupsFolder);
@@ -382,7 +382,7 @@ public sealed partial class BackupService : IBackupService
             if (error != null)
             {
                 _logger.LogError("Backup of {Database} failed: {Error}", dbPath, error);
-                return BackupResult.Failed($"The backup failed: {error}");
+                return BackupResult.Failed(Loc.F("Backup.TheBackupFailed", error));
             }
 
             var size = new FileInfo(target).Length;
@@ -392,12 +392,12 @@ public sealed partial class BackupService : IBackupService
             {
                 Prune(backupsFolder);
             }
-            return new BackupResult(true, $"Backed up the library to {Path.GetFileName(target)} ({FormatSize(size)}).", target);
+            return new BackupResult(true, Loc.F("Backup.BackedUpTheLibraryTo", Path.GetFileName(target), FormatSize(size)), target);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Backup of {Database} to {Folder} failed", dbPath, backupsFolder);
-            return BackupResult.Failed($"The backup failed: {ex.Message}");
+            return BackupResult.Failed(Loc.F("Backup.TheBackupFailed", ex.Message));
         }
     }
 
@@ -424,7 +424,7 @@ public sealed partial class BackupService : IBackupService
             if (integrity != null)
             {
                 TryDelete(temporary);
-                return $"the copy failed its integrity check ({integrity}) and was deleted";
+                return Loc.F("Backup.CopyFailedIntegrityCheck", integrity);
             }
 
             File.Move(temporary, target, overwrite: true);
@@ -441,7 +441,7 @@ public sealed partial class BackupService : IBackupService
     {
         if (!File.Exists(path))
         {
-            return new BackupCheck(false, $"The file {path} does not exist.");
+            return new BackupCheck(false, Loc.F("Backup.FileDoesNotExist", path));
         }
 
         try
@@ -449,7 +449,7 @@ public sealed partial class BackupService : IBackupService
             var integrity = ReadIntegrity(path);
             if (integrity != null)
             {
-                return new BackupCheck(false, $"The file is damaged: {integrity}");
+                return new BackupCheck(false, Loc.F("Backup.FileIsDamaged", integrity));
             }
 
             using var connection = Open(path, SqliteOpenMode.ReadOnly);
@@ -457,7 +457,7 @@ public sealed partial class BackupService : IBackupService
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (!tables.Contains("__EFMigrationsHistory"))
             {
-                return new BackupCheck(false, "The file is not a Jo3ba database.");
+                return new BackupCheck(false, Loc.T("Backup.NotAJo3baDatabase"));
             }
 
             var newest = ReadStrings(connection, "SELECT MigrationId FROM __EFMigrationsHistory").Max(StringComparer.Ordinal);
@@ -465,17 +465,17 @@ public sealed partial class BackupService : IBackupService
             if (newest != null && known != null && string.CompareOrdinal(newest, known) > 0)
             {
                 return new BackupCheck(false,
-                    $"The file is from a newer version of Jo3ba ({MigrationName(newest)}). Update the app before restoring it.",
+                    Loc.F("Backup.FromANewerVersion", MigrationName(newest)),
                     newest);
             }
 
             var channels = tables.Contains("Channels") ? ReadCount(connection, "Channels") : 0;
             var videos = tables.Contains("Videos") ? ReadCount(connection, "Videos") : 0;
-            return new BackupCheck(true, $"{channels} channels, {videos} videos", newest, channels, videos);
+            return new BackupCheck(true, Loc.F("Backup.ChannelsVideos", channels, videos), newest, channels, videos);
         }
         catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
         {
-            return new BackupCheck(false, $"The file cannot be read as a database: {ex.Message}");
+            return new BackupCheck(false, Loc.F("Backup.CannotBeReadAsDatabase", ex.Message));
         }
     }
 

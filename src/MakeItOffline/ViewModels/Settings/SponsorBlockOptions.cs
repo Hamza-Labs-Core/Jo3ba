@@ -7,7 +7,7 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels.Settings;
 
 /// <summary>One SponsorBlock category with a checkbox in Settings.</summary>
-public partial class SponsorBlockCategoryChoice : ObservableObject
+public partial class SponsorBlockCategoryChoice : ShownObject
 {
     private readonly SponsorBlockOptions _owner;
 
@@ -31,8 +31,9 @@ public partial class SponsorBlockCategoryChoice : ObservableObject
 /// The SponsorBlock part of Settings → Download Behavior: the mode and the categories, written straight into
 /// the download settings that are saved with Save.
 /// </summary>
-public partial class SponsorBlockOptions : ObservableObject
+public partial class SponsorBlockOptions : ShownObject
 {
+    /// <summary>The values of <see cref="Modes"/>; what the list shows is translated.</summary>
     public const string OffLabel = "Off";
     public const string MarkLabel = "Mark segments as chapters";
     public const string RemoveLabel = "Remove segments";
@@ -49,11 +50,14 @@ public partial class SponsorBlockOptions : ObservableObject
             .ToList();
     }
 
-    public static IReadOnlyList<string> Modes { get; } = [OffLabel, MarkLabel, RemoveLabel];
+    public static IReadOnlyList<FormChoice<string>> Modes { get; } =
+    [
+        new(OffLabel, Loc.T("Library.OffForThisStream")), new(MarkLabel, Loc.T("SponsorBlock.Mark")), new(RemoveLabel, Loc.T("SponsorBlock.Remove"))
+    ];
 
     public IReadOnlyList<SponsorBlockCategoryChoice> Categories { get; }
 
-    /// <summary>The chosen mode, as shown in the combo box.</summary>
+    /// <summary>The value of the chosen mode.</summary>
     public string SelectedMode
     {
         get => _settings.SponsorBlockMode switch

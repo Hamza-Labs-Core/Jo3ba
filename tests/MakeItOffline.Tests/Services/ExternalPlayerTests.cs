@@ -488,7 +488,7 @@ public class PlaybackSettingsTests
         var changed = new List<string?>();
         screen.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
-        screen.PlayerChoice.Should().Be("Built-in player");
+        screen.PlayerChoice.Text.Should().Be("Built-in player");
         screen.IsExternalPlayer.Should().BeFalse();
 
         screen.PlayerChoice = "Another program";

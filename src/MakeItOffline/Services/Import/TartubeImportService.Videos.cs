@@ -358,7 +358,9 @@ public partial class TartubeImportService
             return;
         const int named = 20;
         stats.UnreadableItems.AddRange(skipped);
-        stats.Warnings.Add($"{skipped.Count} {(skipped.Count == 1 ? "item" : "items")} of the Tartube database could not be read and {(skipped.Count == 1 ? "was" : "were")} skipped: " +
+        stats.Warnings.Add((skipped.Count == 1
+                               ? "1 item of the Tartube database could not be read and was skipped: "
+                               : $"{skipped.Count} items of the Tartube database could not be read and were skipped: ") +
                            string.Join(", ", skipped.Take(named)) + (skipped.Count > named ? ", …" : ""));
     }
 

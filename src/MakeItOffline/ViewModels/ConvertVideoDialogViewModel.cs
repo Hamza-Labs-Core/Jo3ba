@@ -35,8 +35,8 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
         (App.ServiceProvider?.GetService(typeof(ISettingsService)) as ISettingsService)?.SaveSettingsAsync(settings) ?? Task.CompletedTask;
 
     /// <summary>"As the preset" (its own -preset), then the encoder speeds from fastest to slowest.</summary>
-    public IReadOnlyList<string> EncoderSpeedChoices { get; } =
-        [Loc.T("ConvertVideoDialog.SpeedOfThePreset"), .. FFmpegOptionSet.EncoderSpeeds];
+    public IReadOnlyList<ShownLabel> EncoderSpeedChoices { get; } =
+        [Loc.T("ConvertVideoDialog.SpeedOfThePreset"), .. FFmpegOptionSet.EncoderSpeeds.Select(name => new ShownLabel(name))];
 
     [ObservableProperty]
     private int _encoderSpeedIndex;
@@ -101,7 +101,7 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
     public string PresetSummary => SelectedPreset == null
         ? string.Empty
         : string.IsNullOrEmpty(SelectedPreset.VideoCodec)
-            ? $"Audio-only · .{SelectedPreset.OutputFormat} · {SelectedPreset.AudioCodec ?? "copy"} {SelectedPreset.AudioBitrate ?? ""}".Trim()
+            ? $"{Loc.T("ConvertVideoDialog.AudioOnly")} · .{SelectedPreset.OutputFormat} · {SelectedPreset.AudioCodec ?? "copy"} {SelectedPreset.AudioBitrate ?? ""}".Trim()
             : $".{SelectedPreset.OutputFormat} · {SelectedPreset.VideoCodec} + {SelectedPreset.AudioCodec ?? "copy"}" +
               (string.IsNullOrEmpty(SelectedPreset.Resolution) ? "" : $" · {SelectedPreset.Resolution}");
 
@@ -237,7 +237,7 @@ public partial class ConvertVideoDialogViewModel : ViewModelBase
             IsError = false;
             StatusText = Loc.F("OptionFile.Imported", set.Name);
             if (set.DeletesOriginal())
-                StatusText += Environment.NewLine + Loc.T("OptionFile.DeletesOriginal");
+                StatusText = Loc.Together(StatusText, Environment.NewLine, Loc.T("OptionFile.DeletesOriginal"));
         }
         catch (Exception ex)
         {

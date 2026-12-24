@@ -373,7 +373,7 @@ public partial class LibraryViewModel
             : Loc.F("Library.RefreshingTheMetadataOfVideos", ids.Count));
         try
         {
-            var title = ids.Count == 1 && video != null ? video.Title : $"{ids.Count} videos";
+            var title = ids.Count == 1 && video != null ? video.Title : Loc.F("Library.CountVideos", ids.Count);
             var (details, isError) = await Task.Run(() => update(refresh, ids, title, cancel.Token));
             if (video == null)
                 SelectedVideos.Clear();

@@ -41,6 +41,13 @@ public partial class SubscriptionService : ISubscriptionService
     /// </summary>
     internal Func<string, Task>? RemoveEndedDownload { get; set; }
 
+    /// <summary>Hands out the proxies of the proxy list. The app gives the one of downloads, so that a proxy resting there is not used here.</summary>
+    internal ProxyRotator ProxyRotator
+    {
+        get => _thumbnails.ProxyRotator;
+        set => _thumbnails.ProxyRotator = value;
+    }
+
     /// <summary>The VPN route a check last succeeded on. Only a hint for which route to fetch pictures through.</summary>
     private volatile string? _workingRoute;
 
@@ -91,7 +98,7 @@ public partial class SubscriptionService : ISubscriptionService
         _playlistRepository = playlistRepository;
         _videoRepository = videoRepository;
         _settings = settings;
-        _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        _httpClient = new HttpClient(new SettingsProxyHandler(() => _settings, () => ProxyRotator)) { Timeout = TimeSpan.FromSeconds(30) };
         _avatarService = avatarService ?? new ChannelAvatarService(_httpClient);
 
         _ytdl = ytDlpRunner ?? new YoutubeDlRunner(settings);
@@ -136,18 +143,20 @@ public partial class SubscriptionService : ISubscriptionService
         // Upcoming streams have no formats yet; without this yt-dlp drops them from the list with an error
         options.AddCustomOption("--ignore-no-formats-error", true);
         files?.ApplyTo(options);
-        VpnRoutes.Apply(options, _settings.VpnGateways, vpnRoute);
+        ApplyRoute(options, vpnRoute);
         return options;
     }
 
     /// <summary>
-    /// Shows a check's command above everything else it writes. When the VPN pool picks the route, or the tabs are
-    /// asked for first (<see cref="TabAddressesForRangeAsync"/>), it is not known yet and shows right before it runs.
+    /// Shows a check's command above everything else it writes. When the VPN pool picks the route or the proxy list the
+    /// proxy, or the tabs are asked for first (<see cref="TabAddressesForRangeAsync"/>), it is not known yet and shows
+    /// right before it runs.
     /// </summary>
     private void ShowFirstCommand(string url, string? vpnRoute, PlaylistRange range, PlaylistOrder order, CheckCommandLog command, PlaylistFiles? files)
     {
         var routes = CheckRoutes(vpnRoute, _settings.VpnGateways);
-        if (routes.Count == 1 && !(ReadsPart(range) && ChannelTabs.IsHome(url)))
+        var takesFromList = SettingsProxy.List(_settings) != null && (routes[0] == null || VpnRoutes.IsDirect(routes[0]));
+        if (routes.Count == 1 && !takesFromList && !(ReadsPart(range) && ChannelTabs.IsHome(url)))
             command.Show(url, CreateFetchOptions(routes[0], range, order, files));
     }
 
@@ -158,8 +167,15 @@ public partial class SubscriptionService : ISubscriptionService
     {
         var options = new OptionSet();
         ApplySiteAccess(options);
-        VpnRoutes.Apply(options, _settings.VpnGateways, vpnRoute);
+        ApplyRoute(options, vpnRoute);
         return options;
+    }
+
+    /// <summary>The VPN route, else the proxy of Settings → Network, as for downloads.</summary>
+    private void ApplyRoute(OptionSet options, string? vpnRoute)
+    {
+        SettingsProxy.ApplyToFetch(options, _settings, ProxyRotator, vpnRoute, _logger);
+        VpnRoutes.Apply(options, _settings.VpnGateways, vpnRoute);
     }
 
     /// <summary>The geo-restriction bypass and user agent of Settings → Network, which checks use as downloads do.</summary>
@@ -210,7 +226,18 @@ public partial class SubscriptionService : ISubscriptionService
         var routes = CheckRoutes(vpnRoute, _settings.VpnGateways);
         if (routes[0] == null || VpnRoutes.IsDirect(routes[0]))
         {
-            var direct = createOptions(routes[0]);
+            OptionSet direct;
+            try
+            {
+                direct = createOptions(routes[0]);
+            }
+            catch (InvalidOperationException ex)
+            {
+                // Never without a proxy while the proxy list is on
+                _logger.LogWarning("Not checked: {Problem} URL={Url}", ex.Message, url);
+                return new RunResult<VideoData>(false, [$"ERROR: {ex.Message}"], null!);
+            }
+
             command?.Show(url, direct);
             return await _ytdl.RunVideoDataFetchAsync(url, overrideOptions: direct, ct: cancellationToken);
         }
@@ -284,18 +311,20 @@ public partial class SubscriptionService : ISubscriptionService
     /// <inheritdoc />
     public Task<RunResult<VideoData>> FetchVideoWithCommentsAsync(string url, string? vpnRoute) => FetchVideoAsync(url, vpnRoute, withComments: true);
 
+    private OptionSet CreateVideoOptions(string? vpnRoute, bool withComments)
+    {
+        var options = CreateMetadataOptions(vpnRoute);
+        // An upcoming stream has no formats yet; it must still report its live status and start time
+        options.AddCustomOption("--ignore-no-formats-error", true);
+        if (withComments)
+            VideoComments.AddFetchOptions(options, _settings.Download.MaxComments);
+        return options;
+    }
+
     private async Task<RunResult<VideoData>> FetchVideoAsync(string url, string? vpnRoute, bool withComments)
     {
         _logger.LogInformation("Fetching one video: Url={Url}, Route={Route}, Comments={Comments}", url, vpnRoute ?? "(app default)", withComments);
-        var result = await FetchThroughRouteAsync(url, vpnRoute, route =>
-        {
-            var options = CreateMetadataOptions(route);
-            // An upcoming stream has no formats yet; it must still report its live status and start time
-            options.AddCustomOption("--ignore-no-formats-error", true);
-            if (withComments)
-                VideoComments.AddFetchOptions(options, _settings.Download.MaxComments);
-            return options;
-        });
+        var result = await FetchThroughRouteAsync(url, vpnRoute, route => CreateVideoOptions(route, withComments));
         _logger.LogInformation("Fetched one video: Url={Url}, Success={Success}, LiveStatus={LiveStatus}",
             url, result.Success, result.Data?.LiveStatus.ToString() ?? "(none)");
         return result;
@@ -824,7 +853,7 @@ public partial class SubscriptionService : ISubscriptionService
             var channel = new Channel
             {
                 Url = url,
-                Name = "Loading...", // Will be updated when metadata is fetched
+                Name = PendingName, // Will be updated when metadata is fetched
                 IsSubscribed = true,
                 AutoDownload = autoDownload,
                 VpnRoute = VpnRoutes.Selection(vpnRoute),
@@ -1077,6 +1106,8 @@ public partial class SubscriptionService : ISubscriptionService
             case MatchState.Resubscribe:
                 existing!.IsSubscribed = true;
                 existing.AutoDownload = autoDownload;
+                existing.CustomName = candidate.CustomName ?? existing.CustomName;
+                existing.LibraryFolderId = candidate.LibraryFolderId ?? existing.LibraryFolderId;
                 var addedUrl = !existing.AllUrls.Any(u => SubscriptionUrls.Key(u) == SubscriptionUrls.Key(candidate.Url));
                 if (addedUrl)
                     AddUrl(existing, candidate.Url);
@@ -1092,7 +1123,9 @@ public partial class SubscriptionService : ISubscriptionService
                 var channel = new Channel
                 {
                     Url = candidate.Url.Trim(),
-                    Name = string.IsNullOrWhiteSpace(candidate.Title) ? "Loading..." : candidate.Title.Trim(),
+                    Name = string.IsNullOrWhiteSpace(candidate.Title) ? PendingName : candidate.Title.Trim(),
+                    CustomName = candidate.CustomName,
+                    LibraryFolderId = candidate.LibraryFolderId,
                     ChannelId = candidate.ChannelId ?? SubscriptionUrls.ChannelIdOf(candidate.Url),
                     IsSubscribed = true,
                     AutoDownload = autoDownload,
@@ -1107,7 +1140,7 @@ public partial class SubscriptionService : ISubscriptionService
                 var duplicate = match.PossibleDuplicateOf == null
                     ? ""
                     : $" (possible duplicate of {match.PossibleDuplicateOf}: same name, not merged)";
-                return (candidate, AddOutcome.Added, $"Added channel {channel.Name} ({channel.Url}){duplicate}", channel, null);
+                return (candidate, AddOutcome.Added, $"Added channel {channel.DisplayName} ({channel.Url}){duplicate}", channel, null);
         }
     }
 
@@ -1124,6 +1157,8 @@ public partial class SubscriptionService : ISubscriptionService
             case MatchState.Resubscribe:
                 existing!.IsSubscribed = true;
                 existing.AutoDownload = autoDownload;
+                existing.CustomName = candidate.CustomName ?? existing.CustomName;
+                existing.LibraryFolderId = candidate.LibraryFolderId ?? existing.LibraryFolderId;
                 batch.Changed(existing);
                 return (candidate, AddOutcome.Resubscribed, $"Subscribed again to playlist {existing.Name}", null, existing);
 
@@ -1134,7 +1169,9 @@ public partial class SubscriptionService : ISubscriptionService
                 var playlist = new Playlist
                 {
                     Url = candidate.Url.Trim(),
-                    Name = string.IsNullOrWhiteSpace(candidate.Title) ? "Loading..." : candidate.Title.Trim(),
+                    Name = string.IsNullOrWhiteSpace(candidate.Title) ? PendingName : candidate.Title.Trim(),
+                    CustomName = candidate.CustomName,
+                    LibraryFolderId = candidate.LibraryFolderId,
                     PlaylistId = SubscriptionUrls.PlaylistIdOf(candidate.Url),
                     IsSubscribed = true,
                     AutoDownload = autoDownload,
@@ -1145,7 +1182,7 @@ public partial class SubscriptionService : ISubscriptionService
                 batch.AddedPlaylists.Add(playlist);
                 newPlaylists.Add(playlist);
                 matcher.Register(playlist);
-                return (candidate, AddOutcome.Added, $"Added playlist {playlist.Name} ({playlist.Url})", null, playlist);
+                return (candidate, AddOutcome.Added, $"Added playlist {playlist.DisplayName} ({playlist.Url})", null, playlist);
         }
     }
 
@@ -1168,7 +1205,7 @@ public partial class SubscriptionService : ISubscriptionService
         IOperationLog? log = null;
         try
         {
-            log = OperationLogFactory($"Fetch details of {total} channel(s) and playlist(s)");
+            log = OperationLogFactory(Loc.F("Operation.FetchDetails", total));
             _logger.LogInformation("Fetching details of new subscriptions: Count={Count}, AtATime={Parallel}", total, MetadataFetchQueue.MaxParallel);
             var done = 0;
             var fetched = await MetadataFetchQueue.RunAsync(items,
@@ -1236,7 +1273,7 @@ public partial class SubscriptionService : ISubscriptionService
         var playlist = new Playlist
         {
             Url = url,
-            Name = "Loading...", // Will be updated when metadata is fetched
+            Name = PendingName, // Will be updated when metadata is fetched
             IsSubscribed = true,
             AutoDownload = autoDownload,
             VpnRoute = VpnRoutes.Selection(vpnRoute),
@@ -1482,7 +1519,11 @@ public partial class SubscriptionService : ISubscriptionService
             return (existing, true);
         }
         if (!placeholder && existing?.IsMissing != true)
+        {
+            if (existing?.IsDownloaded == true)
+                files.Downloaded.Add(existing);
             return (existing, false);
+        }
 
         // Preserve membership for a library copy, but never create a row for a placeholder.
         if (existing != null)
@@ -1494,7 +1535,7 @@ public partial class SubscriptionService : ISubscriptionService
     public async Task<IEnumerable<Video>> CheckChannelForNewVideosAsync(int channelId) => await CheckChannelForNewVideosAsync(channelId, null);
 
     /// <param name="countFound">Counts each video added to the library; gives the limit when the check is to stop there.</param>
-    private async Task<IEnumerable<Video>> CheckChannelForNewVideosAsync(int channelId, Func<string?>? countFound)
+    private async Task<IEnumerable<Video>> CheckChannelForNewVideosAsync(int channelId, Func<string?>? countFound, CancellationToken cancellationToken = default)
     {
         using var checkActivity = new LibraryActivity();
         var stopwatch = Stopwatch.StartNew();
@@ -1508,7 +1549,7 @@ public partial class SubscriptionService : ISubscriptionService
         }
 
         if (await AddsNoVideosAsync(channel, null))
-            return (await ListUnlistedAsync(channel, null, null, default, countFound: countFound)).NewVideos;
+            return (await ListUnlistedAsync(channel, null, null, cancellationToken, countFound: countFound)).NewVideos;
 
         _logger.LogInformation("Checking channel for new videos: Name={Name}, ChannelId={ChannelId}, URL={Url}",
             channel.Name, channelId, channel.Url);
@@ -1518,10 +1559,11 @@ public partial class SubscriptionService : ISubscriptionService
 
         string? error = null;
         string? warnings = null;
+        var stopped = false;
         try
         {
             // Fetch latest videos from channel using yt-dlp data fetch
-            var (result, starts) = await FetchChannelForCheckAsync(channel);
+            var (result, starts) = await FetchChannelForCheckAsync(channel, cancellationToken);
             _logger.LogDebug("yt-dlp fetch completed for channel: ChannelId={ChannelId}, Success={Success}",
                 channelId, result.Success);
 
@@ -1548,9 +1590,10 @@ public partial class SubscriptionService : ISubscriptionService
                     var files = await StartFileCheckAsync(channel);
                     var pictures = new List<(Video Video, VideoData Entry)>();
                     var nested = new NestedLists(this, entries, starts, limit, channel.VpnRoute,
-                        () => ReachedMaxNew(PlaylistRange.For(channel), newVideos.Count, channel.Name), null, default);
+                        () => ReachedMaxNew(PlaylistRange.For(channel), newVideos.Count, channel.Name), null, cancellationToken);
                     await foreach (var entry in nested.ReadAsync(MaxEntries(channel, starts)))
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         index++;
                         if (!limit.ShouldRead(index) || string.IsNullOrEmpty(entry.ID))
                             continue;
@@ -1595,7 +1638,7 @@ public partial class SubscriptionService : ISubscriptionService
                     }
 
                     await SaveListOrderAsync(listOrder, channel);
-                    await AddStreamsFromFeedAsync(channel, null, newVideos, pictures, files, null, default);
+                    await AddStreamsFromFeedAsync(channel, null, newVideos, pictures, files, null, cancellationToken);
                     await FinishOlderVideosAsync(older, _channelRepository.SetWholeListReadAsync, channel.Id, channel.Name,
                         older.ReadEverything(limit.StoppedEarly || stoppedBy != null, newVideos.Count, nested.Errors(result.ErrorOutput)));
                     if (stoppedBy == null)
@@ -1605,6 +1648,7 @@ public partial class SubscriptionService : ISubscriptionService
                     }
 
                     await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, background: true);
+                    LeaveCommentsToRead(files, pictures, channel, null, cancellationToken: cancellationToken);
                 }
             }
 
@@ -1622,6 +1666,12 @@ public partial class SubscriptionService : ISubscriptionService
             _logger.LogInformation("Checked channel {ChannelName} - found {Count} videos to download ({AddedCount} added to library) in {Duration}s",
                 channel.Name, newVideos.Count, addedCount, stopwatch.Elapsed.TotalSeconds);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            stopped = true;
+            _logger.LogInformation("Channel check cancelled: {ChannelName} (ID: {ChannelId})", channel.Name, channelId);
+            throw;
+        }
         catch (Exception ex)
         {
             error = ex.Message;
@@ -1631,7 +1681,8 @@ public partial class SubscriptionService : ISubscriptionService
         }
         finally
         {
-            await RecordCheckAsync(_channelRepository.RecordCheckAsync, channel.Id, error, warnings);
+            if (!stopped)
+                await RecordCheckAsync(_channelRepository.RecordCheckAsync, channel.Id, error, warnings);
         }
 
         return newVideos;
@@ -1783,10 +1834,11 @@ public partial class SubscriptionService : ISubscriptionService
             await CompareWithListAsync(channel, nested.Listed, nested.Errors(fetchResult.ErrorOutput), result.ToolOutput.Add);
             result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, log: result.ToolOutput.Add);
+            LeaveCommentsToRead(files, pictures, channel, null);
 
             stopwatch.Stop();
             result.Success = true;
-            result.ToolOutput.Add($"[{DateTime.Now:HH:mm:ss}] Completed in {stopwatch.Elapsed.TotalSeconds:F1}s");
+            result.ToolOutput.Add(FormattableString.Invariant($"[{DateTime.Now:HH:mm:ss}] Completed in {stopwatch.Elapsed.TotalSeconds:F1}s"));
             result.ToolOutput.Add($"[{DateTime.Now:HH:mm:ss}] Summary: {result.NewVideos.Count} new, {result.ExistingVideosSkipped} existing, {result.TotalEntriesFound} total");
             if (limit.StoppedEarly)
             {
@@ -1980,10 +2032,11 @@ public partial class SubscriptionService : ISubscriptionService
 
             result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, log: Log, cancellationToken: cancellationToken);
+            LeaveCommentsToRead(files, pictures, channel, null, log: output, cancellationToken: cancellationToken);
 
             stopwatch.Stop();
             result.Success = true;
-            Log($"[{DateTime.Now:HH:mm:ss}] Completed in {stopwatch.Elapsed.TotalSeconds:F1}s");
+            Log(FormattableString.Invariant($"[{DateTime.Now:HH:mm:ss}] Completed in {stopwatch.Elapsed.TotalSeconds:F1}s"));
             Log($"[{DateTime.Now:HH:mm:ss}] Summary: {result.NewVideos.Count} new, {result.ExistingVideosSkipped} existing, {result.TotalEntriesFound} total");
             if (limit.StoppedEarly)
             {
@@ -2023,7 +2076,7 @@ public partial class SubscriptionService : ISubscriptionService
 
     public async Task<IEnumerable<Video>> CheckPlaylistForNewVideosAsync(int playlistId) => await CheckPlaylistForNewVideosAsync(playlistId, null);
 
-    private async Task<IEnumerable<Video>> CheckPlaylistForNewVideosAsync(int playlistId, Func<string?>? countFound)
+    private async Task<IEnumerable<Video>> CheckPlaylistForNewVideosAsync(int playlistId, Func<string?>? countFound, CancellationToken cancellationToken = default)
     {
         using var checkActivity = new LibraryActivity();
         var playlist = await _playlistRepository.GetByIdAsync(playlistId);
@@ -2033,18 +2086,21 @@ public partial class SubscriptionService : ISubscriptionService
         }
 
         if (await AddsNoVideosAsync(null, playlist))
-            return (await ListUnlistedAsync(null, playlist, null, default, countFound: countFound)).NewVideos;
+            return (await ListUnlistedAsync(null, playlist, null, cancellationToken, countFound: countFound)).NewVideos;
 
         var newVideos = new List<Video>();
         var playlistVideoIds = new List<int>();
 
         string? error = null;
         string? warnings = null;
+        var pictures = new List<(Video Video, VideoData Entry)>();
+        var linked = false;
+        var stopped = false;
         try
         {
             // Fetch latest videos from playlist using yt-dlp data fetch
             var listFiles = PlaylistFilesOf(playlist);
-            var result = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), listFiles));
+            var result = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), listFiles), cancellationToken);
 
             error = result.Success && result.Data != null ? null : VpnRoutes.DescribeError(playlist.VpnRoute, GetCheckError(result.ErrorOutput));
             warnings = GetCheckWarnings(result.ErrorOutput);
@@ -2062,15 +2118,15 @@ public partial class SubscriptionService : ISubscriptionService
                 {
                     // Process each video entry from the playlist
                     var files = await StartFileCheckAsync(playlist: playlist);
-                    var pictures = new List<(Video Video, VideoData Entry)>();
                     var limit = await StartLimitAsync(playlist);
                     var older = new OlderVideoHold(playlist.WholeListRead, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), [0], entries.Length);
                     var index = -1;
                     string? stoppedBy = null;
                     var nested = new NestedLists(this, entries, [0], limit, playlist.VpnRoute,
-                        () => ReachedMaxNew(PlaylistRange.For(playlist), newVideos.Count, playlist.Name), null, default);
+                        () => ReachedMaxNew(PlaylistRange.For(playlist), newVideos.Count, playlist.Name), null, cancellationToken);
                     await foreach (var entry in nested.ReadAsync(MaxEntries(playlist)))
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         index++;
                         if (string.IsNullOrEmpty(entry.ID))
                             continue;
@@ -2106,6 +2162,7 @@ public partial class SubscriptionService : ISubscriptionService
                                 LiveStartsAt = LiveStatusText.StartsAt(entry, LiveStatusText.FromVideoData(entry)),
                                 ChannelId = playlist.ChannelId,
                                 Status = Models.Data.DownloadStatus.Queued,
+                                FoundAt = DateTime.UtcNow,
                                 CreatedAt = DateTime.UtcNow
                             };
 
@@ -2138,7 +2195,8 @@ public partial class SubscriptionService : ISubscriptionService
                     }
 
                     await SavePlaylistVideosAsync(playlist, playlistVideoIds, pictures);
-                    await AddStreamsFromFeedAsync(null, playlist, newVideos, pictures, files, null, default);
+                    linked = true;
+                    await AddStreamsFromFeedAsync(null, playlist, newVideos, pictures, files, null, cancellationToken);
                     await FinishOlderVideosAsync(older, _playlistRepository.SetWholeListReadAsync, playlist.Id, playlist.Name,
                         older.ReadEverything(limit.StoppedEarly || stoppedBy != null, newVideos.Count, nested.Errors(result.ErrorOutput)));
                     if (stoppedBy == null)
@@ -2148,10 +2206,20 @@ public partial class SubscriptionService : ISubscriptionService
                     }
 
                     await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, background: true);
+                    LeaveCommentsToRead(files, pictures, null, playlist, cancellationToken: cancellationToken);
                 }
             }
 
             _logger.LogInformation("Checked playlist {PlaylistName} - found {Count} new videos", playlist.Name, newVideos.Count);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            stopped = true;
+            // Videos added before it was stopped are in the library already and belong to the playlist
+            if (!linked && playlistVideoIds.Count > 0)
+                await SavePlaylistVideosAsync(playlist, playlistVideoIds, pictures);
+            _logger.LogInformation("Playlist check cancelled: {PlaylistName} (ID: {PlaylistId})", playlist.Name, playlistId);
+            throw;
         }
         catch (Exception ex)
         {
@@ -2160,7 +2228,8 @@ public partial class SubscriptionService : ISubscriptionService
         }
         finally
         {
-            await RecordCheckAsync(_playlistRepository.RecordCheckAsync, playlist.Id, error, warnings);
+            if (!stopped)
+                await RecordCheckAsync(_playlistRepository.RecordCheckAsync, playlist.Id, error, warnings);
         }
 
         return newVideos;
@@ -2291,6 +2360,7 @@ public partial class SubscriptionService : ISubscriptionService
                         LiveStartsAt = LiveStatusText.StartsAt(entry, LiveStatusText.FromVideoData(entry)),
                         ChannelId = playlist.ChannelId,
                         Status = Models.Data.DownloadStatus.Queued,
+                        FoundAt = DateTime.UtcNow,
                         CreatedAt = DateTime.UtcNow
                     };
 
@@ -2336,10 +2406,11 @@ public partial class SubscriptionService : ISubscriptionService
             await CompareWithListAsync(playlist, nested.Listed, nested.Errors(fetchResult.ErrorOutput), result.ToolOutput.Add);
             result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, log: result.ToolOutput.Add);
+            LeaveCommentsToRead(files, pictures, null, playlist);
 
             stopwatch.Stop();
             result.Success = true;
-            result.ToolOutput.Add($"[{DateTime.Now:HH:mm:ss}] Completed in {stopwatch.Elapsed.TotalSeconds:F1}s");
+            result.ToolOutput.Add(FormattableString.Invariant($"[{DateTime.Now:HH:mm:ss}] Completed in {stopwatch.Elapsed.TotalSeconds:F1}s"));
             result.ToolOutput.Add($"[{DateTime.Now:HH:mm:ss}] Summary: {result.NewVideos.Count} new, {result.ExistingVideosSkipped} existing, {result.TotalEntriesFound} total");
 
             _logger.LogInformation("Checked playlist {PlaylistName} with details - found {Count} new videos",
@@ -2501,6 +2572,7 @@ public partial class SubscriptionService : ISubscriptionService
                         LiveStartsAt = LiveStatusText.StartsAt(entry, LiveStatusText.FromVideoData(entry)),
                         ChannelId = playlist.ChannelId,
                         Status = Models.Data.DownloadStatus.Queued,
+                        FoundAt = DateTime.UtcNow,
                         CreatedAt = DateTime.UtcNow
                     };
 
@@ -2558,10 +2630,11 @@ public partial class SubscriptionService : ISubscriptionService
 
             result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, log: Log, cancellationToken: cancellationToken);
+            LeaveCommentsToRead(files, pictures, null, playlist, log: output, cancellationToken: cancellationToken);
 
             stopwatch.Stop();
             result.Success = true;
-            Log($"[{DateTime.Now:HH:mm:ss}] Completed in {stopwatch.Elapsed.TotalSeconds:F1}s");
+            Log(FormattableString.Invariant($"[{DateTime.Now:HH:mm:ss}] Completed in {stopwatch.Elapsed.TotalSeconds:F1}s"));
             Log($"[{DateTime.Now:HH:mm:ss}] Summary: {result.NewVideos.Count} new, {result.ExistingVideosSkipped} existing, {result.TotalEntriesFound} total");
         }
         catch (OperationCanceledException)
@@ -2630,7 +2703,7 @@ public partial class SubscriptionService : ISubscriptionService
         return string.IsNullOrWhiteSpace(message) ? "yt-dlp returned no data" : message;
     }
 
-    public async Task<IEnumerable<Video>> CheckAllSubscriptionsForNewVideosAsync()
+    public async Task<IEnumerable<Video>> CheckAllSubscriptionsForNewVideosAsync(CancellationToken cancellationToken = default)
     {
         using var checkActivity = new LibraryActivity();
         var stopwatch = Stopwatch.StartNew();
@@ -2656,6 +2729,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             foreach (var channel in channels)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (await LeavesOutUnlistedAsync(switches, channel, null))
                     continue;
                 if (run.Reached != null)
@@ -2665,7 +2739,7 @@ public partial class SubscriptionService : ISubscriptionService
                 }
 
                 var newVideos = await CheckChannelForNewVideosAsync(channel.Id,
-                    CountFound(channel.AutoDownload, channel.DontDownload, channel.LibraryFolderId, switches));
+                    CountFound(channel.AutoDownload, channel.DontDownload, channel.LibraryFolderId, switches), cancellationToken);
                 allNewVideos.AddRange(newVideos);
             }
 
@@ -2676,6 +2750,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             foreach (var playlist in playlists)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (await LeavesOutUnlistedAsync(switches, null, playlist))
                     continue;
                 if (run.Reached != null)
@@ -2685,7 +2760,7 @@ public partial class SubscriptionService : ISubscriptionService
                 }
 
                 var newVideos = await CheckPlaylistForNewVideosAsync(playlist.Id,
-                    CountFound(playlist.AutoDownload, playlist.DontDownload, playlist.LibraryFolderId, switches));
+                    CountFound(playlist.AutoDownload, playlist.DontDownload, playlist.LibraryFolderId, switches), cancellationToken);
                 allNewVideos.AddRange(newVideos);
             }
 
@@ -2705,6 +2780,12 @@ public partial class SubscriptionService : ISubscriptionService
 
             DetailsLoaded?.Invoke(this, EventArgs.Empty);
             return allNewVideos;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogInformation("Check of all subscriptions stopped after {Duration}s", stopwatch.Elapsed.TotalSeconds);
+            DetailsLoaded?.Invoke(this, EventArgs.Empty);
+            throw;
         }
         catch (Exception ex)
         {
@@ -2824,6 +2905,7 @@ public partial class SubscriptionService : ISubscriptionService
                     LiveStatusChangedAt = DateTime.UtcNow,
                     ChannelId = channel?.Id ?? playlist!.ChannelId,
                     Status = Models.Data.DownloadStatus.Queued,
+                    FoundAt = DateTime.UtcNow,
                     CreatedAt = DateTime.UtcNow
                 };
                 video = await _videoRepository.AddAsync(await ApplyFavoriteSourceAsync(
@@ -2895,11 +2977,11 @@ public partial class SubscriptionService : ISubscriptionService
 
     /// <summary>
     /// Gives a known video without an upload date the one the check found, so sort by upload date can place it.
-    /// A stored date is never replaced.
+    /// A stored date is only replaced when it is that of the file.
     /// </summary>
     private async Task FillUploadDateAsync(Video video, VideoData entry)
     {
-        if (video.UploadDate != null || entry.UploadDate is not { } date)
+        if (video.KnownUploadDate != null || entry.UploadDate is not { } date)
             return;
 
         if (await _videoRepository.SetUploadDateIfMissingAsync(video.Id, date))
@@ -2963,6 +3045,7 @@ public partial class SubscriptionService : ISubscriptionService
             LiveStartsAt = LiveStatusText.StartsAt(entry, LiveStatusText.FromVideoData(entry)),
             ChannelId = channel.Id,
             Status = Models.Data.DownloadStatus.Queued,
+            FoundAt = DateTime.UtcNow,
             CreatedAt = DateTime.UtcNow
         }, channel);
 
@@ -3005,8 +3088,9 @@ public partial class SubscriptionService : ISubscriptionService
     }
 
     /// <summary>
-    /// The picture address to store for a video or playlist. The window loads a stored address directly, so a source
-    /// that uses a VPN route (its own, or the pool of App default) stores none and gets a picture file instead.
+    /// The picture address to store for a video or playlist. The window loads a stored address itself, through the proxy of
+    /// Settings (<see cref="SettingsProxyHandler"/>) or directly, so a source that uses a VPN route (its own, or the pool of
+    /// App default) stores none and gets a picture file instead.
     /// </summary>
     private string? DirectPictureUrl(VideoData entry, string? vpnRoute) =>
         VpnRoutes.UsesVpn(vpnRoute, _settings.VpnGateways) ? null : VideoThumbnailSaver.PictureUrl(entry);

@@ -6,7 +6,7 @@ namespace MakeItOffline.Avalonia.Services;
 /// <summary>
 /// A named yt-dlp file-name template preset, as the file-name editors show it.
 /// </summary>
-public sealed record OutputTemplatePreset(string Label, string Template, string Description);
+public sealed record OutputTemplatePreset(string Label, string Template, string Description) : ShownRecord;
 
 /// <summary>
 /// Built-in yt-dlp file-name template presets and the sample name the editors show.

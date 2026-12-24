@@ -108,6 +108,43 @@ public sealed class DatabaseMaintenanceServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Tidy_RepairsEveryBrokenReferenceTheCheckReports()
+    {
+        int videoId;
+        await using (var ctx = await _factory.CreateDbContextAsync())
+        {
+            var video = new Video { Title = "Talk", Url = "https://example.com/watch?v=vid002" };
+            ctx.Videos.Add(video);
+            ctx.Playlists.Add(new Playlist { Name = "Talks", Url = "https://example.com/list", DownloadFolder = "x" });
+            ctx.Folders.Add(new Folder { Name = "Physics" });
+            ctx.ScheduledDownloads.Add(new ScheduledDownload { Name = "Nightly", Targets = [new ScheduledDownloadTarget { Playlist = ctx.Playlists.Local.Single() }] });
+            await ctx.SaveChangesAsync();
+            videoId = video.Id;
+            await ctx.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF;");
+            await ctx.Database.ExecuteSqlRawAsync("UPDATE Playlists SET ChannelId = 9999;");
+            await ctx.Database.ExecuteSqlRawAsync("UPDATE Folders SET ParentFolderId = 9999;");
+            await ctx.Database.ExecuteSqlRawAsync("UPDATE ScheduledDownloadTargets SET PlaylistId = 9999;");
+            await ctx.Database.ExecuteSqlRawAsync(
+                "INSERT INTO VideoCommentTexts (VideoId, Text, CommentCount, IndexedAt) VALUES (9999, 'x', 1, '2026-01-01');");
+            await ctx.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = ON;");
+        }
+
+        var service = new DatabaseMaintenanceService(_factory, LoggerService.ForContext<DatabaseMaintenanceServiceTests>());
+        (await service.CheckIntegrityAsync()).ForeignKeyIssues.Should().Be(4);
+
+        await service.TidyAndVacuumAsync();
+
+        (await service.CheckIntegrityAsync()).IsHealthy.Should().BeTrue();
+        await using var after = await _factory.CreateDbContextAsync();
+        (await after.Playlists.SingleAsync()).ChannelId.Should().BeNull("the playlist stays");
+        (await after.Folders.SingleAsync()).ParentFolderId.Should().BeNull("the folder stays, at the top");
+        (await after.VideoCommentTexts.CountAsync()).Should().Be(0, "a row that needs its video goes with it");
+        (await after.ScheduledDownloadTargets.CountAsync()).Should().Be(0, "removing a playlist takes it out of its schedules");
+        (await after.ScheduledDownloads.CountAsync()).Should().Be(1);
+        (await after.Videos.SingleAsync()).Id.Should().Be(videoId);
+    }
+
+    [Fact]
     public async Task TidyAndVacuumAsync_ReclaimsFreedPagesAfterBulkDeletion()
     {
         await using (var ctx = await _factory.CreateDbContextAsync())

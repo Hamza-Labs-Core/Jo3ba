@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Logging;
 using MakeItOffline.Avalonia.Models.Data;
@@ -15,7 +16,7 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels.Settings;
 
 /// <summary>A saved site login as Settings lists it. The password is never part of it.</summary>
-public partial class SiteLoginRow : ObservableObject
+public partial class SiteLoginRow : ShownObject
 {
     private readonly Action<SiteLoginRow>? _enabledChanged;
 
@@ -84,7 +85,7 @@ public partial class SiteLoginsViewModel : ViewModelBase
     public bool HasLogins => Logins.Count > 0;
 
     /// <summary>Shown when passwords are protected by the key file instead of the system's secret store.</summary>
-    public string? ProtectionWarning => _credentials.ProtectionWarning;
+    public string? ProtectionWarning => Loc.Shown(_credentials.ProtectionWarning);
 
     public bool HasProtectionWarning => !string.IsNullOrEmpty(ProtectionWarning);
 
@@ -267,9 +268,9 @@ public partial class SiteLoginsViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(FormSite))
             return Loc.T("SiteLogins.EnterTheSiteEG");
         if (string.IsNullOrEmpty(domain))
-            return $"'{FormSite.Trim()}' is not a site address.";
+            return Loc.F("SiteLogins.IsNotASiteAddress", FormSite.Trim());
         if (EditingId == null && Logins.Any(l => string.Equals(l.Site, domain, StringComparison.OrdinalIgnoreCase)))
-            return $"There is already a login for {domain}. Edit it instead.";
+            return Loc.F("SiteLogins.AlreadyALoginFor", domain);
         if (UseCookiesFile)
             return string.IsNullOrWhiteSpace(FormCookiesFile) ? Loc.T("SiteLogins.ChooseTheCookiesFileCookies") : null;
         if (string.IsNullOrWhiteSpace(FormUsername))
@@ -373,9 +374,10 @@ public partial class SiteLoginsViewModel : ViewModelBase
 
         FormCookiesFile = best.Path;
         var others = found.Count(f => f.HasSite == best.HasSite) - 1;
-        CookiesFileHint = Loc.F("SiteLogins.FoundIn", Path.GetFileName(best.Path), best.FolderName) +
-                          (best.HasSite ? $", with cookies for {domain}." : ".") +
-                          (others > 0 ? Loc.F("SiteLogins.ItSTheNewestOf", others + 1) : string.Empty);
+        CookiesFileHint = Loc.Together(
+            Loc.F("SiteLogins.FoundIn", Path.GetFileName(best.Path), best.FolderName),
+            best.HasSite ? Loc.F("SiteLogins.WithCookiesFor", domain) : ".",
+            others > 0 ? Loc.F("SiteLogins.ItSTheNewestOf", others + 1) : string.Empty);
     }
 
     private async void OnRowEnabledChanged(SiteLoginRow row)

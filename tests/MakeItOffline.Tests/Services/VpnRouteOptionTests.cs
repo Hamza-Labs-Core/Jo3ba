@@ -185,15 +185,15 @@ public sealed class VpnRouteOptionTests : IAsyncLifetime
             Title = "Video",
             Formats =
             [
-                new() { FormatId = "251", VideoCodec = "none", AudioCodec = "opus", Language = "en" },
-                new() { FormatId = "251-1", VideoCodec = "none", AudioCodec = "opus", Language = "es" }
+                new() { FormatId = "opus-en", VideoCodec = "none", AudioCodec = "opus", Language = "en" },
+                new() { FormatId = "opus-es", VideoCodec = "none", AudioCodec = "opus", Language = "es" }
             ]
         };
 
         await _harness.RunAsync(Profile(arguments));
 
         var run = _harness.Downloads.Single();
-        run.Should().NotContain("--audio-multistreams").And.NotContain(a => a.Contains("251"));
+        run.Should().NotContain("--audio-multistreams").And.NotContain(a => a.Contains("opus-"));
         All(run, "-f", "--format").Should().Equal(arguments == "-f 18" ? ["18"] : [], "without a format of its own, yt-dlp chooses");
     }
 

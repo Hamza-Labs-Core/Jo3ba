@@ -147,7 +147,7 @@ public sealed class FileScannerAddingTests : IDisposable
 
         var videos = (await VideosAsync()).ToDictionary(v => v.Title);
         videos["A talk"].Url.Should().Be("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
-        videos["A talk"].UploadDate.Should().BeNull("the file's date is not the day the video came out");
+        (videos["A talk"].UploadDate, videos["A talk"].UploadDateFromFile).Should().Be((new DateTime(2019, 5, 6), true), "Tartube takes the file's date too");
         videos["A film [Documentary]"].Url.Should().BeEmpty("a word in brackets is not an ID");
         videos["Broken"].Url.Should().BeEmpty();
         videos["Song"].Description.Should().Be("Words of the song");

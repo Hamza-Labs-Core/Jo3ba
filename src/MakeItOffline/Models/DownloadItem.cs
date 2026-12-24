@@ -11,7 +11,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// <summary>
 /// Represents a single download item in the queue
 /// </summary>
-public partial class DownloadItem : ObservableObject
+public partial class DownloadItem : ShownObject
 {
     [ObservableProperty]
     private int _databaseId;
@@ -66,7 +66,7 @@ public partial class DownloadItem : ObservableObject
     private bool _checkedOnly;
 
     /// <summary>The status as shown: a download that only checked its video was not cancelled.</summary>
-    public string StatusText => EndedAsCheckedOnly ? Loc.T("Queue.CheckedOnly") : Status.ToString();
+    public string StatusText => EndedAsCheckedOnly ? Loc.T("Queue.CheckedOnly") : Loc.Name(Status);
 
     /// <summary>The run ended by only checking the video.</summary>
     internal bool EndedAsCheckedOnly => CheckedOnly && Status == DownloadStatus.Cancelled;
@@ -121,6 +121,12 @@ public partial class DownloadItem : ObservableObject
     /// </summary>
     public bool CheckOnly { get; set; }
 
+    /// <summary>
+    /// The library folder the video goes in when this download adds it to the library; its profile, route and "Always
+    /// simulate" count for the download. Kept across restarts.
+    /// </summary>
+    public int? LibraryFolderId { get; set; }
+
     /// <summary>The recording received nothing for Settings → Subscriptions → "End a recording after" and was ended.</summary>
     internal bool RecordingTimedOut { get; set; }
 
@@ -132,10 +138,25 @@ public partial class DownloadItem : ObservableObject
 
     public bool CanShowInLibrary => !SkipLibrary && Status == DownloadStatus.Complete;
 
+    /// <summary>
+    /// The <see cref="Title"/> of a download until yt-dlp says the real one. It is saved with the queue and compared,
+    /// so it is the same in every language; <see cref="ShownTitle"/> is what a window shows.
+    /// </summary>
+    public const string PendingTitle = "Loading...";
+
+    /// <summary>Whether yt-dlp has not said the title yet. Queues of older versions also have "Fetching video info...".</summary>
+    public static bool IsPlaceholderTitle(string? title) =>
+        string.IsNullOrWhiteSpace(title)
+        || title.Equals(PendingTitle, StringComparison.OrdinalIgnoreCase)
+        || title.Equals("Fetching video info...", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The title, or "Loading..." in the interface language until it is known.</summary>
+    public string ShownTitle => IsPlaceholderTitle(Title) ? Loc.T("Common.Loading") : Title;
+
     /// <summary>Human-readable clip badge shown when downloading only a section of a video.</summary>
     public string? ClipDisplay => string.IsNullOrWhiteSpace(DownloadSections)
         ? null
-        : $"Clip: {DownloadSections.TrimStart('*')}";
+        : Loc.F("Queue.Clip", DownloadSections.TrimStart('*'));
 
     /// <summary>The name of <see cref="ProfileId"/>, looked up when the download is queued or restored.</summary>
     [ObservableProperty]
@@ -143,7 +164,7 @@ public partial class DownloadItem : ObservableObject
     private string? _profileName;
 
     /// <summary>"Profile: 720p" when a profile was chosen, else null (the row then shows no profile line).</summary>
-    public string? ProfileDisplay => string.IsNullOrWhiteSpace(ProfileName) ? null : $"Profile: {ProfileName}";
+    public string? ProfileDisplay => string.IsNullOrWhiteSpace(ProfileName) ? null : Loc.F("ChannelPlaylist.Profile", ProfileName);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(VpnRouteDisplay))]
@@ -178,12 +199,12 @@ public partial class DownloadItem : ObservableObject
 
     public string VpnRouteDisplay => ActiveVpnRoute switch
     {
-        VpnRoutes.Direct => VpnRoutes.Direct,
+        VpnRoutes.Direct => Loc.T("ChannelPlaylist.Direct"),
         { Length: > 0 } route when !string.IsNullOrWhiteSpace(ActiveVpnServer) => $"VPN: {route} · {ActiveVpnServer}",
         { Length: > 0 } route => $"VPN: {route}",
-        _ when VpnRoutes.IsDirect(VpnRoute) => VpnRoutes.Direct,
+        _ when VpnRoutes.IsDirect(VpnRoute) => Loc.T("ChannelPlaylist.Direct"),
         _ when !string.IsNullOrWhiteSpace(VpnRoute) => $"VPN: {VpnRoute}",
-        _ => "VPN: Automatic"
+        _ => Loc.T("ChannelPlaylist.VPNAutomatic")
     };
 
     /// <summary>The lines kept of each attempt's tool output.</summary>
@@ -257,10 +278,10 @@ public partial class DownloadItem : ObservableObject
 
     /// <summary>Why "Show terminal" can or cannot be used.</summary>
     public string ShowTerminalTip => CanShowTerminal
-        ? "Show this download's output in the Terminal tab"
+        ? Loc.T("Queue.ShowTerminalTip")
         : Status is DownloadStatus.Queued or DownloadStatus.Paused
-            ? "No terminal yet: the download has not started"
-            : "No terminal: its output is not kept after the app restarts";
+            ? Loc.T("Queue.NoTerminalYet")
+            : Loc.T("Queue.NoTerminalKept");
 
     private void NotifyAttemptsChanged()
     {
@@ -297,7 +318,8 @@ public partial class DownloadItem : ObservableObject
     private string _domain = string.Empty;
 
     [ObservableProperty]
-    private string _title = "Loading...";
+    [NotifyPropertyChangedFor(nameof(ShownTitle))]
+    private string _title = PendingTitle;
 
     [ObservableProperty]
     private string _thumbnailUrl = string.Empty;
@@ -322,7 +344,7 @@ public partial class DownloadItem : ObservableObject
     private double _progress = 0.0;
 
     [ObservableProperty]
-    private string _progressInfo = "Queued";
+    private string _progressInfo = Loc.T("Library.Queued");
 
     [ObservableProperty]
     private long _downloadedBytes = 0;
@@ -356,8 +378,8 @@ public partial class DownloadItem : ObservableObject
     public string? PartialSummary => PartialBytes <= 0
         ? null
         : TotalBytes > PartialBytes
-            ? $"Partial: {FormatBytes(PartialBytes)} of ~{FormatBytes(TotalBytes)} kept for resume"
-            : $"Partial: {FormatBytes(PartialBytes)} kept for resume";
+            ? Loc.F("Queue.PartialOfKept", FormatBytes(PartialBytes), FormatBytes(TotalBytes))
+            : Loc.F("Queue.PartialKept", FormatBytes(PartialBytes));
 
     /// <summary>
     /// What went wrong in the last attempt, which decides whether to try again
@@ -417,11 +439,11 @@ public partial class DownloadItem : ObservableObject
     public string ProgressText =>
         Status switch
         {
-            DownloadStatus.Downloading => $"{Progress:F1}% - {FormatBytes(DownloadedBytes)} / {FormatBytes(TotalBytes)} - {FormatBytes((long)DownloadSpeedBytesPerSecond)}/s",
-            DownloadStatus.Complete => $"Complete - {FormatBytes(TotalBytes)}",
-            DownloadStatus.Failed => $"Failed: {ErrorMessage}",
-            DownloadStatus.Cancelled => "Cancelled",
-            _ => ProgressInfo
+            DownloadStatus.Downloading => $"{Progress.ToString("F1", Loc.Culture)}% - {FormatBytes(DownloadedBytes)} / {FormatBytes(TotalBytes)} - {FormatBytes((long)DownloadSpeedBytesPerSecond)}/s",
+            DownloadStatus.Complete => Loc.F("Queue.CompleteWithSize", FormatBytes(TotalBytes)),
+            DownloadStatus.Failed => Loc.F("Queue.FailedWith", ErrorMessage),
+            DownloadStatus.Cancelled => Loc.T("MainWindow.Cancelled"),
+            _ => Loc.Shown(ProgressInfo)
         };
 
     /// <summary>A download that is not running receives nothing: no speed or time left is shown.</summary>
@@ -453,7 +475,7 @@ public partial class DownloadItem : ObservableObject
             order++;
             len /= 1024;
         }
-        return $"{len:0.##} {sizes[order]}";
+        return $"{len.ToString("0.##", Loc.Culture)} {sizes[order]}";
     }
 
     private static string FormatTimeSpan(TimeSpan timeSpan)
@@ -492,7 +514,7 @@ public enum DownloadPriority
 /// One run of a download: the terminal run it used and its own output (the last
 /// <see cref="DownloadItem.MaxOutputLines"/> lines), kept while the download stays in the queue.
 /// </summary>
-public sealed class DownloadAttempt(int number, string? runId)
+public sealed class DownloadAttempt(int number, string? runId) : ShownItem
 {
     private readonly Queue<string> _lines = new();
 
@@ -506,7 +528,17 @@ public sealed class DownloadAttempt(int number, string? runId)
     /// <summary>How it ended, or null while it runs.</summary>
     public DownloadStatus? Outcome { get; internal set; }
 
-    public string Label => $"Attempt {Number} · {StartedAt:HH:mm:ss} · {Outcome?.ToString() ?? "Running"}";
+    public string Label => Loc.F("Queue.AttemptLabel", Number, StartedAt.ToString("HH:mm:ss", Loc.Culture),
+        Outcome is { } outcome
+            ? Loc.T(outcome switch
+            {
+                DownloadStatus.Complete => "Library.Complete",
+                DownloadStatus.Cancelled => "MainWindow.Cancelled",
+                DownloadStatus.Paused => "Common.Paused",
+                DownloadStatus.Queued => "Library.Queued",
+                _ => "Common.Failed"
+            })
+            : Loc.T("Queue.Running"));
 
     public void Append(string line)
     {

@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using Avalonia.Data.Converters;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Converters;
 
@@ -14,7 +15,7 @@ public class FileSizeConverter : IValueConverter
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         if (value is not long bytes)
-            return "Unknown";
+            return Loc.T("Common.Unknown");
 
         if (bytes == 0)
             return "0 B";
@@ -22,7 +23,7 @@ public class FileSizeConverter : IValueConverter
         var mag = (int)Math.Log(bytes, 1024);
         var adjustedSize = bytes / Math.Pow(1024, mag);
 
-        return $"{adjustedSize:0.##} {SizeSuffixes[mag]}";
+        return $"{adjustedSize.ToString("0.##", Loc.Culture)} {SizeSuffixes[mag]}";
     }
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)

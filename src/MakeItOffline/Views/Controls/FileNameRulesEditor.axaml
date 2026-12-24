@@ -54,13 +54,16 @@
         <TextBlock Text="{Binding Error}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                    IsVisible="{Binding HasError}"/>
 
-        <CheckBox Content="{DynamicResource Loc.FileNames.RestrictToAscii}" IsChecked="{Binding RestrictToAscii}"
-                  ToolTip.Tip="{DynamicResource Loc.FileNames.RestrictToAsciiHint}"/>
+        <!-- A text block, because the text as Content loses its underscore to an access key -->
+        <CheckBox AutomationProperties.Name="{DynamicResource Loc.FileNames.RestrictToAscii}" IsChecked="{Binding RestrictToAscii}"
+                  ToolTip.Tip="{DynamicResource Loc.FileNames.RestrictToAsciiHint}">
+            <TextBlock Text="{DynamicResource Loc.FileNames.RestrictToAscii}" TextWrapping="Wrap"/>
+        </CheckBox>
         <CheckBox Content="{DynamicResource Loc.FileNames.WindowsSafe}" IsChecked="{Binding WindowsSafe}"
                   ToolTip.Tip="{DynamicResource Loc.FileNames.WindowsSafeHint}"/>
         <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Text="{DynamicResource Loc.FileNames.MaxLength}" VerticalAlignment="Center"/>
-            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.FileNames.MaxLengthName}" Width="130"
+            <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.FileNames.MaxLengthName}" Width="180"
                            Minimum="0" Maximum="{Binding MaxLengthLimit}" Increment="10" FormatString="0"
                            Watermark="{DynamicResource Loc.FileNames.NoLimit}"
                            Value="{Binding MaxLength}"/>

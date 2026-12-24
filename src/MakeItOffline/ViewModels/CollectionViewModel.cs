@@ -106,16 +106,16 @@ public partial class CollectionViewModel : ViewModelBase
         if (timeSpan.TotalMinutes < 1)
             return Loc.T("Collection.JustNow");
         if (timeSpan.TotalMinutes < 60)
-            return $"{(int)timeSpan.TotalMinutes}m ago";
+            return Loc.F("Collection.MinutesAgo", (int)timeSpan.TotalMinutes);
         if (timeSpan.TotalHours < 24)
-            return $"{(int)timeSpan.TotalHours}h ago";
+            return Loc.F("Collection.HoursAgo", (int)timeSpan.TotalHours);
         if (timeSpan.TotalDays < 7)
-            return $"{(int)timeSpan.TotalDays}d ago";
+            return Loc.F("Collection.DaysAgo", (int)timeSpan.TotalDays);
         if (timeSpan.TotalDays < 30)
-            return $"{(int)(timeSpan.TotalDays / 7)}w ago";
+            return Loc.F("Collection.WeeksAgo", (int)(timeSpan.TotalDays / 7));
         if (timeSpan.TotalDays < 365)
-            return $"{(int)(timeSpan.TotalDays / 30)}mo ago";
+            return Loc.F("Collection.MonthsAgo", (int)(timeSpan.TotalDays / 30));
 
-        return $"{(int)(timeSpan.TotalDays / 365)}y ago";
+        return Loc.F("Collection.YearsAgo", (int)(timeSpan.TotalDays / 365));
     }
 }

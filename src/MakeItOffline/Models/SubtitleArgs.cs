@@ -28,7 +28,11 @@ public static partial class SubtitleArgs
     /// <summary>The formats yt-dlp's --convert-subs can write.</summary>
     private static readonly HashSet<SubtitleFormat> Convertible = [SubtitleFormat.SRT, SubtitleFormat.VTT, SubtitleFormat.ASS];
 
-    /// <summary>The name shown for a format, e.g. "SRT" or "Best (keep what the site gives)".</summary>
+    /// <summary>The formats as a list shows them: the value is their <see cref="Label"/>.</summary>
+    public static IReadOnlyList<FormChoice<string>> LabelChoices { get; } =
+        [.. Choices.Select(f => new FormChoice<string>(Label(f), f == SubtitleFormat.Best ? Loc.T("Subtitles.BestFormat") : f.ToString()))];
+
+    /// <summary>The value that stands for a format in the form, e.g. "SRT" or "Best (keep what the site gives)"; not shown.</summary>
     public static string Label(SubtitleFormat format) =>
         format == SubtitleFormat.Best ? "Best (keep what the site gives)" : format.ToString();
 

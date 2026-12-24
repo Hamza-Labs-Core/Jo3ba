@@ -53,7 +53,7 @@ public partial class SearchIndexSettingsViewModel : ViewModelBase
         try
         {
             var result = await Task.Run(_rebuild);
-            StatusText = $"Search index rebuilt: {result.Videos} {(result.Videos == 1 ? "video" : "videos")} in {result.ElapsedMilliseconds} ms.";
+            StatusText = Loc.F(result.Videos == 1 ? "SearchIndexSettings.Rebuilt1" : "SearchIndexSettings.RebuiltN", result.Videos, result.ElapsedMilliseconds);
             _logger.LogInformation("Search index rebuilt from Settings: {Videos} videos in {Elapsed} ms", result.Videos, result.ElapsedMilliseconds);
         }
         catch (Exception ex)

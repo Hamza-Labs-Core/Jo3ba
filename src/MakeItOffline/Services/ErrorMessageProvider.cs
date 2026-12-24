@@ -15,6 +15,6 @@ public static class ErrorMessageProvider
             return message.Contains(NeedsLoginText, StringComparison.Ordinal) ? message : message + "\n" + NeedsLoginText;
         if (errorType != YtDlpErrorType.OutdatedYtDlp || message.Contains("Update yt-dlp", StringComparison.Ordinal))
             return message;
-        return $"{message}\nThis yt-dlp does not know an option the app uses (for example SponsorBlock). Press Update yt-dlp in Settings → Updates, then retry.";
+        return $"{message}\nThis yt-dlp does not know an option the app uses (for example SponsorBlock). Press Update yt-dlp in Settings → Tools & updates, then retry.";
     }
 }

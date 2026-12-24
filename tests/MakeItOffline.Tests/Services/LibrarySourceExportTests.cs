@@ -59,6 +59,41 @@ public sealed class LibrarySourceExportTests : IDisposable
     private readonly Library _target = new();
     private readonly string _file = Path.Combine(Path.GetTempPath(), $"jo3ba-source-export-{Guid.NewGuid():N}.json");
 
+    /// <summary>Two folders whose names differ only in case are one folder of the import, with what both hold.</summary>
+    [Theory]
+    [InlineData(".json")]
+    [InlineData(".csv")]
+    public async Task FoldersThatDifferOnlyInCase_ShouldBothArriveInOne(string extension)
+    {
+        await using (var context = _source.Open())
+        {
+            var (upper, lower) = (new Folder { Name = "Music" }, new Folder { Name = "music", AutoDelete = true, AutoDeleteOlderThanDays = 3 });
+            context.Folders.Add(upper);
+            await context.SaveChangesAsync();
+            context.Folders.Add(lower);
+            await context.SaveChangesAsync();
+            context.Channels.Add(new Channel { Url = "https://www.youtube.com/@band", Name = "Band", IsSubscribed = true, CreatedAt = DateTime.UtcNow, LibraryFolderId = lower.Id });
+            context.Videos.AddRange(
+                new Video { Url = TalkUrl, Title = "Talk", CreatedAt = DateTime.UtcNow, FolderId = upper.Id },
+                new Video { Url = SongUrl, Title = "Song", CreatedAt = DateTime.UtcNow, FolderId = lower.Id });
+            await context.SaveChangesAsync();
+        }
+
+        var file = Path.ChangeExtension(_file, extension);
+        (await DataTransferViewModel.ExportAsync(_source.Service, file)).Success.Should().BeTrue();
+
+        var result = await _target.Service.ImportLibraryAsync(file);
+
+        result.Success.Should().BeTrue(result.ErrorMessage);
+        await using var check = _target.Open();
+        var folder = await check.Folders.SingleAsync();
+        folder.Name.Should().Be("Music");
+        folder.AutoDelete.Should().BeFalse("the first of the two counts, and its videos are not to be deleted");
+        (await check.Videos.OrderBy(v => v.Title).Select(v => new { v.Title, v.FolderId }).ToListAsync()).Should().Equal(
+            new { Title = "Song", FolderId = (int?)folder.Id }, new { Title = "Talk", FolderId = (int?)folder.Id });
+        (await check.Channels.SingleAsync()).LibraryFolderId.Should().Be(folder.Id);
+    }
+
     public void Dispose()
     {
         _source.Dispose();
@@ -139,6 +174,23 @@ public sealed class LibrarySourceExportTests : IDisposable
         export.Metadata.VideoCount.Should().Be(3);
         export.Metadata.ChannelCount.Should().Be(2);
         export.Metadata.PlaylistCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ExportVideosOfASystemView_ShouldHoldThemAndTheirChannelsOnly()
+    {
+        await SeedAsync();
+
+        LibraryExport export;
+        await using (var stream = new MemoryStream())
+            export = await _source.Service.ExportVideosToStreamAsync([SongUrl, QaUrl], "Favourites", stream);
+
+        export.Metadata.Description.Should().Be("View: Favourites");
+        export.Videos.Select(v => v.Title).Should().BeEquivalentTo("Song", "Q&A");
+        export.Channels.Select(c => c.Name).Should().BeEquivalentTo("Band", "Speaker");
+        export.Playlists.Should().BeEmpty();
+        export.Folders.Should().BeEmpty();
+        export.Settings.Should().BeNull();
     }
 
     [Fact]

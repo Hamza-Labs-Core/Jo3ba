@@ -116,7 +116,7 @@ public sealed class AutoDeleteSettingsViewModelTests : IDisposable
         question.Explanation.Should().Contain("older than 30 days will be permanently deleted from disk every day")
             .And.Contain("favourites are kept").And.Contain("Archived videos are never deleted");
         question.CountText.Should().Be("Right now 2 videos, 2.9 MB would be deleted.");
-        question.Groups.Should().ContainSingle().Which.Should().StartWith("Channel Speaker (older than 30 days): 2 videos");
+        question.Groups.Should().ContainSingle().Which.Text.Should().StartWith("Channel Speaker (older than 30 days): 2 videos");
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public sealed class AutoDeleteSettingsViewModelTests : IDisposable
         storage.StatusText.Should().Contain("Auto-delete is off");
 
         await storage.PreviewDeleteCommand.ExecuteAsync(null);
-        storage.PreviewGroups.Should().ContainSingle().Which.Should().StartWith("Channel Speaker");
+        storage.PreviewGroups.Should().ContainSingle().Which.Text.Should().StartWith("Channel Speaker");
         storage.PreviewText.Should().Contain("2 videos would be deleted").And.Contain("nothing is deleted until you turn it on");
     }
 

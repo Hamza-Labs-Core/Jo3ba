@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
@@ -14,7 +15,7 @@ namespace MakeItOffline.Avalonia.ViewModels;
 /// (<c>1:30 Intro</c>, or <c>1:30-2:45 Intro</c>), read again from the .info.json chapters or the description, and
 /// saved with the video. Create clips and Remove slices start from them.
 /// </summary>
-public partial class VideoTimestampsViewModel : ObservableObject
+public partial class VideoTimestampsViewModel : ShownObject
 {
     private readonly IVideoCutService _service;
     private readonly ILoggerService _logger = LoggerService.ForContext<VideoTimestampsViewModel>();
@@ -104,8 +105,7 @@ public partial class VideoTimestampsViewModel : ObservableObject
     internal static string LineErrors(IReadOnlyList<TimestampLineError> errors)
     {
         var shown = errors.Take(3).Select(e => Loc.F("Timestamps.BadLine", e.LineNumber, e.Line));
-        var text = string.Join("\n", shown);
-        return errors.Count > 3 ? text + "\n" + Loc.F("Timestamps.MoreBadLines", errors.Count - 3) : text;
+        return Loc.Join("\n", errors.Count > 3 ? shown.Append(Loc.F("Timestamps.MoreBadLines", errors.Count - 3)) : shown);
     }
 
     private void Replace(IReadOnlyList<VideoTimestamp> timestamps, TimestampSource source, string noneKey)

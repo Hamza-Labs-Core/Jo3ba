@@ -13,6 +13,7 @@ using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Services.Import;
 using Microsoft.Extensions.Logging;
 using Serilog.Extensions.Logging;
+using ShownLabel = MakeItOffline.Avalonia.Models.ShownLabel;
 using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
@@ -84,10 +85,10 @@ public partial class ImportWizardViewModel : ViewModelBase
     private string _errorMessage = string.Empty;
 
     [ObservableProperty]
-    private List<string> _warnings = new();
+    private List<ShownLabel> _warnings = new();
 
     [ObservableProperty]
-    private List<string> _errors = new();
+    private List<ShownLabel> _errors = new();
 
     [ObservableProperty]
     private bool _isLoadingFile;
@@ -230,11 +231,12 @@ public partial class ImportWizardViewModel : ViewModelBase
             }
             else
             {
-                ErrorMessage = Loc.T("ImportWizard.NoTartubeDatabaseFoundIn") +
-                              Loc.T("ImportWizard.CommonPathsChecked") +
-                              "• ~/tartube-data/tartube.db\n" +
-                              "• ~/.tartube/tartube.db\n" +
-                              "• ~/Documents/tartube-data/tartube.db";
+                ErrorMessage = Loc.Together(
+                    Loc.T("ImportWizard.NoTartubeDatabaseFoundIn"),
+                    Loc.T("ImportWizard.CommonPathsChecked"),
+                    "• ~/tartube-data/tartube.db\n",
+                    "• ~/.tartube/tartube.db\n",
+                    "• ~/Documents/tartube-data/tartube.db");
                 _logger?.LogInformation("Auto-detection failed - no database found");
             }
         }
@@ -298,7 +300,7 @@ public partial class ImportWizardViewModel : ViewModelBase
 
             if (!result.Success || result.Data == null)
             {
-                ErrorMessage = result.ErrorMessage ?? Loc.T("ImportWizard.FailedToLoadPreview");
+                ErrorMessage = Loc.Shown(result.ErrorMessage) ?? Loc.T("ImportWizard.FailedToLoadPreview");
                 _logger?.LogError("Preview failed: {Error}", ErrorMessage);
                 PreviewStatistics = null;
                 return;
@@ -308,7 +310,7 @@ public partial class ImportWizardViewModel : ViewModelBase
             await Task.Delay(50); // Allow UI to update
 
             PreviewStatistics = result.Data;
-            Warnings = result.Warnings;
+            Warnings = result.Warnings.ConvertAll(warning => new ShownLabel(Loc.Shown(warning)));
             OnPropertyChanged(nameof(CanStartImport));
 
             _logger?.LogInformation(
@@ -350,7 +352,7 @@ public partial class ImportWizardViewModel : ViewModelBase
             using var progress = new OperationProgress<ImportProgress>(p =>
             {
                 ProgressPercent = p.PercentComplete;
-                ProgressMessage = p.Message ?? GetPhaseMessage(p.Phase);
+                ProgressMessage = Loc.Shown(p.Message) ?? GetPhaseMessage(p.Phase);
 
                 _logger?.LogDebug(
                     "Import progress: {Phase} - {Percent}% - {Message}",
@@ -379,9 +381,9 @@ public partial class ImportWizardViewModel : ViewModelBase
             // Update results
             ImportSuccessful = result.Success;
             ImportResult = result.Data;
-            ErrorMessage = result.ErrorMessage ?? string.Empty;
-            Warnings = result.Warnings;
-            Errors = result.Data?.Errors ?? new List<string>();
+            ErrorMessage = Loc.Shown(result.ErrorMessage) ?? string.Empty;
+            Warnings = result.Warnings.ConvertAll(warning => new ShownLabel(Loc.Shown(warning)));
+            Errors = result.Data?.Errors.ConvertAll(error => new ShownLabel(Loc.Shown(error))) ?? [];
 
             if (ImportSuccessful && ImportResult != null)
             {
@@ -438,7 +440,7 @@ public partial class ImportWizardViewModel : ViewModelBase
             ImportPhase.ImportingVideos => Loc.T("ImportWizard.ImportingVideos"),
             ImportPhase.CreatingRelationships => Loc.T("ImportWizard.CreatingRelationships"),
             ImportPhase.Complete => Loc.T("ImportWizard.ImportComplete"),
-            _ => "Processing..."
+            _ => Loc.T("ImportWizard.Processing")
         };
     }
 
@@ -447,15 +449,19 @@ public partial class ImportWizardViewModel : ViewModelBase
         if (ImportResult == null)
             return Loc.T("ImportWizard.NoResults");
 
-        var customDestinations = ImportResult.TotalCustomDownloadFolders > 0
-            ? $", {ImportResult.TotalCustomDownloadFolders} custom download folder{(ImportResult.TotalCustomDownloadFolders == 1 ? "" : "s")} ({ImportResult.ExternalDownloadFolders} external, {ImportResult.AlternativeDownloadFolders} alternative)"
-            : string.Empty;
+        var customDestinations = ImportResult.TotalCustomDownloadFolders switch
+        {
+            1 => Loc.F("ImportWizard.OneCustomDownloadFolder", ImportResult.ExternalDownloadFolders, ImportResult.AlternativeDownloadFolders),
+            > 1 => Loc.F("ImportWizard.CustomDownloadFolders", ImportResult.TotalCustomDownloadFolders,
+                ImportResult.ExternalDownloadFolders, ImportResult.AlternativeDownloadFolders),
+            _ => string.Empty
+        };
 
-        return $"{ImportResult.TotalImported} items imported " +
-               Loc.F("ImportWizard.Channels2", ImportResult.ImportedChannels) +
-               $"{ImportResult.ImportedPlaylists} playlists, " +
-               $"{ImportResult.ImportedFolders} folders, " +
-               $"{ImportResult.ImportedVideos} videos{customDestinations})";
+        return Loc.Together(Loc.F("ImportWizard.ItemsImported", ImportResult.TotalImported),
+            Loc.F("ImportWizard.Channels2", ImportResult.ImportedChannels),
+            Loc.F("ImportWizard.SummaryPlaylists", ImportResult.ImportedPlaylists),
+            Loc.F("ImportWizard.SummaryFolders", ImportResult.ImportedFolders),
+            Loc.F("ImportWizard.SummaryVideos", ImportResult.ImportedVideos), customDestinations, ")");
     }
 
     private static string GetDefaultTartubeDownloadsPath()

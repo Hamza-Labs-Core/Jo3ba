@@ -6,7 +6,7 @@ namespace MakeItOffline.Avalonia.Models;
 /// <summary>
 /// Settings related to application and yt-dlp updates
 /// </summary>
-public partial class UpdateSettings : ObservableObject
+public partial class UpdateSettings : ShownObject
 {
     /// <summary>
     /// Whether to automatically check for yt-dlp updates on startup

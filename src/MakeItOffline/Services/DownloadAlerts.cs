@@ -23,12 +23,13 @@ public sealed class DownloadAlerts : IDisposable
         _logger = LoggerService.ForContext<DownloadAlerts>();
         _queue.DownloadEnded += OnDownloadEnded;
         ChannelCheckRunner.NewVideosFound += OnNewVideosFound;
+        OperationNotices.Ended += OnOperationEnded;
     }
 
     /// <summary>"Title — Channel: X · Playlist: Y", as the downloads list shows it.</summary>
     public static string Describe(DownloadItem item)
     {
-        var title = string.IsNullOrWhiteSpace(item.Title) || item.Title == "Loading..." ? item.Url : item.Title;
+        var title = DownloadItem.IsPlaceholderTitle(item.Title) ? item.Url : item.Title;
         return string.IsNullOrWhiteSpace(item.Source) ? title : $"{title} — {item.Source}";
     }
 
@@ -54,7 +55,7 @@ public sealed class DownloadAlerts : IDisposable
             {
                 Type = NotificationType.Error,
                 Title = Loc.T("DownloadAlerts.ThisSiteNeedsALogin"),
-                Message = $"{text}. Add a login for the site, then retry.",
+                Message = Loc.F("DownloadAlerts.AddALoginForTheSite", text),
                 Details = item.ErrorMessage,
                 ActionText = Loc.T("Common.AddLogin"),
                 OnAction = () => QueueViewModel.RequestLogin(url),
@@ -78,13 +79,18 @@ public sealed class DownloadAlerts : IDisposable
         {
             Type = NotificationType.Info,
             Title = Loc.T("Library.NewVideos"),
-            Message = $"{count} new video{(count == 1 ? "" : "s")} in {name}"
+            Message = Loc.F(count == 1 ? "DownloadAlerts.OneNewVideoIn" : "DownloadAlerts.NewVideosIn", count, name)
         }, showToast: false, screen: "Subscriptions");
     }
+
+    internal void OnOperationEnded(string name, string result) =>
+        _notifications.ShowEvent(AppEvent.OperationEnded, new AppNotification { Type = NotificationType.Info, Title = name, Message = Loc.Shown(result) },
+            showToast: false, screen: "Queue");
 
     public void Dispose()
     {
         _queue.DownloadEnded -= OnDownloadEnded;
         ChannelCheckRunner.NewVideosFound -= OnNewVideosFound;
+        OperationNotices.Ended -= OnOperationEnded;
     }
 }

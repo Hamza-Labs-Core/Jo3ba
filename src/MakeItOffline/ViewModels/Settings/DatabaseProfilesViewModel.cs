@@ -35,8 +35,8 @@ public partial class DatabaseProfilesViewModel : ViewModelBase
     {
         var active = _profiles.GetActiveProfile();
         var file = new FileInfo(active.DatabasePath);
-        var size = file.Exists ? $"{file.Length / 1048576d:N2} MB" : Loc.T("DatabaseProfiles.FileUnavailable");
-        ActiveName = $"{active.Name}  ·  {size}";
+        var size = file.Exists ? Loc.Text($"{file.Length / 1048576d:N2} MB") : Loc.T("DatabaseProfiles.FileUnavailable");
+        ActiveName = Loc.Text($"{active.Name}  ·  {size}");
         ActivePath = active.DatabasePath;
         Rows = _profiles.GetProfiles().Select(p => new DatabaseRow(this, p, p.Id == active.Id)).ToList();
     }
@@ -70,6 +70,10 @@ public partial class DatabaseProfilesViewModel : ViewModelBase
         return Task.CompletedTask;
     });
 
+    internal string DownloadFolderOf(DatabaseProfile profile) => _profiles.DownloadFolderOf(profile);
+
+    internal Task SetDownloadFolderAsync(string id, string folder) => RunAsync(() => _profiles.SetDownloadFolderAsync(id, folder));
+
     internal Task RemoveAsync(string id) => RunAsync(() =>
     {
         _profiles.RemoveProfile(id);
@@ -85,7 +89,7 @@ public partial class DatabaseProfilesViewModel : ViewModelBase
         try { await action(); }
         catch (Exception ex)
         {
-            Message = ex.Message;
+            Message = Loc.Shown(ex.Message);
             _logger.LogWarning("Library operation failed: {Error}", ex.Message);
         }
         finally
@@ -100,7 +104,9 @@ public partial class DatabaseRow(DatabaseProfilesViewModel owner, DatabaseProfil
 {
     public bool IsActive => active;
     public string Path => profile.DatabasePath;
+    public string DownloadFolder => owner.DownloadFolderOf(profile);
     [ObservableProperty] private string _name = profile.Name;
+    internal Task SetDownloadFolderAsync(string folder) => owner.SetDownloadFolderAsync(profile.Id, folder);
 
     [RelayCommand] private Task SwitchAsync() => owner.SwitchAsync(profile.Id);
     [RelayCommand] private Task RenameAsync() => owner.RenameAsync(profile.Id, Name);

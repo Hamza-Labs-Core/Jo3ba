@@ -6,11 +6,12 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Models.Data;
 using Microsoft.EntityFrameworkCore;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>A playlist of the channel shown in the Library, with how many videos it has.</summary>
-public sealed record ChannelPlaylistItem(Playlist Playlist, int Count, bool IsShown)
+public sealed record ChannelPlaylistItem(Playlist Playlist, int Count, bool IsShown) : ShownRecord
 {
     public string Name => Playlist.DisplayName;
 }

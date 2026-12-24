@@ -45,6 +45,23 @@ public sealed class VideoCommandViewModelTests
     }
 
     [Fact]
+    public async Task OfAChannelOrPlaylist_ShowsItsName()
+    {
+        object? asked = null;
+        _dialog.Describe = source =>
+        {
+            asked = source;
+            return Task.FromResult(Command());
+        };
+        var channel = new Channel { Id = 3, Name = "Talks", Url = "https://example.com/talks" };
+
+        await _dialog.OpenAsync(channel);
+
+        asked.Should().BeSameAs(channel);
+        _dialog.Subject.Should().Be("Talks");
+    }
+
+    [Fact]
     public async Task ACommandOfYoutubeDl_ShowsItsName()
     {
         _dialog.Describe = _ => Task.FromResult(Command() with { Program = "youtube-dl" });

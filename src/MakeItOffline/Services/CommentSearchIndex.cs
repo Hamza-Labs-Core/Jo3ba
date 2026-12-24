@@ -157,6 +157,10 @@ public sealed class CommentSearchIndex
                 (!keepThreads && context.VideoCommentThreads.Any(t => t.VideoId == v.Id)), cancellationToken).ConfigureAwait(false);
             var rows = await context.VideoCommentTexts.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
             var threads = keepThreads ? 0 : await context.VideoCommentThreads.ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+            // Checks read them again
+            if (!keepThreads)
+                await context.Videos.Where(v => v.CommentsReadAt != null)
+                    .ExecuteUpdateAsync(s => s.SetProperty(v => v.CommentsReadAt, (DateTime?)null), cancellationToken).ConfigureAwait(false);
             _logger.LogInformation("Cleared the comments kept for search: {Rows} videos, {WithComments} with comments, {Threads} threads",
                 rows, withComments, threads);
             return withComments;
@@ -165,6 +169,21 @@ public sealed class CommentSearchIndex
         {
             _running.Release();
         }
+    }
+
+    /// <summary>
+    /// Forgets the comments of one video. An empty row stays, so a file that did not change is not read for searching
+    /// again.
+    /// </summary>
+    public async Task ClearVideoAsync(Video video, CancellationToken cancellationToken = default)
+    {
+        var file = VideoComments.FindInfoFile(video.InfoJsonPath, video.FilePath);
+        await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        var threads = await context.VideoCommentThreads.Where(t => t.VideoId == video.Id).ExecuteDeleteAsync(cancellationToken).ConfigureAwait(false);
+        await context.Videos.Where(v => v.Id == video.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(v => v.CommentsReadAt, (DateTime?)null), cancellationToken).ConfigureAwait(false);
+        await SaveAsync(context, video.Id, null, file == null ? null : File.GetLastWriteTimeUtc(file), cancellationToken).ConfigureAwait(false);
+        _logger.LogInformation("Cleared the comments of video {VideoId}: {Threads} thread", video.Id, threads);
     }
 
     /// <summary>

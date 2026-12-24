@@ -6,6 +6,7 @@ using System.Linq;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Models.Data;
 using Avalonia;
@@ -14,7 +15,7 @@ using Avalonia.Controls;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
-public partial class VideoInfoDialogViewModel : ObservableObject
+public partial class VideoInfoDialogViewModel : ShownObject
 {
     private readonly IMirrorService? _mirrorService;
     private readonly ILoggerService _logger = LoggerService.ForContext<VideoInfoDialogViewModel>();
@@ -146,7 +147,7 @@ public partial class VideoInfoDialogViewModel : ObservableObject
             var change = await _properties.SetFileAsync(Video.Id, path);
             if (change.Video is not { } saved)
             {
-                EditMessage = change.Problem;
+                EditMessage = Loc.Shown(change.Problem);
                 return;
             }
 
@@ -198,9 +199,9 @@ public partial class VideoInfoDialogViewModel : ObservableObject
     public bool HasTitleOnSite => Video.IsRenamed;
     public string Url => Video.Url ?? string.Empty;
     public string Description => Video.Description ?? Loc.T("VideoInfoDialog.NoDescriptionAvailable");
-    public string Uploader => Video.Uploader ?? "Unknown";
-    public string ChannelName => Video.Channel?.DisplayName ?? Video.Uploader ?? "Unknown";
-    public string Status => Video.Status.ToString();
+    public string Uploader => Video.Uploader ?? Loc.T("Common.Unknown");
+    public string ChannelName => Video.Channel?.DisplayName ?? Video.Uploader ?? Loc.T("Common.Unknown");
+    public string Status => Loc.Name(Video.Status);
     /// <summary>"Upcoming · starts Tue 18:00", "● Live" or "Was live".</summary>
     public string? LiveStatus => Video.LiveBadge;
     public bool HasLiveStatus => Video.LiveBadge != null;
@@ -209,18 +210,18 @@ public partial class VideoInfoDialogViewModel : ObservableObject
 
     public string Duration => Video.Duration.HasValue
         ? Video.Duration.Value.ToString(@"hh\:mm\:ss")
-        : "Unknown";
+        : Loc.T("Common.Unknown");
 
     public string FileSize => Video.FileSizeBytes.HasValue
         ? FormatFileSize(Video.FileSizeBytes.Value)
-        : "Unknown";
+        : Loc.T("Common.Unknown");
 
-    public string Format => Video.Format ?? "Unknown";
-    public string Quality => Video.Quality ?? "Unknown";
+    public string Format => Video.Format ?? Loc.T("Common.Unknown");
+    public string Quality => Video.Quality ?? Loc.T("Common.Unknown");
 
     public string UploadDate => Video.UploadDate.HasValue
         ? Video.UploadDate.Value.ToString("yyyy-MM-dd")
-        : "Unknown";
+        : Loc.T("Common.Unknown");
 
     public string DownloadedAt => Video.DownloadedAt.HasValue
         ? Video.DownloadedAt.Value.ToString("yyyy-MM-dd HH:mm")
@@ -228,11 +229,11 @@ public partial class VideoInfoDialogViewModel : ObservableObject
 
     public string ViewCount => Video.ViewCount.HasValue
         ? Video.ViewCount.Value.ToString("N0")
-        : "Unknown";
+        : Loc.T("Common.Unknown");
 
     public string LikeCount => Video.LikeCount.HasValue
         ? Video.LikeCount.Value.ToString("N0")
-        : "Unknown";
+        : Loc.T("Common.Unknown");
 
     public bool HasFilePath => !string.IsNullOrEmpty(Video.FilePath);
 
@@ -461,4 +462,4 @@ public partial class VideoInfoDialogViewModel : ObservableObject
 }
 
 /// <summary>One dubbed audio track or subtitle file of a video, as its details list it.</summary>
-public sealed record LanguageFileRow(string Kind, string Language, string FileName, string Path);
+public sealed record LanguageFileRow(string Kind, string Language, string FileName, string Path) : ShownRecord;

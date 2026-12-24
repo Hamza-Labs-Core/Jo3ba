@@ -61,9 +61,9 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
     /// <summary>The operation's title: "Check Seeded channel", "Check Seeded channel (scheduled)".</summary>
     public static string Title(string name, CheckTrigger trigger) => trigger switch
     {
-        CheckTrigger.Schedule or CheckTrigger.CheckOnlySchedule => $"Check {name} (scheduled)",
-        CheckTrigger.Startup => $"Check {name} (at startup)",
-        _ => $"Check {name}"
+        CheckTrigger.Schedule or CheckTrigger.CheckOnlySchedule => Loc.F("Subscriptions.CheckScheduled", name),
+        CheckTrigger.Startup => Loc.F("Subscriptions.CheckAtStartup", name),
+        _ => Loc.F("Subscriptions.CheckName", name)
     };
 
     public Task<ChannelCheckRun> CheckChannelAsync(int channelId, CheckTrigger trigger) =>
@@ -95,9 +95,10 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
     private async Task<ChannelCheckRun> CheckChannelInRunAsync(int channelId, CheckTrigger trigger, LimitedRun? run, CancellationToken cancellationToken)
     {
         using var activity = new LibraryActivity();
+        using var session = DownloadSessionTracker.EnterCheck();
         cancellationToken.ThrowIfCancellationRequested();
         var channel = await _subscriptions.GetChannelByIdAsync(channelId).ConfigureAwait(false);
-        var name = channel?.Name ?? $"channel {channelId}";
+        var name = channel?.Name ?? Loc.F("Subscriptions.ChannelNumber", channelId);
         LogDontCheck(channel?.DontCheck == true, name, trigger);
         return await RunAsync(name, trigger, channel != null, channel?.VpnRoute, (channelId, null), channel?.DontDownload == true, run,
             (output, countFound, token) => countFound != null
@@ -132,9 +133,10 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
     private async Task<ChannelCheckRun> CheckPlaylistInRunAsync(int playlistId, CheckTrigger trigger, LimitedRun? run, CancellationToken cancellationToken)
     {
         using var activity = new LibraryActivity();
+        using var session = DownloadSessionTracker.EnterCheck();
         cancellationToken.ThrowIfCancellationRequested();
         var playlist = await _subscriptions.GetPlaylistByIdAsync(playlistId).ConfigureAwait(false);
-        var name = playlist?.Name ?? $"playlist {playlistId}";
+        var name = playlist?.Name ?? Loc.F("Subscriptions.PlaylistNumber", playlistId);
         LogDontCheck(playlist?.DontCheck == true, name, trigger);
         return await RunAsync(name, trigger, playlist != null, playlist?.VpnRoute, (null, playlistId), playlist?.DontDownload == true, run,
             (output, countFound, token) => countFound != null
@@ -184,16 +186,16 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
         CancellationToken cancellationToken)
     {
         _logger.LogInformation("Check started: {Name}, Trigger={Trigger}", name, trigger);
-        var operation = _history.AddOperation(OperationType.Check, Title(name, trigger), "Checking for new videos...");
+        var operation = _history.AddOperation(OperationType.Check, Title(name, trigger), Loc.T("Subscriptions.CheckingForNewVideos"));
         if (!exists)
         {
-            const string gone = "It is no longer in the library";
+            var gone = Loc.T("Subscriptions.NoLongerInTheLibrary");
             var missing = new ChannelCheckResult { Success = false, ErrorMessage = gone };
             logChecked(missing, null);
             await _onUi(() =>
             {
                 operation.AppendOutput($"[ERROR] {gone}");
-                operation.Description = $"Failed: {gone}";
+                operation.Description = Loc.F("ChannelSources.LineFailed", gone);
             }).ConfigureAwait(false);
             _history.Complete(operation, OperationStatus.Failed, gone);
             return new ChannelCheckRun(operation, missing);
@@ -216,20 +218,23 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
             return new ChannelCheckRun(operation, new ChannelCheckResult { Success = true, ChannelName = name });
         }
 
-        var terminal = _openTerminal($"Check: {name}");
+        var terminal = _openTerminal(Loc.F("Subscriptions.CheckNameWithColon", name));
         terminal.LinkTo(operation);
         // Where nothing is downloaded the videos found count towards the run's limit; its time also ends a check under way
         var checkOnly = trigger == CheckTrigger.CheckOnlySchedule;
         Func<string?>? countFound = run is { Limits.MaxVideos: > 0 } && (!run.Downloads || dontDownload || checkOnly) ? run.CountFound : null;
-        using var timeUp = run?.TimeLeft == null ? null : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var timeUp = run?.TimeLeft == null ? null : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (run?.TimeLeft is { } left)
             timeUp!.CancelAfter(left <= TimeSpan.Zero ? TimeSpan.Zero : left < LongestTimer ? left : LongestTimer);
         var checkToken = timeUp?.Token ?? cancellationToken;
+        var finished = false;
         try
         {
             void Write(string line)
             {
-                terminal.Write(line);
+                // Comments are read after the check, when another one may have the terminal
+                if (!finished)
+                    terminal.Write(line);
                 operation.AppendOutput(line);
             }
 
@@ -243,8 +248,10 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
                 // "Don't download", a "Check only" schedule, or cancelled after the list was read: what rules would queue stays offered with the other new videos instead
                 result.NewVideos = result.NewVideos.Concat(applied.ToDownload.Select(m => m.Video)).ToList();
                 result.QueuedByRules = 0;
-                var why = dontDownload ? "Don't download is on" : checkOnly ? "This schedule only checks" : "The check was cancelled";
-                Write($"  {why}: rules queue none of the {applied.ToDownload.Count} video(s) they chose");
+                var why = dontDownload ? Loc.T("Subscriptions.DontDownloadIsOn")
+                    : checkOnly ? Loc.T("Subscriptions.ThisScheduleOnlyChecks")
+                    : Loc.T("Subscriptions.TheCheckWasCancelled");
+                Write(Loc.F("Subscriptions.RulesQueueNone", why, applied.ToDownload.Count));
                 _logger.LogInformation("Rules queue nothing from {Name}: {Why} ({Count} video(s) chosen)",
                     name, why, applied.ToDownload.Count);
                 applied = null;
@@ -253,12 +260,12 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
             var newVideoCount = result.NewVideos.Count;
             logChecked(result, null);
 
-            var rulesNote = applied is { Summary.Length: > 0 } ? $" ({applied.Summary})" : string.Empty;
+            var rulesNote = applied is { Summary.Length: > 0 } ? Loc.Text($" ({applied.Summary})") : string.Empty;
             var message = result.Success
                 ? (newVideoCount > 0
-                    ? $"Found {newVideoCount} new video(s) - click Download All to queue{rulesNote}"
-                    : $"No new videos found ({result.ExistingVideosSkipped} existing, {result.TotalEntriesFound} total){rulesNote}")
-                : $"Failed: {result.ErrorMessage}";
+                    ? Loc.Together(Loc.F("Subscriptions.FoundNewVideosClickDownload", newVideoCount), rulesNote)
+                    : Loc.Together(Loc.F("Subscriptions.NoNewVideosFoundCounts", result.ExistingVideosSkipped, result.TotalEntriesFound), rulesNote))
+                : Loc.F("ChannelSources.LineFailed", result.ErrorMessage);
 
             await _onUi(() =>
             {
@@ -278,7 +285,7 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
                 var toQueue = applied.ToDownload.Select(m => m.Video).Where(v => !v.IsWaitingLivestream).ToList();
                 var queued = await _queuer.QueueVideosAsync(operation, toQueue, limits, describe: false,
                     waitingStreams: applied.ToDownload.Count - toQueue.Count, run: run).ConfigureAwait(false);
-                Write($"[{DateTime.Now:HH:mm:ss}] Queued {queued.Added} of {queued.Total} videos chosen by rules");
+                Write($"[{DateTime.Now:HH:mm:ss}] " + Loc.F("Subscriptions.QueuedOfVideosByRules", queued.Added, queued.Total));
                 _logger.LogInformation("Rules queued {Queued} of {Count} videos from {Name} on route {Route}",
                     queued.Added, queued.Total, name, vpnRoute ?? "(app default)");
             }
@@ -302,14 +309,14 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
             if (!cancellationToken.IsCancellationRequested && timeUp?.IsCancellationRequested == true)
                 run?.EndTime();
             var note = !cancellationToken.IsCancellationRequested && run?.Reached is { } reached
-                ? $"Stopped after {reached} (limit)"
-                : "Cancelled by user";
+                ? Loc.F("Subscriptions.StoppedAfterLimit", reached)
+                : Loc.T("Subscriptions.CancelledByUser");
             var stopped = new ChannelCheckResult { Success = false, ErrorMessage = note };
             terminal.Write($"[{DateTime.Now:HH:mm:ss}] {note}");
             await _onUi(() =>
             {
                 operation.AppendOutput(note);
-                operation.Description = cancellationToken.IsCancellationRequested || run?.Reached == null ? "Cancelled" : note;
+                operation.Description = cancellationToken.IsCancellationRequested || run?.Reached == null ? Loc.T("MainWindow.Cancelled") : note;
             }).ConfigureAwait(false);
             _history.Complete(operation, OperationStatus.Cancelled, note);
             terminal.Finish(false);
@@ -325,11 +332,17 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
             await _onUi(() =>
             {
                 operation.AppendOutput(error);
-                operation.Description = $"Failed: {ex.Message}";
+                operation.Description = Loc.F("ChannelSources.LineFailed", ex.Message);
             }).ConfigureAwait(false);
             _history.Complete(operation, OperationStatus.Failed, ex.Message);
             terminal.Finish(false);
             return new ChannelCheckRun(operation, failed);
+        }
+        finally
+        {
+            finished = true;
+            // Only now: what was found is handed over, and nothing waits for them. The run's time limit ends them too
+            _ = _subscriptions.ReadCommentsOfChecksAsync().ContinueWith(_ => timeUp?.Dispose(), TaskScheduler.Default);
         }
     }
 

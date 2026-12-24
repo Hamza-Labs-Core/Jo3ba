@@ -183,6 +183,9 @@ public class ExportVideo
     public string? FileHash { get; set; }
     public string? Uploader { get; set; }
     public DateTime? UploadDate { get; set; }
+
+    /// <summary>The upload date is only that of the file (<see cref="Video.UploadDateFromFile"/>).</summary>
+    public bool UploadDateFromFile { get; set; }
     public DateTime? ListedDate { get; set; }
     public long? ListRank { get; set; }
     public long? ViewCount { get; set; }
@@ -567,6 +570,10 @@ public class ExportDownloadProfile
     public bool HlsSplitDiscontinuity { get; set; }
     public bool ForceWriteArchive { get; set; }
     public string? ExtractorArguments { get; set; }
+    public CompanionPlacement? ThumbnailPlacement { get; set; }
+    public CompanionPlacement? DescriptionPlacement { get; set; }
+    public CompanionPlacement? InfoJsonPlacement { get; set; }
+    public CompanionPlacement? SubtitlePlacement { get; set; }
     public bool OnlyCustomArguments { get; set; }
     public bool EmbedThumbnail { get; set; }
     public bool EmbedMetadata { get; set; }

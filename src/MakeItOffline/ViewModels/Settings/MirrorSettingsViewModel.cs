@@ -14,13 +14,13 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels.Settings;
 
 /// <summary>Mirror kind choice for the inline add-mirror ComboBox.</summary>
-public sealed record MirrorKindOption(MirrorKind Kind, string Label)
+public sealed record MirrorKindOption(MirrorKind Kind, string Label) : ShownRecord
 {
     public override string ToString() => Label;
 }
 
 /// <summary>A configured mirror instance row shown in Settings → Network → Mirrors.</summary>
-public partial class MirrorInstanceRow : ObservableObject
+public partial class MirrorInstanceRow : ShownObject
 {
     public MirrorInstanceRow(MirrorInstance model, bool isActive)
     {
@@ -41,7 +41,7 @@ public partial class MirrorInstanceRow : ObservableObject
     {
         MirrorKind.Invidious => "Invidious",
         MirrorKind.Piped => "Piped",
-        _ => "Custom"
+        _ => Loc.T("Common.Custom")
     };
 
     [ObservableProperty]
@@ -79,7 +79,7 @@ public partial class MirrorInstanceRow : ObservableObject
 
     public string TestButtonText => IsTesting ? Loc.T("MirrorSettings.Testing2") : Loc.T("RulesTab.Test");
 
-    public string ActiveToolTip => IsActive ? $"{Name} is the active mirror" : Loc.F("MirrorSettings.SetAsTheActiveMirror", Name);
+    public string ActiveToolTip => IsActive ? Loc.F("MirrorSettings.IsTheActiveMirror", Name) : Loc.F("MirrorSettings.SetAsTheActiveMirror", Name);
 
     public string TestToolTip => Loc.F("MirrorSettings.TestReachabilityAndLatencyOf", Name);
 
@@ -108,7 +108,7 @@ public partial class MirrorInstanceRow : ObservableObject
             if (LastHealthy == true)
             {
                 var checkedText = Model.LastHealthCheckUtc.HasValue
-                    ? $" (checked {Model.LastHealthCheckUtc.Value.ToLocalTime():HH:mm:ss})"
+                    ? Loc.F("MirrorSettings.CheckedAt", $"{Model.LastHealthCheckUtc.Value.ToLocalTime():HH:mm:ss}")
                     : string.Empty;
                 return LastLatencyMs.HasValue
                     ? Loc.F("MirrorSettings.HealthyMs", LastLatencyMs.Value, checkedText)
@@ -174,7 +174,7 @@ public partial class MirrorSettingsViewModel : ViewModelBase
     [
         new(MirrorKind.Invidious, "Invidious"),
         new(MirrorKind.Piped, "Piped"),
-        new(MirrorKind.Custom, "Custom")
+        new(MirrorKind.Custom, Loc.T("Common.Custom"))
     ];
 
     public ObservableCollection<MirrorInstanceRow> Instances { get; } = [];
@@ -274,7 +274,7 @@ public partial class MirrorSettingsViewModel : ViewModelBase
 
         if (!_mirrorService.IsValidBaseUrl(NewBaseUrl, out var normalizedBaseUrl, out var validationError))
         {
-            FormError = validationError ?? "Enter a valid http:// or https:// mirror URL.";
+            FormError = validationError ?? Loc.T("MirrorSettings.EnterAValidMirrorURL");
             _logger.LogWarning("Rejected new mirror instance URL: {Url} ({Reason})", NewBaseUrl, FormError);
             return;
         }
@@ -405,8 +405,8 @@ public partial class MirrorSettingsViewModel : ViewModelBase
 
                 liveRow.RefreshFromModel(Mirror.ActiveMirrorId, result.ErrorMessage);
                 StatusMessage = result.IsHealthy
-                    ? $"{liveRow.Name} is online ({result.LatencyMs} ms)."
-                    : $"{liveRow.Name} check failed: {result.ErrorMessage ?? "unreachable"}";
+                    ? Loc.F("MirrorSettings.IsOnline", liveRow.Name, result.LatencyMs)
+                    : Loc.F("MirrorSettings.CheckFailed", liveRow.Name, result.ErrorMessage ?? Loc.T("MirrorSettings.Unreachable"));
                 _onChanged?.Invoke();
             });
         }

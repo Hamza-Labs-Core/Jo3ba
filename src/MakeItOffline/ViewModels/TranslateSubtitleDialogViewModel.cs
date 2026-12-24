@@ -155,7 +155,7 @@ public partial class TranslateSubtitleDialogViewModel : ViewModelBase
     public string SelectedFilesText =>
         SelectedSubtitles.Count == 1
             ? Loc.T("TranslateSubtitleDialog.T1SubtitleFileSelected")
-            : $"{SelectedSubtitles.Count} subtitle files selected";
+            : Loc.F("TranslateSubtitleDialog.SubtitleFilesSelected", SelectedSubtitles.Count);
 
     /// <summary>
     /// Whether cost estimate exists
@@ -367,8 +367,9 @@ public partial class TranslateSubtitleDialogViewModel : ViewModelBase
             ProgressMessage = Loc.T("TranslateSubtitleDialog.TranslationComplete");
             IsComplete = true;
 
-            SuccessMessage = Loc.F("TranslateSubtitleDialog.SuccessfullyTranslatedOfFiles", result.SuccessCount, result.Results.Count) +
-                           Loc.F("TranslateSubtitleDialog.TotalCost", result.TotalEstimatedCost);
+            SuccessMessage = Loc.Together(
+                Loc.F("TranslateSubtitleDialog.SuccessfullyTranslatedOfFiles", result.SuccessCount, result.Results.Count),
+                Loc.F("TranslateSubtitleDialog.TotalCost", result.TotalEstimatedCost));
 
             _logger?.LogInformation(
                 "Translation complete: {Success}/{Total} successful, ${Cost:F2}",
@@ -408,7 +409,7 @@ public partial class TranslateSubtitleDialogViewModel : ViewModelBase
         Dispatcher.UIThread.Post(() =>
         {
             ProgressPercentage = progress.PercentComplete;
-            ProgressMessage = progress.Message;
+            ProgressMessage = Loc.Shown(progress.Message);
             CurrentFile = progress.CurrentFile;
 
             // Update current file progress

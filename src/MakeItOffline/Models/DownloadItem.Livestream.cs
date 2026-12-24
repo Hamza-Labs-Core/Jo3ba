@@ -1,6 +1,6 @@
 using System;
 using System.ComponentModel;
-using System.Globalization;
+using MakeItOffline.Avalonia.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace MakeItOffline.Avalonia.Models;
@@ -48,14 +48,14 @@ public partial class DownloadItem
             if (IsWaitingForStream && RecordedDuration == TimeSpan.Zero && DownloadedBytes == 0)
             {
                 return LiveStartsAt is { } start
-                    ? $"Waiting for stream (starts {DateTime.SpecifyKind(start, DateTimeKind.Utc).ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)})"
-                    : "Waiting for stream";
+                    ? Loc.F("Queue.WaitingForStreamStarts", DateTime.SpecifyKind(start, DateTimeKind.Utc).ToLocalTime().ToString("HH:mm", Loc.Culture))
+                    : Loc.T("Queue.WaitingForStream");
             }
 
             var duration = $"{(int)RecordedDuration.TotalHours:00}:{RecordedDuration.Minutes:00}:{RecordedDuration.Seconds:00}";
             return Status == DownloadStatus.Downloading
-                ? $"● Recording {duration} · {FormatBytes(DownloadedBytes)}"
-                : $"Recorded {duration} · {FormatBytes(DownloadedBytes)}";
+                ? Loc.F("Queue.Recording", duration, FormatBytes(DownloadedBytes))
+                : Loc.F("Queue.Recorded", duration, FormatBytes(DownloadedBytes));
         }
     }
 

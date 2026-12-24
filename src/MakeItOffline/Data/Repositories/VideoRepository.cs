@@ -198,6 +198,22 @@ public partial class VideoRepository : IVideoRepository
         };
     }
 
+    public async Task<SourceDownloadDefaults?> GetSourceDefaultsAsync(bool isChannel, int id)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var source = isChannel
+            ? await context.Channels.AsNoTracking().Where(c => c.Id == id)
+                .Select(c => new { c.Name, c.Url, c.DownloadFolder, c.FileNames, c.LibraryFolderId, c.VpnRoute, c.DownloadProfile }).FirstOrDefaultAsync()
+            : await context.Playlists.AsNoTracking().Where(p => p.Id == id)
+                .Select(p => new { p.Name, p.Url, p.DownloadFolder, p.FileNames, p.LibraryFolderId, p.VpnRoute, p.DownloadProfile }).FirstOrDefaultAsync();
+        if (source == null)
+            return null;
+
+        var defaults = await WithFolderDefaultsAsync(context, [source.LibraryFolderId], null, source.VpnRoute, source.DownloadProfile?.Name);
+        return new SourceDownloadDefaults(source.Name, source.Url, source.DownloadFolder, Models.FileNameRules.FromJson(source.FileNames),
+            source.DownloadProfile ?? defaults.FolderProfile, defaults.Route);
+    }
+
     /// <summary>Fills in the route and profile that are not set from the nearest folder that has them.</summary>
     private static async Task<LibraryDownloadDefaults> WithFolderDefaultsAsync(
         MakeItOfflineDbContext context, IEnumerable<int?> roots, string? source, string? route, string? profile)
@@ -223,6 +239,18 @@ public partial class VideoRepository : IVideoRepository
             }
         }
         return new LibraryDownloadDefaults(source, route, profile, folderProfile);
+    }
+
+    public async Task<LibraryDownloadDefaults?> GetFolderDefaultsAsync(int folderId)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var folders = await context.Folders.AsNoTracking()
+            .Select(f => new { f.Id, f.ParentFolderId, f.Name, f.AlwaysSimulate })
+            .ToDictionaryAsync(f => f.Id, f => (f.ParentFolderId, f.Name, f.AlwaysSimulate));
+        if (!folders.ContainsKey(folderId))
+            return null;
+        var defaults = await WithFolderDefaultsAsync(context, [folderId], null, null, null);
+        return defaults with { SimulatingFolder = AlwaysSimulate.FolderAbove(folders, [folderId]) };
     }
 
     public async Task<SimulatedDownload?> FindAlwaysSimulateAsync(string url)
@@ -468,6 +496,12 @@ public partial class VideoRepository : IVideoRepository
         return new HashSet<string>(urls, StringComparer.OrdinalIgnoreCase);
     }
 
+    public async Task<string[]> GetUrlsAsync()
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        return await context.Videos.Select(v => v.Url).ToArrayAsync();
+    }
+
     public async Task<Video> UpdateAsync(Video video)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
@@ -484,6 +518,14 @@ public partial class VideoRepository : IVideoRepository
         // Only SaveListOrderAsync and SetListedDatesIfMissingAsync change these
         context.Entry(video).Property(v => v.ListedDate).IsModified = false;
         context.Entry(video).Property(v => v.ListRank).IsModified = false;
+        // Only SaveCommentsAsync and clearing the comments change it
+        context.Entry(video).Property(v => v.CommentsReadAt).IsModified = false;
+        // Only a scan stores the date of the file: a copy loaded before has none, or one that a real date replaced since
+        if (video.KnownUploadDate == null)
+        {
+            context.Entry(video).Property(v => v.UploadDate).IsModified = false;
+            context.Entry(video).Property(v => v.UploadDateFromFile).IsModified = false;
+        }
 
         if (video.SubtitleFiles != null && video.SubtitleFiles.Count > 0)
         {
@@ -594,10 +636,11 @@ public partial class VideoRepository : IVideoRepository
         }
     }
 
-    private static async Task<IReadOnlyList<Video>> GetPageAsync(
+    private async Task<IReadOnlyList<Video>> GetPageAsync(
         MakeItOfflineDbContext context, LibraryFilter filter, VideoSortBy sortBy, bool descending, int skip, int take, bool useSearchIndex, CancellationToken cancellationToken = default)
     {
-        var (query, relevance) = await BuildQueryAsync(context, filter, useSearchIndex);
+        var (query, relevance, stopped) = await BuildQueryAsync(context, filter, useSearchIndex, PatternScanLimit);
+        RememberStopped(filter.SearchText, stopped);
 
         IQueryable<Video> ordered;
         if (filter.PlaylistId is { } playlistId && sortBy is not (VideoSortBy.UploadDate or VideoSortBy.DatabaseOrder))
@@ -666,7 +709,7 @@ public partial class VideoRepository : IVideoRepository
     private async Task<int> CountAsync(LibraryFilter filter, bool useSearchIndex)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
-        var (query, _) = await BuildQueryAsync(context, filter, useSearchIndex);
+        var (query, _, _) = await BuildQueryAsync(context, filter, useSearchIndex, PatternScanLimit);
         return await query.CountAsync();
     }
 
@@ -681,8 +724,9 @@ public partial class VideoRepository : IVideoRepository
     /// <summary>
     /// The videos that match <paramref name="filter"/>, and how to order them by relevance when the search can rank them.
     /// </summary>
-    private static async Task<(IQueryable<Video> Query, Func<IQueryable<Video>, IQueryable<Video>>? Relevance)> BuildQueryAsync(
-        MakeItOfflineDbContext context, LibraryFilter filter, bool useSearchIndex)
+    /// <returns>Also whether a regex search ran out of time (<paramref name="patternLimit"/>), so that videos are left out.</returns>
+    private static async Task<(IQueryable<Video> Query, Func<IQueryable<Video>, IQueryable<Video>>? Relevance, bool Stopped)> BuildQueryAsync(
+        MakeItOfflineDbContext context, LibraryFilter filter, bool useSearchIndex, TimeSpan? patternLimit = null)
     {
         IQueryable<Video> query = context.Videos.AsNoTracking();
 
@@ -696,7 +740,11 @@ public partial class VideoRepository : IVideoRepository
             query = query.Where(v => v.ChannelId == channelId);
         }
 
-        if (filter.LibraryFolderId is { } folderId)
+        if (filter is { LibraryFolderId: { } ownFolderId, OnlyFolderVideos: true })
+        {
+            query = query.Where(v => v.FolderId == ownFolderId);
+        }
+        else if (filter.LibraryFolderId is { } folderId)
         {
             // Library folders group videos in the database only; nothing on disk is read
             var folderIds = filter.IncludeSubfolders
@@ -761,9 +809,9 @@ public partial class VideoRepository : IVideoRepository
             query = query.Where(v => v.IsBookmarked);
         }
 
-        if (filter.DownloadedSince is { } since)
+        if (filter.RecentSince is { } since)
         {
-            query = query.Where(v => v.DownloadedAt != null && v.DownloadedAt >= since);
+            query = query.Where(v => v.DownloadedAt >= since || v.FoundAt >= since);
         }
 
         if (filter.UnsortedOnly)
@@ -795,13 +843,13 @@ public partial class VideoRepository : IVideoRepository
             _ => query
         };
 
-        query = await ApplyPatternsAsync(context, query, filter.SearchText, filter.SearchIn);
+        (query, var stopped) = await ApplyPatternsAsync(context, query, filter.SearchText, filter.SearchIn, patternLimit ?? DefaultPatternScanLimit);
 
         if (!string.IsNullOrWhiteSpace(filter.SearchText) &&
             (filter.ChannelId != null || filter.PlaylistId != null || filter.LibraryFolderId != null || filter.CollectionId != null))
             query = await ExcludeForeignFilesAsync(context, query);
 
-        return (query, relevance);
+        return (query, relevance, stopped);
     }
 
     /// <summary>
@@ -818,7 +866,7 @@ public partial class VideoRepository : IVideoRepository
             COALESCE(SUM(v."IsBookmarked"), 0) AS "Bookmarks",
             COALESCE(SUM(v."IsFavorite"), 0) AS "Favorites",
             COALESCE(SUM(CASE WHEN COALESCE(w."Watched", 0) = 0 THEN 1 ELSE 0 END), 0) AS "Unwatched",
-            COALESCE(SUM(CASE WHEN v."DownloadedAt" IS NOT NULL AND v."DownloadedAt" >= @recentSince THEN 1 ELSE 0 END), 0) AS "Recent",
+            COALESCE(SUM(CASE WHEN v."DownloadedAt" >= @recentSince OR v."FoundAt" >= @recentSince THEN 1 ELSE 0 END), 0) AS "Recent",
             COALESCE(SUM(CASE WHEN v."ChannelId" IS NULL AND v."FolderId" IS NULL THEN 1 ELSE 0 END), 0) AS "Unsorted",
             COALESCE(SUM(v."IsMissing"), 0) AS "Missing",
             COALESCE(SUM(v."IsArchived"), 0) AS "Archived",
@@ -851,7 +899,7 @@ public partial class VideoRepository : IVideoRepository
                 g.Count(v => v.IsBookmarked),
                 g.Count(v => v.IsFavorite),
                 g.Count(v => !context.WatchHistories.Any(w => w.VideoId == v.Id && w.IsWatched)),
-                g.Count(v => v.DownloadedAt >= since),
+                g.Count(v => v.DownloadedAt >= since || v.FoundAt >= since),
                 g.Count(v => v.ChannelId == null && v.FolderId == null),
                 g.Count(v => v.IsMissing),
                 g.Count(v => (v.Status != DownloadStatus.Complete && string.IsNullOrEmpty(v.FilePath)) || v.FileRemovedAt != null),
@@ -1142,8 +1190,8 @@ public partial class VideoRepository : IVideoRepository
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
         var changed = await context.Videos
-            .Where(v => v.Id == videoId && v.UploadDate == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(v => v.UploadDate, (DateTime?)uploadDate));
+            .Where(v => v.Id == videoId && (v.UploadDate == null || v.UploadDateFromFile))
+            .ExecuteUpdateAsync(s => s.SetProperty(v => v.UploadDate, (DateTime?)uploadDate).SetProperty(v => v.UploadDateFromFile, false));
         return changed > 0;
     }
 
@@ -1189,7 +1237,7 @@ public partial class VideoRepository : IVideoRepository
         {
             var ids = list.Select(v => v.VideoId).ToList();
             var stored = await context.Videos.Where(v => ids.Contains(v.Id))
-                .Select(v => new Services.ListPlace(v.Id, v.UploadDate, v.ListedDate, v.ListRank, v.CreatedAt))
+                .Select(v => new Services.ListPlace(v.Id, v.UploadDateFromFile ? null : v.UploadDate, v.ListedDate, v.ListRank, v.CreatedAt))
                 .ToDictionaryAsync(v => v.VideoId);
             var present = list.Where(v => stored.ContainsKey(v.VideoId)).ToList();
             var before = present.Select(v => stored[v.VideoId]).ToList();
@@ -1198,6 +1246,9 @@ public partial class VideoRepository : IVideoRepository
             {
                 changed += await context.Videos.Where(v => v.Id == place.VideoId)
                     .ExecuteUpdateAsync(s => s
+                        // The list knows better than the date of the file
+                        .SetProperty(v => v.UploadDate, v => v.UploadDateFromFile && place.ListedDate != null ? null : v.UploadDate)
+                        .SetProperty(v => v.UploadDateFromFile, v => v.UploadDateFromFile && place.ListedDate == null)
                         .SetProperty(v => v.ListedDate, place.ListedDate)
                         .SetProperty(v => v.ListRank, place.ListRank)
                         .SetProperty(v => v.CreatedAt, place.CreatedAt));
@@ -1218,13 +1269,14 @@ public partial class VideoRepository : IVideoRepository
         await using var transaction = await context.Database.BeginTransactionAsync();
         var ids = dates.Keys.ToList();
         var missing = await context.Videos
-            .Where(v => ids.Contains(v.Id) && v.UploadDate == null && v.ListedDate == null)
+            .Where(v => ids.Contains(v.Id) && (v.UploadDate == null || v.UploadDateFromFile) && v.ListedDate == null)
             .Select(v => v.Id)
             .ToListAsync();
         foreach (var id in missing)
         {
             var date = dates[id];
-            await context.Videos.Where(v => v.Id == id).ExecuteUpdateAsync(s => s.SetProperty(v => v.ListedDate, date));
+            await context.Videos.Where(v => v.Id == id).ExecuteUpdateAsync(s => s
+                .SetProperty(v => v.ListedDate, date).SetProperty(v => v.UploadDate, (DateTime?)null).SetProperty(v => v.UploadDateFromFile, false));
         }
 
         await transaction.CommitAsync();
@@ -1292,7 +1344,8 @@ public partial class VideoRepository : IVideoRepository
         video.SetTitleFromSite(update.Title);
         video.Description = update.Description ?? video.Description;
         video.Uploader = update.Uploader ?? video.Uploader;
-        video.UploadDate = update.UploadDate ?? video.UploadDate;
+        if (update.UploadDate is { } uploadDate)
+            video.UploadDate = uploadDate;
         video.Duration = update.Duration ?? video.Duration;
         video.ViewCount = update.ViewCount ?? video.ViewCount;
         video.LikeCount = update.LikeCount ?? video.LikeCount;

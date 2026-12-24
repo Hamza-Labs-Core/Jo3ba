@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
+using System.IO;
 using System.Threading.Tasks;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
@@ -68,7 +68,7 @@ public partial class DataTransferViewModel : ViewModelBase
                 var written = await export.ExportLibraryToStreamAsync(Stream.Null, includeSettings: false);
                 var csv = LibraryTextExportFormatter.FormatCsv(written, export.CsvSeparator);
                 await WholeFile.WriteTextAsync(path, csv);
-                var message = Loc.F("DataTransfer.ExportedVideosToCSV", written.Videos.Count, path);
+                var message = Loc.F("DataTransfer.ExportedToCSV", written.Videos.Count, written.Channels.Count, written.Playlists.Count, path);
                 logger.LogInformation("CSV export finished: {Message}", message);
                 return (true, message);
             }
@@ -78,7 +78,9 @@ public partial class DataTransferViewModel : ViewModelBase
                 var written = await export.ExportLibraryToStreamAsync(Stream.Null, includeSettings: false);
                 var (text, urlCount) = LibraryTextExportFormatter.FormatPlainTextUrls(written);
                 await WholeFile.WriteTextAsync(path, text);
-                var message = $"Exported {urlCount} URL{(urlCount == 1 ? "" : "s")} to text file: {path}";
+                var message = urlCount == 1
+                    ? Loc.F("DataTransfer.Exported1URLTo", path)
+                    : Loc.F("DataTransfer.ExportedURLsTo", urlCount, path);
                 logger.LogInformation("Plain-text URL export finished: {Message}", message);
                 return (true, message);
             }
@@ -87,8 +89,9 @@ public partial class DataTransferViewModel : ViewModelBase
             var jsonWritten = await WholeFile.WriteAsync(path, stream => export.ExportLibraryToStreamAsync(stream, includeSettings: false));
 
             var meta = jsonWritten.Metadata;
-            var jsonMessage = Loc.F("DataTransfer.ExportedVideosChannelsPlaylists", meta.VideoCount, meta.ChannelCount, meta.PlaylistCount) +
-                              $"{meta.FolderCount} library folders, {meta.DownloadRuleCount} rules and {meta.ScheduledDownloadCount} schedules to {path}";
+            var jsonMessage = Loc.Together(
+                Loc.F("DataTransfer.ExportedVideosChannelsPlaylists", meta.VideoCount, meta.ChannelCount, meta.PlaylistCount),
+                Loc.F("DataTransfer.FoldersRulesSchedulesTo", meta.FolderCount, meta.DownloadRuleCount, meta.ScheduledDownloadCount, path));
             logger.LogInformation("Export finished: {Message}", jsonMessage);
             return (true, jsonMessage);
         }
@@ -113,6 +116,13 @@ public partial class DataTransferViewModel : ViewModelBase
         int id, string name, string path) =>
         ExportPartAsync(isChannel ? "channel" : "playlist", id, path, export.CsvSeparator,
             stream => isChannel ? export.ExportChannelToStreamAsync(id, stream) : export.ExportPlaylistToStreamAsync(id, stream),
+            meta => Loc.F("SourceExport.Exported", name, meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, path));
+
+    /// <summary>Export… of a system view: writes its videos to a file and says what was written, or what went wrong.</summary>
+    public static Task<(bool Success, string Message)> ExportVideosAsync(ILibraryExportService export, IReadOnlyCollection<string> urls,
+        string name, string path) =>
+        ExportPartAsync("videos", urls.Count, path, export.CsvSeparator,
+            stream => export.ExportVideosToStreamAsync(urls, name, stream),
             meta => Loc.F("SourceExport.Exported", name, meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, path));
 
     /// <summary>
@@ -194,10 +204,10 @@ public partial class DataTransferViewModel : ViewModelBase
             DefaultExtension = "json",
             FileTypeChoices =
             [
-                new FilePickerFileType("Jo3ba export (JSON)") { Patterns = ["*.json"] },
-                new FilePickerFileType("CSV spreadsheet") { Patterns = ["*.csv"] },
-                new FilePickerFileType("Plain-text URL list") { Patterns = ["*.txt"] },
-                new FilePickerFileType("All files") { Patterns = ["*.*"] }
+                new FilePickerFileType(Loc.T("DataTransfer.Jo3baExportJSON")) { Patterns = ["*.json"] },
+                new FilePickerFileType(Loc.T("DataTransfer.CSVSpreadsheet")) { Patterns = ["*.csv"] },
+                new FilePickerFileType(Loc.T("DataTransfer.PlainTextURLList")) { Patterns = ["*.txt"] },
+                new FilePickerFileType(Loc.T("SubscriptionImport.AllFiles")) { Patterns = ["*.*"] }
             ]
         });
         if (string.IsNullOrEmpty(path))
@@ -233,7 +243,7 @@ public partial class DataTransferViewModel : ViewModelBase
 }
 
 /// <summary>A way to treat what is already in the library, as the import dialog offers it.</summary>
-public sealed record ImportStrategyOption(ImportMergeStrategy Strategy, string Label, string Description)
+public sealed record ImportStrategyOption(ImportMergeStrategy Strategy, string Label, string Description) : ShownRecord
 {
     public override string ToString() => Label;
 }
@@ -242,7 +252,7 @@ public sealed record ImportStrategyOption(ImportMergeStrategy Strategy, string L
 /// A library folder, channel or playlist in the Import Data dialog. Leaving one out leaves out what is in it; choosing
 /// one chooses the folders above it too.
 /// </summary>
-public partial class ImportChoiceViewModel : ObservableObject
+public partial class ImportChoiceViewModel : ShownObject
 {
     private readonly ImportChoiceViewModel? _parent;
     private readonly List<ImportChoiceViewModel> _children = [];
@@ -343,7 +353,7 @@ public partial class ImportDataViewModel : ViewModelBase
     [
         new(ImportMergeStrategy.Skip, Loc.T("DataTransfer.SkipExisting"), Loc.T("DataTransfer.OnlyAddWhatIsNot")),
         new(ImportMergeStrategy.Merge, Loc.T("DataTransfer.UpdateExisting"), Loc.T("DataTransfer.AddWhatIsNewAnd2")),
-        new(ImportMergeStrategy.Overwrite, "Replace", Loc.T("DataTransfer.AddWhatIsNewAnd"))
+        new(ImportMergeStrategy.Overwrite, Loc.T("DataTransfer.Replace"), Loc.T("DataTransfer.AddWhatIsNewAnd"))
     ];
 
     public event Action? CloseRequested;
@@ -408,7 +418,7 @@ public partial class ImportDataViewModel : ViewModelBase
             FilePath = null;
             FileSummary = null;
             Choices = [];
-            ResultText = $"{Path.GetFileName(path)} is not a Jo3ba export, and not an export of Tartube.";
+            ResultText = Loc.F("DataTransfer.IsNotAJo3baExport", Path.GetFileName(path));
             _logger.LogWarning("Not an export file: {Path}", path);
             return;
         }
@@ -420,13 +430,16 @@ public partial class ImportDataViewModel : ViewModelBase
     }
 
     internal static string Describe(ExportMetadata metadata) =>
-        (metadata.Source is { } source
-            ? Loc.F("DataTransfer.ExportOf", source) + (metadata.ExportedAt == default ? "" : $" {metadata.ExportedAt.ToLocalTime():yyyy-MM-dd HH:mm}")
-            : $"Exported {metadata.ExportedAt.ToLocalTime():yyyy-MM-dd HH:mm}") +
-        (string.IsNullOrWhiteSpace(metadata.ApplicationVersion) ? "" : Loc.F("DataTransfer.ByVersion", metadata.ApplicationVersion)) +
-        Loc.F("DataTransfer.FormatVideosChannels", metadata.Version, metadata.VideoCount, metadata.ChannelCount) +
-        $"{metadata.PlaylistCount} playlists, {metadata.FolderCount} library folders, {metadata.TagCount} tags, " +
-        $"{metadata.CollectionCount} collections, {metadata.DownloadRuleCount} rules, {metadata.ScheduledDownloadCount} schedules.";
+        Loc.Together(
+            metadata.Source is not { } source ? Loc.F("DataTransfer.ExportedAt", DateText(metadata.ExportedAt))
+                : metadata.ExportedAt == default ? Loc.F("DataTransfer.ExportOf", source)
+                : Loc.Text($"{Loc.F("DataTransfer.ExportOf", source)} {DateText(metadata.ExportedAt)}"),
+            string.IsNullOrWhiteSpace(metadata.ApplicationVersion) ? "" : Loc.F("DataTransfer.ByVersion", metadata.ApplicationVersion),
+            Loc.F("DataTransfer.FormatVideosChannels", metadata.Version, metadata.VideoCount, metadata.ChannelCount),
+            Loc.F("DataTransfer.ExportDetails", metadata.PlaylistCount, metadata.FolderCount, metadata.TagCount,
+                metadata.CollectionCount, metadata.DownloadRuleCount, metadata.ScheduledDownloadCount));
+
+    private static string DateText(DateTime exportedAt) => Loc.Text($"{exportedAt.ToLocalTime():yyyy-MM-dd HH:mm}");
 
     [RelayCommand(CanExecute = nameof(CanImport))]
     private async Task ImportAsync()
@@ -473,14 +486,15 @@ public partial class ImportDataViewModel : ViewModelBase
         if (!result.Success)
             return Loc.F("DataTransfer.TheImportFailed", result.ErrorMessage);
         var s = result.Statistics;
-        var text = Loc.F("DataTransfer.ImportedSkippedUpdatedFailed", s.TotalImported, s.TotalSkipped, s.TotalUpdated, s.Failed) +
-                   Loc.F("DataTransfer.ChannelsNewUpdatedVideosNew", s.ChannelsImported, s.ChannelsUpdated, s.VideosImported, s.VideosUpdated) +
-                   Loc.F("DataTransfer.PlaylistsNewLibraryFoldersNew", s.PlaylistsImported, s.FoldersImported) +
-                   Loc.F("DataTransfer.RulesNewSchedulesNew", s.DownloadRulesImported, s.SchedulesImported);
+        var text = Loc.Together(
+            Loc.F("DataTransfer.ImportedSkippedUpdatedFailed", s.TotalImported, s.TotalSkipped, s.TotalUpdated, s.Failed),
+            Loc.F("DataTransfer.ChannelsNewUpdatedVideosNew", s.ChannelsImported, s.ChannelsUpdated, s.VideosImported, s.VideosUpdated),
+            Loc.F("DataTransfer.PlaylistsNewLibraryFoldersNew", s.PlaylistsImported, s.FoldersImported),
+            Loc.F("DataTransfer.RulesNewSchedulesNew", s.DownloadRulesImported, s.SchedulesImported));
         if (result.Warnings.Count > 0)
-            text += "\n" + string.Join("\n", result.Warnings);
+            text = Loc.Text($"{text}\n{Loc.Join("\n", result.Warnings.Select(Loc.Shown))}");
         if (!string.IsNullOrWhiteSpace(backupMessage))
-            text += $"\n{backupMessage}";
+            text = Loc.Text($"{text}\n{backupMessage}");
         return text;
     }
 

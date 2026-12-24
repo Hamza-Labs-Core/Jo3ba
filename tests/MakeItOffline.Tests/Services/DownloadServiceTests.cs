@@ -128,6 +128,51 @@ public class DownloadServiceTests : IDisposable
         }
     }
 
+    /// <summary>Each list is asked for with its own arguments; one run is enough when both have the same.</summary>
+    [Theory]
+    [InlineData("--geo-bypass", "--force-ipv4", 2)]
+    [InlineData("--geo-bypass", " --geo-bypass ", 1)]
+    [InlineData(null, "", 1)]
+    [InlineData(null, "--force-ipv4", 2)]
+    public async Task ListFormats_ShouldUseTheArgumentsOfEachList(string? forFormats, string? forSubtitles, int runs)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "MakeItOfflineTests", $"lists-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var seen = Path.Combine(folder, "arguments.txt");
+            const string json = "{\"formats\":[{\"format_id\":\"22\",\"ext\":\"mp4\"}],\"subtitles\":{\"en\":[{\"ext\":\"vtt\"}]}}";
+            var ytDlp = Path.Combine(folder, OperatingSystem.IsWindows() ? "yt-dlp.cmd" : "yt-dlp");
+            await File.WriteAllTextAsync(ytDlp, OperatingSystem.IsWindows()
+                ? $"@echo off\r\n>> \"{seen}\" echo %*\r\necho {json}\r\n"
+                : $"#!/bin/sh\necho \"$*\" >> '{seen}'\necho '{json}'\n");
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(ytDlp, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            _testSettings.YtDlpPath = ytDlp;
+            _testSettings.Download.FormatListingArguments = forFormats;
+            _testSettings.Download.SubtitleListingArguments = forSubtitles;
+
+            var (choices, error) = await CreateService()
+                .ListFormatsAsync(new DownloadItem { Url = "https://example.com/watch", VpnRoute = VpnRoutes.Direct }, CancellationToken.None);
+
+            error.Should().BeNull();
+            choices.Formats.Should().ContainSingle().Which.FormatId.Should().Be("22");
+            choices.Subtitles.Should().ContainSingle().Which.LanguageCode.Should().Be("en");
+            var lines = await File.ReadAllLinesAsync(seen);
+            lines.Should().HaveCount(runs);
+            if (runs == 2)
+            {
+                lines[0].Contains("--geo-bypass").Should().Be(forFormats != null);
+                lines[0].Should().NotContain("--force-ipv4");
+                lines[1].Should().Contain("--force-ipv4").And.NotContain("--geo-bypass");
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     [Theory]
     [InlineData("https://example.com/a\" --exec \"calc", "-J --no-playlist --no-warnings -- \"https://example.com/a%22 --exec %22calc\"")]
     [InlineData("https://example.com/a\\", "-J --no-playlist --no-warnings -- \"https://example.com/a\"")]
@@ -1425,6 +1470,21 @@ public class DownloadServiceTests : IDisposable
         command.TestArguments.Should().EndWith($"--simulate --no-download-archive -- \"{video.Url}\"");
         command.TestArguments.LastIndexOf(" --simulate", StringComparison.Ordinal)
             .Should().BeGreaterThan(command.TestArguments.IndexOf("--no-simulate", StringComparison.Ordinal), "yt-dlp uses the last of the two");
+    }
+
+    [Fact]
+    public async Task DescribeSourceCommand_ShouldDownloadTheWholeChannel_WithItsProfileAndFolder()
+    {
+        var repository = CreateDefaultVideoRepositoryMock(ExistingVideo(33));
+        repository.Setup(r => r.GetSourceDefaultsAsync(true, 9))
+            .ReturnsAsync(new SourceDownloadDefaults("HD channel", "https://www.youtube.com/@hd", null, null, HdProfile(), null));
+        var service = CreateService(videoRepository: repository.Object);
+
+        var command = await service.DescribeSourceCommandAsync(isChannel: true, 9);
+
+        command.ProfileName.Should().Be("720p");
+        command.Shown.Should().Contain("height<=720").And.Contain("HD channel").And.EndWith("-- \"https://www.youtube.com/@hd\"");
+        await FluentActions.Awaiting(() => service.DescribeSourceCommandAsync(isChannel: false, 1)).Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]

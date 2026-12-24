@@ -103,7 +103,7 @@ public partial class MainWindowViewModel
             Settings.CustomDownloads.Add(set);
             CustomDownloadRows.Add(new CustomDownloadRow(this, set));
             await SettingsScreen.CheckForChangesAsync();
-            CustomFileMessage = string.Join(Environment.NewLine, notes.Prepend(Loc.F("OptionFile.Imported", set.Name)));
+            CustomFileMessage = Loc.Join(Environment.NewLine, notes.Prepend(Loc.F("OptionFile.Imported", set.Name)));
             _logger.LogInformation("Custom download imported: {Name} ({Id}), Profile={Profile}, Mirror={Mirror}, Notes={Notes}",
                 set.Name, set.Id, set.ProfileId?.ToString() ?? "(own)", set.MirrorId ?? "(none)", notes);
         }
@@ -288,7 +288,7 @@ public partial class MainWindowViewModel
 }
 
 /// <summary>A mirror a custom download can use: <see cref="Active"/> (Id null) or one of Settings → Network.</summary>
-public sealed record MirrorChoice(string? Id, string Name)
+public sealed record MirrorChoice(string? Id, string Name) : ShownRecord
 {
     public static MirrorChoice Active { get; } = new(null, Loc.T("CustomDownloads.ActiveMirror"));
 
@@ -296,7 +296,7 @@ public sealed record MirrorChoice(string? Id, string Name)
 }
 
 /// <summary>A custom download as Settings → Downloads edits it; every change goes straight to it in Settings.</summary>
-public partial class CustomDownloadRow : ObservableObject
+public partial class CustomDownloadRow : ShownObject
 {
     private readonly MainWindowViewModel _owner;
     private bool _refreshing;

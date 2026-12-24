@@ -69,6 +69,20 @@ public class SettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SettingsWithOneBoxForBothLists_ShouldKeepItsArgumentsForSubtitlesToo_Once()
+    {
+        await File.WriteAllTextAsync(_testSettingsPath, """{"Download":{"FormatListingArguments":"--geo-bypass"}}""");
+        var service = new SettingsService(_testSettingsPath);
+
+        var settings = await service.LoadSettingsAsync();
+        settings.Download.SubtitleListingArguments.Should().Be("--geo-bypass");
+
+        settings.Download.SubtitleListingArguments = null;
+        await service.SaveSettingsAsync(settings);
+        (await service.LoadSettingsAsync()).Download.SubtitleListingArguments.Should().BeEmpty("an emptied box stays empty");
+    }
+
+    [Fact]
     public async Task LoadSettingsAsync_WhenFileExists_ShouldLoadSettings()
     {
         // Arrange
@@ -215,6 +229,25 @@ public class SettingsServiceTests : IDisposable
         settings.MaxConcurrentDownloads.Should().Be(4);
         settings.Backup.Mode.Should().Be(BackupMode.KeepOne);
         settings.Backup.KeepCount.Should().Be(BackupSettings.DefaultKeepCount);
+    }
+
+    [Theory]
+    [InlineData("""{ "YtDlpPath": "C:/tools/ytdl.exe" }""", false)]
+    [InlineData("""{ "YtDlpPath": "/opt/run.sh" }""", false)]
+    [InlineData("""{ "YtDlpPath": "youtube-dl" }""", true)]
+    [InlineData("""{ "YtDlpPath": "yt-dlp" }""", true)]
+    [InlineData("""{ "YtDlpPath": "/opt/run.sh", "FilterYtDlpOptions": true }""", true)]
+    [InlineData("{}", true)]
+    public async Task ADownloaderThatWasTakenForYtDlp_ShouldKeepItsOptionsAfterTheUpdate(string saved, bool filtered)
+    {
+        File.WriteAllText(_testSettingsPath, saved);
+
+        var service = new SettingsService(_testSettingsPath);
+
+        service.Settings.FilterYtDlpOptions.Should().Be(filtered);
+        (await service.LoadSettingsAsync()).FilterYtDlpOptions.Should().Be(filtered);
+        await service.SaveSettingsAsync(service.Settings);
+        new SettingsService(_testSettingsPath).Settings.FilterYtDlpOptions.Should().Be(filtered);
     }
 
     [Fact]

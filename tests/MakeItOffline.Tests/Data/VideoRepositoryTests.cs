@@ -111,6 +111,28 @@ public class VideoRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task SourceDefaults_ShouldComeFromTheChannelOrPlaylist_ElseItsLibraryFolder()
+    {
+        var folder = new Folder { Name = "Root", VpnRoute = "North", DownloadProfile = new DownloadProfile { Name = "HD" } };
+        _context.Add(folder);
+        await _context.SaveChangesAsync();
+        var channel = new Channel { Url = "https://example.org/c", Name = "Channel", LibraryFolderId = folder.Id, VpnRoute = "Direct", DownloadFolder = "C:/talks" };
+        var playlist = new Playlist { Url = "https://example.org/list", Name = "List", LibraryFolderId = folder.Id, DownloadProfile = new DownloadProfile { Name = "Music" } };
+        _context.AddRange(channel, playlist);
+        await _context.SaveChangesAsync();
+
+        var ofChannel = await _repository.GetSourceDefaultsAsync(isChannel: true, channel.Id);
+        ofChannel!.Url.Should().Be(channel.Url);
+        ofChannel.Profile!.Name.Should().Be("HD");
+        ofChannel.Route.Should().Be("Direct");
+        ofChannel.DownloadFolder.Should().Be("C:/talks");
+        var ofPlaylist = await _repository.GetSourceDefaultsAsync(isChannel: false, playlist.Id);
+        ofPlaylist!.Profile!.Name.Should().Be("Music");
+        ofPlaylist.Route.Should().Be("North");
+        (await _repository.GetSourceDefaultsAsync(isChannel: true, 999)).Should().BeNull();
+    }
+
+    [Fact]
     public async Task LibraryDownloadOptions_ShouldFollowTheFoldersOfSubscriptionsAndPreferMoreSpecificChoices()
     {
         var root = new Folder { Name = "Root", VpnRoute = "North", DownloadProfile = new DownloadProfile { Name = "HD" } };

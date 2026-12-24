@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.Services;
 
@@ -73,7 +74,7 @@ public enum BackupKind
 }
 
 /// <summary>A backup file.</summary>
-public sealed record BackupInfo(string Path, DateTime CreatedAt, long SizeBytes, BackupKind Kind, string? Reason)
+public sealed record BackupInfo(string Path, DateTime CreatedAt, long SizeBytes, BackupKind Kind, string? Reason) : ShownRecord
 {
     public string FileName => System.IO.Path.GetFileName(Path);
 
@@ -83,9 +84,9 @@ public sealed record BackupInfo(string Path, DateTime CreatedAt, long SizeBytes,
 
     public string Describe() => Kind switch
     {
-        BackupKind.Manual => "made with Back up now",
-        BackupKind.BeforeChange => $"before {Reason}",
-        _ => "automatic"
+        BackupKind.Manual => Loc.T("Backup.MadeWithBackUpNow"),
+        BackupKind.BeforeChange => Loc.F("Backup.BeforeReason", Reason),
+        _ => Loc.T("Backup.Automatic")
     };
 
     public override string ToString() => DisplayName;

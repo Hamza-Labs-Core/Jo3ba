@@ -12,7 +12,7 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>One of the optimisations as a check box.</summary>
-public sealed partial class OptimisationChoice(FFmpegOptimisations value, string name, Action changed) : ObservableObject
+public sealed partial class OptimisationChoice(FFmpegOptimisations value, string name, Action changed) : ShownObject
 {
     public FFmpegOptimisations Value { get; } = value;
 
@@ -30,26 +30,26 @@ public sealed partial class OptimisationChoice(FFmpegOptimisations value, string
 /// </summary>
 public partial class ConvertVideoDialogViewModel
 {
-    public IReadOnlyList<string> SourceChoices { get; } =
+    public IReadOnlyList<ShownLabel> SourceChoices { get; } =
         [Loc.T("ConvertVideoDialog.SourceVideo"), Loc.T("ConvertVideoDialog.SourceThumbnail")];
 
-    public IReadOnlyList<string> OutputChoices { get; } =
+    public IReadOnlyList<ShownLabel> OutputChoices { get; } =
     [
         Loc.T("ConvertVideoDialog.OutputMedia"), Loc.T("ConvertVideoDialog.OutputGif"),
         Loc.T("ConvertVideoDialog.OutputMerge"), Loc.T("ConvertVideoDialog.OutputThumbnail")
     ];
 
     /// <summary>The preset's own encoder, then <see cref="FFmpegOptionSet.VideoEncoders"/>.</summary>
-    public IReadOnlyList<string> VideoEncoderChoices { get; } =
-        [Loc.T("ConvertVideoDialog.EncoderOfThePreset"), .. FFmpegOptionSet.VideoEncoders];
+    public IReadOnlyList<ShownLabel> VideoEncoderChoices { get; } =
+        [Loc.T("ConvertVideoDialog.EncoderOfThePreset"), .. FFmpegOptionSet.VideoEncoders.Select(name => new ShownLabel(name))];
 
-    public IReadOnlyList<string> QualityChoices { get; } =
+    public IReadOnlyList<ShownLabel> QualityChoices { get; } =
         [Loc.T("ConvertVideoDialog.QualityRateFactor"), Loc.T("ConvertVideoDialog.QualityTwoPass")];
 
-    public IReadOnlyList<string> HardwareDecodingChoices { get; } =
-        [Loc.T("ConvertVideoDialog.HardwareDecodingNone"), .. FFmpegOptionSet.HardwareDecoders];
+    public IReadOnlyList<ShownLabel> HardwareDecodingChoices { get; } =
+        [Loc.T("ConvertVideoDialog.HardwareDecodingNone"), .. FFmpegOptionSet.HardwareDecoders.Select(name => new ShownLabel(name))];
 
-    public IReadOnlyList<string> PaletteChoices { get; } =
+    public IReadOnlyList<ShownLabel> PaletteChoices { get; } =
         [Loc.T("ConvertVideoDialog.PaletteFaster"), Loc.T("ConvertVideoDialog.PaletteBetter")];
 
     public IReadOnlyList<OptimisationChoice> OptimisationChoices { get; }

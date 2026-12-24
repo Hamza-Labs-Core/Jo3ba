@@ -343,6 +343,21 @@ public class DownloadProfile
     public string? ExtractorArguments { get; set; }
 
     /// <summary>
+    /// Where the thumbnail goes once a download with this profile is done: next to the video, in a sub-folder, or
+    /// deleted (Tartube's keep_thumbnail and move_thumbnail). Null does as Settings → Downloads says, as do the next three.
+    /// </summary>
+    public CompanionPlacement? ThumbnailPlacement { get; set; }
+
+    /// <summary>Where the .description file goes; null does as Settings say.</summary>
+    public CompanionPlacement? DescriptionPlacement { get; set; }
+
+    /// <summary>Where the .info.json file goes; null does as Settings say.</summary>
+    public CompanionPlacement? InfoJsonPlacement { get; set; }
+
+    /// <summary>Where the subtitle files go; null does as Settings say.</summary>
+    public CompanionPlacement? SubtitlePlacement { get; set; }
+
+    /// <summary>
     /// "Use only these options" (Tartube's direct_cmd_flag): a download gets <see cref="CustomArguments"/> and nothing
     /// else of this profile or Settings, except what Jo3ba needs to run yt-dlp and find the file.
     /// </summary>
@@ -569,35 +584,35 @@ public class DownloadProfile
     {
         var parts = new List<string>();
         if (OnlyCustomArguments)
-            return string.IsNullOrWhiteSpace(CustomArguments) ? "Only yt-dlp's defaults" : $"Only {YtDlpText.Hide(CustomArguments.Trim())}";
+            return string.IsNullOrWhiteSpace(CustomArguments) ? Loc.T("DownloadProfiles.OnlyDefaults") : Loc.F("DownloadProfiles.OnlyArguments", YtDlpText.Hide(CustomArguments.Trim()));
 
         if (AudioOnly)
         {
-            parts.Add($"Audio only ({AudioFormat ?? "best"} @ {AudioQuality ?? "best"} kbps)");
+            parts.Add(Loc.F("Profile.AudioOnly", AudioFormat ?? "best", AudioQuality ?? "best"));
             AddChoices(parts);
-            return string.Join(", ", parts);
+            return Loc.Join(", ", parts);
         }
 
         if (!string.IsNullOrWhiteSpace(FormatString))
-            parts.Add($"format {FormatString.Trim()}");
+            parts.Add(Loc.F("Profile.Format", FormatString.Trim()));
         else if (!string.IsNullOrEmpty(VideoQuality) && VideoQuality != "best")
             parts.Add(VideoQuality.Contains('p', StringComparison.OrdinalIgnoreCase) ? VideoQuality : $"{VideoQuality}p");
         else
-            parts.Add("Best quality");
+            parts.Add(Loc.T("Profile.BestQuality"));
 
         if (!string.IsNullOrEmpty(Format))
             parts.Add(Format.ToUpper());
 
         if (EmbedThumbnail)
-            parts.Add("with thumbnail");
+            parts.Add(Loc.T("Profile.WithThumbnail"));
 
         if (!string.IsNullOrWhiteSpace(RecodeVideo))
-            parts.Add($"re-encoded to {RecodeVideo.Trim()}");
+            parts.Add(Loc.F("Profile.ReEncodedTo", RecodeVideo.Trim()));
         else if (!string.IsNullOrWhiteSpace(RemuxVideo))
-            parts.Add($"remuxed to {RemuxVideo.Trim()}");
+            parts.Add(Loc.F("Profile.RemuxedTo", RemuxVideo.Trim()));
 
         AddChoices(parts);
-        return string.Join(", ", parts);
+        return Loc.Join(", ", parts);
     }
 
     /// <summary>The subtitle, SponsorBlock and chapter choices that differ from Settings.</summary>
@@ -605,36 +620,36 @@ public class DownloadProfile
     {
         if (SubtitleMode == ProfileSubtitleMode.None)
         {
-            parts.Add("no subtitles");
+            parts.Add(Loc.T("Profile.NoSubtitles"));
         }
         else if (SubtitleMode == ProfileSubtitleMode.Custom)
         {
-            var languages = DownloadAllSubtitles ? "all languages" : string.Join(", ", GetSubtitleLanguages());
-            var format = SubtitleArgs.NormalizeFormatList(SubtitleFormatList) is { } list ? $" as {list}"
-                : SubtitleFormat is { } chosen && chosen != Models.SubtitleFormat.Best ? $" as {chosen}" : string.Empty;
-            parts.Add($"subtitles: {(languages.Length > 0 ? languages : "default language")}{format}");
+            var languages = DownloadAllSubtitles ? Loc.T("Profile.AllLanguages") : Loc.Join(", ", GetSubtitleLanguages());
+            var format = SubtitleArgs.NormalizeFormatList(SubtitleFormatList) is { } list ? Loc.F("Profile.SubtitlesAs", list)
+                : SubtitleFormat is { } chosen && chosen != Models.SubtitleFormat.Best ? Loc.F("Profile.SubtitlesAs", chosen) : string.Empty;
+            parts.Add(Loc.Together(Loc.F("Profile.Subtitles", languages.Length > 0 ? languages : Loc.T("Profile.DefaultLanguage")), format));
         }
 
         if (SponsorBlockMode is { } sponsorBlock)
         {
             parts.Add(sponsorBlock switch
             {
-                Models.SponsorBlockMode.Mark => "SponsorBlock: mark",
-                Models.SponsorBlockMode.Remove => "SponsorBlock: remove",
-                _ => "SponsorBlock: off"
+                Models.SponsorBlockMode.Mark => Loc.T("Profile.SponsorBlockMark"),
+                Models.SponsorBlockMode.Remove => Loc.T("Profile.SponsorBlockRemove"),
+                _ => Loc.T("Profile.SponsorBlockOff")
             });
         }
 
         if (SplitChapters)
-            parts.Add("split into chapters");
+            parts.Add(Loc.T("Profile.SplitIntoChapters"));
 
         if (!string.IsNullOrWhiteSpace(RemoveChapters))
-            parts.Add("removes chapters");
+            parts.Add(Loc.T("Profile.RemovesChapters"));
 
         if (PlaylistOrder == Models.PlaylistOrder.Reverse)
-            parts.Add("oldest first");
+            parts.Add(Loc.T("Profile.OldestFirst"));
         else if (PlaylistOrder == Models.PlaylistOrder.Random)
-            parts.Add("random order");
+            parts.Add(Loc.T("Profile.RandomOrder"));
     }
 
     /// <summary>
@@ -708,6 +723,10 @@ public class DownloadProfile
             HlsSplitDiscontinuity = HlsSplitDiscontinuity,
             ForceWriteArchive = ForceWriteArchive,
             ExtractorArguments = ExtractorArguments,
+            ThumbnailPlacement = ThumbnailPlacement,
+            DescriptionPlacement = DescriptionPlacement,
+            InfoJsonPlacement = InfoJsonPlacement,
+            SubtitlePlacement = SubtitlePlacement,
             OnlyCustomArguments = OnlyCustomArguments,
             Description = Description,
             CreatedAt = DateTime.UtcNow

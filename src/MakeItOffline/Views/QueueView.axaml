@@ -251,7 +251,7 @@
 
                                             <!-- Title & URL Row -->
                                                 <StackPanel Grid.Column="1" Grid.Row="0" Margin="0,10,12,0" Spacing="3">
-                                                <TextBlock Text="{Binding Title}"
+                                                <TextBlock Text="{Binding ShownTitle}"
                                                           FontSize="15"
                                                           FontWeight="SemiBold"
                                                           Foreground="{DynamicResource TextPrimaryBrush}"
@@ -303,7 +303,7 @@
                                                         <Panel IsVisible="{Binding Status, Converter={StaticResource StatusToBoolConverter}, ConverterParameter=Failed}">
                                                             <controls:FailureLabel Message="{Binding ErrorMessage}" SourceUrl="{Binding Url}"/>
                                                         </Panel>
-                                                    <TextBlock Text="{Binding ProgressInfo}"
+                                                    <TextBlock Text="{Binding ProgressInfo, Converter={x:Static loc:ShownTextConverter.Instance}}"
                                                               IsVisible="{Binding Status, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter={x:Static models:DownloadStatus.Failed}}"
                                                                   FontSize="12"
                                                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
@@ -318,12 +318,12 @@
                                                     </StackPanel>
 
                                                     <!-- Error Message (Only for Failed) -->
-                                                    <TextBlock Text="{Binding ErrorMessage}"
+                                                    <TextBlock Text="{Binding ErrorMessage, Converter={x:Static loc:ShownTextConverter.Instance}}"
                                                               FontSize="12"
                                                               Foreground="{DynamicResource TextSecondaryBrush}"
                                                               MaxLines="4"
                                                               TextTrimming="CharacterEllipsis"
-                                                              ToolTip.Tip="{Binding ErrorMessage}"
+                                                              ToolTip.Tip="{Binding ErrorMessage, Converter={x:Static loc:ShownTextConverter.Instance}}"
                                                               IsVisible="{Binding Status, Converter={StaticResource StatusToBoolConverter}, ConverterParameter=Failed}"/>
                                                 </StackPanel>
 
@@ -616,11 +616,11 @@
                                                             <StackPanel Orientation="Horizontal" Spacing="6">
                                                                 <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
                                                                 <Border Classes="Chip">
-                                                                    <TextBlock Text="{Binding OperationType}"/>
+                                                                    <TextBlock Text="{Binding OperationType, Converter={x:Static loc:EnumTextConverter.Instance}}"/>
                                                                 </Border>
                                                             </StackPanel>
                                                             <controls:FailureLabel Message="{Binding ErrorMessage}"/>
-                                                            <TextBlock Text="{Binding Description}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}"
+                                                            <TextBlock Text="{Binding Description, Converter={x:Static loc:ShownTextConverter.Instance}}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}"
                                                                        TextTrimming="CharacterEllipsis"
                                                                        IsVisible="{Binding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                                             <!-- Progress bar for in-progress items -->
@@ -963,7 +963,7 @@
                             <StackPanel Margin="0,0,0,12" Spacing="4" IsEnabled="{Binding !IsPlaylistMode}">
                                 <TextBlock Text="{DynamicResource Loc.Download.Route}" Classes="SectionHeader"/>
                                 <ComboBox AutomationProperties.Name="{DynamicResource Loc.Download.Route}"
-                                          ItemsSource="{Binding AvailableVpnRoutes}" SelectedItem="{Binding SelectedVpnRoute}"/>
+                                          ItemsSource="{Binding AvailableVpnRoutes}" SelectedValue="{Binding SelectedVpnRoute}" SelectedValueBinding="{Binding Value}"/>
                                 <TextBlock Text="{DynamicResource Loc.Queue.AppDefaultAutomaticallyCyclesImported}" Classes="Meta" TextWrapping="Wrap"/>
                             </StackPanel>
                             <StackPanel Margin="0,0,0,12" Spacing="4">
@@ -1093,7 +1093,7 @@
                IsVisible="{Binding IsAddMultipleDialogOpen}">
             <Border Classes="Dialog"
                    Width="540"
-                   Height="470">
+                   Height="560">
                 <Grid RowDefinitions="Auto,*,Auto">
                     <!-- Dialog Header -->
                     <StackPanel Grid.Row="0" Margin="0,0,0,12">
@@ -1121,7 +1121,15 @@
                     <StackPanel Grid.Row="1" Spacing="4">
                         <TextBlock Text="{DynamicResource Loc.Download.Route}" Classes="SectionHeader"/>
                         <ComboBox AutomationProperties.Name="{DynamicResource Loc.Download.Route}"
-                                  ItemsSource="{Binding AvailableVpnRoutes}" SelectedItem="{Binding SelectedVpnRoute}"/>
+                                  ItemsSource="{Binding AvailableVpnRoutes}" SelectedValue="{Binding SelectedVpnRoute}" SelectedValueBinding="{Binding Value}"/>
+                        <StackPanel Spacing="4" IsEnabled="{Binding !MultipleSkipLibrary}">
+                            <TextBlock Text="{DynamicResource Loc.Queue.LibraryFolderForURLs}" Classes="SectionHeader"/>
+                            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Queue.LibraryFolderForURLs}"
+                                      ToolTip.Tip="{DynamicResource Loc.Queue.LibraryFolderForURLsTip}" HorizontalAlignment="Stretch"
+                                      ItemsSource="{Binding MultipleFolderChoices}" SelectedItem="{Binding MultipleFolder}"/>
+                            <CheckBox Content="{DynamicResource Loc.Download.AddWithoutDownloading}" IsChecked="{Binding MultipleAddOnly}"
+                                      ToolTip.Tip="{DynamicResource Loc.Queue.AddURLsWithoutDownloadingTip}"/>
+                        </StackPanel>
                         <CheckBox Content="{DynamicResource Loc.Main.ClassicModeDonTAdd}" IsChecked="{Binding MultipleSkipLibrary}"/>
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding MultipleSkipLibrary}">
                             <TextBox Text="{Binding MultipleSaveFolder}" FlowDirection="LeftToRight" FontSize="12"
@@ -1197,7 +1205,7 @@
                 IsVisible="{Binding IsDetailsOpen}">
             <Border Classes="Dialog" Width="760" MaxHeight="600" VerticalAlignment="Center">
                 <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="10">
-                    <SelectableTextBlock Grid.Row="0" Text="{Binding DetailsItem.Title}" FontSize="16" FontWeight="SemiBold"
+                    <SelectableTextBlock Grid.Row="0" Text="{Binding DetailsItem.ShownTitle}" FontSize="16" FontWeight="SemiBold"
                                          TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}"/>
                     <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <SelectableTextBlock Text="{Binding DetailsItem.Url}" Classes="Meta" TextWrapping="Wrap" VerticalAlignment="Center"/>
@@ -1213,7 +1221,7 @@
                             <Run Text="  ·  "/>
                             <Run Text="{Binding DetailsItem.VpnRouteDisplay}"/>
                         </TextBlock>
-                        <SelectableTextBlock Text="{Binding DetailsItem.ErrorMessage}" TextWrapping="Wrap"
+                        <SelectableTextBlock Text="{Binding DetailsItem.ErrorMessage, Converter={x:Static loc:ShownTextConverter.Instance}}" TextWrapping="Wrap"
                                              Foreground="{DynamicResource ErrorBrush}"
                                              IsVisible="{Binding DetailsItem.ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                         <!-- A failed download that kept its part files resumes from them: show it is not lost -->
@@ -1225,7 +1233,7 @@
                                   AutomationProperties.Name="{DynamicResource Loc.Queue.DownloadWarnings}"
                                   IsVisible="{Binding DetailsItem.HasWarnings}">
                             <ScrollViewer MaxHeight="140" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                                <SelectableTextBlock Text="{Binding DetailsItem.Warnings}" FontFamily="Consolas,Menlo,monospace"
+                                <SelectableTextBlock Text="{Binding DetailsItem.Warnings, Converter={x:Static loc:ShownTextConverter.Instance}}" FontFamily="Consolas,Menlo,monospace"
                                                      FontSize="12" TextWrapping="Wrap"/>
                             </ScrollViewer>
                         </Expander>

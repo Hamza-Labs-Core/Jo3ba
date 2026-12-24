@@ -47,6 +47,11 @@ public sealed class AppTrayHost : ITrayHost
     public Task CheckAllSubscriptionsAsync() =>
         MainWindow?.DataContext is MainWindowViewModel viewModel ? viewModel.CheckAllSubscriptionsAsync() : Task.CompletedTask;
 
+    public Task DownloadAllSubscriptionsAsync() =>
+        MainWindow?.DataContext is MainWindowViewModel viewModel ? viewModel.DownloadAllSubscriptionsAsync() : Task.CompletedTask;
+
+    public void StopChecks() => OnUi(() => (MainWindow?.DataContext as MainWindowViewModel)?.StopSubscriptionChecks());
+
     public void Quit() => OnUi(() =>
     {
         Log.Information("Quit from the tray");

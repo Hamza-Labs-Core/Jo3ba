@@ -122,6 +122,12 @@
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.General.DragThumbnail}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.DragThumbnailPath}"/>
         </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.General.DragMessages}"
+                             Description="{DynamicResource Loc.Settings.General.DragMessagesHint}"
+                             Keywords="drag drop errors warnings messages text">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.General.DragMessages}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.DragVideoMessages}"/>
+        </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.General.DragSeparator}"
                              Description="{DynamicResource Loc.Settings.General.DragSeparatorHint}"
                              Keywords="drag drop separator line dashes">
@@ -241,6 +247,12 @@
                 <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.Storage}" OnContent="" OffContent=""
                               IsChecked="{Binding Settings.Notifications.Storage}"/>
             </settings:SettingRow>
+            <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.General.Operations}"
+                                 Description="{DynamicResource Loc.General.OperationsHint}"
+                                 Keywords="notification operation end finished check nothing found update scan tidy">
+                <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.Operations}" OnContent="" OffContent=""
+                              IsChecked="{Binding Settings.Notifications.Operations}"/>
+            </settings:SettingRow>
             <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.General.Background}"
                                  Description="{DynamicResource Loc.General.BackgroundHint}"
                                  Keywords="notification background focus hidden quiet">
@@ -311,11 +323,25 @@
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.RemoveVideo}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.ConfirmBeforeDeleteVideo}"/>
         </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.General.DeleteVideoFiles}"
+                             Description="{DynamicResource Loc.General.DeleteVideoFilesHint}"
+                             IsVisible="{Binding !Settings.ConfirmBeforeDeleteVideo}"
+                             Keywords="delete files disk remove video without asking">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.DeleteVideoFiles}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.DeleteVideoFilesWithoutAsking}"/>
+        </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.General.RemoveChannel}"
                              Description="{DynamicResource Loc.General.RemoveChannelHint}"
                              Keywords="confirm prompt dialog delete remove channel playlist subscription skip ask">
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.RemoveChannel}" OnContent="" OffContent=""
                           IsChecked="{Binding Settings.ConfirmBeforeRemoveChannel}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.General.DeleteChannelFiles}"
+                             Description="{DynamicResource Loc.General.DeleteChannelFilesHint}"
+                             IsVisible="{Binding !Settings.ConfirmBeforeRemoveChannel}"
+                             Keywords="delete files disk remove channel playlist without asking">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.General.DeleteChannelFiles}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.DeleteChannelFilesWithoutAsking}"/>
         </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.General.ClearQueue}"
                              Description="{DynamicResource Loc.General.ClearQueueHint}"

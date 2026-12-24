@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Logging;
 using MakeItOffline.Avalonia.Models.Data;
@@ -14,7 +15,7 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>Base marker for flattened virtualized rows in the Find duplicates list.</summary>
-public abstract partial class DuplicateListItem : ObservableObject;
+public abstract partial class DuplicateListItem : ShownObject;
 
 /// <summary>Virtualized group header row in the Find duplicates list.</summary>
 public sealed partial class DuplicateGroupHeaderItem : DuplicateListItem
@@ -22,8 +23,8 @@ public sealed partial class DuplicateGroupHeaderItem : DuplicateListItem
     public DuplicateGroupHeaderItem(DuplicateGroupRow group)
     {
         Group = group;
-        Reason = group.Reason;
-        CountLabel = $"{group.Videos.Count} copies";
+        Reason = Loc.Shown(group.Reason);
+        CountLabel = Loc.F("Duplicates.CopiesFormat", group.Videos.Count);
     }
 
     public DuplicateGroupRow Group { get; }
@@ -86,9 +87,9 @@ public sealed partial class DuplicateVideoRow : DuplicateListItem
 }
 
 /// <summary>A group of videos that are the same.</summary>
-public sealed class DuplicateGroupRow(DuplicateGroup group)
+public sealed class DuplicateGroupRow(DuplicateGroup group) : ShownItem
 {
-    public string Reason => group.Reason;
+    public string Reason { get; } = Loc.Shown(group.Reason);
 
     public ObservableCollection<DuplicateVideoRow> Videos { get; } = new(group.Videos.Select(v => new DuplicateVideoRow(v)));
 }
@@ -251,7 +252,8 @@ public partial class DuplicatesViewModel : ViewModelBase
             RebuildDisplayItems();
             StatusText = groups.Count == 0
                 ? Loc.T("Duplicates.NoDuplicatesFound")
-                : $"Found {groups.Count} group{(groups.Count == 1 ? "" : "s")} of duplicates ({groups.Sum(g => g.Videos.Count)} videos).";
+                : Loc.F(groups.Count == 1 ? "Duplicates.Found1Group" : "Duplicates.FoundGroups", groups.Count,
+                    groups.Sum(g => g.Videos.Count));
         }
         catch (OperationCanceledException)
         {
@@ -287,7 +289,7 @@ public partial class DuplicatesViewModel : ViewModelBase
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "OpenDuplicateFolder", FilePath = filePath, Folder = folder });
         if (existing == null && (string.IsNullOrEmpty(filePath) || !File.Exists(filePath)))
         {
-            StatusText = $"{folder ?? "Its folder"} is not available.";
+            StatusText = Loc.F("Duplicates.IsNotAvailable", folder ?? Loc.T("Duplicates.ItsFolder"));
             return;
         }
 
@@ -298,7 +300,7 @@ public partial class DuplicatesViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not reveal {FilePath}", filePath ?? existing ?? string.Empty);
-            StatusText = $"Could not open {folder ?? filePath}: {ex.Message}";
+            StatusText = Loc.F("Library.CouldNotOpen", folder ?? filePath, ex.Message);
         }
     }
 
@@ -339,7 +341,7 @@ public partial class DuplicatesViewModel : ViewModelBase
             var result = await Task.Run(() => _finder.RemoveAsync(row.Video.Id, deleteFiles));
             if (result.Problems.Count > 0)
             {
-                StatusText = Loc.F("Duplicates.CouldNotRemove", row.Title, string.Join("; ", result.Problems));
+                StatusText = Loc.F("Duplicates.CouldNotRemove", row.Title, Loc.Join("; ", result.Problems));
                 return;
             }
 
@@ -355,8 +357,11 @@ public partial class DuplicatesViewModel : ViewModelBase
             RebuildDisplayItems();
 
             StatusText = deleteFiles
-                ? $"Removed {row.Title} from the library and deleted {deleted} file{(deleted == 1 ? "" : "s")}."
-                    + (shared == 0 ? "" : " " + (shared == 1 ? Loc.T("Library.OneSharedFileKept") : Loc.F("Library.SharedFilesKept", shared)))
+                ? Loc.Join(" ", new[]
+                {
+                    Loc.F(deleted == 1 ? "Duplicates.RemovedAndDeleted1File" : "Duplicates.RemovedAndDeletedFiles", row.Title, deleted),
+                    shared == 0 ? null : shared == 1 ? Loc.T("Library.OneSharedFileKept") : Loc.F("Library.SharedFilesKept", shared)
+                }.Where(part => part != null))
                 : Loc.F("Duplicates.RemovedFromTheLibraryIts", row.Title);
             LibraryChanged?.Invoke();
         }

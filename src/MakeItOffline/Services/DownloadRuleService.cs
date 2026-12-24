@@ -245,7 +245,7 @@ public class DownloadRuleService : IDownloadRuleService
 
     private bool EvaluateUploadDateRange(RuleCondition condition, Video video)
     {
-        if (!video.UploadDate.HasValue)
+        if (video.KnownUploadDate is not { } uploadDate)
             return false;
 
         try
@@ -253,8 +253,6 @@ public class DownloadRuleService : IDownloadRuleService
             var range = JsonSerializer.Deserialize<DateRange>(condition.Value);
             if (range == null)
                 return false;
-
-            var uploadDate = video.UploadDate.Value;
 
             var result = true;
             if (range.StartDate.HasValue && uploadDate < range.StartDate.Value)

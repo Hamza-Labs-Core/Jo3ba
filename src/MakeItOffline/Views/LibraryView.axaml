@@ -322,6 +322,8 @@
                                   CommandParameter="{Binding Channel}" />
                         <controls:MarkAllMenuItem MarkCommand="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).MarkAllCommand}" />
                         <MenuItem Header="{DynamicResource Loc.Common.MoreMenu}">
+                          <controls:DescriptionsMenuItem RunCommand="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).DescriptionsCommand}" />
+                          <MenuItem Header="{DynamicResource Loc.VideoCommand.MenuItem}" ToolTip.Tip="{DynamicResource Loc.VideoCommand.SourceTip}" Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).ShowSourceCommandCommand}" CommandParameter="{Binding}" />
                           <MenuItem Header="{DynamicResource Loc.Subscriptions.PlaylistRangeMenu}"
                                     ToolTip.Tip="{DynamicResource Loc.Subscriptions.PlaylistRangeTip}"
                                     Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.PlaylistRange}" CommandParameter="{Binding}" />
@@ -517,6 +519,8 @@
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.AutoDelete}" CommandParameter="{Binding}" />
                         <controls:MarkAllMenuItem MarkCommand="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).MarkAllCommand}" />
                         <MenuItem Header="{DynamicResource Loc.Common.MoreMenu}">
+                          <controls:DescriptionsMenuItem RunCommand="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).DescriptionsCommand}" />
+                          <MenuItem Header="{DynamicResource Loc.VideoCommand.MenuItem}" ToolTip.Tip="{DynamicResource Loc.VideoCommand.SourceTip}" Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).ShowSourceCommandCommand}" CommandParameter="{Binding}" />
                           <MenuItem Header="{DynamicResource Loc.Subscriptions.PlaylistRangeMenu}"
                                     ToolTip.Tip="{DynamicResource Loc.Subscriptions.PlaylistRangeTip}"
                                     Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.PlaylistRange}" CommandParameter="{Binding}" />
@@ -774,7 +778,7 @@
 
     <!-- Tier 2A: Relocated System Views Horizontal Pill Strip + Contextual Actions -->
     <Grid x:Name="SystemViewsStrip" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-      <ItemsControl Grid.Column="0" ItemsSource="{Binding SystemViews}">
+      <ItemsControl x:Name="SystemViewsList" Grid.Column="0" ItemsSource="{Binding SystemViews}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <WrapPanel Orientation="Horizontal" />
@@ -789,6 +793,16 @@
                     CommandParameter="{Binding Show}"
                     AutomationProperties.Name="{Binding AutomationName}"
                     ToolTip.Tip="{Binding Tip}">
+              <Button.ContextMenu>
+                <ContextMenu>
+                  <controls:MarkAllMenuItem MarkCommand="{Binding #SystemViewsList.((vm:LibraryViewModel)DataContext).MarkAllCommand}" />
+                  <controls:DescriptionsMenuItem RunCommand="{Binding #SystemViewsList.((vm:LibraryViewModel)DataContext).DescriptionsCommand}" />
+                  <MenuItem Header="{DynamicResource Loc.SourceExport.Export}"
+                            Command="{Binding #SystemViewsList.((vm:LibraryViewModel)DataContext).ExportSystemViewCommand}" CommandParameter="{Binding}" />
+                  <MenuItem Header="{DynamicResource Loc.Common.Details}"
+                            Command="{Binding #SystemViewsList.((vm:LibraryViewModel)DataContext).ShowSystemViewDetailsCommand}" CommandParameter="{Binding}" />
+                </ContextMenu>
+              </Button.ContextMenu>
               <StackPanel Orientation="Horizontal" Spacing="5">
                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding Count}" Classes="Meta" FontSize="10.5" VerticalAlignment="Center" />
@@ -921,7 +935,7 @@
                   SelectedValueBinding="{Binding Tag, DataType=ComboBoxItem}"
                   VerticalAlignment="Center"
                   MinHeight="28" Height="28" FontSize="12" Padding="8,2"
-                  MinWidth="148">
+                  MinWidth="148" SelectionBoxItemTemplate="{StaticResource ChosenComboBoxItem}">
           <ComboBoxItem Content="{DynamicResource Loc.Library.DateDownloaded}" Tag="{x:Static repositories:VideoSortBy.DateDownloaded}" />
           <ComboBoxItem Content="{DynamicResource Loc.Library.DateCreated}" Tag="{x:Static repositories:VideoSortBy.DateCreated}" />
           <ComboBoxItem Content="{DynamicResource Loc.Library.UploadDate}" Tag="{x:Static repositories:VideoSortBy.UploadDate}" />
@@ -955,7 +969,7 @@
                 MinHeight="28" Height="28" FontSize="12" Padding="8,2"
                 MinWidth="136"
                 SelectedIndex="0"
-                SelectionChanged="StatusFilterComboBox_SelectionChanged">
+                SelectionChanged="StatusFilterComboBox_SelectionChanged" SelectionBoxItemTemplate="{StaticResource ChosenComboBoxItem}">
         <ComboBoxItem Content="{DynamicResource Loc.Library.All}" Tag="All" />
         <ComboBoxItem Content="{DynamicResource Loc.Library.Favorites}" Tag="Favorites" />
         <ComboBoxItem Content="{DynamicResource Loc.Library.Archived}" Tag="Archived" />
@@ -1371,6 +1385,20 @@
                   IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
                   ToolTip.Tip="{DynamicResource Loc.Library.ReloadMetadataOfSelectedTip}"
                   Classes="OnAccentButton" />
+          <Button Content="{DynamicResource Loc.Descriptions.Menu}"
+                  Margin="0,0,6,4"
+                  IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
+                  ToolTip.Tip="{DynamicResource Loc.SavedDetails.DescriptionsDescription}"
+                  Classes="OnAccentButton">
+            <Button.Flyout>
+              <MenuFlyout Placement="BottomEdgeAlignedRight">
+                <MenuItem Header="{DynamicResource Loc.Descriptions.Update}" Command="{Binding UpdateSelectedDescriptionsCommand}"
+                          ToolTip.Tip="{DynamicResource Loc.Descriptions.UpdateTip}" />
+                <MenuItem Header="{DynamicResource Loc.Descriptions.Clear}" Command="{Binding ClearSelectedDescriptionsCommand}"
+                          ToolTip.Tip="{DynamicResource Loc.Descriptions.ClearTip}" />
+              </MenuFlyout>
+            </Button.Flyout>
+          </Button>
         </WrapPanel>
       </StackPanel>
     </Border>
@@ -1666,6 +1694,7 @@
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ReloadMetadataCommand}"
                               CommandParameter="{Binding}"
                               ToolTip.Tip="{DynamicResource Loc.Library.ReloadMetadataTip}" />
+                    <controls:DescriptionsMenuItem RunCommand="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).DescriptionsCommand}" />
                     <MenuItem Header="{DynamicResource Loc.Comments.MenuComments}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).ShowCommentsCommand}"
                               CommandParameter="{Binding}"
@@ -1975,7 +2004,7 @@
                               Padding="6,1"
                               Margin="0,0,8,2"
                               VerticalAlignment="Center"
-                              ToolTip.Tip="{Binding MissingReason, FallbackValue='Video is missing on disk or unavailable online'}"
+                              ToolTip.Tip="{Binding MissingReason, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Common.PlainFormat;Library.VideoMissingFallback}"
                               IsVisible="{Binding IsMissing}">
                         <TextBlock Text="{DynamicResource Loc.Common.Missing}"
                                    FontSize="11"
@@ -2338,6 +2367,7 @@
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).ReloadMetadataCommand}"
                                 CommandParameter="{Binding}"
                                 ToolTip.Tip="{DynamicResource Loc.Library.ReloadMetadataTip}" />
+                      <controls:DescriptionsMenuItem RunCommand="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).DescriptionsCommand}" />
                       <MenuItem Header="{DynamicResource Loc.Comments.MenuComments}"
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).ShowCommentsCommand}"
                                 CommandParameter="{Binding}"
@@ -2584,7 +2614,7 @@
                                   Margin="4"
                                   Padding="4,1"
                                   CornerRadius="3"
-                                  ToolTip.Tip="{Binding MissingReason, FallbackValue='Video is missing on disk or unavailable online'}"
+                                  ToolTip.Tip="{Binding MissingReason, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Common.PlainFormat;Library.VideoMissingFallback}"
                                   IsVisible="{Binding IsMissing}">
                             <TextBlock Text="{DynamicResource Loc.Common.Missing}"
                                        FontSize="11"
@@ -2780,7 +2810,7 @@
                      FontSize="12"
                      Foreground="{DynamicResource TextSecondaryBrush}">
             <Run Text="{Binding TotalCount}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-            <Run Text="{DynamicResource Loc.Common.Videos}" />
+            <Run Text="{Binding TotalCount, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Library.VideosWord}" />
           </TextBlock>
 
           <StackPanel x:Name="ArchivalDeckQuickBar"
@@ -3059,7 +3089,7 @@
               </Grid>
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                 <TextBlock Grid.Column="0" Text="{DynamicResource Loc.Library.Status}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" Text="{Binding InspectorVideo.Status}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
+                <TextBlock Grid.Column="1" Text="{Binding InspectorVideo.Status, Converter={x:Static loc:EnumTextConverter.Instance}}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
                            HorizontalAlignment="Stretch" TextAlignment="Right" TextTrimming="CharacterEllipsis" MaxLines="1"/>
               </Grid>
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" IsVisible="{Binding InspectorVideo.IsPartlyWatched}">
@@ -3258,7 +3288,7 @@
           </Grid>
           <TextBlock Text="{DynamicResource Loc.Library.RouteLabel}" />
           <ComboBox AutomationProperties.Name="{DynamicResource Loc.Library.RouteLabel}" HorizontalAlignment="Stretch"
-                    ItemsSource="{Binding DownloadOptions.Routes}" SelectedItem="{Binding DownloadOptions.Route}" />
+                    ItemsSource="{Binding DownloadOptions.Routes}" SelectedValue="{Binding DownloadOptions.Route}" SelectedValueBinding="{Binding Value}" />
           <WrapPanel>
             <CheckBox Content="{DynamicResource Loc.Subscriptions.DontCheck}" IsChecked="{Binding DownloadOptions.DontCheck}" Margin="0,0,18,0" />
             <CheckBox Content="{DynamicResource Loc.Subscriptions.DontDownload}" IsChecked="{Binding DownloadOptions.DontDownload}" Margin="0,0,18,0" />
@@ -3277,32 +3307,9 @@
         </StackPanel>
       </Border>
     </Panel>
-    <!-- The yt-dlp command of a video, and a test of it that downloads nothing -->
-    <Panel x:Name="VideoCommandDialog" Grid.ColumnSpan="3" IsVisible="{Binding VideoCommand.IsOpen}" Background="{DynamicResource OverlayBackgroundBrush}">
-      <Border Classes="Dialog" Width="680" MaxHeight="640" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center">
-        <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="10">
-          <StackPanel Spacing="4">
-            <TextBlock Text="{DynamicResource Loc.VideoCommand.Title}" FontSize="17" FontWeight="Bold" />
-            <TextBlock Text="{Binding VideoCommand.Subject}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-          </StackPanel>
-          <TextBlock Grid.Row="1" Text="{DynamicResource Loc.VideoCommand.Hint}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
-          <ScrollViewer Grid.Row="2">
-            <SelectableTextBlock Text="{Binding VideoCommand.Text}" FlowDirection="LeftToRight" FontFamily="Consolas, monospace" FontSize="11"
-                                 TextWrapping="Wrap" Margin="0,0,14,0" />
-          </ScrollViewer>
-          <TextBlock Grid.Row="3" Text="{Binding VideoCommand.Note}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"
-                     IsVisible="{Binding VideoCommand.Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-            <Button Content="{DynamicResource Loc.VideoCommand.Copy}" Command="{Binding VideoCommand.CopyCommand}" />
-            <Button Content="{DynamicResource Loc.VideoCommand.Test}" Command="{Binding VideoCommand.TestCommand}"
-                    ToolTip.Tip="{DynamicResource Loc.VideoCommand.TestTip}" />
-            <Button Content="{DynamicResource Loc.Action.Close}" Classes="PrimaryButton" Command="{Binding VideoCommand.CloseCommand}"
-                    AutomationProperties.Name="{DynamicResource Loc.VideoCommand.Close}" />
-          </StackPanel>
-        </Grid>
-      </Border>
-    </Panel>
+    <controls:VideoCommandPanel x:Name="VideoCommandDialog" Grid.ColumnSpan="3" DataContext="{Binding VideoCommand}" />
     <controls:SourceRemovalPanel Grid.ColumnSpan="3" DataContext="{Binding SourceRemoval}" />
+    <controls:ClearDescriptionsPanel x:Name="ClearDescriptionsDialog" Grid.ColumnSpan="3" DataContext="{Binding ClearDescriptions}" />
     <Border Grid.Column="0" Grid.ColumnSpan="3"
             Background="{DynamicResource OverlayBackgroundBrush}"
             IsVisible="{Binding IsRemoveChannelConfirmOpen}">
@@ -3486,6 +3493,43 @@
                     IsDefault="True"
                     Command="{Binding FolderTreeViewModel.SaveFolderEditorCommand}" />
           </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- Empty a library folder -->
+    <Border Grid.Column="0" Grid.ColumnSpan="3"
+            x:Name="EmptyLibraryFolderDialog"
+            Background="{DynamicResource OverlayBackgroundBrush}"
+            IsVisible="{Binding IsEmptyFolderOpen}">
+      <Border Classes="Dialog"
+              Width="480"
+              VerticalAlignment="Center"
+              HorizontalAlignment="Center">
+        <StackPanel Spacing="12">
+          <TextBlock Text="{DynamicResource Loc.FolderTree.EmptyFolderTitle}"
+                     FontSize="17"
+                     FontWeight="Bold"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Text="{Binding EmptyFolderName}"
+                     FontWeight="SemiBold"
+                     TextTrimming="CharacterEllipsis"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Text="{Binding EmptyFolderText}"
+                     TextWrapping="Wrap"
+                     Foreground="{DynamicResource TextSecondaryBrush}" />
+          <WrapPanel HorizontalAlignment="Right">
+            <Button Content="{DynamicResource Loc.Action.Cancel}"
+                    Margin="4"
+                    Command="{Binding CancelEmptyFolderCommand}" />
+            <Button Content="{DynamicResource Loc.FolderTree.KeepFiles}"
+                    Margin="4"
+                    Command="{Binding ConfirmEmptyFolderCommand}" />
+            <Button Content="{DynamicResource Loc.Library.RemoveAndDeleteFiles}"
+                    Margin="4"
+                    Classes="DangerButton"
+                    Command="{Binding ConfirmEmptyFolderAndFilesCommand}" />
+          </WrapPanel>
         </StackPanel>
       </Border>
     </Border>

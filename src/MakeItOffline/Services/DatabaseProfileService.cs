@@ -21,6 +21,12 @@ public interface IDatabaseProfileService
     void RenameProfile(string id, string newName);
     void RemoveProfile(string id, bool deleteFileOnDisk = false);
     Task SwitchProfileAsync(string id);
+
+    /// <summary>The download folder this database uses when it is open.</summary>
+    string DownloadFolderOf(DatabaseProfile profile);
+
+    /// <summary>Gives a database its own download folder. No files are moved.</summary>
+    Task SetDownloadFolderAsync(string id, string folder);
     event EventHandler? DatabaseSwitched;
 }
 
@@ -88,11 +94,18 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
     private readonly string _defaultPath;
     private readonly ILoggerService _logger;
     private readonly Func<AppSettings>? _getSettings;
+    private readonly Func<AppSettings, Task>? _saveSettings;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private volatile Registry _registry;
     internal Func<bool>? IsBusy { get; set; }
     internal DownloadQueueManager? Queue { get; set; }
     internal LibraryActivityTracker ActivityTracker { get; set; } = LibraryActivityTracker.Global;
+
+    /// <summary>Finishes the search index of the open database in the background, after a switch to one without it.</summary>
+    internal Action? BuildSearchIndex { get; set; }
+
+    /// <summary>Stops that work before another database is opened. Returns whether it was running.</summary>
+    internal Func<Task<bool>>? StopSearchIndexBuild { get; set; }
     public event EventHandler? DatabaseSwitched;
 
     public DatabaseProfileService(
@@ -101,12 +114,14 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
         ILoggerService logger,
         Func<bool>? isBusy = null,
         Func<AppSettings>? getSettings = null,
-        Func<string, string>? mapLegacyPath = null)
+        Func<string, string>? mapLegacyPath = null,
+        Func<AppSettings, Task>? saveSettings = null)
     {
         _registryPath = AppPaths.NormalizePath(registryPath);
         _defaultPath = AppPaths.NormalizePath(defaultPath);
         _logger = logger;
         _getSettings = getSettings;
+        _saveSettings = saveSettings;
         IsBusy = isBusy;
         Directory.CreateDirectory(Path.GetDirectoryName(_defaultPath)!);
         if (File.Exists(_registryPath))
@@ -138,8 +153,15 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
                     ?? _registry.Profiles.FirstOrDefault(p => File.Exists(p.DatabasePath))
                     ?? throw new FileNotFoundException("Reconnect the drive containing your library.", active.DatabasePath);
                 _logger.LogWarning("Library {Path} unavailable, opening {Fallback}", active.DatabasePath, fallback.DatabasePath);
-                Save(_registry with { ActiveId = fallback.Id });
+                Save(WithActive(fallback));
             }
+
+            // Databases from before each had its own folder keep the one they all used
+            if (CurrentDownloadFolder != null && _registry.Profiles.Any(p => p.Id != _registry.ActiveId && p.DownloadFolder == null))
+                Save(WithActive(GetActiveProfile()));
+
+            // Also after a switch that was cut short between the list and the settings
+            Task.Run(ApplyDownloadFolderAsync).GetAwaiter().GetResult();
         }
         else
         {
@@ -159,6 +181,13 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
         var changed = false;
         var profiles = registry.Profiles.Select(profile =>
         {
+            var folder = profile.DownloadFolder is { } own ? map(own) : null;
+            if (!string.Equals(folder, profile.DownloadFolder, StringComparison.Ordinal))
+            {
+                changed = true;
+                profile = profile with { DownloadFolder = folder };
+            }
+
             var mapped = map(profile.DatabasePath);
             if (string.Equals(mapped, profile.DatabasePath, StringComparison.Ordinal))
                 return profile;
@@ -219,7 +248,7 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
 
             await Task.Run(() => InitializeAsync(path, existing));
             var now = DateTime.UtcNow;
-            var profile = new DatabaseProfile(id, name, path, now, now);
+            var profile = new DatabaseProfile(id, name, path, now, now, CurrentDownloadFolder);
             Save(_registry with { Profiles = [.. _registry.Profiles, profile] });
             _logger.LogInformation("Registered database {ProfileId} at {Path}", id, path);
             return profile;
@@ -227,7 +256,8 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
         finally { _gate.Release(); }
     }
 
-    private async Task InitializeAsync(string path, bool existing)
+    /// <summary>Returns whether the search index still has to be finished in the background.</summary>
+    private async Task<bool> InitializeAsync(string path, bool existing)
     {
         var reservedNewFile = false;
         try
@@ -259,8 +289,10 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
             {
                 await using var context = new MakeItOfflineDbContext(new DbContextOptionsBuilder<MakeItOfflineDbContext>()
                     .UseSqlite(new SqliteConnectionStringBuilder { DataSource = path }.ToString()).Options);
-                await new LibraryIndexSetup(context).BuildSearchIndexAsync();
+                await new LibraryIndexSetup(context).BuildWordIndexAsync();
             }
+
+            return database.SearchIndexPending;
         }
         catch when (reservedNewFile)
         {
@@ -307,18 +339,28 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
     public async Task SwitchProfileAsync(string id)
     {
         Enter();
+        var goOnWithSearchIndex = false;
         try
         {
             if (id == _registry.ActiveId) return;
             var profile = Find(id);
             EnsureIdle();
-            await Task.Run(() => InitializeAsync(profile.DatabasePath, true));
+            // The index of a large library takes a minute or more; it is no reason to refuse, and goes on the next time
+            goOnWithSearchIndex = StopSearchIndexBuild != null && await StopSearchIndexBuild();
+            var searchIndexPending = await Task.Run(() => InitializeAsync(profile.DatabasePath, true));
             EnsureIdle();
             profile = profile with { LastUsedAtUtc = DateTime.UtcNow };
             void Activate()
             {
-                Save(new(id, Replace(profile)));
+                Save(WithActive(profile));
                 SqliteConnection.ClearAllPools();
+            }
+
+            // The new folder is used from the moment the new database is open
+            void UseFolder()
+            {
+                if (_getSettings?.Invoke() is { } settings && GetActiveProfile().DownloadFolder is { } folder)
+                    settings.DownloadFolder = folder;
             }
 
             var hasSubscribers = DatabaseSwitched != null;
@@ -326,7 +368,10 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
             {
                 if (Queue == null) Activate();
                 else Queue.SwitchDatabase(Activate, deferReload: hasSubscribers);
+                UseFolder();
             });
+            goOnWithSearchIndex = false;
+            await ApplyDownloadFolderAsync();
 
             if (Queue != null && hasSubscribers)
             {
@@ -335,8 +380,69 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
 
             _logger.LogInformation("Switched to library {ProfileId} at {Path}", id, profile.DatabasePath);
             DatabaseSwitched?.Invoke(this, EventArgs.Empty);
+            if (searchIndexPending) BuildSearchIndex?.Invoke();
+        }
+        finally
+        {
+            // The switch failed, so the database that was open stays open
+            if (goOnWithSearchIndex) BuildSearchIndex?.Invoke();
+            _gate.Release();
+        }
+    }
+
+    public string DownloadFolderOf(DatabaseProfile profile) =>
+        profile.DownloadFolder ?? CurrentDownloadFolder ?? AppPaths.DefaultDownloadFolder;
+
+    public async Task SetDownloadFolderAsync(string id, string folder)
+    {
+        Enter();
+        try
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(folder);
+            Save(_registry with { Profiles = Replace(Find(id) with { DownloadFolder = folder.Trim() }) });
+            await ApplyDownloadFolderAsync();
+            _logger.LogInformation("Database {ProfileId} downloads to {Folder}", id, folder);
         }
         finally { _gate.Release(); }
+    }
+
+    private string? CurrentDownloadFolder =>
+        _getSettings?.Invoke().DownloadFolder is { } folder && !string.IsNullOrWhiteSpace(folder) ? folder : null;
+
+    /// <summary>
+    /// The list with another database open. Databases without a folder of their own keep the one that was used until
+    /// now, so that a folder chosen for one database never changes the others.
+    /// </summary>
+    private Registry WithActive(DatabaseProfile next)
+    {
+        var current = CurrentDownloadFolder;
+        return new(next.Id, Replace(next).Select(p => p.DownloadFolder == null && (p.Id != next.Id || next.Id != _registry.ActiveId) ? p with { DownloadFolder = current } : p).ToArray());
+    }
+
+    /// <summary>
+    /// Puts the open database's folder in the settings, where every download reads it. The list forgets it only once
+    /// the settings are saved.
+    /// </summary>
+    private async Task ApplyDownloadFolderAsync()
+    {
+        var active = GetActiveProfile();
+        if (active.DownloadFolder is not { } folder || _getSettings?.Invoke() is not { } settings)
+            return;
+
+        settings.DownloadFolder = folder;
+        try
+        {
+            if (_saveSettings != null)
+                await _saveSettings(settings).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The list still has the folder, so the next start puts it in the settings
+            _logger.LogWarning("Could not save the download folder of database {ProfileId}: {Error}", active.Id, ex.Message);
+            return;
+        }
+
+        Save(_registry with { Profiles = Replace(active with { DownloadFolder = null }) });
     }
 
     internal const string BusyMessage = "Pause downloads and wait for running checks to finish before switching databases.";

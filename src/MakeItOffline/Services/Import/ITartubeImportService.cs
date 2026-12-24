@@ -238,10 +238,8 @@ public class ImportStatistics
 
     /// <summary>"1 favourite, 2 bookmarks, 3 watch later, 4 archived, 5 new", or "none".</summary>
     public string MarkedVideosSummary => TotalMarked == 0
-        ? "none"
-        : $"{MarkedFavorites} {(MarkedFavorites == 1 ? "favourite" : "favourites")}, " +
-          $"{MarkedBookmarks} {(MarkedBookmarks == 1 ? "bookmark" : "bookmarks")}, " +
-          $"{MarkedWatchLater} watch later, {MarkedArchived} archived, {MarkedNew} new";
+        ? Loc.T("ImportWizard.NoMarks")
+        : Loc.F("ImportWizard.Marks", MarkedFavorites, MarkedBookmarks, MarkedWatchLater, MarkedArchived, MarkedNew);
 
     /// <summary>Counts the marks one video carries.</summary>
     public void CountMarks(ImportedMarks marks)

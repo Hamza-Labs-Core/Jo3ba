@@ -24,7 +24,7 @@ public partial class DownloadService
         bool usesStreamlink, TerminalInstance terminal)
     {
         // youtube-dl knows no parts: the item's were refused, a profile's are left out
-        if (usesStreamlink || DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath))
+        if (usesStreamlink || DownloaderChoice.IsFiltered(_settings))
             return null;
 
         var own = WholeVideoForParts.SectionsOf(options);

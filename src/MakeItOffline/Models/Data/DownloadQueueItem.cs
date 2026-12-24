@@ -53,6 +53,9 @@ public class DownloadQueueItem
     /// <summary>Only puts the video in the library with its details, and downloads nothing. Added by SchemaRepair.</summary>
     public bool CheckOnly { get; set; }
 
+    /// <summary>The library folder the video goes in when it is added to the library; null for none. Added by SchemaRepair.</summary>
+    public int? LibraryFolderId { get; set; }
+
     /// <summary>Its own speed limit in KB/s (a schedule's), instead of Settings'; null follows Settings. Added by SchemaRepair.</summary>
     public int? SpeedLimitKbps { get; set; }
 

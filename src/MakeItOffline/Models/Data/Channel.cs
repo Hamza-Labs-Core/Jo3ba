@@ -10,7 +10,7 @@ namespace MakeItOffline.Avalonia.Models.Data;
 /// <summary>
 /// Entity representing a content channel (YouTube channel, etc.)
 /// </summary>
-public partial class Channel : ObservableObject
+public partial class Channel : ShownObject
 {
     public int Id { get; set; }
     public required string Url { get; set; }
@@ -27,7 +27,8 @@ public partial class Channel : ObservableObject
 
     /// <summary>The name shown in the app: the one it was renamed to, else the name on the site.</summary>
     [NotMapped]
-    public string DisplayName => string.IsNullOrWhiteSpace(CustomName) ? Name : CustomName;
+    public string DisplayName => !string.IsNullOrWhiteSpace(CustomName) ? CustomName
+        : Name == SubscriptionService.PendingName ? Loc.T("Common.Loading") : Name;
 
     [NotMapped]
     public bool IsRenamed => !string.IsNullOrWhiteSpace(CustomName);
@@ -245,11 +246,11 @@ public partial class Channel : ObservableObject
     public bool HasPendingDownloads => PendingDownloadCount > 0;
 
     [NotMapped]
-    public string PendingDownloadsText => $"{PendingDownloadCount:N0} to download";
+    public string PendingDownloadsText => Loc.F("ChannelPlaylist.ToDownload", PendingDownloadCount.ToString("N0", Loc.Culture));
 
     /// <summary>"Profile: 720p" when downloads use a profile (needs <see cref="DownloadProfile"/> loaded), else empty.</summary>
     [NotMapped]
-    public string ProfileDisplay => DownloadProfile == null ? string.Empty : $"Profile: {DownloadProfile.Name}";
+    public string ProfileDisplay => DownloadProfile == null ? string.Empty : Loc.F("ChannelPlaylist.Profile", DownloadProfile.Name);
 
     /// <summary>Number of new videos of this channel. Filled in for the Library sidebar.</summary>
     [NotMapped]
@@ -294,12 +295,12 @@ public partial class Channel : ObservableObject
 
     /// <summary>"86 videos", or "1 video".</summary>
     [NotMapped]
-    public string VideoCountText => VideoCount == 1 ? "1 video" : $"{VideoCount:N0} videos";
+    public string VideoCountText => VideoCount == 1 ? Loc.T("Library.T1Video") : Loc.F("Library.CountVideos", VideoCount.ToString("N0", Loc.Culture));
 
     [NotMapped]
     public string VpnRouteDisplay => string.IsNullOrWhiteSpace(VpnRoute)
-        ? "VPN: Automatic"
-        : VpnRoute == "Direct" ? "Direct" : $"VPN: {VpnRoute}";
+        ? Loc.T("ChannelPlaylist.VPNAutomatic")
+        : VpnRoute == "Direct" ? Loc.T("ChannelPlaylist.Direct") : $"VPN: {VpnRoute}";
 
     /// <summary>
     /// Its own file-name rules (<see cref="Models.FileNameRules"/> as JSON), used before the profile's and Settings';

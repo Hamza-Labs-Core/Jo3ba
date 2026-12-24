@@ -100,6 +100,28 @@ public class DuplicateDetectionService : IDuplicateDetectionService
     }
 
     /// <inheritdoc />
+    public async Task<HashSet<string>> FindPresentAsync(IReadOnlyCollection<string> urls)
+    {
+        // The queue belongs to the window, so it is read here and not in the background
+        var queued = QueuedDownloads().Select(i => i.Url ?? string.Empty).ToList();
+        var present = await UiThread.QueryAsync("addresses already there", async () =>
+        {
+            var library = await _videoRepository.GetUrlsAsync();
+            var addresses = library.ToHashSet(StringComparer.Ordinal);
+            var inQueue = queued.Select(u => u.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var ids = library.Concat(queued).Select(ExtractId).OfType<string>().ToHashSet(StringComparer.Ordinal);
+            var channels = _channels == null || urls.All(u => ExtractId(u) != null) ? []
+                : (await _channels.GetAllAsync()).SelectMany(c => c.AllUrls).Select(ChannelKey).ToHashSet();
+            return urls.Where(url => addresses.Contains(url) || inQueue.Contains(url.Trim()) ||
+                                     (ExtractId(url) is { } id ? ids.Contains(id) : channels.Contains(ChannelKey(url)))).ToHashSet();
+        });
+        _logger.LogInformation("Looked up {Count} addresses: {Present} are in the library or the queue", urls.Count, present.Count);
+        return present;
+    }
+
+    private static string ChannelKey(string url) => SubscriptionUrls.Key(SubscriptionUrls.NormalizeChannelUrl(url));
+
+    /// <inheritdoc />
     public async Task<DuplicateCheckResult> CheckFileHashDuplicatesAsync(string filePath, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -340,27 +362,25 @@ public class DuplicateDetectionService : IDuplicateDetectionService
         }
     }
 
-    /// <summary>The same video waiting, downloading or paused in the queue (by address or video ID).</summary>
-    private void CheckQueue(string url, DuplicateCheckResult result)
+    /// <summary>The downloads in the queue that did not fail or were cancelled, without videos that are only added to the library.</summary>
+    private List<DownloadItem> QueuedDownloads()
     {
-        if (_queue == null)
-        {
-            return;
-        }
-
-        var videoId = ExtractVideoId(url);
-        List<DownloadItem> items;
         try
         {
-            items = _queue.QueueItems.ToList();
+            return _queue?.QueueItems.Where(i => !i.CheckOnly && i.Status is not (Models.DownloadStatus.Failed or Models.DownloadStatus.Cancelled)).ToList() ?? [];
         }
         catch (InvalidOperationException)
         {
             // Changed while read; the next check sees it
-            return;
+            return [];
         }
+    }
 
-        foreach (var item in items.Where(i => !i.CheckOnly && i.Status is not (Models.DownloadStatus.Failed or Models.DownloadStatus.Cancelled)))
+    /// <summary>The same video waiting, downloading or paused in the queue (by address or video ID).</summary>
+    private void CheckQueue(string url, DuplicateCheckResult result)
+    {
+        var videoId = ExtractVideoId(url);
+        foreach (var item in QueuedDownloads())
         {
             var same = string.Equals(item.Url?.Trim(), url.Trim(), StringComparison.OrdinalIgnoreCase)
                        || (videoId != null && ExtractVideoId(item.Url ?? string.Empty) == videoId);
@@ -392,10 +412,10 @@ public class DuplicateDetectionService : IDuplicateDetectionService
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var key = SubscriptionUrls.Key(SubscriptionUrls.NormalizeChannelUrl(url));
+        var key = ChannelKey(url);
         foreach (var channel in await _channels.GetAllAsync())
         {
-            if (!channel.AllUrls.Any(u => SubscriptionUrls.Key(SubscriptionUrls.NormalizeChannelUrl(u)) == key))
+            if (!channel.AllUrls.Any(u => ChannelKey(u) == key))
             {
                 continue;
             }

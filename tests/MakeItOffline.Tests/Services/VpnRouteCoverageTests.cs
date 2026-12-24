@@ -108,18 +108,24 @@ public sealed class VpnRouteCoverageTests : IAsyncLifetime
         streamlink.StreamlinkCommand("https://example.org/live").ArgumentList.Should().Contain(a => a.Contains("1.2.3.4"), "without a route it is the user's choice");
     }
 
-    [Fact]
-    public async Task ListingFormats_ShouldNotTakeAnotherProxy()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ListingFormats_ShouldNotTakeAnotherProxy(bool subtitles)
     {
         var seen = Path.Combine(_harness.Folder, "arguments.txt");
         var ytDlp = Path.Combine(_harness.Folder, OperatingSystem.IsWindows() ? "yt-dlp.cmd" : "yt-dlp");
         await File.WriteAllTextAsync(ytDlp, OperatingSystem.IsWindows()
-            ? $"@echo off\r\n> \"{seen}\" echo %*\r\necho {{\"formats\":[]}}\r\n"
-            : $"#!/bin/sh\necho \"$@\" > '{seen}'\necho '{{\"formats\":[]}}'\n");
+            ? $"@echo off\r\n>> \"{seen}\" echo %*\r\necho {{\"formats\":[]}}\r\n"
+            : $"#!/bin/sh\necho \"$@\" >> '{seen}'\necho '{{\"formats\":[]}}'\n");
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(ytDlp, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         _harness.Settings.YtDlpPath = ytDlp;
-        _harness.Settings.Download.FormatListingArguments = "--proxy http://1.2.3.4:80 --check-all-formats --no-mtime";
+        const string Arguments = "--proxy http://1.2.3.4:80 --check-all-formats --no-mtime";
+        if (subtitles)
+            _harness.Settings.Download.SubtitleListingArguments = Arguments;
+        else
+            _harness.Settings.Download.FormatListingArguments = Arguments;
 
         await _harness.Service().ListFormatsAsync(new DownloadItem { Url = Url, VpnRoute = Route }, CancellationToken.None);
 

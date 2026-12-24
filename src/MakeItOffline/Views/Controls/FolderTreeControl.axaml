@@ -156,6 +156,8 @@
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).ScheduleFolderCommand}"
                               CommandParameter="{Binding}" />
                     <controls:MarkAllMenuItem MarkCommand="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).MarkAllCommand}" />
+                    <controls:MarkAllMenuItem OnlyFolderVideos="True" MarkCommand="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).MarkAllCommand}" />
+                    <controls:DescriptionsMenuItem RunCommand="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).DescriptionsCommand}" />
                     <MenuItem Header="{DynamicResource Loc.FolderTree.HideFolder}"
                               ToolTip.Tip="{DynamicResource Loc.FolderTree.HideFolderTip}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).HideFolderCommand}"
@@ -177,6 +179,14 @@
                       </MenuItem.Icon>
                     </MenuItem>
                     <Separator />
+                    <MenuItem Header="{DynamicResource Loc.FolderTree.RemoveVideos}"
+                              ToolTip.Tip="{DynamicResource Loc.FolderTree.RemoveVideosTip}"
+                              Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).RemoveFolderVideosCommand}"
+                              CommandParameter="{Binding}" />
+                    <MenuItem Header="{DynamicResource Loc.FolderTree.EmptyFolder}"
+                              ToolTip.Tip="{DynamicResource Loc.FolderTree.EmptyFolderTip}"
+                              Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).EmptyFolderCommand}"
+                              CommandParameter="{Binding}" />
                     <MenuItem Header="{DynamicResource Loc.FolderTree.Delete}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).RequestDeleteFolderCommand}"
                               CommandParameter="{Binding}">
@@ -226,6 +236,7 @@
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).SubscriptionActions.Details}"
                               CommandParameter="{Binding Entry}" />
                     <controls:MarkAllMenuItem MarkCommand="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).MarkAllCommand}" />
+                    <controls:DescriptionsMenuItem RunCommand="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).DescriptionsCommand}" />
                     <Separator />
                     <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibraryFolder}"
                               ToolTip.Tip="{DynamicResource Loc.FolderTree.ItsVideosAndFilesStay}"

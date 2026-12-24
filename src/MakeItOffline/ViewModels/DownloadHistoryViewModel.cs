@@ -1,42 +1,42 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>A length of bar as the download history's list shows it.</summary>
-public sealed record HistoryPeriodOption(HistoryPeriod Period, string Label)
+public sealed record HistoryPeriodOption(HistoryPeriod Period, string Label) : ShownRecord
 {
     public override string ToString() => Label;
 }
 
 /// <summary>What the bars of the download history count, as its list shows it.</summary>
-public sealed record HistoryMeasureOption(bool ShowsSize, string Label)
+public sealed record HistoryMeasureOption(bool ShowsSize, string Label) : ShownRecord
 {
     public override string ToString() => Label;
 }
 
 /// <summary>What a history graph shows, as its list shows it.</summary>
-public sealed record HistoryGraphOption(HistoryGraph Graph, string Label)
+public sealed record HistoryGraphOption(HistoryGraph Graph, string Label) : ShownRecord
 {
     public override string ToString() => Label;
 }
 
 /// <summary>How a history graph is drawn, as its list shows it.</summary>
-public sealed record HistoryPlotOption(bool IsLine, string Label)
+public sealed record HistoryPlotOption(bool IsLine, string Label) : ShownRecord
 {
     public override string ToString() => Label;
 }
 
 /// <summary>
 /// The history graph of the whole library (Settings → Library &amp; storage), of one channel (its Details) or of a
-/// playlist or library folder (Download history… in its menu): videos downloaded or uploaded per day, week or month, or
+/// playlist or library folder (Download history… in its menu): videos downloaded or uploaded per hour, day, week, month or quarter, or
 /// how many videos have each range of file sizes or lengths; as bars or a line. Reads when first shown, never at start-up.
 /// </summary>
 public partial class DownloadHistoryViewModel : ViewModelBase
@@ -75,7 +75,9 @@ public partial class DownloadHistoryViewModel : ViewModelBase
         [
             new HistoryPeriodOption(HistoryPeriod.Day, Loc.T("DownloadHistory.PerDay")),
             new HistoryPeriodOption(HistoryPeriod.Week, Loc.T("DownloadHistory.PerWeek")),
-            new HistoryPeriodOption(HistoryPeriod.Month, Loc.T("DownloadHistory.PerMonth"))
+            new HistoryPeriodOption(HistoryPeriod.Month, Loc.T("DownloadHistory.PerMonth")),
+            new HistoryPeriodOption(HistoryPeriod.Quarter, Loc.T("DownloadHistory.PerQuarter")),
+            new HistoryPeriodOption(HistoryPeriod.Hour, Loc.T("DownloadHistory.PerHour"))
         ];
         Measures =
         [
@@ -104,7 +106,7 @@ public partial class DownloadHistoryViewModel : ViewModelBase
     /// <summary>The graph is drawn as a line.</summary>
     public bool IsLine => SelectedPlot.IsLine;
 
-    /// <summary>Downloads and uploads are per day, week or month; sizes and lengths are per range.</summary>
+    /// <summary>Downloads and uploads are per stretch of time; sizes and lengths are per range.</summary>
     public bool HasPeriod => SelectedGraph.Graph is HistoryGraph.Downloads or HistoryGraph.Uploads;
 
     public IReadOnlyList<HistoryPeriodOption> Periods { get; }
@@ -133,15 +135,17 @@ public partial class DownloadHistoryViewModel : ViewModelBase
 
     /// <summary>The totals of the time shown, under the graph.</summary>
     public string SummaryText => !HasPeriod
-        ? Loc.F("DownloadHistory.SummaryAll", Buckets.Sum(b => b.Videos).ToString("N0", CultureInfo.CurrentCulture),
+        ? Loc.F("DownloadHistory.SummaryAll", Loc.Text($"{Buckets.Sum(b => b.Videos):N0}"),
             DiskSpace.Format(Buckets.Sum(b => b.Bytes)))
         : Loc.F(SelectedPeriod.Period switch
         {
             HistoryPeriod.Week => "DownloadHistory.SummaryWeeks",
             HistoryPeriod.Month => "DownloadHistory.SummaryMonths",
+            HistoryPeriod.Quarter => "DownloadHistory.SummaryQuarters",
+            HistoryPeriod.Hour => "DownloadHistory.SummaryHours",
             _ => "DownloadHistory.SummaryDays"
         },
-        Buckets.Sum(b => b.Videos).ToString("N0", CultureInfo.CurrentCulture),
+        Loc.Text($"{Buckets.Sum(b => b.Videos):N0}"),
         DiskSpace.Format(Buckets.Sum(b => b.Bytes)),
         DownloadHistoryBuckets.BarCount(SelectedPeriod.Period));
 

@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
@@ -14,7 +15,7 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>One comment in the comments window: who, when, how many likes, the text, and how far in it is.</summary>
-public sealed class CommentLineViewModel
+public sealed class CommentLineViewModel : ShownItem
 {
     /// <summary>How far in a reply is, per level.</summary>
     public const double IndentPerLevel = 28;
@@ -25,9 +26,9 @@ public sealed class CommentLineViewModel
         Author = string.IsNullOrWhiteSpace(comment.Author) ? Loc.T("Comments.UnknownAuthor") : comment.Author;
         Text = comment.Text;
         DateText = comment.PostedAt is { } posted
-            ? posted.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)
+            ? Loc.Text($"{posted.ToLocalTime():g}")
             : string.Empty;
-        LikesText = comment.LikeCount is { } likes and > 0 ? Loc.F("Comments.Likes", likes.ToString("N0", CultureInfo.CurrentCulture)) : string.Empty;
+        LikesText = comment.LikeCount is { } likes and > 0 ? Loc.F("Comments.Likes", Loc.Text($"{likes:N0}")) : string.Empty;
         Depth = line.Depth;
         Indent = new Thickness(line.Depth * IndentPerLevel, 0, 0, 0);
         IsReply = line.Depth > 0;
@@ -53,7 +54,7 @@ public sealed class CommentLineViewModel
 /// The comments window of a video, like the Comments tab of Tartube's video window: the saved comments with replies
 /// indented, sorted by top or newest, searchable, and "Get comments" to fetch them (again) with yt-dlp.
 /// </summary>
-public partial class VideoCommentsViewModel : ObservableObject
+public partial class VideoCommentsViewModel : ShownObject
 {
     private readonly IVideoCommentsService _service;
     private readonly ILoggerService _logger = LoggerService.ForContext<VideoCommentsViewModel>();
@@ -80,7 +81,28 @@ public partial class VideoCommentsViewModel : ObservableObject
     private string _searchText = string.Empty;
 
     [ObservableProperty]
+    private bool _isRegex;
+
+    [ObservableProperty]
+    private bool _searchAuthor = true;
+
+    [ObservableProperty]
+    private bool _searchComment = true;
+
+    /// <summary>Also show every comment of the video's creator.</summary>
+    [ObservableProperty]
+    private bool _showCreator;
+
+    /// <summary>Why the search could not run as asked.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSearchError))]
+    private string _searchError = string.Empty;
+
+    public bool HasSearchError => SearchError.Length > 0;
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(GetCommentsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ClearCommentsCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -105,6 +127,14 @@ public partial class VideoCommentsViewModel : ObservableObject
     }
 
     partial void OnSearchTextChanged(string value) => Arrange();
+
+    partial void OnIsRegexChanged(bool value) => Arrange();
+
+    partial void OnSearchAuthorChanged(bool value) => Arrange();
+
+    partial void OnSearchCommentChanged(bool value) => Arrange();
+
+    partial void OnShowCreatorChanged(bool value) => Arrange();
 
     partial void OnErrorMessageChanged(string value) => OnPropertyChanged(nameof(HasError));
 
@@ -157,27 +187,66 @@ public partial class VideoCommentsViewModel : ObservableObject
         Arrange();
     }
 
+    private bool CanClearComments => !IsBusy && _comments is { Count: > 0 };
+
+    /// <summary>Clears the comments Jo3ba keeps of this video; the .info.json file stays as it is (LI26).</summary>
+    [RelayCommand(CanExecute = nameof(CanClearComments))]
+    private async Task ClearCommentsAsync()
+    {
+        _logger.LogInformation("Clear comments: VideoId={VideoId}", Video.Id);
+        try
+        {
+            await _service.ClearAsync(Video);
+            _comments = null;
+            ErrorMessage = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not clear the comments of video {VideoId}", Video.Id);
+            ErrorMessage = Loc.F("Comments.CouldNotClear", ex.Message);
+        }
+
+        Arrange();
+    }
+
     [RelayCommand]
     private void Close() => CloseRequested?.Invoke(this, EventArgs.Empty);
 
     private void Arrange()
     {
         Lines.Clear();
+        SearchError = string.Empty;
+        ClearCommentsCommand.NotifyCanExecuteChanged();
         if (_comments == null)
         {
             Summary = IsBusy ? Loc.T("Comments.Fetching") : Loc.T("Comments.NoneSaved");
             return;
         }
 
-        foreach (var line in VideoComments.Arrange(_comments, Sort, SearchText))
-            Lines.Add(new CommentLineViewModel(line));
+        var filtered = false;
+        try
+        {
+            var matches = new CommentFilter(SearchText, IsRegex, SearchAuthor, SearchComment, ShowCreator).ToPredicate();
+            filtered = matches != null;
+            foreach (var line in VideoComments.ArrangeWhere(_comments, Sort, matches))
+                Lines.Add(new CommentLineViewModel(line));
+        }
+        catch (RegexParseException ex)
+        {
+            SearchError = Loc.F("Library.RegexNotValid", SearchText.Trim(), ex.Message);
+        }
+        catch (RegexMatchTimeoutException ex)
+        {
+            _logger.LogWarning("The search in the comments of video {VideoId} stopped: {Pattern} took too long", Video.Id, ex.Pattern);
+            SearchError = Loc.T("Comments.RegexTooSlow");
+        }
 
-        var total = _comments.Count.ToString("N0", CultureInfo.CurrentCulture);
+        var total = Loc.Text($"{_comments.Count:N0}");
         Summary = _comments.Count == 0
             ? Loc.T("Comments.VideoHasNone")
-            : string.IsNullOrWhiteSpace(SearchText)
+            : !filtered && !HasSearchError
                 ? Loc.F("Comments.Count", total)
-                : Loc.F("Comments.Found", Lines.Count.ToString("N0", CultureInfo.CurrentCulture), total);
+                : Loc.F("Comments.Found", Loc.Text($"{Lines.Count:N0}"), total);
     }
 
     partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(CanGetComments));

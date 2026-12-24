@@ -17,7 +17,7 @@ namespace MakeItOffline.Avalonia.ViewModels;
 /// <param name="TagId">The tag.</param>
 /// <param name="Name">The tag's name.</param>
 /// <param name="IsOn">The video has the tag.</param>
-public sealed record QuickTagChoice(int VideoId, int TagId, string Name, bool IsOn);
+public sealed record QuickTagChoice(int VideoId, int TagId, string Name, bool IsOn) : ShownRecord;
 
 /// <summary>
 /// Renaming downloaded files to the file-name format (Tartube #632), and tags as custom marks (Tartube #701): the Tag

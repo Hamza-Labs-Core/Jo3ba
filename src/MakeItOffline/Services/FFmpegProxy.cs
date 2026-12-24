@@ -67,7 +67,10 @@ internal static class FFmpegProxy
 
     /// <summary>Why such a run failed and what to do.</summary>
     public static string Explain(string proxy, bool live) =>
-        $"Not downloaded: only FFmpeg can download this {(live ? "livestream" : "format")}, and it cannot use the proxy {ProxyList.Redact(proxy)}. It would connect without the proxy. " +
+        (live
+            ? $"Not downloaded: only FFmpeg can download this livestream, and it cannot use the proxy {ProxyList.Redact(proxy)}."
+            : $"Not downloaded: only FFmpeg can download this format, and it cannot use the proxy {ProxyList.Redact(proxy)}.") +
+        " It would connect without the proxy. " +
         (live
             ? "Choose Streamlink as the downloader, which can use it, use an http:// proxy, or download without a proxy. A YouTube livestream can also be recorded from its start."
             : "Choose another format, use an http:// proxy, or download without a proxy.");

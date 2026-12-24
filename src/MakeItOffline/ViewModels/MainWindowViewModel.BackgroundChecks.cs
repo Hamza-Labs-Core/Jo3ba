@@ -11,7 +11,6 @@ namespace MakeItOffline.Avalonia.ViewModels;
 /// </summary>
 public partial class MainWindowViewModel
 {
-    private static readonly Lazy<IReadOnlyDictionary<string, string>> EnglishText = new(() => LocalizationService.LoadCatalog("en"));
 
     /// <summary>"Next check at 14:05", "Background checks are off" or "Checking subscriptions now".</summary>
     [ObservableProperty]
@@ -44,19 +43,11 @@ public partial class MainWindowViewModel
 
         try
         {
-            BackgroundCheckStatus = _pollingService.DescribeNextCheck(BackgroundCheckText);
+            BackgroundCheckStatus = _pollingService.DescribeNextCheck();
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Could not show the next background check time");
         }
-    }
-
-    private string BackgroundCheckText(string key)
-    {
-        if (_localization != null)
-            return _localization[key];
-
-        return EnglishText.Value.TryGetValue(key, out var text) ? text : key;
     }
 }

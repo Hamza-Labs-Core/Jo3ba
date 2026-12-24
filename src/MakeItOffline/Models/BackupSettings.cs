@@ -25,7 +25,7 @@ public enum BackupMode
 /// <summary>
 /// Automatic database backups.
 /// </summary>
-public partial class BackupSettings : ObservableObject
+public partial class BackupSettings : ShownObject
 {
     public const int DefaultKeepCount = 5;
 

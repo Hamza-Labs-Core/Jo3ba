@@ -12,7 +12,7 @@ using MakeItOffline.Avalonia.Models;
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>One line of the system information: what it is and its value.</summary>
-public sealed record SystemInfoItem(string Label, string Value);
+public sealed record SystemInfoItem(string Label, string Value) : ShownRecord;
 
 /// <summary>
 /// The system information shown in About and copied for bug reports: Jo3ba's version, the tools it runs with their

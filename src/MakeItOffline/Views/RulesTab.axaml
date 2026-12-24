@@ -199,7 +199,7 @@
                                         <TextBlock Text="{Binding MatchText}" Classes="Meta" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                        <ToggleSwitch IsChecked="{Binding IsEnabled, Mode=OneWay}" OnContent="On" OffContent="Off"
+                                        <ToggleSwitch IsChecked="{Binding IsEnabled, Mode=OneWay}" OnContent="{DynamicResource Loc.Library.OnForThisStream}" OffContent="{DynamicResource Loc.Library.OffForThisStream}"
                                                       Command="{Binding $parent[ItemsControl].((vm:DownloadRulesViewModel)DataContext).ToggleRuleCommand}"
                                                       CommandParameter="{Binding}"
                                                       AutomationProperties.Name="{DynamicResource Loc.RulesTab.RuleOn}" ToolTip.Tip="{DynamicResource Loc.RulesTab.SwitchThisRuleOnOr}" />

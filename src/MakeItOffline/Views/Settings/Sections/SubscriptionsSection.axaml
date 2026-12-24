@@ -193,8 +193,8 @@
         </StackPanel>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Subscriptions.RecordAutomaticallyWhenAStream}"
                              Keywords="livestream record recording automatic auto-download">
-            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.RecordAutomaticallyWhenAStream}" Width="300"
-                      ItemsSource="{Binding Livestreams.AutoRecordModes}" SelectedItem="{Binding Livestreams.SelectedAutoRecordMode}"/>
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.RecordAutomaticallyWhenAStream}" Width="320"
+                      ItemsSource="{Binding Livestreams.AutoRecordModes}" SelectedValue="{Binding Livestreams.SelectedAutoRecordMode}" SelectedValueBinding="{Binding Value}"/>
         </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Subscriptions.RecordFromTheBeginning}"
                              Description="{DynamicResource Loc.Settings.Subscriptions.RecordsTheStreamFromIts}"
@@ -222,8 +222,8 @@
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Subscriptions.WhenAStreamEnds}"
                              Description="{DynamicResource Loc.Settings.Subscriptions.WhetherToDownloadTheFinished}"
                              Keywords="livestream ended download finished video">
-            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.WhenAStreamEnds}" Width="300"
-                      ItemsSource="{Binding Livestreams.EndActions}" SelectedItem="{Binding Livestreams.SelectedEndAction}"/>
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Subscriptions.WhenAStreamEnds}" Width="320"
+                      ItemsSource="{Binding Livestreams.EndActions}" SelectedValue="{Binding Livestreams.SelectedEndAction}" SelectedValueBinding="{Binding Value}"/>
         </settings:SettingRow>
     </StackPanel>
 </UserControl>

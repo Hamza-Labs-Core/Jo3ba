@@ -13,7 +13,7 @@
                              Keywords="resolution 4k 1080p 720p format default">
             <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Quality.VideoQuality}" Width="200"
                       SelectedValue="{Binding Settings.PreferredQuality}"
-                      SelectedValueBinding="{Binding Tag, DataType=ComboBoxItem}">
+                      SelectedValueBinding="{Binding Tag, DataType=ComboBoxItem}" SelectionBoxItemTemplate="{StaticResource ChosenComboBoxItem}">
                 <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.BestAvailable}" Tag="best"/>
                 <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T2160p4K}" Tag="2160p"/>
                 <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T1440p}" Tag="1440p"/>
@@ -38,7 +38,7 @@
                              Description="{DynamicResource Loc.Settings.Quality.UsesTheSponsorBlockCommunityDatabase}"
                              Keywords="sponsorblock sponsor ads skip intro outro chapters cut">
             <ComboBox AutomationProperties.Name="{DynamicResource Loc.Common.SponsorBlock}" Width="240"
-                      ItemsSource="{Binding SponsorBlock.Modes}" SelectedItem="{Binding SponsorBlock.SelectedMode}"/>
+                      ItemsSource="{Binding SponsorBlock.Modes}" SelectedValue="{Binding SponsorBlock.SelectedMode}" SelectedValueBinding="{Binding Value}"/>
         </settings:SettingRow>
         <settings:SettingRow Classes="Stacked Nested" Title="{DynamicResource Loc.Settings.Quality.SegmentsToMarkOrRemove}"
                              Keywords="sponsorblock categories intro outro self promotion interaction reminder"

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models;
 
@@ -65,12 +67,12 @@ public sealed record BatchLimits(int MaxVideos = 0, long MaxBytes = 0, int MaxMi
     {
         var parts = new List<string>();
         if (MaxAtOnce > 0)
-            parts.Add($"{MaxAtOnce} at once");
+            parts.Add(Loc.F("BatchLimits.AtOnce", MaxAtOnce));
         if (SpeedLimitKbps > 0)
             parts.Add($"{SpeedLimitKbps} KB/s");
         if (Priority != DownloadPriority.Normal)
-            parts.Add($"{Priority.ToString().ToLowerInvariant()} priority");
-        return parts.Count == 0 ? "as usual" : string.Join(", ", parts);
+            parts.Add(Loc.T(Priority == DownloadPriority.High ? "BatchLimits.HighPriority" : "BatchLimits.LowPriority"));
+        return parts.Count == 0 ? Loc.T("BatchLimits.AsUsual") : Loc.Join(", ", parts);
     }
 
     /// <summary>What the limits are, e.g. "2 videos, 500 MB, 30 minutes", or "no limit".</summary>
@@ -78,18 +80,18 @@ public sealed record BatchLimits(int MaxVideos = 0, long MaxBytes = 0, int MaxMi
     {
         var parts = new List<string>();
         if (MaxVideos > 0)
-            parts.Add($"{MaxVideos} videos");
+            parts.Add(Loc.F("Library.CountVideos", MaxVideos));
         if (MaxBytes > 0)
-            parts.Add(FormatSize(MaxBytes));
+            parts.Add(FormatSize(MaxBytes, Loc.Culture));
         if (MaxMinutes > 0)
-            parts.Add($"{MaxMinutes} minutes");
-        return parts.Count == 0 ? "no limit" : string.Join(", ", parts);
+            parts.Add(Loc.F("BatchLimits.Minutes", MaxMinutes));
+        return parts.Count == 0 ? Loc.T("BatchLimits.NoLimit") : Loc.Join(", ", parts);
     }
 
     /// <summary>A size as "500 MB" or "2 GB" (whole GB when it is one).</summary>
-    public static string FormatSize(long bytes) => bytes >= 1024 * Megabyte && bytes % (1024 * Megabyte) == 0
-        ? $"{bytes / (1024 * Megabyte)} GB"
-        : $"{Math.Round(bytes / (double)Megabyte, 1)} MB";
+    public static string FormatSize(long bytes, CultureInfo culture) => bytes >= 1024 * Megabyte && bytes % (1024 * Megabyte) == 0
+        ? string.Create(culture, $"{bytes / (1024 * Megabyte)} GB")
+        : string.Create(culture, $"{Math.Round(bytes / (double)Megabyte, 1)} MB");
 }
 
 /// <summary>Why a batch stopped and what was left out.</summary>
@@ -99,7 +101,7 @@ public sealed record BatchLimits(int MaxVideos = 0, long MaxBytes = 0, int MaxMi
 public sealed record BatchStop(string Reason, int Downloaded, IReadOnlyList<string> RemovedUrls)
 {
     /// <summary>"Stopped after 20 videos (limit); 280 not downloaded".</summary>
-    public string Message => $"Stopped after {Reason} (limit); {RemovedUrls.Count} not downloaded";
+    public string Message => Loc.F("BatchLimits.StoppedAfter", Reason, RemovedUrls.Count);
 }
 
 /// <summary>How many downloads finished, and the size of their files.</summary>

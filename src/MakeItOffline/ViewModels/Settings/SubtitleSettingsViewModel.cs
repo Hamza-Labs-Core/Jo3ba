@@ -37,7 +37,7 @@ public partial class SubtitleSettingsViewModel : ViewModelBase
     /// <summary>The chosen languages, used when <see cref="AllLanguages"/> is off.</summary>
     public SubtitleLanguageListViewModel Languages { get; }
 
-    public IReadOnlyList<string> FormatChoices { get; } = SubtitleArgs.Choices.Select(SubtitleArgs.Label).ToList();
+    public IReadOnlyList<FormChoice<string>> FormatChoices => SubtitleArgs.LabelChoices;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SettingsDescription))]
@@ -96,7 +96,7 @@ public partial class SubtitleSettingsViewModel : ViewModelBase
                 return Loc.T("SubtitleSettings.SubtitlesAreNotSaved");
             if (!AllLanguages && Languages.HasNone)
                 return Loc.T("SubtitleSettings.NoLanguageIsChosenYt");
-            return Loc.T("TranslateSubtitle.Saved") + _settings.GetDescription() + ".";
+            return Loc.Together(Loc.T("SubtitleSettings.Saved"), _settings.GetDescription(), ".");
         }
     }
 

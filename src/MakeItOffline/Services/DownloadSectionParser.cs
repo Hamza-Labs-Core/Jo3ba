@@ -34,14 +34,14 @@ public static partial class DownloadSectionParser
         if (start.Length > 0 && !TryParseSeconds(start, out _))
         {
             sectionArgument = null;
-            errorMessage = "Start time must be seconds or mm:ss / hh:mm:ss (for example 1:30 or 00:01:30).";
+            errorMessage = Loc.T("Download.SectionStartTimeMustBe");
             return false;
         }
 
         if (end.Length > 0 && !string.Equals(end, "inf", StringComparison.OrdinalIgnoreCase) && !TryParseSeconds(end, out _))
         {
             sectionArgument = null;
-            errorMessage = "End time must be seconds, mm:ss / hh:mm:ss, or blank for end of video.";
+            errorMessage = Loc.T("Download.SectionEndTimeMustBe");
             return false;
         }
 
@@ -53,7 +53,7 @@ public static partial class DownloadSectionParser
             endSeconds <= startSeconds)
         {
             sectionArgument = null;
-            errorMessage = "End time must be later than start time.";
+            errorMessage = Loc.T("Download.SectionEndAfterStart");
             return false;
         }
 
