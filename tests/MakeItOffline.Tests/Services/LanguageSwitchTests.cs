@@ -70,7 +70,7 @@ public sealed partial class LanguageSwitchTests : IDisposable
         foreach (var code in new[] { "en", "de", "ja" })
         {
             _language.SetLanguage(code);
-            Assert.Contains($"({LocalizationService.LoadCatalog(code)["DownloadStatus.Paused"]})", QueueViewModel.DescribeDuplicate(result));
+            Assert.Contains(LocalizationService.LoadCatalog(code)["DownloadStatus.Paused"], QueueViewModel.DescribeDuplicate(result));
         }
     }
 

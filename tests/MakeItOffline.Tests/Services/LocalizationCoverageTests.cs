@@ -406,6 +406,27 @@ public class LocalizationCoverageTests
             "chosen items",
             "library folder 7",
         ],
+        // The names of fonts
+        ["Services/LocalizationService.cs"] =
+        [
+            "Noto Sans CJK SC",
+            "Noto Sans SC",
+            "Source Han Sans SC",
+            "WenQuanYi Micro Hei",
+            "Noto Sans CJK TC",
+            "Noto Sans TC",
+            "Source Han Sans TC",
+            "Yu Gothic UI",
+            "Hiragino Sans",
+            "Noto Sans CJK JP",
+            "Noto Sans JP",
+            "Source Han Sans JP",
+            "Malgun Gothic",
+            "Apple SD Gothic Neo",
+            "Noto Sans CJK KR",
+            "Noto Sans KR",
+            "Source Han Sans KR",
+        ],
         ["Services/ProfilePortabilityService.cs"] =
         [
             "Imported profile",
