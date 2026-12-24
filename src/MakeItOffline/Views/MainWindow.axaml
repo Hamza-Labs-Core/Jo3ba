@@ -315,7 +315,7 @@
                Background="{DynamicResource OverlayBackgroundBrush}"
                IsVisible="{Binding IsAddDownloadDialogOpen}">
             <Border Classes="Dialog"
-                   Width="480"
+                   Width="540"
                    Padding="0"
                    Margin="0,16"
                    VerticalAlignment="Center">
@@ -437,7 +437,7 @@
                                       ToolTip.Tip="{DynamicResource Loc.Download.TemporaryDownloadTip}"/>
                         </StackPanel>
 
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Grid ColumnDefinitions="3*,4*" ColumnSpacing="10">
                             <StackPanel Grid.Column="0" Spacing="5">
                                 <TextBlock Text="{DynamicResource Loc.Download.Route}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource TextSecondaryBrush}"/>
                                 <ComboBox AutomationProperties.Name="{DynamicResource Loc.Download.Route}"

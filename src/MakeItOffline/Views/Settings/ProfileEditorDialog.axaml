@@ -67,7 +67,7 @@
                                      FlowDirection="LeftToRight"
                                      Watermark="{DynamicResource Loc.Profile.FormatStringExample}"/>
                             <TextBlock Text="{DynamicResource Loc.Profile.FormatStringHint}" Classes="Meta" TextWrapping="Wrap"/>
-                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                            <Grid ColumnDefinitions="3*,3*,4*" ColumnSpacing="12">
                                 <StackPanel Grid.Column="0" Spacing="4">
                                     <TextBlock Text="{DynamicResource Loc.Profile.RemuxVideo}"/>
                                     <ComboBox AutomationProperties.Name="{DynamicResource Loc.Profile.RemuxVideoName}" HorizontalAlignment="Stretch"
@@ -87,7 +87,7 @@
                             <TextBlock Text="{DynamicResource Loc.Profile.ConversionHint}" Classes="Meta" TextWrapping="Wrap"/>
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock Text="{DynamicResource Loc.Profile.ConcurrentFragments}" VerticalAlignment="Center"/>
-                                <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Profile.ConcurrentFragmentsName}" Width="230"
+                                <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Profile.ConcurrentFragmentsName}" Width="260"
                                                Minimum="1" Maximum="16" Increment="1" FormatString="0"
                                                Watermark="{DynamicResource Loc.Settings.ProfileEditor.UseSettings}"
                                                Value="{Binding ConcurrentFragments}"/>

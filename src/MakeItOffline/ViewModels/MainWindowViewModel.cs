@@ -898,7 +898,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         // Initialize queue view model
         var batchImportService = new Services.BatchImportService(_logger);
-        var playlistInfoService = new Services.PlaylistInfoService(Settings.YtDlpPath, _logger, Settings);
+        var playlistInfoService = new Services.PlaylistInfoService(Settings.YtDlpPath, _logger, Settings, App.ServiceProvider?.GetService<DownloadService>());
         _queueViewModel = new QueueViewModel(downloadQueueManager, _logger, batchImportService, playlistInfoService,
             duplicateDetectionService: App.ServiceProvider?.GetService<IDuplicateDetectionService>(), settings: Settings,
             profilesService: _profilesService, mirrorService: _mirrorService);

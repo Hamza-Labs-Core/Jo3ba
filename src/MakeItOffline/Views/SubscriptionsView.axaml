@@ -107,19 +107,19 @@
                         <Border Classes="CountPill">
                             <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}">
                                 <Run Text="{Binding Stats.SubscribedChannels}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                <Run Text="{DynamicResource Loc.Subscriptions.Channels2}" />
+                                <Run Text="{Binding Stats.SubscribedChannels, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.Channels2}" />
                             </TextBlock>
                         </Border>
                         <Border Classes="CountPill">
                             <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}">
                                 <Run Text="{Binding Stats.SubscribedPlaylists}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                <Run Text="{DynamicResource Loc.Subscriptions.Playlists2}" />
+                                <Run Text="{Binding Stats.SubscribedPlaylists, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.Playlists2}" />
                             </TextBlock>
                         </Border>
                         <Border Classes="CountPill">
                             <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}">
                                 <Run Text="{Binding Stats.NewVideosToday}" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" />
-                                <Run Text="{DynamicResource Loc.Subscriptions.NewToday}" />
+                                <Run Text="{Binding Stats.NewVideosToday, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.NewToday}" />
                             </TextBlock>
                         </Border>
                     </StackPanel>
@@ -198,13 +198,13 @@
                     ToolTip.Tip="{DynamicResource Loc.Subscriptions.ExportSelectedTip}"
                     AutomationProperties.Name="{DynamicResource Loc.Subscriptions.ExportSelected}"
                     IsEnabled="{Binding CanExportSelected}" Command="{Binding ExportSelectedCommand}" />
-            <ComboBox Width="150" Margin="0,2,6,2" PlaceholderText="{DynamicResource Loc.Subscriptions.CheckProfiles}" AutomationProperties.Name="{DynamicResource Loc.Subscriptions.CheckProfiles}"
+            <ComboBox MinWidth="150" MaxWidth="260" Margin="0,2,6,2" PlaceholderText="{DynamicResource Loc.Subscriptions.CheckProfiles}" AutomationProperties.Name="{DynamicResource Loc.Subscriptions.CheckProfiles}"
                       ItemsSource="{Binding CheckProfiles}" SelectedItem="{Binding SelectedCheckProfile, Mode=TwoWay}" />
             <Button Classes="ChipButton" Margin="0,2,6,2" Content="{DynamicResource Loc.Subscriptions.CheckProfile}" Command="{Binding CheckProfileCommand}"
                     IsEnabled="{Binding CanCheckProfile}" />
             <Button Classes="ChipButton" Margin="0,2,12,2" Content="{DynamicResource Loc.Subscriptions.DeleteCheckProfile}" Command="{Binding DeleteCheckProfileCommand}"
                     IsEnabled="{Binding SelectedCheckProfile, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <TextBox Width="150" Margin="0,2,6,2" Watermark="{DynamicResource Loc.Subscriptions.CheckProfileName}" Text="{Binding CheckProfileName, Mode=TwoWay}" />
+            <TextBox Width="230" Margin="0,2,6,2" Watermark="{DynamicResource Loc.Subscriptions.CheckProfileName}" Text="{Binding CheckProfileName, Mode=TwoWay}" />
             <Button Classes="ChipButton" Margin="0,2,12,2" Content="{DynamicResource Loc.Subscriptions.SaveCheckProfile}" Command="{Binding SaveCheckProfileCommand}" />
             <Button Classes="ChipButton" Margin="0,2,0,2" Content="{Binding Stats.TotalPendingDownloads, FallbackValue=0, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.DownloadPendingFormat}"
                     IsVisible="{Binding Stats.HasPendingDownloads, FallbackValue=False}" Command="{Binding DownloadPendingCommand}" />

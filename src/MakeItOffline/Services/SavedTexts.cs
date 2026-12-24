@@ -42,6 +42,7 @@ internal static class SavedTexts
         public Pattern(string key, string text)
         {
             Key = key;
+            text = WithoutMarks(text);
             _text = text;
             foreach (Match place in Place.Matches(text))
                 _places.Add((int.Parse(place.Groups[1].Value, CultureInfo.InvariantCulture), place.Groups[2].Value));
@@ -77,7 +78,7 @@ internal static class SavedTexts
                 var value = match.Groups[i + 1].Value;
                 // {0:N1} is a number, which every language writes in its own way
                 values[_places[i].Index] = _places[i].Format.Length > 0
-                    && decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var number) ? number : value;
+                    && decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var number) ? number : Size.Of(value);
             }
 
             return values;
@@ -100,6 +101,22 @@ internal static class SavedTexts
         private static string Unescape(string text) => text.Replace("{{", "{").Replace("}}", "}");
     }
 
+    /// <summary>"931.5 GB", which every language writes in its own way, too.</summary>
+    private sealed record Size(decimal Number, string Unit) : IFormattable
+    {
+        private static readonly Regex Written = new(@"\A(\d+\.\d+) ([KMGT]?B)\z", RegexOptions.CultureInvariant);
+
+        public static object Of(string text) => Written.Match(text) is { Success: true } size
+            ? new Size(decimal.Parse(size.Groups[1].Value, CultureInfo.InvariantCulture), size.Groups[2].Value)
+            : text;
+
+        public string ToString(string? format, IFormatProvider? provider) => Number.ToString("0.0##", provider) + " " + Unit;
+        public override string ToString() => ToString(null, CultureInfo.CurrentCulture);
+    }
+
+    /// <summary>Without the invisible marks that keep Latin words in an Arabic text in their place; older versions did not write them.</summary>
+    private static string WithoutMarks(string text) => text.Replace("\u200e", string.Empty).Replace("\u200f", string.Empty);
+
     private static readonly string[] Separators = ["\n", ". ", "; "];
 
     /// <summary>
@@ -112,7 +129,7 @@ internal static class SavedTexts
         if (text.Length > LongestList || (isLong && !text.Contains('\n')) || string.IsNullOrWhiteSpace(text))
             return null;
         if (!isLong && Find(text, everyLanguage) is { } whole)
-            return Loc.F(whole.Key, whole.Values);
+            return Sentences(text, whole.Values, everyLanguage) ?? Loc.F(whole.Key, whole.Values);
 
         foreach (var separator in Separators)
         {
@@ -146,6 +163,26 @@ internal static class SavedTexts
         return null;
     }
 
+    /// <summary>
+    /// The sentences of <paramref name="text"/>, when each is one of ours: "It cannot use the proxy {0}." also fits that
+    /// sentence and all that follow it. Null when the text is one sentence.
+    /// </summary>
+    private static string? Sentences(string text, object?[] values, bool everyLanguage)
+    {
+        if (!values.OfType<string>().Any(value => value.Contains(". ")))
+            return null;
+        var sentences = text.Split(". ");
+        var shown = new string[sentences.Length];
+        for (var i = 0; i < sentences.Length; i++)
+        {
+            if (Find(sentences[i] + (i < sentences.Length - 1 ? "." : string.Empty), everyLanguage) is not { } found)
+                return null;
+            shown[i] = Loc.F(found.Key, found.Values);
+        }
+
+        return Loc.Join(" ", shown);
+    }
+
     /// <summary>The key and the values of its places for <paramref name="sentence"/>, or null when it is not one of ours.</summary>
     /// <param name="everyLanguage">Also look for sentences that were saved in another language than English.</param>
     public static (string Key, object?[] Values)? Find(string sentence, bool everyLanguage)
@@ -156,6 +193,7 @@ internal static class SavedTexts
 
     private static (string Key, object?[] Values)? Find(Dictionary<string, List<Pattern>> texts, string sentence)
     {
+        sentence = WithoutMarks(sentence);
         foreach (var start in new[] { FirstWord(sentence), string.Empty })
         {
             foreach (var pattern in texts.GetValueOrDefault(start) ?? [])
@@ -171,7 +209,7 @@ internal static class SavedTexts
     private static Dictionary<string, List<Pattern>> Read(string code) =>
         LocalizationService.LoadCatalog(code)
             .Where(pair => Prefixes.Any(prefix => pair.Key.StartsWith(prefix, StringComparison.Ordinal)))
-            .Select(pair => (pair.Value, Pattern: new Pattern(pair.Key, pair.Value)))
+            .Select(pair => (Value: WithoutMarks(pair.Value), Pattern: new Pattern(pair.Key, pair.Value)))
             // "three videos" cannot be read back into a number
             .Where(text => !text.Pattern.HasCountForms)
             // The text that says the most comes first: "Failed: {0}" also fits "Failed: no space on {0}"

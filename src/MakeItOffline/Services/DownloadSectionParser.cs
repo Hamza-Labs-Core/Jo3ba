@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
@@ -60,6 +61,32 @@ public static partial class DownloadSectionParser
         var normalizedEnd = end.Length == 0 ? "inf" : end.ToLowerInvariant();
         sectionArgument = $"*{normalizedStart}-{normalizedEnd}";
         errorMessage = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Reads the time ranges of a <c>--download-sections</c> argument ("*0:10-0:20,1:00-inf"). False for anything else
+    /// yt-dlp takes there (a chapter's title, times from the end), and for a range that ends before it starts.
+    /// </summary>
+    public static bool TryReadRanges(string? sections, out IReadOnlyList<(TimeSpan Start, TimeSpan? End)> ranges)
+    {
+        var read = new List<(TimeSpan Start, TimeSpan? End)>();
+        ranges = read;
+        var text = sections?.Trim() ?? string.Empty;
+        if (!text.StartsWith('*'))
+            return false;
+        foreach (var range in text[1..].Split(',', StringSplitOptions.TrimEntries))
+        {
+            var ends = range.TrimStart('*').Split('-', StringSplitOptions.TrimEntries);
+            if (ends.Length != 2)
+                return false;
+            double from = 0, to = 0;
+            var open = ends[1].Length == 0 || ends[1].Equals("inf", StringComparison.OrdinalIgnoreCase);
+            if ((ends[0].Length > 0 && !TryParseSeconds(ends[0], out from)) || (!open && !TryParseSeconds(ends[1], out to)) || (!open && to <= from))
+                return false;
+            read.Add((TimeSpan.FromSeconds(from), open ? null : TimeSpan.FromSeconds(to)));
+        }
+
         return true;
     }
 

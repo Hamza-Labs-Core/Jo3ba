@@ -81,7 +81,7 @@
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Tools.JavaScriptRuntime}"
                              Description="{DynamicResource Loc.Settings.Tools.JavaScriptRuntimeDescription}"
                              Keywords="javascript runtime deno node nodejs bun quickjs js --js-runtimes youtube formats">
-            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.JavaScriptRuntime}" Width="200"
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.JavaScriptRuntime}" Width="250"
                       ItemsSource="{Binding SettingsScreen.JavaScriptRuntimeChoices}" SelectedIndex="{Binding SettingsScreen.JavaScriptRuntimeIndex}"/>
         </settings:SettingRow>
         <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Tools.JavaScriptRuntimePath}"
@@ -157,7 +157,7 @@
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Tools.Version}"
                              Keywords="app update version upgrade release">
             <StackPanel Orientation="Horizontal" Spacing="12">
-                <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding AppVersion}"/>
+                <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" FlowDirection="LeftToRight" Text="{Binding AppVersion}"/>
                 <Button Content="{DynamicResource Loc.Settings.Tools.CheckForAppUpdates}" Classes="SecondaryButton"
                         Command="{Binding CheckForAppUpdatesCommand}"
                         IsEnabled="{Binding IsAppUpdateNotBusy}"/>

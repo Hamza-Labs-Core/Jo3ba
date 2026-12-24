@@ -2780,7 +2780,7 @@
                      FontSize="12"
                      Foreground="{DynamicResource TextSecondaryBrush}">
             <Run Text="{Binding TotalCount}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-            <Run Text="{DynamicResource Loc.Common.Videos}" />
+            <Run Text="{Binding TotalCount, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Library.VideosWord}" />
           </TextBlock>
 
           <StackPanel x:Name="ArchivalDeckQuickBar"

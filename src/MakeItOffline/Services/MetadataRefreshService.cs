@@ -72,6 +72,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     private readonly AppSettings _settings;
     private readonly IYtDlpRunner _runner;
     private readonly Action<OptionSet> _siteAccess;
+    private readonly Func<string?, CancellationToken, Task<string?>> _useRoute;
     private readonly Func<string, IOperationLog> _operationLog;
     private readonly Func<string, string, Task<bool>> _saveThumbnail;
     private readonly Func<DateTime> _now;
@@ -79,7 +80,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     private readonly ILoggerService _logger;
 
     public MetadataRefreshService(IVideoRepository videos, ISubscriptionService subscriptions, DownloadService downloads, AppSettings settings)
-        : this(videos, subscriptions, settings, null, downloads.ApplySiteAccessOptions, null, null, null)
+        : this(videos, subscriptions, settings, null, downloads.ApplySiteAccessOptions, null, null, null, useRoute: downloads.UseRouteAsync)
     {
     }
 
@@ -92,13 +93,15 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         Func<string, IOperationLog>? operationLog,
         Func<string, string, Task<bool>>? saveThumbnail,
         Func<DateTime>? now,
-        Func<string, CancellationToken, Task<TimeSpan?>>? probeDuration = null)
+        Func<string, CancellationToken, Task<TimeSpan?>>? probeDuration = null,
+        Func<string?, CancellationToken, Task<string?>>? useRoute = null)
     {
         _videos = videos;
         _subscriptions = subscriptions;
         _settings = settings;
         _runner = runner ?? new YoutubeDlRunner(settings);
         _siteAccess = siteAccess ?? (_ => { });
+        _useRoute = useRoute ?? ((choice, _) => Task.FromResult(SubscriptionService.CheckRoutes(choice, _settings.VpnGateways)[0]));
         _operationLog = operationLog ?? QueueOperationLog.Start;
         _saveThumbnail = saveThumbnail ?? DownloadThumbnailAsync;
         _now = now ?? (() => DateTime.Now);
@@ -301,7 +304,8 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     }
 
     /// <summary>What a fetch of the video's details changes in the library.</summary>
-    internal static VideoMetadataUpdate UpdateFrom(VideoData data, string? route) => new()
+    /// <param name="direct">Whether the picture's address may be opened without a VPN route.</param>
+    internal static VideoMetadataUpdate UpdateFrom(VideoData data, bool direct) => new()
     {
         Title = data.Title,
         Description = data.Description,
@@ -312,7 +316,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         LikeCount = data.LikeCount,
         AgeLimit = data.AgeLimit,
         ExpectedFileSizeBytes = ExpectedFileSize.Of(data),
-        ThumbnailUrl = route == null ? data.Thumbnail : null
+        ThumbnailUrl = direct ? data.Thumbnail : null
     };
 
     private enum Outcome { Refreshed, Unavailable, Failed }
@@ -354,6 +358,8 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         }
 
         var data = fetched.Data;
+        // App default uses the VPN pool: a picture is then not fetched, or shown from the web, directly
+        var direct = route == null && !VpnRoutes.UsesVpn(route, _settings.VpnGateways);
         var companions = new List<string>();
         string? thumbnailFile = null;
         var hasFile = !string.IsNullOrEmpty(video.FilePath) && File.Exists(video.FilePath);
@@ -364,7 +370,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
                 return (Outcome.Failed, Loc.F("Library.FailedToWriteTheSideFiles", video.Title));
             companions.AddRange(written);
         }
-        else if (!string.IsNullOrEmpty(video.ThumbnailFilePath) && !string.IsNullOrEmpty(data.Thumbnail) && route == null)
+        else if (!string.IsNullOrEmpty(video.ThumbnailFilePath) && !string.IsNullOrEmpty(data.Thumbnail) && direct)
         {
             // The thumbnail the library keeps for a video that was never downloaded
             if (await _saveThumbnail(data.Thumbnail, video.ThumbnailFilePath))
@@ -372,7 +378,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         }
 
         var wasUnavailable = video.ErrorMessage?.StartsWith("No longer available", StringComparison.Ordinal) == true;
-        await _videos.UpdateMetadataAsync(video.Id, UpdateFrom(data, route) with
+        await _videos.UpdateMetadataAsync(video.Id, UpdateFrom(data, direct) with
         {
             ThumbnailFilePath = thumbnailFile,
             CompanionFiles = companions,
@@ -403,13 +409,23 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
             return [];
         }
 
+        try
+        {
+            route = await _useRoute(route, cancellationToken);
+        }
+        catch (InvalidOperationException ex)
+        {
+            _logger.LogWarning("Side files not written: {Problem} VideoId={VideoId}, Url={Url}", ex.Message, video.Id, video.Url);
+            return null;
+        }
+
         var separate = ReplaceSeparateFiles(options, video);
         VpnRoutes.Apply(options, _settings.VpnGateways, route);
         _siteAccess(options);
         _runner.YoutubeDLPath = _settings.YtDlpPath;
         _runner.FFmpegPath = _settings.FFmpegPath;
 
-        _logger.LogInformation("Writing side files: VideoId={VideoId}, Output={Output}", video.Id, options.Output);
+        _logger.LogInformation("Writing side files: VideoId={VideoId}, Route={Route}, Output={Output}", video.Id, route ?? VpnRoutes.Direct, options.Output);
         var result = await _runner.RunVideoDownloadAsync(video.Url, ct: cancellationToken, overrideOptions: options);
         if (!result.Success)
         {

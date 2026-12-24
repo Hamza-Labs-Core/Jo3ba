@@ -27,7 +27,7 @@ public partial class ScheduleTargetChoice : ShownObject
     public required string Name { get; init; }
 
     /// <summary>"Channel: Seeded channel", "Playlist: Lectures" or "Library folder: Music".</summary>
-    public string Label => $"{(FolderId.HasValue ? Loc.T("ScheduledDownload.LibraryFolder") : ChannelId.HasValue ? Loc.T("ClipboardNotification.Channel") : Loc.T("ClipboardNotification.Playlist"))}: {Name}";
+    public string Label => Loc.F("Common.KindAndName", FolderId.HasValue ? Loc.T("ScheduledDownload.LibraryFolder") : ChannelId.HasValue ? Loc.T("ClipboardNotification.Channel") : Loc.T("ClipboardNotification.Playlist"), Name);
 
     [ObservableProperty]
     private bool _isChosen;

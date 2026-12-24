@@ -109,7 +109,8 @@ away.
    - **VPN route** chooses how this download connects. See [VPN routes](features/vpn-routes.md).
    - **Download profile** chooses quality and format. See [Download profiles](#download-profiles).
    - **Clip / Time Range** downloads only part of the video, for example from `0:30` to `2:15`. Leave one field
-     empty to start at the beginning or run to the end.
+     empty to start at the beginning or run to the end. Every time range is saved as its own file, such as
+     "Video (2).mp4".
    - **Format** takes a yt-dlp format string, for example `137+140` or `bv*[height<=720]+ba/b`. It wins over the
      profile's quality.
    - **File name** names the downloaded file (without the extension, which yt-dlp chooses). Characters a file name
@@ -1194,7 +1195,10 @@ All in **Settings → Network**.
     without one.
 
   Proxy passwords are saved in the settings file. They show as `***` in the download output, error messages and
-  the log. A download on a VPN route goes through the route only, never through a proxy as well. Subscription
+  the log. FFmpeg can use only `http://` proxies. With a SOCKS or HTTPS proxy, as on a VPN route, Jo3ba downloads the whole
+  video and cuts out a time range itself, which takes longer and needs more space for a while. Many livestreams cannot be
+  recorded through such a proxy: choose Streamlink as the external downloader, use an HTTP proxy, or, on YouTube, record
+  the stream from its start. A download on a VPN route goes through the route only, never through a proxy as well. Subscription
   checks don't use the proxy.
 - **Advanced: timeouts, retries and IP**: leave a field empty to keep yt-dlp's default.
   - **Connection timeout**: seconds a silent connection is kept (yt-dlp's default is 20).

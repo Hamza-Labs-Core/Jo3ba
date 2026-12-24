@@ -71,6 +71,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Tartube imports of large libraries are much faster.
+- Audio-only profiles without a format of their own download only the sound instead of the whole video, unless the profile
+  keeps the video.
 - Tartube's marks are taken over once per video. Importing again leaves marks you changed in Jo3ba alone.
 - **Stop each batch** and a schedule's limits now count over the whole run, all its channels and playlists together, and
   also end its checks.
@@ -117,6 +119,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Passwords and user names with letters such as ä, ñ or Arabic ones reached yt-dlp garbled on Windows.
 - A proxy or format in a profile's extra arguments could take a download off its VPN route. The route now always wins, and
   a download that cannot keep to it stops with a message.
+- Clips on a VPN route were fetched outside it. The whole video is now downloaded through the route and the clip is cut
+  from it on your computer. The download's log says so.
+- With a SOCKS or `https://` proxy, time ranges and HLS videos were fetched without the proxy. The whole video is now
+  downloaded through it and the part is cut out on your computer. HLS livestreams, which only FFmpeg can record, stop
+  with a message that says what to do instead.
+- Downloading another time range of the same video gives it its own file instead of reusing the first one.
+- Dubbed audio tracks, comments, refreshed side files, playlist lists and format lists stay on the VPN route, also with
+  **App default**.
+- On a VPN route FFmpeg can no longer open network addresses for yt-dlp, and another proxy in the Streamlink or
+  format-listing arguments is left out.
+- Opus audio above 256 kbps no longer fails for mono sound.
 - Several extractor arguments for one site replaced each other, so saving comments had no limit for some profiles.
 - A download on a VPN route no longer uses aria2c or another external downloader, which cannot use the route.
 

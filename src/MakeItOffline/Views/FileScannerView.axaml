@@ -25,6 +25,7 @@
                        FontSize="24"
                        FontWeight="Bold"/>
             <TextBlock Text="{DynamicResource Loc.FileScanner.FindTheVideosOfYour}"
+                       TextWrapping="Wrap"
                        Foreground="{DynamicResource TextTertiaryBrush}"
                        Margin="0,5,0,0"/>
         </StackPanel>

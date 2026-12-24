@@ -39,6 +39,7 @@ public sealed class SavedTextsTests : IDisposable
     [InlineData("de", "ERROR: [youtube] abc: gone\nCancelled by user", "ERROR: [youtube] abc: gone\nVom Benutzer abgebrochen")]
     // Written by an older version in another language
     [InlineData("en", "Vom Benutzer abgebrochen", "Cancelled by user")]
+    [InlineData("de", "500.0 GB free of 3.6 TB", "500,0 GB von 3,6 TB frei")]
     [InlineData("fr", "Vom Benutzer abgebrochen", "Annulé par l'utilisateur")]
     public void ShownReadsTheInterfaceLanguage(string language, string saved, string shown)
     {
@@ -103,6 +104,43 @@ public sealed class SavedTextsTests : IDisposable
         }).Select(text => text.Key).ToList();
 
         Assert.Empty(lost);
+    }
+
+    /// <summary>These messages are put together from several parts.</summary>
+    [Fact]
+    public void WhyAPartOrAProxyDownloadFailedIsTranslated()
+    {
+        const string proxy = "socks5://host.example:1080";
+        string[] messages =
+        [
+            .. from through in new[] { "VPN route Proton 1", "proxy " + proxy }
+               from why in new[]
+               {
+                   "that is not a time range that can be cut.",
+                   "that is not possible with a running livestream. Record it without a time range.",
+                   "FFmpeg, which cuts it, was not found. Set it in Settings → Tools & updates, or install it there.",
+               }
+               select WholeVideoForParts.Refused("1:00-2:00", through, why).Message,
+            WholeVideoForParts.NotCut("1:00-2:00", "the downloaded file is not in D:/x").Message,
+            WholeVideoForParts.NotCut("1:00-2:00", "it starts at 1:00, and the video is only 0:30 long").Message,
+            FFmpegProxy.Explain(proxy, live: true),
+            FFmpegProxy.Explain(proxy, live: false),
+        ];
+        _language.SetLanguage("de");
+
+        Assert.All(messages, message => Assert.DoesNotMatch(@"\b(the|that|it|is|not|can|download)\b", Loc.Shown(message)));
+    }
+
+    /// <summary>Arabic texts can hold invisible marks for the reading direction, and older versions saved them without.</summary>
+    [Fact]
+    public void ArabicTextsAreFoundWithAndWithoutTheirDirectionMarks()
+    {
+        var arabic = LocalizationService.LoadCatalog("ar")["Saved.CheckingVPNRoute"].Replace("{0}", "Proton 1");
+
+        Assert.EndsWith("\u200f", arabic);
+        _language.SetLanguage("en");
+        Assert.Equal("Checking VPN route Proton 1...", Loc.Shown(arabic));
+        Assert.Equal("Checking VPN route Proton 1...", Loc.Shown(arabic.TrimEnd('\u200f')));
     }
 
     [Fact]

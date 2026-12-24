@@ -82,6 +82,21 @@ public class LocalizationCoverageTests
         Assert.Empty(wrong);
     }
 
+    /// <summary>
+    /// The window draws a full stop or quotation mark behind Latin letters at the end of an Arabic text on the wrong
+    /// side, unless the invisible right-to-left mark follows it.
+    /// </summary>
+    [Fact]
+    public void ArabicTextsThatEndInLatinLettersKeepTheirPunctuationInPlace()
+    {
+        var wrong = LocalizationService.LoadCatalog("ar")
+            .Where(text => Regex.IsMatch(text.Value, "\\p{IsArabic}") && Regex.IsMatch(text.Value, "([A-Za-z][0-9]*|\\{[0-9]\\})[.!?:)\\]\"'”»…,;]+$"))
+            .Select(text => text.Key)
+            .ToList();
+
+        Assert.True(wrong.Count == 0, "End these texts of ar.json with \\u200f: " + string.Join(", ", wrong));
+    }
+
     [Fact]
     public void LiteralScanCatchesPlainTextAndSkipsBindingsAndSymbols()
     {
@@ -379,6 +394,15 @@ public class LocalizationCoverageTests
         [
             "library folder",
         ],
+        ["Services/DownloadService.RoutedClips.cs"] =
+        [
+            "The other parts could not be saved",
+            "The other parts could not be cut",
+        ],
+        ["Services/FFmpegProxy.cs"] =
+        [
+            "Proxy 7: the downloader 7 is left out, it cannot use this proxy",
+        ],
         ["Services/InitializationService.cs"] =
         [
             "yt-dlp update check",
@@ -410,6 +434,10 @@ public class LocalizationCoverageTests
             "Video clips",
             "ffconcat version 1.0\n",
         ],
+        ["Services/VideoCutService.cs"] =
+        [
+            "it starts at 7, and the video is only 7 long",
+        ],
         ["Services/VpnGatewayManager.cs"] =
         [
             "Proton server",
@@ -418,6 +446,12 @@ public class LocalizationCoverageTests
             "it is blocked or no longer offered",
             "it is in 7, outside the VPN countries (7)",
             "kept: the connection's server is still usable",
+        ],
+        ["Services/WholeVideoForParts.cs"] =
+        [
+            "\nfetched as parts",
+            "the whole video",
+            "the part",
         ],
         ["Services/YtDlpDiagnostics.cs"] =
         [

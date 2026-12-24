@@ -11,6 +11,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Behaviors;
 using MakeItOffline.Avalonia.Converters;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
@@ -122,6 +123,37 @@ public partial class LocalizationTests
             resources.Remove(localization.Resources);
         }
     }
+
+    [AvaloniaFact]
+    public void NumberBoxesWriteAndReadNumbersAsTheLanguageDoes()
+    {
+        using var localization = new LocalizationService(new AppSettings(), new LoggerService());
+        Loc.Use(localization);
+        NumberBoxFormat.Register();
+        var box = new NumericUpDown { Value = 0.5m, Increment = 0.1m, FormatString = "0.0" };
+        var window = new Window { Content = box };
+        try
+        {
+            localization.SetLanguage("de");
+            window.Show();
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal("0,5", box.Text);
+
+            box.Text = "1,5";
+            Assert.Equal(1.5m, box.Value);
+
+            localization.SetLanguage("en");
+            Assert.Equal("1.5", box.Text);
+            Assert.Equal(1.5m, box.Value);
+        }
+        finally
+        {
+            localization.SetLanguage("en");
+            Loc.Use(null);
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public void ListsAndDropDownsFollowTheLanguageAndKeepWhatIsSelected()
     {
