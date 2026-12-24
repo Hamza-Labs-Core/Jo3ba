@@ -46,8 +46,9 @@ public sealed class ComputerCultureTests : IDisposable
     [Fact]
     public void DatesInFileNamesAreGregorian()
     {
-        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("ar-SA");
-        Assert.StartsWith("14", new DateTime(2026, 12, 24).ToString("yyyy"));
+        // Linux writes the dates of Saudi Arabia with ordinary years, Windows with those of the Hijri calendar
+        CultureInfo.CurrentCulture = new[] { "ar-SA", "th-TH" }.Select(CultureInfo.GetCultureInfo)
+            .First(culture => new DateTime(2026, 12, 24).ToString("yyyy", culture) != "2026");
         var year = DateTime.Now.Year.ToString(CultureInfo.InvariantCulture);
 
         Assert.StartsWith($"jo3ba-export-{year}-", LibraryExportService.GetDefaultExportFileName());
