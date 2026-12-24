@@ -306,7 +306,7 @@ public partial class LibraryViewModel : ViewModelBase
         _logger = LoggerService.ForContext<LibraryViewModel>();
         _contextFactory = contextFactory ?? new SimpleDbContextFactory();
         _videoRepository = videoRepository ?? new VideoRepository(_contextFactory);
-        _videoStateService = videoStateService ?? new VideoStateService(_contextFactory);
+        _videoStateService = videoStateService ?? new VideoStateService(_contextFactory, GetDownloadFolder);
         _settings = settings;
         _hoverPreviewService = hoverPreviewService;
         _mirrorService = mirrorService

@@ -69,9 +69,11 @@ public sealed class LibraryFolderFiles
             await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
             var video = await context.Videos.Include(v => v.SubtitleFiles)
                 .FirstOrDefaultAsync(v => v.Id == id, cancellationToken).ConfigureAwait(false);
-            if (video == null || string.IsNullOrEmpty(video.FilePath) || !File.Exists(video.FilePath) ||
-                AppPaths.SamePath(Path.GetDirectoryName(Path.GetFullPath(video.FilePath)) ?? string.Empty, target))
+            if (video == null || LibraryVideoRemover.FullPath(video.FilePath, _downloadFolder()) is not { } file || !File.Exists(file) ||
+                AppPaths.SamePath(Path.GetDirectoryName(file) ?? string.Empty, target))
                 continue;
+            // One that is not a full path is in the download folder
+            video.FilePath = file;
 
             var done = new List<(string From, string To)>();
             try

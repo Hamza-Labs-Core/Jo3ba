@@ -796,4 +796,29 @@ public sealed class RedownloadTests : IAsyncLifetime
         Directory.GetFiles(_folder).Should().HaveCount(2);
         (await RecordsAsync()).Should().Be(0);
     }
+
+    [Theory]
+    [InlineData(ArchivePlace.OneFile, true)]
+    [InlineData(ArchivePlace.BesideVideos, true)]
+    [InlineData(ArchivePlace.OneFile, false)]
+    public async Task AVideoMarkedAsNotDownloaded_ShouldNotBeSkippedByTheArchive(ArchivePlace place, bool fileStillThere)
+    {
+        _settings.Download.UseDownloadArchive = true;
+        _settings.Download.ArchivePlace = place;
+        _settings.Download.DownloadArchivePath = PathOf("archive.txt");
+        if (!fileStillThere)
+        {
+            await using var context = _factory.CreateDbContext();
+            await context.Videos.ExecuteUpdateAsync(set => set.SetProperty(v => v.FilePath, (string?)null));
+        }
+
+        await new VideoStateService(_factory).SetDownloadedAsync([_video.Id], downloaded: false);
+        Saves("New talk.mp4");
+        var queue = await QueueAsync();
+        await queue.AddToQueueAsync(Url);
+        await TestWait.UntilAsync(() => queue.QueueItems.Single().Status == DownloadStatus.Complete);
+
+        _runner.DownloadCalls.Single().Options!.ToString().Should().Contain("--no-download-archive").And.NotContain("--download-archive ");
+        (await EntryAsync()).FilePath.Should().Be(PathOf("New talk.mp4"));
+    }
 }

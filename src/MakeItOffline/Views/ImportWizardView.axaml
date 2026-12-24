@@ -222,9 +222,6 @@
                         <CheckBox Content="{DynamicResource Loc.ImportWizard.MarkAllChannelsAsSubscribed}"
                                   IsChecked="{Binding MarkChannelsAsSubscribed}"/>
 
-                        <CheckBox Content="{DynamicResource Loc.ImportWizard.PreserveTartubeAutoDownloadSettings}"
-                                  IsChecked="{Binding PreserveAutoDownloadSettings}"/>
-
                         <CheckBox Content="{DynamicResource Loc.ImportWizard.ImportPlaylists}"
                                   IsChecked="{Binding ImportPlaylists}"/>
 

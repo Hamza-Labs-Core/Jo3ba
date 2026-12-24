@@ -158,6 +158,8 @@ public class TartubeImportCoordinator
                 options.ImportPlaylists,
                 options.SkipDuplicates);
 
+            if (await LoadSettingsAsync() is { } settings)
+                options.DownloadFolder ??= DownloadService.AppDownloadFolder(settings);
             var importResult = await _importService.ImportAsync(loadResult.Data!, options, progress);
 
             stopwatch.Stop();
@@ -210,6 +212,13 @@ public class TartubeImportCoordinator
         }
     }
 
+    private async Task<AppSettings?> LoadSettingsAsync() => _settingsService switch
+    {
+        null => null,
+        SettingsService service => service.Settings,
+        _ => await _settingsService.LoadSettingsAsync()
+    };
+
     /// <summary>
     /// Synchronizes AppSettings.DownloadFolder to the imported Tartube downloads folder so future downloads
     /// land in the same library directory without requiring manual reconfiguration.
@@ -225,9 +234,7 @@ public class TartubeImportCoordinator
 
         try
         {
-            var settings = _settingsService is SettingsService concreteSettingsService
-                ? concreteSettingsService.Settings
-                : await _settingsService.LoadSettingsAsync() ?? new AppSettings();
+            var settings = await LoadSettingsAsync() ?? new AppSettings();
 
             var previousFolder = settings.DownloadFolder;
             settings.DownloadFolder = tartubeDownloadsPath;

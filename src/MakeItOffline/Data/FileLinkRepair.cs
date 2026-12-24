@@ -194,7 +194,7 @@ internal static class FileLinkRepair
         if (replacements.Count > 0)
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 UPDATE Videos AS target SET FilePath = source.FilePath, ThumbnailFilePath = source.ThumbnailFilePath,
-                    FileSizeBytes = source.FileSizeBytes, DownloadedAt = source.DownloadedAt, Status = source.Status
+                    FileSizeBytes = source.FileSizeBytes, DownloadedAt = source.DownloadedAt, FileAddedAt = source.FileAddedAt, Status = source.Status
                 FROM json_each({JsonSerializer.Serialize(replacements)}) AS pair JOIN Videos AS source ON source.Id = pair.value
                 WHERE target.Id = CAST(pair.key AS INTEGER)
                 """);

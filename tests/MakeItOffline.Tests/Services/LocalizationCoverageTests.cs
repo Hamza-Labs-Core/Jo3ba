@@ -304,9 +304,9 @@ public class LocalizationCoverageTests
         ["Services/Secrets/LinuxSecretServiceProtector.cs"] = [],
         ["Services/Secrets/WindowsDpapiProtector.cs"] = [],
         ["Services/StartupRegistrationService.cs"] = [],
+        ["ViewModels/ImportWizardViewModel.cs"] = ["Unsorted Videos"],
         // Names in the library or on disk, which the user can change or which other code finds things by
         ["Models/ConversionPreset.cs"] = [],
-        ["Models/Import/TartubeModels.cs"] = [],
         ["Models/SubtitleLanguage.cs"] = [],
         ["Services/FileNameTemplate.cs"] = [],
         ["Services/Import/TartubeFolderTree.cs"] = [],

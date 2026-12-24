@@ -984,7 +984,7 @@ public partial class DownloadService
 
             if (!onlyOwnOptions)
                 DownloadArchive.ApplyBesideVideos(options, _settings.Download, item);
-            ApplyRedownload(options, item);
+            ApplyRedownload(options, item, videoEntity);
 
             // Typed output templates need the video's final folder.
             ApplyTypeOutputs(options, profile, fileNames, options.Output ?? currentOutput);
@@ -1721,7 +1721,7 @@ public partial class DownloadService
                     mirrorOptions.Output = options.Output;
                     if (!onlyOwnOptions)
                         DownloadArchive.ApplyBesideVideos(mirrorOptions, _settings.Download, item);
-                    ApplyRedownload(mirrorOptions, item);
+                    ApplyRedownload(mirrorOptions, item, videoEntity);
                     mirrorOptions.MergeOutputFormat = options.MergeOutputFormat;
                     ApplyTypeOutputs(mirrorOptions, profile, fileNames, options.Output ?? string.Empty);
                     mirrorOptions.AddCustomOption("--no-force-overwrites", true);

@@ -30,7 +30,7 @@ public partial class ImportDataDialog : Window
             AllowMultiple = false,
             FileTypeFilter =
             [
-                new FilePickerFileType(Loc.T("DataTransfer.Jo3baExport")) { Patterns = ["*.json"] },
+                new FilePickerFileType(Loc.T("DataTransfer.Jo3baExport")) { Patterns = ["*.json", "*.csv", "*.txt"] },
                 new FilePickerFileType(Loc.T("SubscriptionImport.AllFiles")) { Patterns = ["*.*"] }
             ]
         });

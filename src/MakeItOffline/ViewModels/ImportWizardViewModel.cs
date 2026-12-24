@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Input.Platform;
@@ -44,9 +45,6 @@ public partial class ImportWizardViewModel : ViewModelBase
 
     [ObservableProperty]
     private bool _markChannelsAsSubscribed = true;
-
-    [ObservableProperty]
-    private bool _preserveAutoDownloadSettings = false;
 
     [ObservableProperty]
     private bool _importPlaylists = true;
@@ -174,6 +172,26 @@ public partial class ImportWizardViewModel : ViewModelBase
     partial void OnSelectedFilePathChanged(string value)
     {
         OnPropertyChanged(nameof(CanGoNext));
+        if (DownloadsFolderOf(value) is { } folder)
+        {
+            TartubeDownloadsPath = folder;
+            _logger?.LogInformation("Tartube's downloads are beside the chosen database, in {Folder}", folder);
+        }
+    }
+
+    /// <summary>
+    /// Where Tartube keeps the downloads of a database: the folder "downloads" beside tartube.db when there is one (from
+    /// old versions), else the folder tartube.db is in. Null for a copy that is not in a data folder of Tartube, which
+    /// is known by the folders Tartube makes in it.
+    /// </summary>
+    internal static string? DownloadsFolderOf(string databasePath)
+    {
+        if (!databasePath.EndsWith(".db", StringComparison.OrdinalIgnoreCase) || Path.GetDirectoryName(databasePath) is not { Length: > 0 } data)
+            return null;
+        var old = Path.Combine(data, "downloads");
+        if (Directory.Exists(old))
+            return old;
+        return new[] { ".backups", ".temp", "Unsorted Videos" }.Any(name => Directory.Exists(Path.Combine(data, name))) ? data : null;
     }
 
     partial void OnIsImportingChanged(bool value)
@@ -404,7 +422,6 @@ public partial class ImportWizardViewModel : ViewModelBase
             TartubeDownloadsPath = string.IsNullOrWhiteSpace(TartubeDownloadsPath) ? null : TartubeDownloadsPath,
             SkipDuplicates = SkipDuplicates,
             MarkChannelsAsSubscribed = MarkChannelsAsSubscribed,
-            PreserveAutoDownloadSettings = PreserveAutoDownloadSettings,
             ImportPlaylists = ImportPlaylists,
             ImportVideos = ImportVideos,
             ImportUserMarks = ImportUserMarks,

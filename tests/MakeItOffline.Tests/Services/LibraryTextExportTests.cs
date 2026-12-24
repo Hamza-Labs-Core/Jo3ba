@@ -193,4 +193,22 @@ public sealed class LibraryTextExportTests : IDisposable
             }
         ]
     };
+
+    [Theory]
+    [InlineData(CsvSeparator.Comma)]
+    [InlineData(CsvSeparator.VerticalBar)]
+    public void OurOwnCsv_ShouldBeReadWithEitherSeparator(CsvSeparator separator)
+    {
+        var export = new LibraryExport { Metadata = new ExportMetadata { Version = "2.0", ExportedAt = default, Source = "Jo3ba" }, Videos = [new ExportVideo { Url = "https://example.com/a", Title = "One, two | three \"four\"", FilePath = "C:/a|b,c.mp4" }] };
+
+        var read = MakeItOffline.Avalonia.Services.Import.LibraryListFormat.TryRead(LibraryTextExportFormatter.FormatCsv(export, separator));
+
+        read!.Videos.Should().ContainSingle().Which.Should().BeEquivalentTo(
+            new { Url = "https://example.com/a", Title = "One, two | three \"four\"", FilePath = "C:/a|b,c.mp4" });
+    }
+
+    [Fact]
+    public void ACsvWithAColumnTwice_ShouldUseTheFirst() =>
+        MakeItOffline.Avalonia.Services.Import.LibraryListFormat.TryRead("Title,Uploader,Url,Title,Url\nOne,Me,https://example.com/a,Two,https://example.com/b\n")!
+            .Videos.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Title = "One", Url = "https://example.com/a" });
 }

@@ -368,17 +368,19 @@ public class PlaylistRepository : IPlaylistRepository
             .ToDictionaryAsync(g => g.PlaylistId, g => g.Count);
     }
 
-    public async Task AddVideosAsync(int playlistId, IEnumerable<int> videoIds)
+    public async Task<int> AddVideosAsync(int playlistId, IEnumerable<int> videoIds)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
         var linked = await context.PlaylistVideos
             .Where(pv => pv.PlaylistId == playlistId)
-            .Select(pv => pv.VideoId)
+            .Select(pv => new { pv.VideoId, pv.Position })
             .ToListAsync();
 
-        // Positions continue after the existing links, so that the playlist keeps its order
-        var position = linked.Count;
-        foreach (var videoId in videoIds.Distinct().Except(linked))
+        // Positions continue after the existing links, so that the playlist keeps its order. They may have gaps, where a
+        // video was removed from the library
+        var position = linked.Count == 0 ? 0 : linked.Max(pv => pv.Position) + 1;
+        var missing = videoIds.Distinct().Except(linked.Select(pv => pv.VideoId)).ToList();
+        foreach (var videoId in missing)
         {
             context.PlaylistVideos.Add(new PlaylistVideo
             {
@@ -392,6 +394,7 @@ public class PlaylistRepository : IPlaylistRepository
         }
 
         await context.SaveChangesAsync();
+        return missing.Count;
     }
 
     public async Task SetVideoOrderAsync(int playlistId, IReadOnlyList<int> videoIds)

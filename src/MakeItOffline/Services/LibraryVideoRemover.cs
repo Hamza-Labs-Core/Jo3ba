@@ -391,14 +391,14 @@ public sealed class LibraryVideoRemover
     {
         var idSet = ids.ToHashSet();
         var others = await context.Videos.AsNoTracking()
-            .Where(v => !idSet.Contains(v.Id) && (v.FilePath != null || v.ThumbnailFilePath != null || v.InfoJsonPath != null || v.PartialFilePath != null || v.SeparateFiles != null))
-            .Select(v => new { v.FilePath, v.ThumbnailFilePath, v.InfoJsonPath, v.PartialFilePath, v.SeparateFiles })
+            .Where(v => !idSet.Contains(v.Id) && (v.FilePath != null || v.UnlinkedFilePath != null || v.ThumbnailFilePath != null || v.InfoJsonPath != null || v.PartialFilePath != null || v.SeparateFiles != null))
+            .Select(v => new { v.FilePath, v.UnlinkedFilePath, v.ThumbnailFilePath, v.InfoJsonPath, v.PartialFilePath, v.SeparateFiles })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         var subtitles = await context.SubtitleFiles.AsNoTracking().Where(s => !idSet.Contains(s.VideoId))
             .Select(s => s.FilePath).ToListAsync(cancellationToken).ConfigureAwait(false);
         return others
-            .SelectMany(v => new[] { v.FilePath, v.ThumbnailFilePath, v.InfoJsonPath, v.PartialFilePath }.Concat(Data.SeparateFiles.Read(v.SeparateFiles)))
+            .SelectMany(v => new[] { v.FilePath, v.UnlinkedFilePath, v.ThumbnailFilePath, v.InfoJsonPath, v.PartialFilePath }.Concat(Data.SeparateFiles.Read(v.SeparateFiles)))
             .Concat(subtitles)
             .Select(p => FullPath(p, downloadFolder))
             .Where(p => p != null)
@@ -410,7 +410,7 @@ public sealed class LibraryVideoRemover
     internal static (string? VideoFile, List<string> Files, string? Problem) FilesOf(Video video, string? downloadFolder)
     {
         var files = new List<string>();
-        var full = FullPath(video.FilePath, downloadFolder);
+        var full = FullPath(string.IsNullOrEmpty(video.FilePath) ? video.UnlinkedFilePath : video.FilePath, downloadFolder);
         if (full != null)
         {
             var root = DiskSpace.RootOf(full);

@@ -460,6 +460,10 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
     public async Task Import_ShouldBringInChannelsAndVideos()
     {
         var file = await Workflows.WriteTartubeExportAsync(app, "imported");
+        await app.RunAsync("home");
+        await app.RunAsync("set", "Show", "All Videos");
+        await app.RunAsync("type", "Search videos...", "Video of imported");
+        await app.RunAsync("wait", "#VideoListBox >> row:1", "--gone", "--timeout", "30");
         await app.RunAsync("click", "Import from Tartube");
         await app.RunAsync("pick", file);
         await app.RunAsync("click", "button:Browse...");
@@ -472,6 +476,9 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("click", "button:Start Import", "--timeout", "60");
         await app.RunAsync("wait", "text:Import Successful", "--timeout", "60");
         await app.RunAsync("click", "button:Close");
+        // The library was open all the while and shows it without being asked again
+        await app.RunAsync("wait", "#VideoListBox >> row:Video of imported", "--timeout", "30");
+        await app.RunAsync("clear", "Search videos...");
         await Workflows.RestoreDownloadFolderAsync(app);
         app.ReadSettings().DownloadFolder.Should().Be(app.Downloads);
 

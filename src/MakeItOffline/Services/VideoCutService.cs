@@ -184,7 +184,7 @@ public sealed class VideoCutService : IVideoCutService
         List<string?> earlier;
         await using (var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
             earlier = (await context.Videos.AsNoTracking().Where(v => v.ClipOfVideoId == video.Id).ToListAsync(cancellationToken).ConfigureAwait(false))
-                .Select(v => v.FilePath).ToList();
+                .Select(FileOf).ToList();
         if (earlier.Any(File.Exists))
         {
             _logger.LogInformation("Video {VideoId} is not cut into clips again: {Count} clips of it are in the library", video.Id, earlier.Count);
@@ -198,11 +198,11 @@ public sealed class VideoCutService : IVideoCutService
     {
         if (video.Duration is { } known && known > TimeSpan.Zero)
             return known;
-        if (string.IsNullOrWhiteSpace(video.FilePath) || !File.Exists(video.FilePath))
+        if (FileOf(video) is not { } file || !File.Exists(file))
             return null;
 
-        var probe = await _mediaTool.ProbeAsync(video.FilePath, _settings.FFmpegPath, cancellationToken).ConfigureAwait(false);
-        _logger.LogDebug("Probed the length of {Path}: {Duration}", video.FilePath, (object?)probe?.Duration ?? "unknown");
+        var probe = await _mediaTool.ProbeAsync(file, _settings.FFmpegPath, cancellationToken).ConfigureAwait(false);
+        _logger.LogDebug("Probed the length of {Path}: {Duration}", file, (object?)probe?.Duration ?? "unknown");
         return probe?.Duration is { } probed && probed > TimeSpan.Zero ? probed : null;
     }
 
@@ -226,7 +226,7 @@ public sealed class VideoCutService : IVideoCutService
             return ClipsResult.Failed(Loc.T("Clips.NoClipsChosen"));
 
         var ffmpeg = _mediaTool.ResolveFFmpegExecutable(_settings.FFmpegPath)!;
-        var source = video.FilePath!;
+        var source = FileOf(video)!;
         var duration = await GetDurationAsync(video, cancellationToken).ConfigureAwait(false);
         var ranges = VideoTimestamps.WithEnds(clips, duration);
         var choices = _settings.Clips ?? new ClipSettings();
@@ -318,8 +318,8 @@ public sealed class VideoCutService : IVideoCutService
             return SlicesResult.Failed(Loc.T("Clips.WholeVideoRemoved"));
 
         var ffmpeg = _mediaTool.ResolveFFmpegExecutable(_settings.FFmpegPath)!;
-        var source = video.FilePath!;
-        var folder = Path.GetDirectoryName(Path.GetFullPath(source)) ?? ".";
+        var source = FileOf(video)!;
+        var folder = Path.GetDirectoryName(source) ?? ".";
         var extension = Path.GetExtension(source);
         var work = VideoCutPlan.UniquePath(Path.Combine(folder, $".{Path.GetFileNameWithoutExtension(source)}{WorkFolderMarker}"));
         var newFile = Path.Combine(work, "result" + extension);
@@ -431,9 +431,12 @@ public sealed class VideoCutService : IVideoCutService
         return null;
     }
 
+    /// <summary>The video's file; a stored path that is not a full path is in the download folder.</summary>
+    private string? FileOf(Video video) => LibraryVideoRemover.FullPath(video.FilePath, DownloadService.AppDownloadFolder(_settings));
+
     private string? Check(Video video)
     {
-        if (string.IsNullOrWhiteSpace(video.FilePath) || !File.Exists(video.FilePath))
+        if (!File.Exists(FileOf(video)))
             return Loc.T("Clips.NoFile");
         return IsFFmpegAvailable() ? null : Loc.T("Clips.NoFFmpeg");
     }
@@ -489,7 +492,7 @@ public sealed class VideoCutService : IVideoCutService
             return;
 
         entry.Duration = newDuration;
-        entry.FileSizeBytes = File.Exists(video.FilePath) ? new FileInfo(video.FilePath!).Length : entry.FileSizeBytes;
+        entry.FileSizeBytes = FileOf(video) is { } file && File.Exists(file) ? new FileInfo(file).Length : entry.FileSizeBytes;
         entry.FileHash = null;
         // The saved slices are gone from the file, and their times would now cut something else
         entry.Slices = null;

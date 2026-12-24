@@ -48,7 +48,7 @@ internal static class InlineEnglish
             var text = Read(whole, "7");
             if (!Words.IsMatch(text) || Sql.IsMatch(text) || text.StartsWith('^') || IsNotShown(whole))
                 continue;
-            if (IsKnown(text) || IsKnown(text.TrimEnd('7')) || IsKnown(Read(whole, string.Empty)))
+            if (IsKnown(text) || IsKnown(text + "7") || IsKnown(text.TrimEnd('7')) || IsKnown(Read(whole, string.Empty)))
                 continue;
             yield return (tree.GetLineSpan(node.Span).StartLinePosition.Line + 1, text);
         }

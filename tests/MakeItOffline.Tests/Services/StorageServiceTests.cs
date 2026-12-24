@@ -549,6 +549,20 @@ public class StorageServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CleanupOrphanedFilesAsync_ShouldKeepTheFileOfAVideoMarkedAsNotDownloaded()
+    {
+        var video = await CreateTestVideoWithFile("Video 1", "video1.mp4", 1024);
+        var path = video.FilePath!;
+        video.FilePath = null;
+        video.UnlinkedFilePath = path;
+        await _videoRepository.UpdateAsync(video);
+
+        (await _service.CleanupOrphanedFilesAsync()).Should().Be(0);
+
+        File.Exists(path).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task CleanupOrphanedFilesAsync_ShouldNotDeleteTrackedFiles()
     {
         // Arrange
