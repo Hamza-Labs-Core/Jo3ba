@@ -29,7 +29,7 @@ src/MakeItOffline/            The app (Avalonia 11, .NET 9, MVVM with CommunityT
   Migrations/                 EF Core migrations (SQLite)
   Services/                   Downloads, queue, subscriptions, import, player, updates, VPN, logging
   ViewModels/  Views/         Screens and dialogs (Views/Settings for the nine settings pages)
-  Localization/               Interface text catalogs (en, ar, es, fr, de)
+  Localization/               Interface text catalogs, one JSON file for each language; a new one is also listed in LocalizationService
   Themes/                     The seven colour themes
 src/MakeItOffline.Cli/        `mio`, which drives the app's windows (see CLI.md)
 tests/MakeItOffline.Tests/    Unit tests (xUnit, FluentAssertions, Moq)

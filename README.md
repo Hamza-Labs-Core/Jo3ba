@@ -52,7 +52,9 @@ The app is in beta. Expect rough edges, and back up your library (Settings → L
 - A built-in player (VLC) in its own window: resume position, audio and subtitle tracks, speed, play all and shuffle. Click the video to play or pause, double-click for full screen. Videos can also play in your default app or in another player such as mpv, VLC, MPC-HC or IINA.
 - Tray icon, system notifications, start with the system, keyboard shortcuts (press **F1** to see them) and drag-and-drop of links.
 - On Windows, the app draws its own title bar to match the theme.
-- Seven themes, three layouts, and the interface in English, Arabic, Spanish, French or German.
+- Seven themes, three layouts, and the interface in 14 languages:
+  English, Arabic, Chinese (Simplified and Traditional), Dutch, French, German, Japanese, Korean,
+  Russian, Spanish, Tamil, Turkish and Vietnamese.
 - In-app updates.
 
 ## Download and install

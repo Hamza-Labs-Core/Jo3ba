@@ -153,7 +153,7 @@ public partial class QueueViewModel : ViewModelBase
         var where = best.MatchType switch
         {
             MatchType.Queued => Loc.F("Queue.IsAlreadyInTheDownloadQueue",
-                best.Details?.Replace("In the download queue (", "").TrimEnd(')') ?? Loc.T("Queue.Waiting")),
+                best.QueueStatus is { } status ? Loc.Name(status) : Loc.T("Queue.Waiting")),
             MatchType.Channel => Loc.T("Queue.IsAChannelAlreadyInYourLibrary"),
             _ => Loc.T("Queue.IsAlreadyInYourLibrary")
         };

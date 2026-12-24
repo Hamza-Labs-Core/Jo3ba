@@ -396,7 +396,7 @@ public class DuplicateDetectionService : IDuplicateDetectionService
                 VideoUrl = item.Url ?? url,
                 MatchType = MatchType.Queued,
                 Confidence = 100,
-                Details = $"In the download queue ({item.Status})",
+                QueueStatus = item.Status,
                 FilePath = item.FilePath,
                 Source = item.Source
             });

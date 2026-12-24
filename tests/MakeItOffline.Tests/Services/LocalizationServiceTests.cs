@@ -26,7 +26,8 @@ public class LocalizationServiceTests
         var english = LocalizationService.LoadCatalog("en");
         Assert.NotEmpty(english);
         var languages = Create().AvailableLanguages;
-        Assert.Equal(new[] { "en", "ar", "es", "fr", "de" }, languages.Select(l => l.Code));
+        Assert.Equal(new[] { "en", "ar", "es", "fr", "de", "nl", "ru", "tr", "vi", "ta", "ja", "ko", "zh-Hans", "zh-Hant" }, languages.Select(l => l.Code));
+        Assert.Equal(LocalizationService.Codes, languages.Select(l => l.Code));
         foreach (var language in languages)
         {
             var catalog = LocalizationService.LoadCatalog(language.Code);
@@ -41,6 +42,15 @@ public class LocalizationServiceTests
     [InlineData("es", "Biblioteca", false)]
     [InlineData("fr", "Bibliothèque", false)]
     [InlineData("de", "Mediathek", false)]
+    [InlineData("nl", "Bibliotheek", false)]
+    [InlineData("ru", "Библиотека", false)]
+    [InlineData("tr", "Kitaplık", false)]
+    [InlineData("vi", "Thư viện", false)]
+    [InlineData("ta", "நூலகம்", false)]
+    [InlineData("ja", "ライブラリ", false)]
+    [InlineData("ko", "라이브러리", false)]
+    [InlineData("zh-Hans", "媒体库", false)]
+    [InlineData("zh-Hant", "媒體庫", false)]
     public void SwitchUpdatesResourcesAndSettingsBeforeNotifying(string code, string title, bool rtl)
     {
         var service = Create();
@@ -107,7 +117,14 @@ public class LocalizationServiceTests
     [InlineData("de-AT", "de")]
     [InlineData("ar-SA", "ar")]
     [InlineData("en-GB", "en")]
-    [InlineData("ja-JP", "en")]
+    [InlineData("ja-JP", "ja")]
+    [InlineData("pl-PL", "en")]
+    [InlineData("zh-CN", "zh-Hans")]
+    [InlineData("zh-SG", "zh-Hans")]
+    [InlineData("zh-Hans-HK", "zh-Hans")]
+    [InlineData("zh-TW", "zh-Hant")]
+    [InlineData("zh-HK", "zh-Hant")]
+    [InlineData("zh-Hant-TW", "zh-Hant")]
     [InlineData("", "en")]
     public void TheComputersLanguageIsShownWhenJo3baHasIt(string computer, string language)
     {
@@ -220,6 +237,10 @@ public class LocalizationServiceTests
         Assert.Same(computer, LocalizationService.DisplayCultureFor("fr", computer, CultureInfo.GetCultureInfo("fr-CA")));
         foreach (var code in new[] { "es", "fr", "ar" })
             Assert.Equal(code, LocalizationService.DisplayCultureFor(code, computer, display).Name);
+
+        var taiwan = CultureInfo.GetCultureInfo("zh-TW");
+        Assert.Same(taiwan, LocalizationService.DisplayCultureFor("zh-Hant", taiwan, taiwan));
+        Assert.Equal("zh-Hans", LocalizationService.DisplayCultureFor("zh-Hans", taiwan, taiwan).Name);
     }
 
     [Theory]
@@ -227,6 +248,15 @@ public class LocalizationServiceTests
     [InlineData("es")]
     [InlineData("fr")]
     [InlineData("ar")]
+    [InlineData("nl")]
+    [InlineData("ru")]
+    [InlineData("tr")]
+    [InlineData("vi")]
+    [InlineData("ta")]
+    [InlineData("ja")]
+    [InlineData("ko")]
+    [InlineData("zh-Hans")]
+    [InlineData("zh-Hant")]
     public void AChosenLanguageKeepsTheGregorianCalendarAndWesternDigits(string code)
     {
         var english = CultureInfo.GetCultureInfo("en-US");

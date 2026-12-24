@@ -71,7 +71,16 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
         new("ar", "العربية (Arabic)", true),
         new("es", "Español"),
         new("fr", "Français"),
-        new("de", "Deutsch")
+        new("de", "Deutsch"),
+        new("nl", "Nederlands"),
+        new("ru", "Русский"),
+        new("tr", "Türkçe"),
+        new("vi", "Tiếng Việt"),
+        new("ta", "தமிழ்"),
+        new("ja", "日本語"),
+        new("ko", "한국어"),
+        new("zh-Hans", "简体中文"),
+        new("zh-Hant", "繁體中文")
     ];
 
     public IReadOnlyList<InterfaceLanguage> Choices { get; }
@@ -83,7 +92,7 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
     internal static IReadOnlyDictionary<string, string> English => EnglishTexts.Value;
 
     /// <summary>The codes of <see cref="AvailableLanguages"/>.</summary>
-    internal static readonly string[] Codes = ["en", "ar", "es", "fr", "de"];
+    internal static readonly string[] Codes = ["en", "ar", "es", "fr", "de", "nl", "ru", "tr", "vi", "ta", "ja", "ko", "zh-Hans", "zh-Hant"];
 
     public LocalizationService(AppSettings settings, ILoggerService logger, SettingsService? settingsService = null)
     {
@@ -202,7 +211,19 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
 
     private InterfaceLanguage LanguageOf(InterfaceLanguage choice) => choice.Code != ComputersLanguage
         ? choice
-        : AvailableLanguages.FirstOrDefault(l => l.Code == _systemLanguage.TwoLetterISOLanguageName) ?? AvailableLanguages[0];
+        : AvailableLanguages.FirstOrDefault(l => l.Code == CodeOf(_systemLanguage)) ?? AvailableLanguages[0];
+
+    /// <summary>
+    /// The code a catalog has for the language of <paramref name="culture"/>. Chinese has two, by the script: a computer
+    /// can name it ("zh-Hant-TW") or only the region ("zh-TW"), and Taiwan, Hong Kong and Macao write the traditional one.
+    /// </summary>
+    internal static string CodeOf(CultureInfo culture)
+    {
+        if (culture.TwoLetterISOLanguageName != "zh")
+            return culture.TwoLetterISOLanguageName;
+        var parts = culture.Name.Split('-');
+        return !parts.Contains("Hans") && parts.Any(part => part is "Hant" or "TW" or "HK" or "MO") ? "zh-Hant" : "zh-Hans";
+    }
 
     /// <summary>
     /// The culture for dates, times and numbers in the window for <paramref name="code"/>: the computer's own
@@ -211,8 +232,8 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
     /// </summary>
     internal static CultureInfo DisplayCultureFor(string code, CultureInfo systemCulture, CultureInfo uiCulture) =>
         code == "en"
-        || string.Equals(code, systemCulture.TwoLetterISOLanguageName, StringComparison.OrdinalIgnoreCase)
-        || string.Equals(code, uiCulture.TwoLetterISOLanguageName, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(code, CodeOf(systemCulture), StringComparison.OrdinalIgnoreCase)
+        || string.Equals(code, CodeOf(uiCulture), StringComparison.OrdinalIgnoreCase)
             ? systemCulture
             : CultureInfo.GetCultureInfo(code);
 
