@@ -11,57 +11,144 @@ using YoutubeDLSharp.Options;
 
 namespace MakeItOffline.Avalonia.Services;
 
-/// <summary>Parts of videos (Add Download's time range) through a VPN route: see <see cref="WholeVideoForParts"/>.</summary>
+/// <summary>Parts of videos (Add Download's time range): see <see cref="WholeVideoForParts"/>.</summary>
 public partial class DownloadService
 {
     /// <summary>
-    /// How the item's part is downloaded on <paramref name="route"/>: as a whole video that is cut afterwards; null when
-    /// yt-dlp can fetch the part itself, or no part is wanted. Throws when neither works.
+    /// How the parts of the item (and those a profile's own options name) are downloaded: cut out of the whole video where
+    /// FFmpeg, which fetches parts for yt-dlp, would leave the VPN route or the proxy, else by yt-dlp itself. Null when no
+    /// part is wanted. Throws when a part cannot be had without leaving them.
     /// </summary>
-    private WholeVideoForParts? WholeVideoFor(DownloadItem item, string? route, string output, FileNameRules fileNames, TerminalInstance terminal)
+    /// <param name="usesStreamlink">Streamlink records the item: it takes no options of yt-dlp.</param>
+    private WholeVideoForParts? WholeVideoFor(DownloadItem item, OptionSet options, string? route, string output, FileNameRules fileNames,
+        bool usesStreamlink, TerminalInstance terminal)
     {
-        if (string.IsNullOrWhiteSpace(item.DownloadSections))
+        // youtube-dl knows no parts: the item's were refused, a profile's are left out
+        if (usesStreamlink || DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath))
             return null;
 
-        var sections = item.DownloadSections.Trim();
+        var own = WholeVideoForParts.SectionsOf(options);
+        var sections = string.Join(',', new[] { item.DownloadSections?.Trim() ?? string.Empty }.Concat(own).Where(s => s.Length > 0));
+        if (sections.Length == 0)
+            return null;
+
         var routed = !string.IsNullOrWhiteSpace(route) && !VpnRoutes.IsDirect(route);
+        var proxy = routed ? null : FFmpegProxy.Ignored(options);
         var readable = DownloadSectionParser.TryReadRanges(sections, out var parts);
-        if (!readable && !routed)
-            return null;
-
-        var name = sections.TrimStart('*');
-        if (!readable)
-            throw WholeVideoForParts.Refused(name, route!, "that is not a time range that can be cut.");
-        var whole = new WholeVideoForParts(parts, output, $"{item.Url}\n{sections}",
-            FileTypeNames.TemporaryPath(fileNames, Path.GetDirectoryName(output) ?? string.Empty));
-        if (!routed)
+        var key = $"{item.Url}\n{sections}";
+        var temporaryFolder = FileTypeNames.TemporaryPath(fileNames, Path.GetDirectoryName(output) ?? string.Empty);
+        var fetched = new WholeVideoForParts(null, output, key, temporaryFolder, several: own.Count > 0 || !readable || parts.Count > 1);
+        var cut = new WholeVideoForParts(parts, output, key, temporaryFolder);
+        if (!routed && proxy == null)
         {
-            // Kept by an attempt on a route: not needed any more
-            DeleteWholeVideo(whole.Folder, terminal);
-            return null;
+            // Kept by an attempt on a route or through such a proxy: not needed any more
+            DeleteWholeVideo(cut, terminal);
+            // Parts only the profile names come as yt-dlp does them. A recording is stopped and kept where the video belongs
+            return string.IsNullOrWhiteSpace(item.DownloadSections) || item.IsLiveRecording ? null : fetched;
         }
 
+        DeleteWholeVideo(fetched, terminal);
+        var name = sections.TrimStart('*');
+        var through = routed ? $"VPN route {route}" : $"proxy {ProxyList.Redact(proxy!)}";
+        if (!readable)
+            throw WholeVideoForParts.Refused(name, through, "that is not a time range that can be cut.");
+        if (item.IsLiveRecording)
+            throw WholeVideoForParts.Refused(name, through, "that is not possible with a running livestream. Record it without a time range.");
         if (CutService?.IsFFmpegAvailable() != true)
-            throw WholeVideoForParts.Refused(name, route!, "FFmpeg, which cuts it, was not found. Set it in Settings → Tools & updates, or install it there.");
+            throw WholeVideoForParts.Refused(name, through, "FFmpeg, which cuts it, was not found. Set it in Settings → Tools & updates, or install it there.");
 
-        _logger.LogInformation("Part {Sections} on VPN route {Route}: downloading the whole video into {Folder}, Url={Url}", name, route!, whole.Folder, item.Url);
-        terminal.AppendLine($"VPN route {route}: the whole video is downloaded, because a part of it would be fetched outside the route. {name} is cut out of it afterwards.");
-        return whole;
+        _logger.LogInformation("Part {Sections} through the {Through}: downloading the whole video into {Folder}, Url={Url}", name, through, cut.Folder, item.Url);
+        terminal.AppendLine(routed
+            ? $"VPN route {route}: the whole video is downloaded, because a part of it would be fetched outside the route. {name} is cut out of it afterwards."
+            : $"P{through[1..]}: the whole video is downloaded, because FFmpeg, which fetches parts, cannot use this proxy. {name} is cut out of it afterwards.");
+        return cut;
     }
 
-    /// <summary>Points yt-dlp at the whole video's folder. Called once everything that follows from the finished file's place is set.</summary>
+    /// <summary>Points yt-dlp at the download's own folder. Called once everything that follows from the finished file's place is set.</summary>
     /// <returns>The download archive that was set, to list the video in once its part is saved.</returns>
-    private string? ApplyWholeVideo(OptionSet options, WholeVideoForParts whole, TerminalInstance terminal)
+    private string? ApplyWholeVideo(OptionSet options, WholeVideoForParts whole, DownloadItem item, TerminalInstance terminal)
     {
         options.Output = whole.Output;
-        if (WholeVideoForParts.LeaveOutOptions(options) is { Count: > 0 } leftOut)
+        if (!whole.IsCut)
         {
-            _logger.LogInformation("Left out for a part of a video: {Options}", string.Join(", ", leftOut));
-            terminal.AppendLine($"Left out, as only a part of the video is kept: {string.Join(", ", leftOut)}");
+            ApplyDownloadSections(options, item.DownloadSections);
+        }
+        else
+        {
+            WholeVideoForParts.LeaveOutSections(options);
+            if (WholeVideoForParts.LeaveOutOptions(options) is { Count: > 0 } leftOut)
+            {
+                _logger.LogInformation("Left out for a part of a video: {Options}", string.Join(", ", leftOut));
+                terminal.AppendLine($"Left out, as only a part of the video is kept: {string.Join(", ", leftOut)}");
+            }
         }
 
         // It would skip another part of the same video, and this one once more when it could not be cut
         return DownloadArchive.TakeOut(options);
+    }
+
+    /// <summary>
+    /// Moves the parts yt-dlp fetched, with the files saved beside each, where the download's files go, under names nothing
+    /// has there yet. Returns the first part's file and the files beside it.
+    /// </summary>
+    private (string Path, IReadOnlyList<string> SideFiles) MoveParts(WholeVideoForParts whole, DownloadItem item, string file,
+        IReadOnlyList<string> sideFiles, OptionSet options, TerminalInstance terminal)
+    {
+        if (!whole.Contains(file))
+        {
+            // yt-dlp says it saved the part somewhere else: that file is the part, and it stays there
+            _logger.LogWarning("The part is not in {Folder} but {Path}: {Url}", whole.Folder, file, item.Url);
+            DeleteWholeVideo(whole, terminal);
+            return (file, sideFiles);
+        }
+
+        if (!File.Exists(file))
+            throw WholeVideoForParts.NotCut(item.DownloadSections!.Trim().TrimStart('*'), $"the downloaded file is not in {whole.Folder}");
+
+        var folders = whole.HasPartFolders ? Directory.GetDirectories(whole.Folder).OrderBy(StartOf).ToArray() : [whole.Folder];
+        var saved = new List<string>();
+        try
+        {
+            string? first = null;
+            var moved = new List<string>();
+            foreach (var partFolder in folders)
+            {
+                var all = Directory.GetFiles(partFolder, "*", SearchOption.AllDirectories);
+                var media = all.Where(f => MediaFileExtensions.Contains(Path.GetExtension(f))).ToList();
+                // The other files yt-dlp was told to keep (-k) stand beside the finished one
+                var part = media.Contains(file) ? file
+                    : media.FirstOrDefault(f => !IsFormatPart(f) && Path.GetExtension(f) == Path.GetExtension(file)) ?? media.FirstOrDefault(f => !IsFormatPart(f));
+                if (part == null)
+                    continue;
+
+                var folder = Path.GetDirectoryName(Path.Combine(whole.FinalFolder, Path.GetRelativePath(partFolder, part)))!;
+                Directory.CreateDirectory(folder);
+                var stem = Path.GetFileNameWithoutExtension(part);
+                var name = MoveUnderFreeName([part, .. media.Where(f => f != part && KeepsVideo(options))], folder, stem, saved);
+                var target = Path.Combine(folder, name + Path.GetExtension(part));
+                NoteMadeFile(item, target);
+                _logger.LogInformation("Part saved: {Path}, Url={Url}", target, item.Url);
+                terminal.AppendLine($"Saved the part as {target}");
+                var beside = MoveSideFiles(all.Except(media), folder, stem, name);
+                if (first != null)
+                    continue;
+                first = target;
+                moved = beside;
+            }
+
+            DeleteWholeVideo(whole, terminal);
+            return (first!, [.. sideFiles.Where(f => !whole.Contains(f)), .. moved]);
+        }
+        catch
+        {
+            foreach (var part in saved)
+                CleanupPartialFile(part, "The other parts could not be saved");
+            throw;
+        }
+
+        // "90.0-120.0"
+        static double StartOf(string folder) =>
+            double.TryParse(Path.GetFileName(folder).Split('-')[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var start) ? start : 0;
     }
 
     /// <summary>
@@ -119,7 +206,7 @@ public partial class DownloadService
                 moved.AddRange(MoveSideFiles(all.Except(media), folder, stem, name));
             }
 
-            DeleteWholeVideo(whole.Folder, terminal);
+            DeleteWholeVideo(whole, terminal);
             return (first!, [.. sideFiles.Where(f => !whole.Contains(f)), .. moved]);
         }
         catch
@@ -203,22 +290,22 @@ public partial class DownloadService
             if (!Directory.Exists(whole.Folder))
                 return;
             video.PartialFilePath = wholeFile ?? video.PartialFilePath;
-            _logger.LogInformation("What was downloaded of the whole video is kept in {Folder}: {Url}", whole.Folder, item.Url);
-            terminal.AppendLine($"What was downloaded of the whole video is kept in {whole.Folder}, to continue it.");
+            _logger.LogInformation("What was downloaded of {Content} is kept in {Folder}: {Url}", whole.Content, whole.Folder, item.Url);
+            terminal.AppendLine($"What was downloaded of {whole.Content} is kept in {whole.Folder}, to continue it.");
             return;
         }
 
-        DeleteWholeVideo(whole.Folder, terminal);
+        DeleteWholeVideo(whole, terminal);
         if (whole.Contains(video.PartialFilePath))
             video.PartialFilePath = null;
     }
 
-    private void DeleteWholeVideo(string folder, TerminalInstance terminal)
+    private void DeleteWholeVideo(WholeVideoForParts whole, TerminalInstance terminal)
     {
-        if (WholeVideoForParts.Delete(folder) is not { } problem)
+        if (WholeVideoForParts.Delete(whole.Folder) is not { } problem)
             return;
-        _logger.LogWarning("Could not delete the whole video in {Folder}: {Error}", folder, problem);
-        terminal.AppendLine($"The whole video could not be deleted from {folder}: {problem}");
+        _logger.LogWarning("Could not delete {Content} in {Folder}: {Error}", whole.Content, whole.Folder, problem);
+        terminal.AppendLine($"What was downloaded of {whole.Content} could not be deleted from {whole.Folder}: {problem}");
     }
 
     /// <summary>Lists the video in the archive its part was downloaded without.</summary>

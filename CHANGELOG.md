@@ -121,6 +121,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a download that cannot keep to it stops with a message.
 - Clips on a VPN route were fetched outside it. The whole video is now downloaded through the route and the clip is cut
   from it on your computer. The download's log says so.
+- With a SOCKS or `https://` proxy, time ranges and HLS videos were fetched without the proxy. The whole video is now
+  downloaded through it and the part is cut out on your computer. HLS livestreams, which only FFmpeg can record, stop
+  with a message that says what to do instead.
+- Downloading another time range of the same video gives it its own file instead of reusing the first one.
 - Dubbed audio tracks, comments, refreshed side files, playlist lists and format lists stay on the VPN route, also with
   **App default**.
 - On a VPN route FFmpeg can no longer open network addresses for yt-dlp, and another proxy in the Streamlink or

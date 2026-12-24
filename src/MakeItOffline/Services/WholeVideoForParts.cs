@@ -11,9 +11,10 @@ using YoutubeDLSharp.Options;
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>
-/// A download of a part of a video through a VPN route. yt-dlp has FFmpeg fetch a part, and FFmpeg does not use the route:
-/// the whole video is downloaded into a folder of its own instead, and the part is cut from the file there. The folder has
-/// the same name in every attempt, so a later one continues it; no file outside it is ever taken for the whole video.
+/// A download of a part of a video, in a folder of its own: yt-dlp gives every part of a video the same file name and would
+/// take one that is there for another. yt-dlp has FFmpeg fetch the part. FFmpeg does not use a VPN route or a SOCKS proxy;
+/// there the whole video is downloaded instead, and the part is cut from the file. The folder has the same name in every
+/// attempt, so a later one continues it; no file outside it is ever taken for the video.
 /// </summary>
 internal sealed class WholeVideoForParts
 {
@@ -21,21 +22,36 @@ internal sealed class WholeVideoForParts
     private static readonly (string Name, string Shortest)[] ForWholeVideos =
         [("--sponsorblock-remove", "--sponsorblock-r"), ("--remove-chapters", "--remove-c"), ("--split-chapters", "--split-")];
 
-    /// <param name="parts">The parts to cut out.</param>
+    /// <param name="parts">The parts to cut out of the whole video; null when yt-dlp fetches the parts itself.</param>
     /// <param name="output">The output template of the finished file.</param>
     /// <param name="key">What makes this download another one than others in the same folder.</param>
     /// <param name="temporaryFolder">The folder set for unfinished files, or null.</param>
-    public WholeVideoForParts(IReadOnlyList<(TimeSpan Start, TimeSpan? End)> parts, string output, string key, string? temporaryFolder)
+    /// <param name="several">Whether yt-dlp may fetch more than one part: each gets a folder of its own.</param>
+    public WholeVideoForParts(IReadOnlyList<(TimeSpan Start, TimeSpan? End)>? parts, string output, string key, string? temporaryFolder, bool several = false)
     {
-        Parts = parts;
+        Parts = parts ?? [];
+        IsCut = parts != null;
+        HasPartFolders = !IsCut && several;
+        // Never the same folder for both: a whole video there would be taken for the part
+        if (!IsCut)
+            key += "\nfetched as parts";
         var (home, rest) = FileTypeNames.SplitForPaths(Path.GetDirectoryName(output) ?? string.Empty);
         FinalFolder = home;
         // In an output "%" and "$" start fields and variables
         var place = temporaryFolder == null || temporaryFolder.IndexOfAny(['%', '$']) >= 0 ? home : temporaryFolder;
         var name = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)))[..12].ToLowerInvariant();
         Folder = Path.Combine(place, $".{name}{VideoCutService.WorkFolderMarker}");
-        Output = Path.Combine(Folder, rest, Path.GetFileName(output));
+        Output = Path.Combine(Folder, HasPartFolders ? "%(section_start)s-%(section_end)s" : string.Empty, rest, Path.GetFileName(output));
     }
+
+    /// <summary>Whether the whole video is downloaded and the parts are cut out of it; else yt-dlp fetches the parts.</summary>
+    public bool IsCut { get; }
+
+    /// <summary>Whether <see cref="Folder"/> has a folder for each part.</summary>
+    public bool HasPartFolders { get; }
+
+    /// <summary>What <see cref="Folder"/> holds, for messages.</summary>
+    public string Content => IsCut ? "the whole video" : "the part";
 
     public IReadOnlyList<(TimeSpan Start, TimeSpan? End)> Parts { get; }
 
@@ -137,10 +153,19 @@ internal sealed class WholeVideoForParts
         return exact;
     }
 
-    /// <summary>The download is not started: the part could only be fetched outside the route.</summary>
-    public static DownloadException Refused(string sections, string route, string why)
+    /// <summary>The --download-sections of the options, a profile's own among them.</summary>
+    public static IReadOnlyList<string> SectionsOf(OptionSet options) =>
+        (options.CustomOptions ?? []).Where(IsSections).OfType<Option<string>>().Select(o => o.Value ?? string.Empty).Where(v => v.Length > 0).ToList();
+
+    public static void LeaveOutSections(OptionSet options) => options.CustomOptions = (options.CustomOptions ?? []).Where(o => !IsSections(o)).ToArray();
+
+    private static bool IsSections(IOption option) => option.OptionStrings.Any(flag => VpnRouteArguments.Means(flag, "--download-sections", "--download-s"));
+
+    /// <summary>The download is not started: the part could only be fetched past the route or proxy.</summary>
+    /// <param name="through">"VPN route Proton 1" or "proxy socks5://host:1080".</param>
+    public static DownloadException Refused(string sections, string through, string why)
     {
-        var message = $"Not downloaded: only a part of the video is wanted ({sections}). Through the VPN route {route} the whole video is downloaded and " +
+        var message = $"Not downloaded: only a part of the video is wanted ({sections}). Through the {through} the whole video is downloaded and " +
                       $"the part is cut from it, and {why}";
         return new DownloadException(message, message, string.Empty, DownloadErrorType.OptionLeavesRoute, isRetryable: false);
     }
