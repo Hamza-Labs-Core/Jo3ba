@@ -2185,6 +2185,9 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Check for yt-dlp updates on startup", "on");
         await LookAsync();
         await DoAsync("set", "Check for yt-dlp updates on startup", checksYtDlp.Trim());
+        // Another downloader gets yt-dlp's own options too when this is off
+        await DoAsync("set", "Leave out yt-dlp's own options", "off");
+        await DoAsync("set", "Leave out yt-dlp's own options", "on");
         // A JavaScript runtime other than yt-dlp's choice shows its program
         await DoAsync("set", "JavaScript runtime", "Node.js");
         await DoAsync("wait", "Runtime program");

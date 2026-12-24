@@ -476,7 +476,7 @@ public sealed class VideoCommentsService : IVideoCommentsService
             return new CommentFetchResult(false, [], Loc.T("Comments.DownloadFirst"));
         }
 
-        if (DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath))
+        if (DownloaderChoice.IsFiltered(_settings))
         {
             // It would write the info file again without any comments
             _logger.LogWarning("Get comments: {Downloader} cannot read comments", _settings.YtDlpPath);

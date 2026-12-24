@@ -72,7 +72,7 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProce
     {
         var log = new DownloaderLog(settings);
         log.Start(true, overrideOptions, url);
-        if (DownloaderChoice.IsYoutubeDl(YoutubeDLPath))
+        if (DownloaderChoice.IsFiltered(YoutubeDLPath, settings))
         {
             var fetched = await FetchWithYoutubeDlAsync(url, overrideOptions, ct).ConfigureAwait(false);
             log.Finish(fetched.Success, fetched.ErrorOutput, fetched.Data);
@@ -93,7 +93,7 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProce
     {
         var log = new DownloaderLog(settings);
         log.Start(false, overrideOptions, url);
-        if (DownloaderChoice.IsYoutubeDl(YoutubeDLPath))
+        if (DownloaderChoice.IsFiltered(YoutubeDLPath, settings))
         {
             var downloaded = await DownloadWithYoutubeDlAsync(url, log.Track(progress), log.Observe(output), overrideOptions, ct).ConfigureAwait(false);
             log.Finish(downloaded.Success, downloaded.ErrorOutput);
@@ -119,7 +119,7 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProce
     private static string? FormatFor(OptionSet? options) =>
         options is { Format: null, SkipDownload: not true } ? null : "bestvideo+bestaudio/best";
 
-    // ===== youtube-dl and yt-dlc: YoutubeDLSharp's own calls add options only yt-dlp has =====
+    // ===== youtube-dl and its forks: YoutubeDLSharp's own calls add options only yt-dlp has =====
 
     private async Task<RunResult<VideoData>> FetchWithYoutubeDlAsync(string url, OptionSet? overrideOptions, CancellationToken ct)
     {

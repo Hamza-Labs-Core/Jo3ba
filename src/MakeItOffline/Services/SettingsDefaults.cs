@@ -175,6 +175,7 @@ public static class SettingsDefaults
 
             case SettingsSection.Tools:
                 settings.YtDlpPath = defaults.YtDlpPath;
+                settings.FilterYtDlpOptions = defaults.FilterYtDlpOptions;
                 settings.FFmpegPath = defaults.FFmpegPath;
                 settings.JavaScriptRuntime = defaults.JavaScriptRuntime;
                 settings.JavaScriptRuntimePath = defaults.JavaScriptRuntimePath;

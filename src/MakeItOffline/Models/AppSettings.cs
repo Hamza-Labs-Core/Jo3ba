@@ -549,6 +549,13 @@ public partial class AppSettings : ObservableObject
     [ObservableProperty]
     private bool _confirmBeforeMoveVideos = true;
 
+    /// <summary>
+    /// Leave out the options only yt-dlp has when another downloader is chosen (Tartube's
+    /// <c>ytdlp_filter_options_flag</c>). Off for a fork that knows them. Default: true.
+    /// </summary>
+    [ObservableProperty]
+    private bool _filterYtDlpOptions = true;
+
     /// <summary>The JavaScript runtime yt-dlp uses for YouTube (Settings → Tools). Default: automatic.</summary>
     [ObservableProperty]
     private JavaScriptRuntime _javaScriptRuntime = JavaScriptRuntime.Automatic;

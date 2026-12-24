@@ -1,30 +1,50 @@
 using System;
+using System.Linq;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>
-/// Which kind of downloader a program is (DL24). yt-dlp is what Jo3ba is made for. youtube-dl and yt-dlc run too, as in
-/// Tartube: what they do not know is left out or put in their words (<see cref="YoutubeDlOptions"/>).
+/// Which kind of downloader a program is (DL24). yt-dlp is what Jo3ba is made for. youtube-dl and its forks run too, as in
+/// Tartube: what youtube-dl does not know is left out or put in its words (<see cref="YoutubeDlOptions"/>), unless
+/// <see cref="AppSettings.FilterYtDlpOptions"/> is off.
 /// </summary>
 public static class DownloaderChoice
 {
-    /// <summary>Program names of youtube-dl and yt-dlc, the longer ones of a kind first.</summary>
+    /// <summary>Program names of youtube-dl and yt-dlc, which are known to lack yt-dlp's options, the longer ones of a kind first.</summary>
     private static readonly string[] YoutubeDlNames = ["youtube-dlc", "youtube_dlc", "youtube-dl", "youtube_dl", "yt-dlc", "yt_dlc"];
 
     /// <summary>
-    /// Whether <paramref name="program"/> (a name on the PATH or a path) is youtube-dl or yt-dlc, which lack yt-dlp's
-    /// own options. Anything else (yt-dlp, yt-dlp_x86, yt-dlp_linux, a renamed copy) counts as yt-dlp.
+    /// Whether <paramref name="program"/> (a name on the PATH or a path) is youtube-dl or another fork than yt-dlp. Its name
+    /// tells: one with "yt-dlp" in it (yt-dlp_x86, yt-dlp_linux, ytdlp-nightly) is yt-dlp, every other one is a fork.
     /// </summary>
-    public static bool IsYoutubeDl(string? program) => YoutubeDlName(program) != null;
+    public static bool IsYoutubeDl(string? program) => ForkName(program) != null;
 
-    /// <summary>The downloader's name for the user: "youtube-dl", "yt-dlc", or "yt-dlp".</summary>
-    public static string Name(string? program) => YoutubeDlName(program)?.Replace('_', '-') ?? "yt-dlp";
+    /// <summary>
+    /// Whether <paramref name="program"/> gets only the options youtube-dl has: any downloader but yt-dlp, unless Settings
+    /// give those yt-dlp's own options too (Tartube's <c>ytdlp_filter_options_flag</c>).
+    /// </summary>
+    public static bool IsFiltered(string? program, AppSettings? settings) =>
+        settings?.FilterYtDlpOptions != false && IsYoutubeDl(program);
 
-    /// <summary>What to know about choosing <paramref name="program"/>, or null for yt-dlp.</summary>
-    public static string? Note(string? program) =>
-        IsYoutubeDl(program) ? Loc.F("Settings.Tools.YoutubeDlNote", Name(program)) : null;
+    /// <summary><see cref="IsFiltered(string?, AppSettings?)"/> for the program in Settings.</summary>
+    public static bool IsFiltered(AppSettings? settings) => IsFiltered(settings?.YtDlpPath, settings);
 
-    private static string? YoutubeDlName(string? program)
+    /// <summary>The downloader's name for the user: "yt-dlp", "youtube-dl", "yt-dlc" or the name of another fork.</summary>
+    public static string Name(string? program) => ForkName(program) ?? "yt-dlp";
+
+    /// <summary>What to know about the chosen program, or null when it gets every option.</summary>
+    public static string? Note(string? program, AppSettings? settings = null)
+    {
+        if (!IsFiltered(program, settings))
+            return null;
+        var name = Name(program);
+        return Loc.F(IsKnown(name) ? "Settings.Tools.YoutubeDlNote" : "Settings.Tools.OtherForkNote", name);
+    }
+
+    private static bool IsKnown(string name) => YoutubeDlNames.Contains(name);
+
+    private static string? ForkName(string? program)
     {
         if (string.IsNullOrWhiteSpace(program))
             return null;
@@ -46,9 +66,11 @@ public static class DownloaderChoice
             if (name.Equals(known, StringComparison.OrdinalIgnoreCase) ||
                 name.StartsWith(known + "_", StringComparison.OrdinalIgnoreCase) ||
                 name.StartsWith(known + "-", StringComparison.OrdinalIgnoreCase))
-                return known;
+                return known.Replace('_', '-');
         }
 
-        return null;
+        // "yt-dlp", "yt_dlp" and "ytdlp" are written alike
+        var letters = string.Concat(name.Where(char.IsLetterOrDigit));
+        return letters.Length == 0 || letters.Contains("ytdlp", StringComparison.OrdinalIgnoreCase) ? null : name;
     }
 }

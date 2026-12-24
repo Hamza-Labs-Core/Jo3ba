@@ -531,7 +531,7 @@ public partial class DownloadService
         try
         {
             // youtube-dl cannot download a part of a video: without this the whole one would be saved as the clip
-            if (DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath) && !string.IsNullOrWhiteSpace(item.DownloadSections))
+            if (DownloaderChoice.IsFiltered(_settings) && !string.IsNullOrWhiteSpace(item.DownloadSections))
             {
                 var downloaderProblem = Loc.F("Download.ClipNeedsYtDlp", DownloaderChoice.Name(_settings.YtDlpPath));
                 _logger.LogError("Clip not started: the downloader {Downloader} is not yt-dlp. URL={Url}", _settings.YtDlpPath, item.Url);
@@ -1137,7 +1137,7 @@ public partial class DownloadService
                     var expectedFileName = FileNameTemplate.PredictFileName(fileNames, videoData, extension, playlistPlace);
                     var outputFolder = whole is { HasPartFolders: true } ? whole.Folder : Path.GetDirectoryName(whole?.Output ?? organizedOutput)!;
                     var expectedPartialPath = Path.Combine(
-                        (item.IsLiveRecording || whole != null || DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath) ? null : FileTypeNames.TemporaryFolder(fileNames, outputFolder)) ?? outputFolder, $"{expectedFileName}.part");
+                        (item.IsLiveRecording || whole != null || DownloaderChoice.IsFiltered(_settings) ? null : FileTypeNames.TemporaryFolder(fileNames, outputFolder)) ?? outputFolder, $"{expectedFileName}.part");
 
                     videoEntity.PartialFilePath = expectedPartialPath;
                     await SaveVideoAsync(item, videoEntity);
@@ -1219,7 +1219,7 @@ public partial class DownloadService
                 _settings.Download is { AudioTracks: not AudioTrackChoice.Best } audioSettings)
             {
                 // youtube-dl merges one audio track only
-                var tracks = DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath) ? [] : MultiAudio.Apply(options, videoData, audioSettings);
+                var tracks = DownloaderChoice.IsFiltered(_settings) ? [] : MultiAudio.Apply(options, videoData, audioSettings);
                 mergedAudio = tracks.Count;
                 if (tracks.Count > 0)
                 {
@@ -1453,7 +1453,7 @@ public partial class DownloadService
                     routeAttempt.TransferStarted = true;
                     // A recording stays in the video's folder: stopping it finishes the file where it is
                     // A part has its own folder, in the temporary one already
-                    var backToVideoFolder = item.IsLiveRecording || whole != null ? null : UseTemporaryFolder(downloadOptions, fileNames, _settings.YtDlpPath);
+                    var backToVideoFolder = item.IsLiveRecording || whole != null ? null : UseTemporaryFolder(downloadOptions, fileNames, DownloaderChoice.IsFiltered(_settings));
                     try
                     {
                         var run = await RunWatchedAsync(url, downloadOptions);
@@ -3243,7 +3243,7 @@ public partial class DownloadService
             options.AudioFormat = ToAudioFormat(profile.AudioFormat);
             if (TryGetBitrate(profile.AudioQuality, out var kbps))
             {
-                options.AddCustomOption("--audio-quality", AudioQuality.For(profile.AudioFormat, kbps, DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath)));
+                options.AddCustomOption("--audio-quality", AudioQuality.For(profile.AudioFormat, kbps, DownloaderChoice.IsFiltered(_settings)));
             }
         }
         else
@@ -4466,12 +4466,12 @@ public partial class DownloadService
     /// Has yt-dlp keep the unfinished files in the folder set for them (--paths temp:) and move the finished ones to the
     /// video's folder. --paths only works with a template without a full path, so what --paths can take of it goes in
     /// --paths home: (<see cref="FileTypeNames.SplitForPaths"/>). Returns what
-    /// puts the options back, or null when no folder is set or <paramref name="program"/> is youtube-dl, which has no --paths.
+    /// puts the options back, or null when no folder is set or <paramref name="youtubeDl"/>, as youtube-dl has no --paths.
     /// </summary>
-    internal static Action? UseTemporaryFolder(OptionSet options, FileNameRules fileNames, string? program = null)
+    internal static Action? UseTemporaryFolder(OptionSet options, FileNameRules fileNames, bool youtubeDl = false)
     {
         var output = options.Output;
-        if (DownloaderChoice.IsYoutubeDl(program) || Path.GetDirectoryName(output) is not { Length: > 0 } folder ||
+        if (youtubeDl || Path.GetDirectoryName(output) is not { Length: > 0 } folder ||
             FileTypeNames.TemporaryPath(fileNames, folder) is not { } temporary)
             return null;
         var (home, rest) = FileTypeNames.SplitForPaths(folder);

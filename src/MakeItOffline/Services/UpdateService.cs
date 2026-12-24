@@ -114,9 +114,9 @@ public class UpdateService : IUpdateService
             // Update stored version
             _settings.Update.InstalledYtDlpVersion = installedVersion;
 
-            // yt-dlc is no longer made: its last version is the newest
+            // yt-dlc is no longer made: its last version is the newest. The releases of another fork are not known.
             var downloader = DownloaderChoice.Name(_settings.YtDlpPath);
-            if (downloader.EndsWith("dlc", StringComparison.Ordinal))
+            if (downloader is not ("yt-dlp" or "youtube-dl"))
                 return UpdateCheckResult.NoUpdateAvailable(installedVersion);
 
             // Get latest version from GitHub

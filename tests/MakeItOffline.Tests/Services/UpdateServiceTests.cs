@@ -98,6 +98,20 @@ public class UpdateServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CheckForUpdate_OfAnotherFork_ShouldNotCompareWithYtDlp()
+    {
+        var script = CreateMockYtDlpScript("2020.01.01");
+        var program = Path.Combine(_tempDir, "my-fork" + Path.GetExtension(script));
+        File.Move(script, program);
+        using var http = new HttpClient(new StubHttpMessageHandler(_ => throw new InvalidOperationException("nothing to ask")));
+
+        var result = await new UpdateService(new AppSettings { YtDlpPath = program }, http).CheckYtDlpUpdateAsync();
+
+        result.UpdateAvailable.Should().BeFalse();
+        result.ErrorMessage.Should().BeNull();
+    }
+
+    [Fact]
     public async Task CheckForUpdate_OfYoutubeDl_ShouldCompareWithItsOwnReleases()
     {
         var script = CreateMockYtDlpScript("2021.12.17");

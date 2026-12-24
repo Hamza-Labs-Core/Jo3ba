@@ -3205,7 +3205,7 @@ public partial class SubscriptionService : ISubscriptionService
         Action<string>? log = null,
         CancellationToken cancellationToken = default)
     {
-        if (!CommentThreads.WantedByChecks(_settings) || DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath))
+        if (!CommentThreads.WantedByChecks(_settings) || DownloaderChoice.IsFiltered(_settings))
             return;
 
         var read = 0;

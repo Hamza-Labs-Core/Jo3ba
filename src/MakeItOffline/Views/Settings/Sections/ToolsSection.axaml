@@ -41,6 +41,12 @@
                 </ItemsControl>
             </StackPanel>
         </settings:SettingRow>
+        <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Tools.FilterYtDlpOptions}"
+                             Description="{DynamicResource Loc.Settings.Tools.FilterYtDlpOptionsDescription}"
+                             Keywords="ytdlp youtube-dl youtube-dlc yt-dlc fork filter options downloader">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Tools.FilterYtDlpOptions}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.FilterYtDlpOptions}"/>
+        </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Tools.InstalledVersion}"
                              Description="{DynamicResource Loc.Settings.Tools.SitesChangeOftenANew}"
                              Keywords="ytdlp version update upgrade">
