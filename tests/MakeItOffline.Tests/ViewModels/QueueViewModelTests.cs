@@ -304,7 +304,7 @@ public class QueueViewModelTests
         _mockQueueManager.Setup(q => q.AddToQueueAsync(It.IsAny<string>(), DownloadPriority.Normal, null, profile.Id))
             .Callback((string url, DownloadPriority _, string? _, int? _) => queued.Add(url[^2..].TrimStart('0')));
         var viewModel = new QueueViewModel(_mockQueueManager.Object, new Mock<ILoggerService>().Object, new Mock<IBatchImportService>().Object,
-            new PlaylistInfoService("yt-dlp", new Mock<ILoggerService>().Object, null, runner), profilesService: new ProfilesService(repository.Object)).WithoutTimers();
+            new PlaylistInfoService(runner, new Mock<ILoggerService>().Object, null), profilesService: new ProfilesService(repository.Object)).WithoutTimers();
         viewModel.Videos = library.Object;
         viewModel.ShowAddUrlDialogCommand.Execute(null);
         await viewModel.ProfileChoicesLoaded;

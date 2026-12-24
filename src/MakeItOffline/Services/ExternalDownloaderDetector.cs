@@ -107,6 +107,48 @@ internal sealed record ExternalDownloader(string Executable, string? Arguments, 
     private const int MaxStreamlinkTitleLength = 120;
     private const int MaxCapturedStderrLines = 40;
 
+    /// <summary>Streamlink's options that name another proxy, or a file that could, with the shortest start it takes.</summary>
+    private static readonly (string Name, string Shortest)[] LeavesRoute =
+        [("--http-proxy", "--http-p"), ("--https-proxy", "--https"), ("--config", "--co")];
+
+    /// <summary>The user's arguments that a VPN route allows; null outside a route.</summary>
+    private IReadOnlyList<string>? RouteArguments { get; init; }
+
+    /// <summary>
+    /// Streamlink for a VPN route: the user's arguments come after the route's proxy and another proxy among them would
+    /// win. Returns the names of those left out.
+    /// </summary>
+    public (ExternalDownloader Streamlink, IReadOnlyList<string> LeftOut) ForRoute()
+    {
+        var kept = new List<string>();
+        var leftOut = new List<string>();
+        var tokens = UserArguments();
+        for (var index = 0; index < tokens.Count; index++)
+        {
+            var name = tokens[index].Split('=', 2)[0];
+            if (LeavesRoute.FirstOrDefault(o => VpnRouteArguments.Means(name, o.Name, o.Shortest)).Name is not { } option)
+            {
+                kept.Add(tokens[index]);
+                continue;
+            }
+
+            leftOut.Add(option);
+            // Its value is the next argument
+            if (name.Length == tokens[index].Length)
+                index++;
+        }
+
+        return (this with { RouteArguments = kept }, leftOut);
+    }
+
+    private IReadOnlyList<string> UserArguments()
+    {
+        var args = Arguments ?? "";
+        if (args.StartsWith("streamlink:", StringComparison.OrdinalIgnoreCase))
+            args = args["streamlink:".Length..];
+        return string.IsNullOrWhiteSpace(args) ? [] : ProfileValidator.Tokenize(args);
+    }
+
     public void Apply(OptionSet options)
     {
         if (IsStreamlink) return;
@@ -131,14 +173,8 @@ internal sealed record ExternalDownloader(string Executable, string? Arguments, 
             start.ArgumentList.Add(proxy);
         }
 
-        var args = Arguments ?? "";
-        if (args.StartsWith("streamlink:", StringComparison.OrdinalIgnoreCase))
-            args = args["streamlink:".Length..];
-        if (!string.IsNullOrWhiteSpace(args))
-        {
-            foreach (var token in ProfileValidator.Tokenize(args))
-                start.ArgumentList.Add(token);
-        }
+        foreach (var token in RouteArguments ?? UserArguments())
+            start.ArgumentList.Add(token);
 
         start.ArgumentList.Add("--stdout");
         start.ArgumentList.Add("--");

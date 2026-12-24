@@ -267,6 +267,9 @@ public sealed class VideoCutViewModelTests : IDisposable
             return Task.CompletedTask;
         }
 
+        public Task<string?> CutPartAsync(string source, TimeSpan start, TimeSpan? end, string output, bool reEncode, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
         public Task<ClipsResult?> SplitDownloadAsync(Video video, IReadOnlyList<VideoTimestamp> chapters, CancellationToken cancellationToken = default) =>
             Task.FromResult<ClipsResult?>(null);
 

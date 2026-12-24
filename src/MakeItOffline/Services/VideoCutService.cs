@@ -115,6 +115,12 @@ public interface IVideoCutService
 
     Task<SlicesResult> RemoveSlicesAsync(Video video, IReadOnlyList<VideoTimestamp> slices, bool reEncode,
         IProgress<string>? progress = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Cuts one part out of a media file into <paramref name="output"/>, as yt-dlp's --download-sections leaves it: with the
+    /// file's details, cover pictures, attachments and chapters. Returns why it could not, or null.
+    /// </summary>
+    Task<string?> CutPartAsync(string source, TimeSpan start, TimeSpan? end, string output, bool reEncode, CancellationToken cancellationToken = default);
 }
 
 /// <inheritdoc cref="IVideoCutService"/>
@@ -380,6 +386,78 @@ public sealed class VideoCutService : IVideoCutService
         _logger.LogInformation("Removed {Count} slices ({Removed}) from video {VideoId}; it is now {Duration} long",
             removed.Count, removedLength, video.Id, newDuration);
         return new SlicesResult(true, null, removedLength, newDuration);
+    }
+
+    public async Task<string?> CutPartAsync(string source, TimeSpan start, TimeSpan? end, string output, bool reEncode,
+        CancellationToken cancellationToken = default)
+    {
+        if (_mediaTool.ResolveFFmpegExecutable(_settings.FFmpegPath) is not { } ffmpeg)
+            return Loc.T("Clips.NoFFmpeg");
+        var length = (await _mediaTool.ProbeAsync(source, _settings.FFmpegPath, cancellationToken).ConfigureAwait(false))?.Duration;
+        if (length > TimeSpan.Zero && start >= length)
+            return $"it starts at {VideoTimestamps.FormatTime(start)}, and the video is only {VideoTimestamps.FormatTime(length.Value)} long";
+
+        var pictures = new List<string>();
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+            // Without an output FFmpeg only lists the streams, and says so with an error
+            var streams = MediaStreams.Read((await _runner.RunAsync(ffmpeg, ["-hide_banner", "-nostdin", "-i", source], cancellationToken).ConfigureAwait(false)).Error);
+            string? picture = null;
+            if (streams.Covers.Count > 0 && VideoCutPlan.NeedsPictureFile(output))
+            {
+                var image = output + ".cover";
+                pictures.Add(image);
+                if ((await RunAsync(ffmpeg, VideoCutPlan.PictureArguments(source, streams.Covers[0], image), cancellationToken).ConfigureAwait(false)).Succeeded)
+                    picture = await PreparePictureAsync(image, output, pictures, cancellationToken).ConfigureAwait(false);
+            }
+
+            var run = await RunAsync(ffmpeg, VideoCutPlan.PartArguments(source, start, end, output, reEncode, streams, picture), cancellationToken).ConfigureAwait(false);
+            if (run.Succeeded && File.Exists(output) && new FileInfo(output).Length > 0)
+                return null;
+            TryDelete(output);
+            return FailureText(run);
+        }
+        catch (OperationCanceledException)
+        {
+            TryDelete(output);
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            _logger.LogError(ex, "Could not cut a part out of {Source}", source);
+            TryDelete(output);
+            return ex.Message;
+        }
+        finally
+        {
+            pictures.ForEach(TryDelete);
+        }
+    }
+
+    /// <summary>The cover as the new file needs it: a picture file to attach, or for Ogg one with the picture as a tag.</summary>
+    private static async Task<string?> PreparePictureAsync(string image, string output, List<string> made, CancellationToken cancellationToken)
+    {
+        var data = await File.ReadAllBytesAsync(image, cancellationToken).ConfigureAwait(false);
+        var isPng = data.AsSpan().StartsWith((ReadOnlySpan<byte>)[0x89, (byte)'P', (byte)'N', (byte)'G']);
+        var isJpeg = data.AsSpan().StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8]);
+        if (!isPng && !isJpeg)
+            return null;
+        string file;
+        if (VideoCutPlan.IsOgg(output))
+        {
+            file = output + ".ffmetadata";
+            made.Add(file);
+            await File.WriteAllTextAsync(file, VideoCutPlan.PictureTag(data, isPng ? "image/png" : "image/jpeg"), cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            file = output + (isPng ? ".png" : ".jpg");
+            made.Add(file);
+            File.Move(image, file, overwrite: true);
+        }
+
+        return file;
     }
 
     /// <summary>

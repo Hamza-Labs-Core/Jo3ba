@@ -273,6 +273,7 @@ public sealed class LibraryVideoRemover
         var partial = FullPath(video.PartialFilePath, downloadFolder);
         if (partial != null && File.Exists(partial) && IsUnfinishedDownload(partial))
             files.Add(partial);
+        files.AddRange(WholeVideoForParts.FilesWith(partial));
 
         return (full, files.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), null);
     }
@@ -319,6 +320,7 @@ public sealed class LibraryVideoRemover
             }
         }
 
+        WholeVideoForParts.DeleteEmpty(FullPath(video.PartialFilePath, _downloadFolder()));
         if (videoFile != null && File.Exists(videoFile) && !usedElsewhere.Contains(videoFile))
             return new FileOutcome(Loc.F("Library.CouldNotDeleteTheFile", string.Join("; ", failures)), trashed, deleted, bytes);
         return new FileOutcome(null, trashed, deleted, bytes);
@@ -433,6 +435,7 @@ public sealed class LibraryVideoRemover
                 files.Add(path);
         }
 
+        files.AddRange(WholeVideoForParts.FilesWith(FullPath(video.PartialFilePath, downloadFolder)));
         return (full, files.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), null);
     }
 
@@ -490,6 +493,7 @@ public sealed class LibraryVideoRemover
             }
         }
 
+        WholeVideoForParts.DeleteEmpty(FullPath(video.PartialFilePath, _downloadFolder()));
         if (failures.Count != 0 || (videoFile != null && File.Exists(videoFile) &&
             (_mayDelete == null || _mayDelete(videoFile))))
             return new FileOutcome(Loc.F("Library.CouldNotDeleteTheFile", string.Join("; ", failures)), trashed, deleted, bytes);
