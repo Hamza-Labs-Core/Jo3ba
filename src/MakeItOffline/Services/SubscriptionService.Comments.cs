@@ -123,14 +123,14 @@ public partial class SubscriptionService
                     left++;
                     failures[site] = failures.GetValueOrDefault(site) + 1;
                     if (DownloadService.ParseYtDlpError(fetched.ErrorOutput, video.Url) == YtDlpErrorType.BotDetection)
-                        reason = stopped[site] = Loc.T("Comments.StoppedBotCheck");
+                        reason = stopped[site] = Loc.Saved("Comments.StoppedBotCheck");
                     else if (failures[site] >= MaxCommentFailures)
-                        reason = stopped[site] = Loc.F("Comments.StoppedFailures", MaxCommentFailures);
+                        reason = stopped[site] = Loc.Saved("Comments.StoppedFailures", MaxCommentFailures);
                 }
 
                 if (reason != null)
                 {
-                    var note = $"{reason} {Loc.F("Comments.LeftForNextCheck", left)}";
+                    var note = $"{reason} {Loc.Saved("Comments.LeftForNextCheck", left)}";
                     check.Log?.Invoke($"[{DateTime.Now:HH:mm:ss}] {note}");
                     _logger.LogWarning("Reading the comments of a check stopped: Source={Name}, Reason={Reason}, Left={Left}", check.Name, reason, left);
                     await check.AddWarning(note).ConfigureAwait(false);

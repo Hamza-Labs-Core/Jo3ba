@@ -639,7 +639,7 @@ public class SchedulerService : IDisposable
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
             _logger.LogInformation("Schedule {ScheduleName}: custom download {CustomDownload} stopped by the user", schedule.Name, set.Name);
-            return Loc.T("CustomDownloads.Stopped");
+            return Loc.Saved("CustomDownloads.Stopped");
         }
         finally
         {
@@ -744,7 +744,7 @@ public class SchedulerService : IDisposable
         if (stop.IsCancellationRequested)
         {
             _logger.LogInformation("Schedule {ScheduleName} stopped by the user after {Checked} of {Count} check(s)", schedule.Name, checkedCount, targets.Count);
-            return Loc.F("Schedule.Stopped", checkedCount, targets.Count);
+            return Loc.Saved("Schedule.Stopped", checkedCount, targets.Count);
         }
 
         if (targets.Count == 1 && checkedCount == 1)

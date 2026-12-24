@@ -2,12 +2,13 @@ using System;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>Asks before the descriptions of videos are cleared: those the user typed are in no file.</summary>
-public partial class ClearDescriptionsViewModel : ObservableObject
+public partial class ClearDescriptionsViewModel : ShownObject
 {
     private Func<Task>? _clear;
 

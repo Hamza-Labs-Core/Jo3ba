@@ -55,7 +55,14 @@ public partial class ContainerDetailsViewModel : ViewModelBase
     /// <summary>Its newest videos in the library.</summary>
     public ObservableCollection<Video> RecentVideos { get; } = new();
 
-    public string Title => Details?.Kind == ContainerKind.Folder ? Details.Path ?? Details.Name : Details?.Name ?? string.Empty;
+    public string Title => Details switch
+    {
+        null => string.Empty,
+        { Kind: ContainerKind.Folder } folder => folder.Path ?? folder.Name,
+        // Named by the app, unlike the others
+        { Kind: ContainerKind.View } view => Loc.Again(view.Name) ?? view.Name,
+        { } playlist => playlist.Name
+    };
 
     public string KindText => Loc.T(Details?.Kind switch
     {

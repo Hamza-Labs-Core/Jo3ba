@@ -34,6 +34,10 @@ public sealed class SavedTextsTests : IDisposable
     [InlineData("de", "ERROR: Download stalled: No data. It stalled again after 1 restart.", "Download hängt: No data. Nach 1 Neustart hing er wieder.")]
     [InlineData("de", "Connection through VPN route Proton 1 timed out. 229 MB kept for resume.",
         "Verbindung über VPN-Route Proton 1: Zeitüberschreitung. 229 MB bleiben zum Fortsetzen erhalten.")]
+    [InlineData("de", "Reading comments stopped after 10 failures in a row. Videos left for the next check: 39.",
+        "Das Lesen der Kommentare wurde nach 10 Fehlern in Folge beendet. Videos für die nächste Prüfung: 39.")]
+    [InlineData("de", "Stopped after 1 of 3 checks", "Nach 1 von 3 Prüfungen gestoppt")]
+    [InlineData("de", "Stopped. Videos already in the queue stay there.", "Gestoppt. Bereits eingereihte Videos bleiben in der Warteschlange.")]
     // Behind the title it is about, and on a line of its own
     [InlineData("de", "Tom: The Movie: Cancelled by user", "Tom: The Movie: Vom Benutzer abgebrochen")]
     [InlineData("de", "ERROR: [youtube] abc: gone\nCancelled by user", "ERROR: [youtube] abc: gone\nVom Benutzer abgebrochen")]
@@ -298,6 +302,30 @@ public sealed class SavedTextsTests : IDisposable
             Loc.Saved("Queue.ListSkippedAfterErrors", 1200, 3));
         Assert.Equal("Some words", Loc.InEnglish("Some words"));
     });
+
+    [Fact]
+    public void AFetchWithoutAFreeProxyFailsInEnglishAndShowsInTheLanguage() => WithGermanNumbers(language =>
+    {
+        var settings = new AppSettings { Proxy = new ProxySettings { IsEnabled = true, UseList = true, ProxyList = "" } };
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            SettingsProxy.AddressForFetch(settings, new ProxyRotator(), null, Mock.Of<ILoggerService>())).Message;
+
+        Assert.Equal(LocalizationService.English["Download.ProxyListNoUsableProxy"], error);
+        Assert.Equal(LocalizationService.LoadCatalog(language)["Download.ProxyListNoUsableProxy"], Loc.Shown(error));
+    });
+
+    /// <summary>All these write goes to the database: the results of schedules, the notes and the errors of checks.</summary>
+    [Theory]
+    [InlineData("SchedulerService.cs")]
+    [InlineData("SubscriptionService.Comments.cs")]
+    [InlineData("SettingsProxy.cs")]
+    public void WhatIsOnlySavedIsNotWrittenInTheInterfaceLanguage(string service)
+    {
+        var lines = System.IO.File.ReadAllLines(System.IO.Path.Combine(LocalizationCoverageTests.SourceDir(), "Services", service));
+
+        Assert.DoesNotContain(lines, line => System.Text.RegularExpressions.Regex.IsMatch(line, @"\bLoc\.(T|F|Text|Join|Together)\("));
+    }
 
     [Fact]
     public void NoSavedTextIsThereTwice()

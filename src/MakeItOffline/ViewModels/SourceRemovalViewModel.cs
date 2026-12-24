@@ -77,7 +77,7 @@ public partial class SourceRemovalViewModel(
             var files = plan.Summary;
             Summary = Loc.F("Library.SourceFiles", files.VideoCount, files.FileCount, DiskSpace.Format(files.TotalBytes));
             if (files.SharedFiles > 0)
-                Summary += " " + (files.SharedFiles == 1 ? Loc.T("Library.OneSharedFileKept") : Loc.F("Library.SharedFilesKept", files.SharedFiles));
+                Summary = Loc.Together(Summary, " ", files.SharedFiles == 1 ? Loc.T("Library.OneSharedFileKept") : Loc.F("Library.SharedFilesKept", files.SharedFiles));
             _pending = new RequestState(source, removal, remover, folder, plan);
             Ready = true;
         }

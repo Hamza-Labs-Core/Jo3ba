@@ -38,8 +38,8 @@ internal static class SettingsProxy
 
         var proxy = rotator.Next(proxies)
             ?? throw new InvalidOperationException(proxies.Count == 0
-                ? Loc.T("Download.ProxyListNoUsableProxy")
-                : Loc.T("Download.EveryProxyRestingNoCount"));
+                ? Loc.Saved("Download.ProxyListNoUsableProxy")
+                : Loc.Saved("Download.EveryProxyRestingNoCount"));
         logger.LogInformation("Fetching through a proxy from the list: Proxy={Proxy}", ProxyList.Redact(proxy));
         return proxy;
     }

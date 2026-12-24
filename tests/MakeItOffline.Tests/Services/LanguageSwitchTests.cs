@@ -389,6 +389,77 @@ public sealed partial class LanguageSwitchTests : IDisposable
         Assert.True(found.Count == 0, "Derive these from ShownObject, ShownItem or ShownRecord:\n" + string.Join("\n", found));
     }
 
+    /// <summary>A text with another behind it follows the language only when <see cref="Loc"/> puts them together.</summary>
+    [Fact]
+    public void ViewModelsPutTheirTextsTogetherWithLoc()
+    {
+        var folder = System.IO.Path.Combine(LocalizationCoverageTests.SourceDir(), "ViewModels");
+        var found = System.IO.Directory.EnumerateFiles(folder, "*.cs", System.IO.SearchOption.AllDirectories)
+            .SelectMany(file => System.IO.File.ReadLines(file).Select((line, i) => (Text: $"{System.IO.Path.GetFileName(file)}:{i + 1}: {line.Trim()}", line)))
+            .Where(item => System.Text.RegularExpressions.Regex.IsMatch(item.line, @"\+= [^;]*\bLoc\.[TF]\("))
+            .Select(item => item.Text).ToList();
+
+        Assert.True(found.Count == 0, "Use Loc.Together:\n" + string.Join("\n", found));
+    }
+
+    [Fact]
+    public void TheResultOfAScanFollowsTheLanguage()
+    {
+        var result = new FileScanResult
+        {
+            Success = true,
+            TotalVideosWithoutPaths = 1300,
+            MatchedVideos = 1200,
+            MarkedNotDownloaded = 2,
+            ClipsMarkedMissing = 3,
+            UnreachedFolders = ["X:/Videos"],
+            VideosUnreached = 4,
+            MissingFolders = ["Y:/Old"]
+        };
+        var english = SubscriptionsViewModel.DescribeScan(null, result);
+        _language.SetLanguage("de");
+        var german = SubscriptionsViewModel.DescribeScan(null, result);
+
+        Assert.Contains("1.200", german);
+        Assert.NotEqual(english, german);
+        Assert.Equal(german, Loc.Again(english));
+    }
+
+    [Fact]
+    public void TheNameOfASystemViewInItsDetailsFollowsTheLanguage()
+    {
+        var details = new ContainerDetailsViewModel
+        {
+            Details = new ContainerDetails { Kind = ContainerKind.View, Id = 0, Name = Loc.T("Nav.Library"), Statistics = new(), Scope = VideoScope.All }
+        };
+        Assert.Equal("Library", details.Title);
+        _language.SetLanguage("de");
+
+        Assert.Equal("Mediathek", details.Title);
+        // The name a user gave a playlist stays, whatever it reads
+        details.Details = new ContainerDetails { Kind = ContainerKind.Playlist, Id = 1, Name = "Library", Statistics = new(), Scope = VideoScope.All };
+        Assert.Equal("Library", details.Title);
+    }
+
+    [Fact]
+    public void TheNoticeOfAnEndedOperationIsInTheInterfaceLanguage()
+    {
+        var notices = new Mock<INotificationService>();
+        AppNotification? shown = null;
+        notices.Setup(n => n.ShowEvent(It.IsAny<MakeItOffline.Avalonia.Services.DesktopNotifications.AppEvent>(), It.IsAny<AppNotification>(), It.IsAny<bool>(), It.IsAny<string?>()))
+            .Callback((MakeItOffline.Avalonia.Services.DesktopNotifications.AppEvent _, AppNotification notice, bool _, string? _) => shown = notice);
+        var queue = new Mock<IDownloadQueueManager>();
+        queue.SetupGet(q => q.QueueItems).Returns(new System.Collections.ObjectModel.ObservableCollection<DownloadItem>());
+        using var alerts = new DownloadAlerts(queue.Object, notices.Object);
+        _language.SetLanguage("de");
+
+        alerts.OnOperationEnded("Cancelled by user", "Cancelled by user");
+
+        // The first is the title of a channel or video, the second what the service says
+        Assert.Equal("Cancelled by user", shown!.Title);
+        Assert.Equal("Vom Benutzer abgebrochen", shown.Message);
+    }
+
     /// <summary>The lists of the view models hold objects that follow the language, not bare texts.</summary>
     [Fact]
     public void NoListOfAViewModelHoldsBareObjects()
@@ -397,7 +468,7 @@ public sealed partial class LanguageSwitchTests : IDisposable
         string[] allowed = ["DownloaderPresets", "Containers", "Codes", "Mirrors", "CustomDownloadChoices", "CheckProfiles",
             "UrlReplaceUndo", "MisplacedVideos", "SourceLanguages", "TargetLanguages", "DetectedPlayers", "SubscriptionCheckProfiles",
             "CustomDownloads", "FFmpegOptionSets", "OutputLines", "PreferredLanguages", "AllUrls", "Playlists", "PlaylistVideos",
-            "UncertainFiles"];
+            "UncertainFiles", "UnreachedFolders"];
         var found = new List<string>();
         foreach (var type in typeof(Loc).Assembly.GetTypes().Where(type => typeof(ShownObject).IsAssignableFrom(type)))
         {

@@ -141,7 +141,7 @@ public partial class SubscriptionsViewModel
                 var progress = new Progress<FileScanProgress>(p => PostToUi(() =>
                 {
                     if (IsScanningFiles)
-                        ScanFilesProgress = (name == null ? "" : $"{name}: ") + p.Message;
+                        ScanFilesProgress = name == null ? p.Message : Loc.Together(name, ": ", p.Message);
                 }));
                 return await scanner.ScanAndMatchFilesAsync(toScan, scope, progress, ct, NewVideoFiles.From(_settings, libraryRoot));
             }, ct);
@@ -211,16 +211,16 @@ public partial class SubscriptionsViewModel
         if (result.UnfinishedFilesSkipped > 0)
             parts.Add(Loc.F("Subscriptions.UnfinishedDownloadsSkipped", Loc.Text($"{result.UnfinishedFilesSkipped:N0}")));
 
-        var text = $"{what}: {string.Join("; ", parts)}.";
+        var text = Loc.Together(what, ": ", Loc.Join("; ", parts), ".");
         // A channel's scan also tries folders where it may have been saved; only Scan all's folders are all real ones
         var missing = result.MissingFolders.Except(result.UnreachedFolders).ToList();
         if (name == null && missing.Count > 0)
-            text += missing.Count == 1
+            text = Loc.Together(text, missing.Count == 1
                 ? Loc.F("Subscriptions.NotThere", missing[0])
-                : Loc.F("Subscriptions.FoldersAreNotThereE", missing.Count, missing[0]);
+                : Loc.F("Subscriptions.FoldersAreNotThereE", missing.Count, missing[0]));
         if (result.UnreachedFolders.Count > 0)
-            text += Loc.F("Subscriptions.FoldersNotScanned", result.VideosUnreached,
-                string.Join(", ", result.UnreachedFolders.Take(3)) + (result.UnreachedFolders.Count > 3 ? ", …" : string.Empty));
+            text = Loc.Together(text, Loc.F("Subscriptions.FoldersNotScanned", result.VideosUnreached,
+                string.Join(", ", result.UnreachedFolders.Take(3)) + (result.UnreachedFolders.Count > 3 ? ", …" : string.Empty)));
         return text;
     }
 }

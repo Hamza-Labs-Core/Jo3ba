@@ -2206,7 +2206,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
                     ? Loc.F("Subscriptions.DownloadSelectedQueued", totalQueued, totalFound)
                     : Loc.F("Subscriptions.FoundVideoSToDownload", totalFound);
             if (limited?.Reached is { } reached)
-                CheckProgressMessage += " " + Loc.F("Subscriptions.CheckStoppedAtLimit", reached, completed, totalCount);
+                CheckProgressMessage = Loc.Together(CheckProgressMessage, " ", Loc.F("Subscriptions.CheckStoppedAtLimit", reached, completed, totalCount));
             _logger.LogInformation("Checked subscriptions: Found={Found}, Queued={Queued}, Checked={Checked}/{Total}, Limit={Limit}",
                 totalFound, totalQueued, completed, totalCount, limited?.Reached ?? "(not reached)");
             ended = CheckProgressMessage;

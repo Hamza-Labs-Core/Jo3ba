@@ -195,7 +195,7 @@ public partial class LibraryViewModel
             if (problems.Count == 0)
                 ShowResult(Loc.F("FolderTree.Emptied", folder.Name));
             else
-                ShowResult(Loc.F("Library.CouldNotRemoveTheVideos", string.Join("; ", problems.Take(3))), isError: true);
+                ShowResult(Loc.F("Library.CouldNotRemoveTheVideos", Loc.Join("; ", problems.Take(3))), isError: true);
         }
         catch (Exception ex)
         {

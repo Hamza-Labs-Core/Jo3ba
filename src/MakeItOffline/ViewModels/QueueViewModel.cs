@@ -159,13 +159,13 @@ public partial class QueueViewModel : ViewModelBase
         };
         var text = Loc.F("Queue.DuplicateFound", best.VideoTitle, where);
         if (!string.IsNullOrWhiteSpace(best.Source) && best.MatchType != MatchType.Channel)
-            text += $" {best.Source}.";
+            text = Loc.Together(text, $" {best.Source}.");
         if (!string.IsNullOrWhiteSpace(best.FilePath))
-            text += best.MatchType == MatchType.Channel ? Loc.F("Queue.Folder", best.FilePath) : Loc.F("Queue.File", best.FilePath);
+            text = Loc.Together(text, best.MatchType == MatchType.Channel ? Loc.F("Queue.Folder", best.FilePath) : Loc.F("Queue.File", best.FilePath));
         else if (best.MatchType is MatchType.UrlExact or MatchType.VideoId)
-            text += Loc.T("Queue.ItHasNotBeenDownloaded");
+            text = Loc.Together(text, Loc.T("Queue.ItHasNotBeenDownloaded"));
         if (result.Matches.Count > 1)
-            text += Loc.F("Queue.Matches", result.Matches.Count);
+            text = Loc.Together(text, Loc.F("Queue.Matches", result.Matches.Count));
         return text;
     }
 

@@ -52,7 +52,7 @@ internal sealed record LibraryFolderContents(int FolderId, IReadOnlyList<int> Su
                 problems.AddRange(result.Files.Problems);
                 // It stays without a file problem when a check added a video meanwhile
                 if (!result.Removed && result.Files.Problems.Count == 0 && await NameOfAsync(factory, isChannel, id) is { } name)
-                    problems.Add($"{name}: {Loc.T("Library.SourceChanged")}");
+                    problems.Add(Loc.Together(name, ": ", Loc.T("Library.SourceChanged")));
             }
             else if (isChannel)
             {

@@ -84,7 +84,7 @@ public sealed class DownloadAlerts : IDisposable
     }
 
     internal void OnOperationEnded(string name, string result) =>
-        _notifications.ShowEvent(AppEvent.OperationEnded, new AppNotification { Type = NotificationType.Info, Title = name, Message = result },
+        _notifications.ShowEvent(AppEvent.OperationEnded, new AppNotification { Type = NotificationType.Info, Title = name, Message = Loc.Shown(result) },
             showToast: false, screen: "Queue");
 
     public void Dispose()

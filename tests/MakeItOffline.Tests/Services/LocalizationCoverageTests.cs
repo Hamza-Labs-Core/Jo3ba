@@ -469,6 +469,11 @@ public class LocalizationCoverageTests
         [
             "Classic Dark",
         ],
+        ["ViewModels/LibraryViewModel.Contents.cs"] =
+        [
+            "videos to clear the descriptions of",
+            "the videos of a library folder itself",
+        ],
         ["ViewModels/SubscriptionsViewModel.Folders.cs"] =
         [
             "library folders of Subscriptions",

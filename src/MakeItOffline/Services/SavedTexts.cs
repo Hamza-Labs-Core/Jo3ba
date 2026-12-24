@@ -20,13 +20,14 @@ internal static class SavedTexts
         // Saved with the queue, the videos and the schedules; older versions saved them in the interface language
         "Queue.CheckedOnly", "Queue.Skipped", "Queue.ListSkipped", "Download.ProxyList", "Download.SwitchingTo",
         "Download.EveryProxy", "Download.OnlyProxyFailed", "Download.NoProxyWorked", "Download.LastError", "Download.TemporaryHasFile",
-        "Download.ClipNeedsYtDlp", "Subscriptions.NothingToCheckAllSkippedShort", "Schedule.Skipped", "Schedule.CustomDownload",
+        "Download.ClipNeedsYtDlp", "Subscriptions.NothingToCheckAllSkippedShort", "Schedule.Skipped", "Schedule.Stopped", "Schedule.CustomDownload",
         "CustomDownloads.CannotRun", "CustomDownloads.NothingToRunOn", "CustomDownloads.Queued", "CustomDownloads.AlreadyQueued",
-        "CustomDownloads.DontDownloadSkipped", "CustomDownloads.LeftOut", "CustomDownloads.NotStarted", "CustomDownloads.ChecksFailed", "CustomDownloads.NeedsName",
+        "CustomDownloads.DontDownloadSkipped", "CustomDownloads.LeftOut", "CustomDownloads.NotStarted", "CustomDownloads.Stopped", "CustomDownloads.ChecksFailed", "CustomDownloads.NeedsName",
         "SettingsValidator.WaitRange", "SettingsValidator.LongestWait", "SettingsValidator.Stall",
         "Queue.CannotAddAList", "Queue.TheDownloadedFileWasNot", "Redownload.",
         "Clips.Splitting", "Clips.NotSplitPartsRemoved", "Clips.SplitProblem", "Clips.NoClipsChosen", "Clips.NoFFmpeg", "Clips.NoFile", "Clips.NoNewFile",
-        "Clips.CouldNotMakeFolder", "Clips.ClipIsEmpty", "Clips.StoppedAfter", "Clips.FFmpegExited"];
+        "Clips.CouldNotMakeFolder", "Clips.ClipIsEmpty", "Clips.StoppedAfter", "Clips.FFmpegExited",
+        "Comments.StoppedFailures", "Comments.StoppedBotCheck", "Comments.LeftForNextCheck"];
 
     /// <summary>Wordings of older versions, which are still in the queue, the videos and the schedules of the user.</summary>
     internal static readonly Dictionary<string, (string Key, string Text)[]> OlderWordings = new()
