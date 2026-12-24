@@ -343,6 +343,21 @@ public class DownloadProfile
     public string? ExtractorArguments { get; set; }
 
     /// <summary>
+    /// Where the thumbnail goes once a download with this profile is done: next to the video, in a sub-folder, or
+    /// deleted (Tartube's keep_thumbnail and move_thumbnail). Null does as Settings → Downloads says, as do the next three.
+    /// </summary>
+    public CompanionPlacement? ThumbnailPlacement { get; set; }
+
+    /// <summary>Where the .description file goes; null does as Settings say.</summary>
+    public CompanionPlacement? DescriptionPlacement { get; set; }
+
+    /// <summary>Where the .info.json file goes; null does as Settings say.</summary>
+    public CompanionPlacement? InfoJsonPlacement { get; set; }
+
+    /// <summary>Where the subtitle files go; null does as Settings say.</summary>
+    public CompanionPlacement? SubtitlePlacement { get; set; }
+
+    /// <summary>
     /// "Use only these options" (Tartube's direct_cmd_flag): a download gets <see cref="CustomArguments"/> and nothing
     /// else of this profile or Settings, except what Jo3ba needs to run yt-dlp and find the file.
     /// </summary>
@@ -708,6 +723,10 @@ public class DownloadProfile
             HlsSplitDiscontinuity = HlsSplitDiscontinuity,
             ForceWriteArchive = ForceWriteArchive,
             ExtractorArguments = ExtractorArguments,
+            ThumbnailPlacement = ThumbnailPlacement,
+            DescriptionPlacement = DescriptionPlacement,
+            InfoJsonPlacement = InfoJsonPlacement,
+            SubtitlePlacement = SubtitlePlacement,
             OnlyCustomArguments = OnlyCustomArguments,
             Description = Description,
             CreatedAt = DateTime.UtcNow

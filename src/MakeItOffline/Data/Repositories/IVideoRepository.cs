@@ -51,6 +51,9 @@ public sealed record LibraryDownloadDefaults(string? Source, string? Route, stri
     /// channel, else its first playlist. Null for a video of neither.
     /// </summary>
     public string? SourceKey { get; init; }
+
+    /// <summary>The library folder whose "Always simulate" is on; only from <see cref="IVideoRepository.GetFolderDefaultsAsync"/>.</summary>
+    public string? SimulatingFolder { get; init; }
 }
 
 /// <summary>The channel or playlist of a download that gets no library row, with its download profile and defaults.</summary>
@@ -141,6 +144,9 @@ public interface IVideoRepository
     Task<string?> GetSourceAsync(string url);
     Task<LibraryDownloadDefaults?> GetDownloadDefaultsAsync(string url);
 
+    /// <summary>What a video about to be put in a library folder is downloaded with; null when the folder is gone.</summary>
+    Task<LibraryDownloadDefaults?> GetFolderDefaultsAsync(int folderId);
+
     /// <summary>The channel or playlist an unlisted download comes from, as it is now; null when it was removed.</summary>
     Task<UnlistedSourceDetails?> GetUnlistedSourceAsync(Models.UnlistedSource source);
 
@@ -174,6 +180,9 @@ public interface IVideoRepository
     Task<int> AddBatchAsync(IEnumerable<Video> videos);
     Task<int> UpdateBatchAsync(IEnumerable<Video> videos);
     Task<HashSet<string>> GetExistingUrlsAsync();
+
+    /// <summary>The address of every video, as it is stored.</summary>
+    Task<string[]> GetUrlsAsync();
     Task<Video> UpdateAsync(Video video);
     Task DeleteAsync(int id);
     Task<bool> ExistsAsync(string url);

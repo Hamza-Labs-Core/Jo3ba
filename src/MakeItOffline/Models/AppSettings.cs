@@ -12,6 +12,9 @@ public partial class AppSettings : ObservableObject
 {
     public List<SubscriptionCheckProfile> SubscriptionCheckProfiles { get; set; } = [];
 
+    /// <summary>The check profile chosen last; it is chosen again when the app starts.</summary>
+    public Guid? LastCheckProfileId { get; set; }
+
     /// <summary>
     /// Named custom downloads (Tartube's custom downloads), made in Settings → Downloads and run from the menus of
     /// channels, playlists and library folders. Made by the user, so resetting the Downloads page keeps them.

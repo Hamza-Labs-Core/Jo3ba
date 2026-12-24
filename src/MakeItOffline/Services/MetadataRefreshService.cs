@@ -394,13 +394,17 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     }
 
     /// <summary>
-    /// Writes the info file, thumbnail and description under the video's own name, replacing the old ones, as Settings →
+    /// Writes the info file, thumbnail and description under the video's own name, replacing the old ones, as the video's profile or Settings →
     /// Downloads → Saved with each video say: a file that is off there, or deleted after a download, is not written, and
     /// one with a sub-folder goes there. Returns the side files now there, or null when yt-dlp failed.
     /// </summary>
     private async Task<IReadOnlyList<string>?> WriteSideFilesAsync(Video video, string? route, CancellationToken cancellationToken)
     {
-        var options = BuildSideFileOptions(video.FilePath!, _settings.Download);
+        var saved = await _videos.GetByUrlAsync(video.Url);
+        var profile = saved?.DownloadProfile ?? saved?.Channel?.DownloadProfile
+            ?? (await _videos.GetPlaylistProfileAsync(video.Id))?.Profile
+            ?? (await _videos.GetDownloadDefaultsAsync(video.Url))?.FolderProfile;
+        var options = BuildSideFileOptions(video.FilePath!, _settings.Download, profile);
         if (!options.WriteInfoJson && !options.WriteThumbnail && !options.WriteDescription)
         {
             _logger.LogInformation("No side files to write, as Settings say: VideoId={VideoId}", video.Id);
@@ -442,7 +446,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         if (options.WriteDescription)
             written.Add(stem + ".description");
         written = written.Where(File.Exists).ToList();
-        var placed = CompanionFilePlacer.Arrange(video, video.FilePath!, written, _settings.Download, _logger);
+        var placed = CompanionFilePlacer.Arrange(video, video.FilePath!, written, _settings.Download, _logger, profile);
         written = written.Select(file => placed.FirstOrDefault(p => p.From == file)?.To ?? file).ToList();
 
         // The files written now are recorded last, and a separately named thumbnail after them: its picture is the one the library shows
@@ -480,12 +484,12 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     /// <summary>
     /// yt-dlp options that write only the side files, next to <paramref name="videoFile"/> and under its name, so they
     /// replace the old ones in the layout the library relies on (Title.info.json, Title.jpg, Title.description).
-    /// Only the files <paramref name="settings"/> keep are written.
+    /// Only the files <paramref name="profile"/> or <paramref name="settings"/> keep are written.
     /// </summary>
-    internal static OptionSet BuildSideFileOptions(string videoFile, DownloadSettings? settings)
+    internal static OptionSet BuildSideFileOptions(string videoFile, DownloadSettings? settings, DownloadProfile? profile = null)
     {
         bool Keeps(CompanionFilePlacer.Kind kind, bool written) =>
-            written && CompanionFilePlacer.PlacementFor(kind, settings) != CompanionPlacement.DeleteAfterDownload;
+            written && CompanionFilePlacer.PlacementFor(kind, settings, profile) != CompanionPlacement.DeleteAfterDownload;
 
         var thumbnail = Keeps(CompanionFilePlacer.Kind.Thumbnail, settings?.WriteThumbnail ?? true);
         var folder = Path.GetDirectoryName(videoFile) ?? string.Empty;

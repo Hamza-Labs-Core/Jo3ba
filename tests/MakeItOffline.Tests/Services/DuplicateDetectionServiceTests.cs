@@ -53,6 +53,34 @@ public class DuplicateDetectionServiceTests : IDisposable
         _dbContext?.Dispose();
     }
 
+    [Fact]
+    public async Task FindPresentAsync_ShouldFindWhatEachCheckFinds()
+    {
+        const string Id = "https://www.youtube.com/watch?v=dQw4w9WgXcQ", Site = "https://example.com/Watch";
+        await _videoRepository.AddAsync(new Video { Url = Id, Title = "By ID" });
+        await _videoRepository.AddAsync(new Video { Url = Site, Title = "By address" });
+        var queue = new Mock<IDownloadQueueManager>();
+        queue.SetupGet(q => q.QueueItems).Returns([
+            new DownloadItem { Url = "https://www.youtube.com/watch?v=aaaaaaaaaaa" }, new DownloadItem { Url = "https://example.com/queued" },
+            new DownloadItem { Url = "https://example.com/adding", CheckOnly = true },
+            new DownloadItem { Url = "https://example.com/failed", Status = MakeItOffline.Avalonia.Models.DownloadStatus.Failed }]);
+        var channels = new Mock<IChannelRepository>();
+        channels.Setup(c => c.GetAllAsync()).ReturnsAsync([new Channel { Url = "https://www.youtube.com/@band", Name = "Band" }]);
+        var service = new DuplicateDetectionService(_videoRepository, _mockHashService.Object, _mockLogger.Object, queue.Object, channels.Object);
+        string[] urls =
+        [
+            Id, "https://youtu.be/dQw4w9WgXcQ", "https://youtu.be/DQW4W9WGXCQ", Site, "https://example.com/watch", "https://youtu.be/aaaaaaaaaaa",
+            "https://example.com/QUEUED", "https://example.com/adding", "https://example.com/failed", "https://www.youtube.com/@band/",
+            "https://www.youtube.com/@other", "https://example.com/new"
+        ];
+
+        var present = await service.FindPresentAsync(urls);
+
+        present.Should().HaveCount(6);
+        foreach (var url in urls)
+            present.Contains(url).Should().Be((await service.CheckForDuplicatesAsync(url)).HasDuplicates, url);
+    }
+
     #region URL Exact Match Tests
 
     [Fact]

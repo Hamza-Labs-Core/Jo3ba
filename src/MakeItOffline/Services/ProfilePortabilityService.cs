@@ -88,6 +88,10 @@ public static class ProfilePortabilityService
         public bool HlsSplitDiscontinuity { get; set; }
         public bool ForceWriteArchive { get; set; }
         public string? ExtractorArguments { get; set; }
+        public CompanionPlacement? ThumbnailPlacement { get; set; }
+        public CompanionPlacement? DescriptionPlacement { get; set; }
+        public CompanionPlacement? InfoJsonPlacement { get; set; }
+        public CompanionPlacement? SubtitlePlacement { get; set; }
         public bool OnlyCustomArguments { get; set; }
         public bool EmbedThumbnail { get; set; }
         public bool EmbedMetadata { get; set; }
@@ -329,6 +333,10 @@ public static class ProfilePortabilityService
         HlsSplitDiscontinuity = p.HlsSplitDiscontinuity,
         ForceWriteArchive = p.ForceWriteArchive,
         ExtractorArguments = p.ExtractorArguments,
+        ThumbnailPlacement = p.ThumbnailPlacement,
+        DescriptionPlacement = p.DescriptionPlacement,
+        InfoJsonPlacement = p.InfoJsonPlacement,
+        SubtitlePlacement = p.SubtitlePlacement,
         OnlyCustomArguments = p.OnlyCustomArguments,
         EmbedThumbnail = p.EmbedThumbnail,
         EmbedMetadata = p.EmbedMetadata,
@@ -393,6 +401,10 @@ public static class ProfilePortabilityService
         HlsSplitDiscontinuity = dto.HlsSplitDiscontinuity,
         ForceWriteArchive = dto.ForceWriteArchive,
         ExtractorArguments = dto.ExtractorArguments,
+        ThumbnailPlacement = dto.ThumbnailPlacement,
+        DescriptionPlacement = dto.DescriptionPlacement,
+        InfoJsonPlacement = dto.InfoJsonPlacement,
+        SubtitlePlacement = dto.SubtitlePlacement,
         OnlyCustomArguments = dto.OnlyCustomArguments,
         EmbedThumbnail = dto.EmbedThumbnail,
         EmbedMetadata = dto.EmbedMetadata,

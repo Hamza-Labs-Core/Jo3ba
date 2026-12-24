@@ -294,14 +294,23 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             if (same.FirstOrDefault(q => q != addingOnly) is { } waiting)
             {
                 _logger.LogWarning("URL already in queue: {Url}", url);
-                // Re-download of a video whose ordinary download does not run, or a name typed for its file: that one
-                // downloads it again, or under that name
+                // Re-download of a video whose ordinary download does not run, or a name typed for its file or a library
+                // folder chosen for it: that one downloads it again, or under that name, or goes into that folder
                 var fileName = ChosenFileName.Normalize(choices.FileName);
-                if ((choices.IsRedownload || fileName != null) && !waiting.SkipLibrary && !waiting.IsLiveRecording && !IsReserved(waiting) &&
+                if ((choices.IsRedownload || fileName != null || choices.LibraryFolderId != null) && !waiting.SkipLibrary && !waiting.IsLiveRecording && !IsReserved(waiting) &&
                     waiting.Status != Models.DownloadStatus.Downloading)
                 {
                     waiting.IsRedownload |= choices.IsRedownload;
                     waiting.FileName = fileName ?? waiting.FileName;
+                    if (choices.LibraryFolderId is { } folderId && waiting.LibraryFolderId != folderId)
+                    {
+                        waiting.LibraryFolderId = folderId;
+                        // The folder may have a profile and a route
+                        waiting.LibraryDefaults = null;
+                        await _downloadService.FillSourceAsync(waiting);
+                        _logger.LogInformation("{Url} waits in the queue; it goes into library folder {FolderId}", url, folderId);
+                    }
+
                     await UpdateQueueItemAsync(waiting);
                 }
 
@@ -325,6 +334,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
                 CustomDownloadId = string.IsNullOrWhiteSpace(choices.CustomDownloadId) ? null : choices.CustomDownloadId,
                 IsRedownload = choices.IsRedownload && !skipLibrary,
                 CheckOnly = choices.CheckOnly && !skipLibrary,
+                LibraryFolderId = skipLibrary ? null : choices.LibraryFolderId ?? addingOnly?.LibraryFolderId,
                 BatchId = batchId,
                 SpeedLimitKbps = speedLimitKbps is > 0 ? speedLimitKbps : null,
                 Domain = ExtractDomain(url),
@@ -1729,6 +1739,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             CustomDownloadId = item.CustomDownloadId,
             IsRedownload = item.IsRedownload,
             CheckOnly = item.CheckOnly,
+            LibraryFolderId = item.LibraryFolderId,
             SpeedLimitKbps = item.SpeedLimitKbps,
             BatchId = item.BatchId,
             Title = item.Title,
@@ -1762,6 +1773,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         dbItem.IsRedownload = item.IsRedownload;
         dbItem.CheckOnly = item.CheckOnly;
         dbItem.FileName = item.FileName;
+        dbItem.LibraryFolderId = item.LibraryFolderId;
         dbItem.CheckedOnlyReason = item.EndedAsCheckedOnly ? item.ProgressInfo : null;
 
         await _queueRepository.UpdateAsync(dbItem);
@@ -1797,6 +1809,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
             CustomDownloadId = dbItem.CustomDownloadId,
             IsRedownload = dbItem.IsRedownload,
             CheckOnly = dbItem.CheckOnly,
+            LibraryFolderId = dbItem.LibraryFolderId,
             SpeedLimitKbps = dbItem.SpeedLimitKbps is > 0 ? dbItem.SpeedLimitKbps : null,
             BatchId = dbItem.BatchId,
             FilePath = dbItem.OutputFilePath,

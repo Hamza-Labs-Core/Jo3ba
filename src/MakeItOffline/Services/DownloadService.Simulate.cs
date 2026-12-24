@@ -132,6 +132,7 @@ public partial class DownloadService
             Title = string.IsNullOrWhiteSpace(data.Title) ? item.Url : data.Title,
             Status = Models.Data.DownloadStatus.Queued,
             DownloadProfileId = item.ProfileId,
+            FolderId = await ChosenFolderAsync(item),
             CreatedAt = DateTime.UtcNow
         };
         KeepLiveStatus(video, data, LiveStatusText.FromVideoData(data));

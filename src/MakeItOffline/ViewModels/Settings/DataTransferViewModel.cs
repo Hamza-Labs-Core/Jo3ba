@@ -68,7 +68,7 @@ public partial class DataTransferViewModel : ViewModelBase
                 var written = await export.ExportLibraryToStreamAsync(Stream.Null, includeSettings: false);
                 var csv = LibraryTextExportFormatter.FormatCsv(written, export.CsvSeparator);
                 await WholeFile.WriteTextAsync(path, csv);
-                var message = Loc.F("DataTransfer.ExportedVideosToCSV", written.Videos.Count, path);
+                var message = Loc.F("DataTransfer.ExportedToCSV", written.Videos.Count, written.Channels.Count, written.Playlists.Count, path);
                 logger.LogInformation("CSV export finished: {Message}", message);
                 return (true, message);
             }
