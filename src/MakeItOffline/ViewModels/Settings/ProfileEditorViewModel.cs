@@ -27,6 +27,9 @@ public partial class ProfileEditorViewModel : ViewModelBase
     /// <summary>A clone keeps the settings this dialog does not show from its source.</summary>
     private DownloadProfile? _cloneSource;
 
+    /// <summary>Reset was used: the paths this dialog does not show go too.</summary>
+    private bool _wasReset;
+
     public ProfileEditorViewModel(ProfilesService profiles, ILoggerService? logger = null)
     {
         _profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
@@ -424,17 +427,36 @@ public partial class ProfileEditorViewModel : ViewModelBase
     {
         _editing = null;
         _cloneSource = null;
-        Fill(new DownloadProfile
-        {
-            Name = string.Empty,
-            VideoQuality = "best",
-            Format = "mp4",
-            AudioFormat = "mp3",
-            AudioQuality = "192",
-            EmbedMetadata = true
-        });
+        Fill(Defaults());
         Title = Loc.T("Settings.DownloadProfiles.NewProfile");
         Show("new");
+    }
+
+    /// <summary>The values of a new profile.</summary>
+    private static DownloadProfile Defaults() => new()
+    {
+        Name = string.Empty,
+        VideoQuality = "best",
+        Format = "mp4",
+        AudioFormat = "mp3",
+        AudioQuality = "192",
+        EmbedMetadata = true
+    };
+
+    /// <summary>
+    /// Puts every option back to a new profile's; the name and description stay. Nothing is saved before Save, so
+    /// Cancel takes it back.
+    /// </summary>
+    [RelayCommand]
+    private void Reset()
+    {
+        _logger.LogInformation("User action: profile options reset to defaults in the editor: {Title}", Title);
+        var defaults = Defaults();
+        defaults.Name = Name;
+        defaults.Description = Description;
+        Fill(defaults);
+        _wasReset = true;
+        ErrorMessage = null;
     }
 
     /// <summary>A new profile with the settings of <paramref name="source"/>, named "… copy".</summary>
@@ -460,6 +482,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
 
     private void Show(string what)
     {
+        _wasReset = false;
         ErrorMessage = null;
         IsOpen = true;
         _logger.LogInformation("Profile editor opened: {What}", what);
@@ -576,6 +599,8 @@ public partial class ProfileEditorViewModel : ViewModelBase
             var profile = _editing != null ? Copy(_editing)
                 : _cloneSource != null ? Copy(_cloneSource, asNew: true)
                 : new DownloadProfile { Name = Name.Trim() };
+            if (_wasReset)
+                profile.Aria2Path = profile.StreamlinkPath = null;
             profile.Name = Name.Trim();
             profile.Description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim();
             profile.VideoQuality = VideoQuality;

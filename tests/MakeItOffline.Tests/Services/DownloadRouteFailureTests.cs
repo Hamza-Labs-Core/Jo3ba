@@ -66,10 +66,10 @@ public sealed class DownloadRouteFailureTests : IDisposable
         YtDlpDiagnosticsTests.GaveUpError
     ];
 
-    private DownloadService CreateService(FakeYtDlpRunner runner, IVpnGatewayManager? manager = null)
+    private DownloadService CreateService(FakeYtDlpRunner runner, IVpnGatewayManager? manager = null, Video? known = null)
     {
         var repository = new Mock<IVideoRepository>();
-        repository.Setup(x => x.GetByUrlAsync(It.IsAny<string>())).ReturnsAsync((Video?)null);
+        repository.Setup(x => x.GetByUrlAsync(It.IsAny<string>())).ReturnsAsync(known);
         repository.Setup(x => x.AddAsync(It.IsAny<Video>())).ReturnsAsync((Video v) =>
         {
             v.Id = 1;
@@ -165,6 +165,29 @@ public sealed class DownloadRouteFailureTests : IDisposable
             .And.Contain(YtDlpDiagnosticsTests.GaveUpError)
             .And.NotContain("Host unreachable', Socks5Error");
         item.Warnings.Should().Contain(YtDlpDiagnosticsTests.HostUnreachableWarning);
+    }
+
+    /// <summary>As in Tartube, the video keeps what the last download printed, not what one before it did.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AFailedDownload_ReplacesTheWarningsKeptOnTheVideo(bool warns)
+    {
+        var video = new Video { Id = 1, Url = Url, Title = "Talk", WarningMessage = "From an earlier download" };
+        var runner = new FakeYtDlpRunner
+        {
+            DownloadHandler = (_, _, _, _, _) => Task.FromResult(warns
+                ? Failed("WARNING: [generic] The page is slow", "ERROR: [generic] Unsupported page")
+                : Failed("ERROR: [generic] Unsupported page"))
+        };
+
+        (await CreateService(runner, known: video).DownloadVideoAsync(new DownloadItem { Url = Url })).Should().BeFalse();
+
+        video.ErrorMessage.Should().Contain("Unsupported page");
+        if (warns)
+            video.WarningMessage.Should().Contain("The page is slow").And.NotContain("Unsupported page").And.NotContain("earlier");
+        else
+            video.WarningMessage.Should().BeNull();
     }
 
     [Fact]

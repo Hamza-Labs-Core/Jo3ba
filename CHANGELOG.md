@@ -7,8 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Reset to defaults** in the download profile editor puts every option back to a new profile's. The name and the
+  description stay, and nothing changes before you save.
+
 ### Fixed
 
+- A video whose download failed keeps the warnings of that download with its error, and no longer those of an earlier one.
 - Jo3ba could close unexpectedly when a download or check was stopped at the very moment yt-dlp ended by itself.
 - A check whose yt-dlp also writes other lines, such as those of a plugin, reads the details and no longer fails on them.
 
