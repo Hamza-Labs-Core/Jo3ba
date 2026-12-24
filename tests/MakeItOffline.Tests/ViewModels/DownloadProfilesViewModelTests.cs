@@ -406,6 +406,34 @@ public sealed class DownloadProfilesViewModelTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Reset_ShouldGiveANewProfilesOptions_KeepTheName_AndSaveNothingItself()
+    {
+        var options = Services.ProfileAdvancedOptionsTests.Everything();
+        options.Description = "All of it";
+        options.AudioOnly = true;
+        options.CustomArguments = "--no-mtime";
+        options.Aria2Path = "aria2c";
+        var profile = await _service.CreateProfileAsync(options);
+        _viewModel.NewProfileCommand.Execute(null);
+        _viewModel.Editor.Name = "Fresh";
+        await _viewModel.Editor.SaveCommand.ExecuteAsync(null);
+        var fresh = (await _service.GetAllProfilesAsync()).Single(p => p.Name == "Fresh");
+
+        _viewModel.Editor.OpenEdit(profile);
+        _viewModel.Editor.ResetCommand.Execute(null);
+
+        _viewModel.Editor.Name.Should().Be("Everything");
+        _viewModel.Editor.AudioOnly.Should().BeFalse();
+        (await _service.GetProfileByIdAsync(profile.Id))!.CustomArguments.Should().Be("--no-mtime", "nothing is saved yet");
+
+        await _viewModel.Editor.SaveCommand.ExecuteAsync(null);
+
+        (await _service.GetProfileByIdAsync(profile.Id)).Should().BeEquivalentTo(fresh, o => o
+            .Excluding(p => p.Id).Excluding(p => p.Name).Excluding(p => p.Description).Excluding(p => p.CreatedAt).Excluding(p => p.UpdatedAt));
+        (await _service.GetProfileByIdAsync(profile.Id))!.Description.Should().Be("All of it");
+    }
+
+    [Fact]
     public async Task OnlyTheseOptions_ShouldBeSaved_AndKeptByAnEditAndAClone()
     {
         _viewModel.NewProfileCommand.Execute(null);

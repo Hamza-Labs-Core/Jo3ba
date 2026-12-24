@@ -253,6 +253,7 @@ Download profiles**.
   (needs FFmpeg), the thumbnail format, and fragments downloaded at the same time. Options that run programs or write
   files elsewhere (such as `--exec`, `--netrc-cmd`, `--downloader`, `--ffmpeg-location` and `-o`) are not allowed, also when shortened
   or in an imported profile.
+  - **Reset to defaults** puts every option back to a new profile's and keeps the name and description. **Cancel** takes it back.
   - **Container**: MP4, MKV, WebM, MOV, AVI or FLV, used when picture and sound are merged. AVI and FLV hold few formats
     and no thumbnail: Jo3ba merges into MKV when a video doesn't fit, and leaves the thumbnail out.
   - **Keep the files from before merging or converting** leaves them next to the video. They are not library items.

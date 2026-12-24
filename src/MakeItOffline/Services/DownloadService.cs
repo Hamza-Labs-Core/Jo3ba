@@ -2119,11 +2119,12 @@ public partial class DownloadService
                 }
 
                 errorMessage = ErrorMessageProvider.DescribeYtDlpFailure(errorType, errorMessage);
-                videoEntity.ErrorMessage = $"[{errorType}] {errorMessage}";
-                await SaveVideoAsync(item, videoEntity);
-
                 var warningText = LoginConfigFiles.Redact(DescribeWarnings([],
                     IgnoredMessages.From(_settings.Download).Without(YtDlpDiagnostics.Warnings(result.ErrorOutput))), login?.Secret);
+                videoEntity.ErrorMessage = $"[{errorType}] {errorMessage}";
+                videoEntity.WarningMessage = string.IsNullOrWhiteSpace(warningText) ? null : warningText;
+                await SaveVideoAsync(item, videoEntity);
+
                 _logger.LogError("Download failed: DownloadId={DownloadId}, URL={Url}, Route={Route}, Duration={Duration}s, ErrorType={ErrorType}, Error={ErrorMessage}, KeptBytes={KeptBytes}, Warnings={Warnings}",
                     downloadId, item.Url, activeRoute ?? VpnRoutes.Direct, stopwatch.Elapsed.TotalSeconds, errorType, errorMessage, keptBytes, warningText);
 
@@ -2207,6 +2208,7 @@ public partial class DownloadService
             {
                 videoEntity.Status = Models.Data.DownloadStatus.Failed;
                 videoEntity.ErrorMessage = ex.Message;
+                videoEntity.WarningMessage = null;
 
                 // Handle partial file based on KeepPartialDownloads setting. Parts kept because a finished file could
                 // not be checked stay whatever the setting
