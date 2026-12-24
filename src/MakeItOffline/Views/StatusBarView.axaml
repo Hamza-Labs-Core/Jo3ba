@@ -323,7 +323,7 @@
                                                 <!-- Job Info -->
                                                 <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
                                                     <!-- Title -->
-                                                    <TextBlock Text="{Binding Title, Converter={x:Static loc:ShownTextConverter.Instance}}"
+                                                    <TextBlock Text="{Binding Title}"
                                                                FontSize="12"
                                                                FontWeight="SemiBold"
                                                                Foreground="{DynamicResource TextPrimaryBrush}"/>

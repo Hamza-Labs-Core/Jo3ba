@@ -1176,7 +1176,7 @@ public partial class SubscriptionService : ISubscriptionService
         IOperationLog? log = null;
         try
         {
-            log = OperationLogFactory($"Fetch details of {total} channel(s) and playlist(s)");
+            log = OperationLogFactory(Loc.F("Operation.FetchDetails", total));
             _logger.LogInformation("Fetching details of new subscriptions: Count={Count}, AtATime={Parallel}", total, MetadataFetchQueue.MaxParallel);
             var done = 0;
             var fetched = await MetadataFetchQueue.RunAsync(items,

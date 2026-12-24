@@ -216,7 +216,7 @@ public class UpdateService : IUpdateService
         notifications?.Show(new AppNotification
         {
             Type = NotificationType.Error,
-            Title = "yt-dlp update failed",
+            Title = Loc.T("Saved.YtDlpUpdateFailed"),
             Message = Loc.T("AppUpdate.OpenTheUpdateOutputTo"),
             ActionText = Loc.T("AppUpdate.ViewUpdateOutput"),
             OnAction = () => Dispatcher.UIThread.Post(() =>

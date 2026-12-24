@@ -125,7 +125,7 @@ public class DownloadException : MakeItOfflineException
             order++;
             len = len / 1024;
         }
-        return $"{len:0.##} {sizes[order]}";
+        return FormattableString.Invariant($"{len:0.##} {sizes[order]}");
     }
 }
 

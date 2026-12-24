@@ -245,7 +245,7 @@ public class SchedulerService : IDisposable
             {
                 try
                 {
-                    await SkipRunAsync(waiting, Loc.T("Schedule.SkippedExclusive"));
+                    await SkipRunAsync(waiting, Loc.Saved("Schedule.SkippedExclusive"));
                 }
                 catch (Exception ex)
                 {
@@ -354,7 +354,7 @@ public class SchedulerService : IDisposable
 
         if (schedule.SkipWhenBusy && !runNow && ScheduleOverlap.IsQueueBusy(_queueManager.QueueItems.ToList()))
         {
-            var skipped = Loc.T("Schedule.SkippedBusy");
+            var skipped = Loc.Saved("Schedule.SkippedBusy");
             await SkipRunAsync(schedule, skipped);
             return skipped;
         }
@@ -586,19 +586,19 @@ public class SchedulerService : IDisposable
         {
             _logger.LogWarning("Schedule {ScheduleName}: its custom download {CustomDownloadId} was removed; it checks and downloads as usual",
                 schedule.Name, schedule.CustomDownloadId ?? "(none)");
-            return Loc.F("Schedule.CustomDownloadRemoved", await CheckTargetsAsync(schedule, targets, trigger, stops));
+            return Loc.Saved("Schedule.CustomDownloadRemoved", await CheckTargetsAsync(schedule, targets, trigger, stops));
         }
 
         if (CustomDownloads.Problem(set) is { } problem)
         {
             _logger.LogWarning("Schedule {ScheduleName}: custom download {CustomDownload} not run: {Problem}", schedule.Name, set.Name, problem);
-            return Loc.F("Schedule.CustomDownloadNotRun", set.Name, problem);
+            return Loc.Saved("Schedule.CustomDownloadNotRun", set.Name, problem);
         }
 
         if (_subscriptions == null)
         {
             _logger.LogWarning("Schedule {ScheduleName}: custom download {CustomDownload} cannot run without the subscriptions", schedule.Name, set.Name);
-            return Loc.T("CustomDownloads.CannotRun");
+            return Loc.Saved("CustomDownloads.CannotRun");
         }
 
         var runner = new CustomDownloadRunner(_subscriptions, _checkRunner, _queueManager, _folders, _logger, _recorder);
@@ -617,7 +617,7 @@ public class SchedulerService : IDisposable
                     Run = limited,
                     ShouldStop = () => _disposed
                 });
-            return outcome.Describe(set);
+            return Loc.InEnglish(outcome.Describe(set));
         }
         finally
         {
@@ -645,7 +645,7 @@ public class SchedulerService : IDisposable
         {
             targets = targets.Where(t => !t.DontCheck).ToList();
             if (targets.Count == 0)
-                return Loc.T("Subscriptions.NothingToCheckAllSkippedShort");
+                return Loc.Saved("Subscriptions.NothingToCheckAllSkippedShort");
         }
 
         var limits = LimitsFor(schedule);

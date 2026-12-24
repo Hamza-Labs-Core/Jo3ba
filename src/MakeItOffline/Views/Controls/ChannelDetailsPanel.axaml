@@ -4,6 +4,7 @@
              xmlns:data="using:MakeItOffline.Avalonia.Models.Data"
              xmlns:behaviors="using:MakeItOffline.Avalonia.Behaviors"
              xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
+             xmlns:loc="using:MakeItOffline.Avalonia.Converters"
              xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
              x:Class="MakeItOffline.Avalonia.Views.Controls.ChannelDetailsPanel"
              x:DataType="vm:SubscriptionsViewModel"
@@ -204,7 +205,7 @@
                                                     <SelectableTextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                                     <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,0">
                                                         <SelectableTextBlock Text="{Binding Duration, StringFormat='{}{0:hh\\:mm\\:ss}'}" FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}" />
-                                                        <TextBlock Text="{Binding Status}" FontSize="11" Foreground="{DynamicResource SuccessBrush}" />
+                                                        <TextBlock Text="{Binding Status, Converter={x:Static loc:EnumTextConverter.Instance}}" FontSize="11" Foreground="{DynamicResource SuccessBrush}" />
                                                     </StackPanel>
                                                 </StackPanel>
                                             </Grid>

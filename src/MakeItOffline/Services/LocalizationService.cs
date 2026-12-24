@@ -42,7 +42,6 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
     private readonly AppSettings _settings;
     private readonly SettingsService? _settingsService;
     private readonly ILoggerService _logger;
-    private readonly IReadOnlyDictionary<string, string> _english = LoadCatalog("en");
     private readonly CultureInfo _systemCulture = (CultureInfo)CultureInfo.CurrentCulture.Clone();
     private IReadOnlyDictionary<string, string> _strings;
     private InterfaceLanguage _language;
@@ -58,6 +57,11 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
         new("de", "Deutsch")
     ];
 
+    private static readonly Lazy<IReadOnlyDictionary<string, string>> EnglishTexts = new(() => LoadCatalog("en"));
+
+    /// <summary>The English catalog, which every other language falls back to.</summary>
+    internal static IReadOnlyDictionary<string, string> English => EnglishTexts.Value;
+
     /// <summary>The codes of <see cref="AvailableLanguages"/>.</summary>
     internal static readonly string[] Codes = ["en", "ar", "es", "fr", "de"];
 
@@ -67,7 +71,7 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
         _logger = logger;
         _settingsService = settingsService;
         _language = ResolveLanguage(settings.Language, logUnknown: true);
-        _strings = _language.Code == "en" ? _english : LoadCatalog(_language.Code);
+        _strings = _language.Code == "en" ? English : LoadCatalog(_language.Code);
         ApplyResources();
         // Bindings, controls and view models on the UI thread format with CultureInfo.CurrentCulture, so the window
         // reads it from there. Parsing, storing, logging and the arguments of tools name their culture themselves and
@@ -91,7 +95,7 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
     public CultureInfo DisplayCulture { get; private set; } = CultureInfo.CurrentCulture;
 
     public ResourceDictionary Resources { get; } = new();
-    public string this[string key] => Resolve(key, _strings, _english);
+    public string this[string key] => Resolve(key, _strings, English);
     public event EventHandler? LanguageChanged;
 
     public void SetLanguage(string code)
@@ -140,7 +144,7 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
         var previous = CurrentLanguage;
         if (previous != next.Code)
         {
-            _strings = next.Code == "en" ? _english : LoadCatalog(next.Code);
+            _strings = next.Code == "en" ? English : LoadCatalog(next.Code);
             _language = next;
             ApplyResources();
         }
@@ -190,7 +194,7 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
 
         // Build off-tree so one switch doesn't invalidate the entire UI once per key.
         var catalog = new ResourceDictionary { ["Loc.FlowDirection"] = CurrentFlowDirection };
-        foreach (var key in _english.Keys)
+        foreach (var key in English.Keys)
             catalog["Loc." + key] = this[key];
 
         if (Resources.MergedDictionaries.Count == 0)

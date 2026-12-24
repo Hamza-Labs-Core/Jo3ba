@@ -305,7 +305,6 @@ public class LocalizationCoverageTests
         ["Services/Import/TartubeDataMapper.cs"] = [],
         ["Services/Import/TartubeImportService.cs"] = [],
         ["Services/LivestreamMonitorService.cs"] = [],
-        ["Services/MetadataRefreshService.cs"] = [],
         ["Services/RuleEvaluator.cs"] = [],
         ["Services/VpnRouteArguments.cs"] = [],
         // The command line, which mio talks to in English
@@ -422,7 +421,6 @@ public class LocalizationCoverageTests
             "Playlists are not in date order, so 'stop after 7 known videos' is not used",
             ", with 7 as another URL",
             " (possible duplicate of 7: same name, not merged)",
-            "Fetch details of 7 channel(s) and playlist(s)",
             "Previously removed: 7",
             "Marked complete without a linked file: 7",
             "Unverified file in another channel: 7 - 7",
@@ -471,6 +469,10 @@ public class LocalizationCoverageTests
         [
             "Classic Dark",
         ],
+        ["ViewModels/SubscriptionsViewModel.Folders.cs"] =
+        [
+            "library folders of Subscriptions",
+        ],
         ["ViewModels/SubscriptionsViewModel.cs"] =
         [
             "subscription rows",
@@ -492,6 +494,135 @@ public class LocalizationCoverageTests
             "Adobe Pass password",
         ],
     };
+
+    /// <summary>
+    /// The name of a value in the code, like "InProgress", is not a text: a view shows it with <see cref="EnumTextConverter"/>.
+    /// The property is looked up in the type the view names.
+    /// </summary>
+    [Fact]
+    public void ViewsDoNotShowTheNamesOfEnumValues()
+    {
+        var types = typeof(ShownText).Assembly.GetTypes().Where(type => type.Namespace?.StartsWith("MakeItOffline.Avalonia", StringComparison.Ordinal) == true)
+            .GroupBy(type => type.Name).ToDictionary(group => group.Key, group => group.ToList());
+        var binding = new Regex(@"^\{Binding ([A-Z][\w.]*)(, *(?:Mode|FallbackValue|TargetNullValue)=[^,}]*)*\}$");
+        var found = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(SourceDir(), "*.axaml", SearchOption.AllDirectories).Where(file => !IsBuildOutput(file)))
+        {
+            foreach (var element in System.Xml.Linq.XDocument.Load(file).Descendants())
+            {
+                foreach (var attribute in element.Attributes())
+                {
+                    var isText = TextAttributes.Contains(attribute.Name.LocalName) || attribute.Name.LocalName == "ItemsSource" && element.Name.LocalName == "ComboBox";
+                    if (!isText || binding.Match(attribute.Value) is not { Success: true } match)
+                        continue;
+                    var dataType = element.AncestorsAndSelf().Select(parent => parent.Attributes().FirstOrDefault(a => a.Name.LocalName == "DataType")?.Value)
+                        .FirstOrDefault(name => name != null)?.Split(':')[^1].TrimEnd('}');
+                    if (dataType == null || !types.TryGetValue(dataType, out var owners))
+                        continue;
+                    foreach (var owner in owners)
+                    {
+                        Type? type = owner;
+                        foreach (var name in match.Groups[1].Value.Split('.'))
+                            type = type?.GetProperties().FirstOrDefault(property => property.Name == name)?.PropertyType;
+                        if (type is { IsGenericType: true })
+                            type = type.GetGenericArguments()[0];
+                        if ((type?.GetElementType() ?? type)?.IsEnum == true)
+                            found.Add($"{Path.GetFileName(file)}: <{element.Name.LocalName} {attribute.Name.LocalName}=\"{attribute.Value}\"> is a {type!.Name}");
+                    }
+                }
+            }
+        }
+
+        Assert.True(found.Count == 0, "Show these with EnumTextConverter:\n" + string.Join("\n", found.Distinct()));
+    }
+
+    /// <summary>The same for the texts the code makes: <see cref="Loc.Name"/> instead of the name of the value.</summary>
+    [Fact]
+    public void CodeDoesNotShowTheNamesOfEnumValues()
+    {
+        var properties = typeof(ShownText).Assembly.GetTypes().SelectMany(type => type.GetProperties()).ToList();
+        static bool IsEnum(Type type) => (Nullable.GetUnderlyingType(type) ?? type).IsEnum;
+        var names = properties.Where(property => IsEnum(property.PropertyType)).Select(property => property.Name)
+            .Except(properties.Where(property => !IsEnum(property.PropertyType)).Select(property => property.Name)
+                .Except(["Status", "Type", "Kind", "Mode", "Priority", "State", "OperationType"])).ToHashSet();
+        var shown = new Regex(@"\b(\w+)\??\.ToString\(\)|\{(?:\w+\??\.)*(\w+)\}");
+        var found = new List<string>();
+        foreach (var file in new[] { "ViewModels", "Models", "Views", "Converters" }.SelectMany(folder =>
+                     Directory.EnumerateFiles(Path.Combine(SourceDir(), folder), "*.cs", SearchOption.AllDirectories)))
+        {
+            var lines = File.ReadAllLines(file);
+            for (var i = 0; i < lines.Length; i++)
+            {
+                // What the log says stays English, as do the tags of a filter and the keys of a text
+                if (Regex.IsMatch(string.Concat(lines[Math.Max(0, i - 2)..(i + 1)]), @"\b_?[Ll]og(ger)?\.|new \{ Action|Loc\.T(ext)?\(\$|WatchFilter\.|\(\{ScheduleDays\}\)"))
+                    continue;
+                foreach (Match match in shown.Matches(lines[i]))
+                {
+                    var name = match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
+                    if (names.Contains(name) && (match.Groups[1].Success || lines[i].Contains("$\"")))
+                        found.Add($"{Path.GetFileName(file)}:{i + 1}: {lines[i].Trim()}");
+                }
+            }
+        }
+
+        Assert.True(found.Count == 0, "Show these with Loc.Name:\n" + string.Join("\n", found));
+    }
+
+    [Theory]
+    [InlineData(typeof(MakeItOffline.Avalonia.Models.DownloadStatus))]
+    [InlineData(typeof(MakeItOffline.Avalonia.Models.Data.DownloadStatus))]
+    [InlineData(typeof(MakeItOffline.Avalonia.Models.OperationType))]
+    [InlineData(typeof(MakeItOffline.Avalonia.Models.OperationStatus))]
+    [InlineData(typeof(MakeItOffline.Avalonia.ViewModels.TranslationStatus))]
+    public void EveryValueShownInTheWindowHasAName(Type type)
+    {
+        var english = LocalizationService.LoadCatalog("en");
+        Assert.All(Enum.GetValues(type).Cast<Enum>(), value => Assert.Contains($"{type.Name}.{value}", english.Keys));
+    }
+
+    /// <summary>What a window binds to follows a change of language only when it is in the list of <see cref="ShownText"/>.</summary>
+    [Fact]
+    public void WhatTheWindowsShowFollowsTheLanguage()
+    {
+        var types = typeof(ShownText).Assembly.GetTypes().Where(type => !type.IsAbstract && !typeof(IShownText).IsAssignableFrom(type)).ToList();
+
+        // Settings hold values only
+        var objects = types.Where(type => typeof(CommunityToolkit.Mvvm.ComponentModel.ObservableObject).IsAssignableFrom(type)
+                                          && type.Namespace != typeof(MakeItOffline.Avalonia.Models.AppSettings).Namespace);
+        // A choice that writes itself into a list
+        var choices = types.Where(type => type.Namespace?.StartsWith("MakeItOffline.Avalonia.ViewModels", StringComparison.Ordinal) == true
+                                          && type.GetMethod("<Clone>$") != null && type.GetProperties().Any(property => property.PropertyType == typeof(string))
+                                          && type.GetMethod(nameof(ToString), Type.EmptyTypes)!.GetCustomAttributes(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false).Length == 0);
+
+        Assert.Empty(objects.Concat(choices).Select(type => type.Name));
+    }
+
+    /// <summary>
+    /// A service writes a number the same way in every language, because <see cref="SavedTexts"/>, a log or a tool reads
+    /// it: "1.5" written as "1,5" is fifteen there.
+    /// </summary>
+    [Fact]
+    public void ServicesWriteNumbersInTheSameWayInEveryLanguage()
+    {
+        var formatted = new Regex(@"\{[^{}""]+:(?:N\d?|F[1-9]|0\.[0#]+|#,[0#.]+|P\d?)\}");
+        var found = new List<string>();
+        foreach (var file in new[] { "Services", "Exceptions" }.SelectMany(folder =>
+                     Directory.EnumerateFiles(Path.Combine(SourceDir(), folder), "*.cs", SearchOption.AllDirectories)))
+        {
+            // The subtitle translation has no window yet
+            if (file.Contains("Translation"))
+                continue;
+            var lines = File.ReadAllLines(file);
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var around = string.Join(" ", lines[Math.Max(0, i - 2)..(i + 1)]);
+                if (lines[i].Contains("$\"") && formatted.IsMatch(Regex.Replace(lines[i], @"\{Guid[^}]*\}|\{[\w.]*[iI]d:N\}", string.Empty)) && !around.Contains("Invariant") && !around.Contains("Loc."))
+                    found.Add($"{Path.GetFileName(file)}:{i + 1}: {lines[i].Trim()}");
+            }
+        }
+
+        Assert.True(found.Count == 0, "Write these with FormattableString.Invariant:\n" + string.Join("\n", found));
+    }
 
     /// <summary>
     /// The code writes no English text a window would show as it is, see <see cref="InlineEnglish"/>. What stays English

@@ -255,6 +255,9 @@ public partial class ConditionEditor : ShownObject
     private static string Parts(string first, string second) =>
         string.Join(" ", new[] { first, second }.Where(part => part.Length > 0));
 
+    /// <summary>What the list of conditions calls it, for one whose value cannot be read.</summary>
+    private static string NameOf(RuleConditionType type) => DownloadRulesViewModel.AllConditionTypes.FirstOrDefault(choice => choice.Value == type)?.Label ?? type.ToString();
+
     /// <summary>A condition in words, for the list.</summary>
     public static string Describe(RuleCondition condition)
     {
@@ -285,18 +288,18 @@ public partial class ConditionEditor : ShownObject
                         (double min, double max) => Loc.F("DownloadRules.DescribeFileSizeBetween", min, max),
                         (double min, null) => Loc.F("DownloadRules.DescribeFileSizeFrom", min),
                         (null, double max) => Loc.F("DownloadRules.DescribeFileSizeUpTo", max),
-                        _ => condition.Type.ToString()
+                        _ => NameOf(condition.Type)
                     },
                 RuleConditionType.ViewCountRange when JsonSerializer.Deserialize<ViewCountRange>(condition.Value) is { } v =>
                     Loc.F("DownloadRules.DescribeViews", Parts(
                         v.MinViews is long min ? Loc.F("DownloadRules.DescribeFrom", Loc.Text($"{min:N0}")) : string.Empty,
                         v.MaxViews is long max ? Loc.F("DownloadRules.DescribeUpTo", Loc.Text($"{max:N0}")) : string.Empty)),
-                _ => condition.Type.ToString()
+                _ => NameOf(condition.Type)
             };
         }
         catch (JsonException)
         {
-            return condition.Type.ToString();
+            return NameOf(condition.Type);
         }
     }
 }

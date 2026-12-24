@@ -485,7 +485,7 @@ public partial class LibraryViewModel
             using var progress = new OperationProgress<BatchOperationProgress>(p =>
             {
                 BatchOperationProgress = p.PercentageComplete;
-                BatchOperationStatus = $"{p.Status} ({p.CompletedItems}/{p.TotalItems})";
+                BatchOperationStatus = Loc.Text($"{p.Status} ({p.CompletedItems}/{p.TotalItems})");
             });
             var added = await _batchOperationService.AddToCollectionAsync(ids, collection.Id, progress);
             var already = ids.Count - added;

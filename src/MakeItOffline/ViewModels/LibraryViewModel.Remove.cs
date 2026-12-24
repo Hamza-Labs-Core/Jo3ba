@@ -185,7 +185,7 @@ public partial class LibraryViewModel
                 if (!several)
                     return;
                 BatchOperationProgress = p.PercentageComplete;
-                BatchOperationStatus = $"{p.Status} ({p.CompletedItems}/{p.TotalItems})";
+                BatchOperationStatus = Loc.Text($"{p.Status} ({p.CompletedItems}/{p.TotalItems})");
             });
 
             var ids = videos.Select(v => v.Id).ToList();
@@ -280,7 +280,7 @@ public partial class LibraryViewModel
                 if (!several)
                     return;
                 BatchOperationProgress = p.PercentageComplete;
-                BatchOperationStatus = $"{p.Status} ({p.CompletedItems}/{p.TotalItems})";
+                BatchOperationStatus = Loc.Text($"{p.Status} ({p.CompletedItems}/{p.TotalItems})");
             });
 
             var ids = videos.Select(v => v.Id).ToList();

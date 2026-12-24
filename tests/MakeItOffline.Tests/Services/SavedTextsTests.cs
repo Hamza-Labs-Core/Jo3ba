@@ -78,6 +78,33 @@ public sealed class SavedTextsTests : IDisposable
         Assert.Equal("Could not save: Cancelled by user", Loc.Shown(text));
     }
 
+    /// <summary>A video can be called like a text of the app.</summary>
+    [Theory]
+    [InlineData("Paused")]
+    [InlineData("10 videos")]
+    [InlineData("The Movie: Paused")]
+    [InlineData("The Movie: 10 videos")]
+    public void ATitleIsNeverTranslated(string title)
+    {
+        _language.SetLanguage("de");
+
+        Assert.Contains(title, Loc.F("Operation.RefreshMetadata", title));
+        Assert.Contains(title, Loc.Text($"1. {title}"));
+        Assert.Contains(title, Loc.Join(", ", ["1", title]));
+        var notification = new AppNotification { Title = title, Message = title };
+        Assert.Equal(title, notification.Title);
+        Assert.Equal(title, notification.Message);
+    }
+
+    /// <summary>The reason a service gives stands in the language of the sentence around it.</summary>
+    [Fact]
+    public void AReasonInsideATextIsTranslated()
+    {
+        _language.SetLanguage("de");
+
+        Assert.EndsWith("Vom Benutzer abgebrochen", Loc.Text($"Film: {"Cancelled by user"}"));
+    }
+
     [Fact]
     public void LongResultsAreReadLineByLineAndToolOutputIsLeftAlone()
     {
@@ -99,7 +126,7 @@ public sealed class SavedTextsTests : IDisposable
         var lost = english.Where(text =>
         {
             var sentence = string.Format(CultureInfo.InvariantCulture, text.Value, 11, 12, 13, 14, 15, 16);
-            return SavedTexts.Find(sentence, everyLanguage: false) is not { } found
+            return SavedTexts.Find(sentence) is not { } found
                    || Loc.F(found.Key, found.Values) != string.Format(_language.DisplayCulture, text.Value, 11, 12, 13, 14, 15, 16);
         }).Select(text => text.Key).ToList();
 
@@ -142,6 +169,110 @@ public sealed class SavedTextsTests : IDisposable
         Assert.Equal("Checking VPN route Proton 1...", Loc.Shown(arabic));
         Assert.Equal("Checking VPN route Proton 1...", Loc.Shown(arabic.TrimEnd('\u200f')));
     }
+
+    private static readonly string[] Languages = ["en", "de", "es", "fr", "ar"];
+
+    /// <summary>The computer writes numbers as Germany does, which an English window keeps.</summary>
+    private void WithGermanNumbers(Action<string> check)
+    {
+        var before = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+        using var language = new LocalizationService(new AppSettings(), Mock.Of<ILoggerService>());
+        Loc.Use(language);
+        try
+        {
+            foreach (var code in Languages)
+            {
+                language.SetLanguage(code);
+                check(code);
+            }
+        }
+        finally
+        {
+            Loc.Use(_language);
+            CultureInfo.CurrentCulture = before;
+        }
+    }
+
+    private static decimal NumberIn(string text) =>
+        decimal.Parse(System.Text.RegularExpressions.Regex.Match(text, @"\d+([.,\u066b]\d+)?").Value.Replace(',', '.').Replace('\u066b', '.'), CultureInfo.InvariantCulture);
+
+    [Fact]
+    public void WhatTheServicesWriteShowsTheSameNumberInEveryLanguage() => WithGermanNumbers(code =>
+    {
+        Assert.Equal(45.3m, NumberIn(Loc.Shown(DownloadService.DownloadingText(45.3))));
+        Assert.Equal(1.5m, NumberIn(Loc.Shown(DownloadService.FormatRest(TimeSpan.FromHours(1.5)))));
+        Assert.Equal(1.5m, NumberIn(Loc.Shown(ExternalDownloaderDetector.ReceivedText(1572864))));
+        if (code != "en")
+        {
+            Assert.DoesNotContain("Downloading", Loc.Shown(DownloadService.DownloadingText(45.3)));
+            Assert.DoesNotContain("hours", Loc.Shown(DownloadService.FormatRest(TimeSpan.FromHours(1.5))));
+        }
+
+        Assert.Equal(Loc.F("Saved.LookingThroughTheFoldersFiles", 12345), Loc.Shown(FileScannerService.LookingText(12345)));
+        Assert.Equal("1.5 MB", BatchLimiter.Reached(new BatchLimits { MaxBytes = 1536 * 1024 }, [], DateTime.UtcNow, DateTime.UtcNow,
+            new FinishedDownloads(1, 1536 * 1024)));
+    });
+
+    /// <summary>Releases before the texts were saved in English wrote them with the numbers of the language, or of the computer.</summary>
+    [Theory]
+    [InlineData("Saved.LookingThroughTheFoldersFiles", 12345)]
+    [InlineData("Saved.LookingThroughTheFoldersFiles", 1234567)]
+    [InlineData("Saved.Videos", 1234)]
+    [InlineData("Saved.Videos", 7)]
+    [InlineData("Queue.ListSkippedAfterErrors", 1234)]
+    public void NumbersOfEveryLanguageAreReadBack(string key, int number)
+    {
+        foreach (var from in Languages)
+        {
+            _language.SetLanguage(from);
+            // Without its memory of how it was made, as after a restart
+            var saved = new string(Loc.F(key, number, 1500).AsSpan());
+            foreach (var to in Languages)
+            {
+                _language.SetLanguage(to);
+                Assert.Equal(Loc.F(key, number, 1500), Loc.Shown(saved));
+            }
+        }
+    }
+
+    /// <summary>Texts whose words depend on the number: one, two, a few, many.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(5)]
+    [InlineData(15)]
+    [InlineData(1200)]
+    public void WordsThatDependOnTheNumberAreReadBack(int number)
+    {
+        var written = new System.Collections.Generic.List<(string Key, string Text)>();
+        foreach (var from in Languages)
+        {
+            _language.SetLanguage(from);
+            written.AddRange(LocalizationService.LoadCatalog(from)
+                .Where(text => text.Key.StartsWith("Saved.", StringComparison.Ordinal) && text.Value.Contains('|'))
+                .Select(text => (text.Key, new string(Loc.F(text.Key, number, number, number, number).AsSpan()))));
+        }
+
+        Assert.NotEmpty(written);
+        _language.SetLanguage("de");
+        // "One second" has a text of its own, too
+        var lost = written.Where(text => Loc.Shown(text.Text) != Loc.F(text.Key, number, number, number, number)
+                                         && Loc.Shown(text.Text) is not ("1 Sekunde" or "1 Stunde" or "1 Minute")).ToList();
+        Assert.Empty(lost);
+    }
+
+    [Fact]
+    public void WhatIsSavedIsEnglishWhateverTheLanguageIs() => WithGermanNumbers(_ =>
+    {
+        Assert.Equal("Skipped: downloads were still running or waiting", Loc.Saved("Schedule.SkippedBusy"));
+        // A reason in the interface language inside it, too
+        Assert.Equal("The video was not fully cut into clips: Intro: it ends before it starts",
+            Loc.Saved("Clips.SplitProblem", Loc.Together("Intro", ": ", Loc.T("Clips.ClipIsEmpty"))));
+        Assert.Equal("Failed. 1200 downloads of its channel or playlist failed, so the 3 waiting were taken off the queue (download profile)",
+            Loc.Saved("Queue.ListSkippedAfterErrors", 1200, 3));
+        Assert.Equal("Some words", Loc.InEnglish("Some words"));
+    });
 
     [Fact]
     public void NoSavedTextIsThereTwice()

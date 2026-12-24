@@ -614,9 +614,9 @@
                                                         <!-- Info -->
                                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                                                <TextBlock Text="{Binding Title, Converter={x:Static loc:ShownTextConverter.Instance}}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                                                <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
                                                                 <Border Classes="Chip">
-                                                                    <TextBlock Text="{Binding OperationType}"/>
+                                                                    <TextBlock Text="{Binding OperationType, Converter={x:Static loc:EnumTextConverter.Instance}}"/>
                                                                 </Border>
                                                             </StackPanel>
                                                             <controls:FailureLabel Message="{Binding ErrorMessage}"/>

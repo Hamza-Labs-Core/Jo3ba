@@ -201,7 +201,7 @@ public partial class VideoInfoDialogViewModel : ShownObject
     public string Description => Video.Description ?? Loc.T("VideoInfoDialog.NoDescriptionAvailable");
     public string Uploader => Video.Uploader ?? Loc.T("Common.Unknown");
     public string ChannelName => Video.Channel?.DisplayName ?? Video.Uploader ?? Loc.T("Common.Unknown");
-    public string Status => Video.Status.ToString();
+    public string Status => Loc.Name(Video.Status);
     /// <summary>"Upcoming · starts Tue 18:00", "● Live" or "Was live".</summary>
     public string? LiveStatus => Video.LiveBadge;
     public bool HasLiveStatus => Video.LiveBadge != null;

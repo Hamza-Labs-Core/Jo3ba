@@ -893,6 +893,6 @@ public partial class TartubeImportService : ITartubeImportService
             : string.Empty;
 
         return $"Imported: {totalImported} ({stats.ImportedChannels} channels, {stats.ImportedPlaylists} playlists, {stats.ImportedVideos} videos) | " +
-               $"Skipped: {totalSkipped} | Failed: {totalFailed}{customDest} | Duration: {stats.Duration.TotalSeconds:F1}s";
+               FormattableString.Invariant($"Skipped: {totalSkipped} | Failed: {totalFailed}{customDest} | Duration: {stats.Duration.TotalSeconds:F1}s");
     }
 }

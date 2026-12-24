@@ -68,7 +68,7 @@ public partial class DownloadService
 
             _logger.LogInformation("Recording received nothing for {Minutes} minutes and is ended: Url={Url}, Recorded={Recorded}, Bytes={Bytes}",
                 limit.TotalMinutes, item.Url, item.RecordedDuration, item.DownloadedBytes);
-            terminal.AppendLine($"Nothing was received for {limit.TotalMinutes:0.#} minutes. Ending the recording; what was recorded is saved.");
+            terminal.AppendLine(FormattableString.Invariant($"Nothing was received for {limit.TotalMinutes:0.#} minutes. Ending the recording; what was recorded is saved."));
             try
             {
                 ended.Cancel();

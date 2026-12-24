@@ -395,7 +395,7 @@ public sealed partial class CompletedDownloadVerifier
             return files.IsDead(path) ? Dead() : Inconclusive("The file changed while it was checked.");
 
         return new CompletionCheck(CompletionVerdict.Complete,
-            $"Every stream runs the video's full length ({expected.DurationSeconds:0.#} s) and the file's tags name this video.",
+            FormattableString.Invariant($"Every stream runs the video's full length ({expected.DurationSeconds:0.#} s) and the file's tags name this video."),
             path, info.Length, info.LastWriteTimeUtc);
 
         CompletionCheck Inconclusive(string reason) => new(CompletionVerdict.Inconclusive, reason, path);
@@ -489,7 +489,7 @@ public sealed partial class CompletedDownloadVerifier
 
             if (Math.Abs(seconds - length) > tolerance)
                 return new CompletionCheck(CompletionVerdict.Incomplete,
-                    $"Its {stream.Kind} stream runs {seconds:0.#} s; the video runs {length:0.#} s.", path);
+                    FormattableString.Invariant($"Its {stream.Kind} stream runs {seconds:0.#} s; the video runs {length:0.#} s."), path);
 
             // The header can keep the full length after the file was cut short: the last packet is the evidence
             if (stream.EndSeconds is not { } end)
@@ -498,7 +498,7 @@ public sealed partial class CompletedDownloadVerifier
 
             if (Math.Abs(end - length) > tolerance)
                 return new CompletionCheck(CompletionVerdict.Incomplete,
-                    $"Its {stream.Kind} stream ends at {end:0.#} s; the video runs {length:0.#} s.", path);
+                    FormattableString.Invariant($"Its {stream.Kind} stream ends at {end:0.#} s; the video runs {length:0.#} s."), path);
         }
 
         if (expected.ExpectsVideo && (expected.ExpectedWidth is > 0 || expected.ExpectedHeight is > 0))

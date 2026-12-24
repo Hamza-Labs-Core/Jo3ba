@@ -66,7 +66,7 @@ public partial class DownloadItem : ShownObject
     private bool _checkedOnly;
 
     /// <summary>The status as shown: a download that only checked its video was not cancelled.</summary>
-    public string StatusText => EndedAsCheckedOnly ? Loc.T("Queue.CheckedOnly") : Status.ToString();
+    public string StatusText => EndedAsCheckedOnly ? Loc.T("Queue.CheckedOnly") : Loc.Name(Status);
 
     /// <summary>The run ended by only checking the video.</summary>
     internal bool EndedAsCheckedOnly => CheckedOnly && Status == DownloadStatus.Cancelled;

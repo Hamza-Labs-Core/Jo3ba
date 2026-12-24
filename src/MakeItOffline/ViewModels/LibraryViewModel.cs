@@ -1663,7 +1663,7 @@ public partial class LibraryViewModel : ViewModelBase
             using var progress = new OperationProgress<BatchOperationProgress>(p =>
             {
                 BatchOperationProgress = p.PercentageComplete;
-                BatchOperationStatus = $"{p.Status} ({p.CompletedItems}/{p.TotalItems})";
+                BatchOperationStatus = Loc.Text($"{p.Status} ({p.CompletedItems}/{p.TotalItems})");
             });
 
             var videoIds = SelectedVideos.Select(v => v.Id).ToList();
@@ -1699,7 +1699,7 @@ public partial class LibraryViewModel : ViewModelBase
             using var progress = new OperationProgress<BatchOperationProgress>(p =>
             {
                 BatchOperationProgress = p.PercentageComplete;
-                BatchOperationStatus = $"{p.Status} ({p.CompletedItems}/{p.TotalItems})";
+                BatchOperationStatus = Loc.Text($"{p.Status} ({p.CompletedItems}/{p.TotalItems})");
             });
 
             var videoIds = SelectedVideos.Select(v => v.Id).ToList();
@@ -1821,7 +1821,7 @@ public partial class LibraryViewModel : ViewModelBase
             using var progress = new OperationProgress<BatchOperationProgress>(p =>
             {
                 BatchOperationProgress = p.PercentageComplete;
-                BatchOperationStatus = $"{p.Status} ({p.CompletedItems}/{p.TotalItems})";
+                BatchOperationStatus = Loc.Text($"{p.Status} ({p.CompletedItems}/{p.TotalItems})");
             });
 
             var count = await _batchOperationService.MoveToFolderAsync(videoIds, folderId, progress);
@@ -2016,7 +2016,7 @@ public partial class LibraryViewModel : ViewModelBase
             using var progress = new OperationProgress<BatchOperationProgress>(p =>
             {
                 BatchOperationProgress = p.PercentageComplete;
-                BatchOperationStatus = $"{p.Status} ({p.CompletedItems}/{p.TotalItems})";
+                BatchOperationStatus = Loc.Text($"{p.Status} ({p.CompletedItems}/{p.TotalItems})");
             });
 
             var videoIds = SelectedVideos.Select(v => v.Id).ToList();

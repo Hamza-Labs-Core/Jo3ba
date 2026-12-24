@@ -81,7 +81,7 @@ public partial class DownloadService
             {
                 if (data.ResultType == MetadataType.Playlist)
                 {
-                    FailCheck(item, terminal, YtDlpErrorType.ExtractorError, Loc.T("Queue.CannotAddAList"));
+                    FailCheck(item, terminal, YtDlpErrorType.ExtractorError, Loc.Saved("Queue.CannotAddAList"));
                     return false;
                 }
 
@@ -148,7 +148,7 @@ public partial class DownloadService
             item.Title = data.Title;
         item.ErrorMessage = string.Empty;
         item.Warnings = string.Empty;
-        item.ProgressInfo = simulated.Reason;
+        item.ProgressInfo = Loc.InEnglish(simulated.Reason);
         item.CompletedDate = DateTime.Now;
         // Before the status: whoever sees the status change knows that nothing was cancelled
         item.CheckedOnly = true;

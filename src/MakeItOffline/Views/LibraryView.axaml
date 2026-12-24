@@ -3059,7 +3059,7 @@
               </Grid>
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                 <TextBlock Grid.Column="0" Text="{DynamicResource Loc.Library.Status}" FontSize="11" Foreground="{DynamicResource TextTertiaryBrush}" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" Text="{Binding InspectorVideo.Status}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
+                <TextBlock Grid.Column="1" Text="{Binding InspectorVideo.Status, Converter={x:Static loc:EnumTextConverter.Instance}}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
                            HorizontalAlignment="Stretch" TextAlignment="Right" TextTrimming="CharacterEllipsis" MaxLines="1"/>
               </Grid>
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" IsVisible="{Binding InspectorVideo.IsPartlyWatched}">

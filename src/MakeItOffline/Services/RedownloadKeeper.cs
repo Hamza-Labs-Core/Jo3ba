@@ -107,7 +107,7 @@ public sealed class RedownloadKeeper
                 }
 
                 if (await SettleAsync(context, left) == RedownloadOutcome.Waiting && left.SetAside.Any(f => File.Exists(f.Aside)))
-                    throw new IOException(Loc.F("Redownload.OldCopyWaiting", left.FilePath));
+                    throw new IOException(Loc.Saved("Redownload.OldCopyWaiting", left.FilePath));
                 // The entry was put back: the caller goes on with it
                 if (await _videos.GetByIdForEditAsync(video.Id) is { } current)
                 {
@@ -194,7 +194,7 @@ public sealed class RedownloadKeeper
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
                     _logger.LogWarning("Re-download: could not set {File} aside: {Error}", file.From, ex.Message);
-                    throw new IOException(Loc.F("Redownload.OldFileInUse", file.From), ex);
+                    throw new IOException(Loc.Saved("Redownload.OldFileInUse", file.From), ex);
                 }
 
                 _logger.LogInformation("Re-download: set {From} aside as {Aside}", file.From, file.Aside);
@@ -217,7 +217,7 @@ public sealed class RedownloadKeeper
     {
         var file = string.IsNullOrWhiteSpace(path) ? null : new FileInfo(path);
         if (file is not { Exists: true, Length: > 0 })
-            throw new IOException(Loc.F("Redownload.NewFileNotFound", path));
+            throw new IOException(Loc.Saved("Redownload.NewFileNotFound", path));
         if (!reused || !_running.ContainsKey(videoId))
             return;
 
@@ -230,7 +230,7 @@ public sealed class RedownloadKeeper
         if (SeparateFiles.Read(copy.UnsavedFiles).Any(f => AppPaths.SamePath(f, path!)) &&
             !(await LibraryVideoRemover.UsedElsewhereAsync(context, [videoId], _downloadFolder())).Contains(file.FullName))
             return;
-        throw new IOException(Loc.F("Redownload.NameTaken", path));
+        throw new IOException(Loc.Saved("Redownload.NameTaken", path));
     }
 
     /// <summary>

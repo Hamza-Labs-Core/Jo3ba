@@ -114,7 +114,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     {
         using var activity = new LibraryActivity();
         _logger.LogInformation("Metadata refresh started: {Title}, Videos={Count}", title, videoIds.Count);
-        var log = _operationLog($"Refresh metadata: {title}");
+        var log = _operationLog(Loc.F("Operation.RefreshMetadata", title));
         var lines = new List<string>();
         int refreshed = 0, unavailable = 0, failed = 0;
 
@@ -170,7 +170,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     {
         using var activity = new LibraryActivity();
         _logger.LogInformation("Metadata reload from files started: {Title}, Videos={Count}", title, videoIds.Count);
-        var log = _operationLog($"Reload metadata from files: {title}");
+        var log = _operationLog(Loc.F("Operation.ReloadMetadata", title));
         var lines = new List<string>();
         var reloaded = 0;
         try

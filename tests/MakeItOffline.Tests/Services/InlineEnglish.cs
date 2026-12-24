@@ -57,7 +57,7 @@ internal static class InlineEnglish
     private static bool IsText(SyntaxNode node) =>
         node is InterpolatedStringExpressionSyntax || node.IsKind(SyntaxKind.StringLiteralExpression);
 
-    private static bool IsKnown(string text) => SavedTexts.Translate(text.Trim(), everyLanguage: false) != null;
+    private static bool IsKnown(string text) => SavedTexts.Translate(text.Trim()) != null;
 
     private static SyntaxNode Whole(SyntaxNode text)
     {

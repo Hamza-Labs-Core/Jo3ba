@@ -704,7 +704,7 @@ public sealed class ScheduleTargetsTests : IDisposable
 
         var result = await Scheduler().ExecuteScheduleAsync(schedule.Id);
 
-        result.Should().Be(Loc.T("Schedule.SkippedBusy"));
+        result.Should().Be("Skipped: downloads were still running or waiting");
         _checked.Should().BeEmpty();
         var saved = await _repository.GetByIdAsync(schedule.Id);
         saved!.LastResult.Should().Be(result);

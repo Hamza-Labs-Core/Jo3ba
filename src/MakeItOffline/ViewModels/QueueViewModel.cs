@@ -453,7 +453,7 @@ public partial class QueueViewModel : ViewModelBase
                     ? (string.IsNullOrWhiteSpace(op.Description) ? Loc.T("Queue.OperationFailed") : op.Description)
                     : Loc.Shown(op.ErrorMessage);
                 var when = op.EndTime ?? op.StartTime;
-                entries.Add(new QueueErrorEntry(op.OperationType.ToString(), op.Title, message, null, when, null));
+                entries.Add(new QueueErrorEntry(Loc.Name(op.OperationType), op.Title, message, null, when, null));
             }
 
             entries.Sort((a, b) => b.Timestamp.CompareTo(a.Timestamp));
@@ -1043,7 +1043,7 @@ public partial class QueueViewModel : ViewModelBase
             new { Action = "CopyOperationOutput", OperationId = entry.Id, entry.Title, entry.OperationType });
         var lines = new List<string?>
         {
-            $"{entry.Title} ({entry.OperationType}, {entry.Status}, {entry.DurationFormatted})",
+            $"{entry.Title} ({Loc.Name(entry.OperationType)}, {Loc.Name(entry.Status)}, {entry.DurationFormatted})",
             string.IsNullOrEmpty(entry.Description) ? null : entry.Description,
             string.IsNullOrEmpty(entry.ErrorMessage) ? null : Loc.F("Queue.Error", entry.ErrorMessage),
             entry.GetOutput() is { Length: > 0 } kept ? Environment.NewLine + kept : null
@@ -1204,7 +1204,7 @@ public partial class QueueViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(path) || !System.IO.File.Exists(path))
         {
             _logger.LogWarning("Downloaded file not found: QueueId={QueueId}, Url={Url}, Path={Path}", item.QueueId, item.Url, path ?? "(none)");
-            item.ErrorMessage = Loc.T("Queue.TheDownloadedFileWasNot");
+            item.ErrorMessage = Loc.Saved("Queue.TheDownloadedFileWasNot");
             return null;
         }
 

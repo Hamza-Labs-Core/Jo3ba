@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models;
@@ -81,16 +82,16 @@ public sealed record BatchLimits(int MaxVideos = 0, long MaxBytes = 0, int MaxMi
         if (MaxVideos > 0)
             parts.Add(Loc.F("Library.CountVideos", MaxVideos));
         if (MaxBytes > 0)
-            parts.Add(FormatSize(MaxBytes));
+            parts.Add(FormatSize(MaxBytes, Loc.Culture));
         if (MaxMinutes > 0)
             parts.Add(Loc.F("BatchLimits.Minutes", MaxMinutes));
         return parts.Count == 0 ? Loc.T("BatchLimits.NoLimit") : Loc.Join(", ", parts);
     }
 
     /// <summary>A size as "500 MB" or "2 GB" (whole GB when it is one).</summary>
-    public static string FormatSize(long bytes) => bytes >= 1024 * Megabyte && bytes % (1024 * Megabyte) == 0
-        ? string.Create(Loc.Culture, $"{bytes / (1024 * Megabyte)} GB")
-        : string.Create(Loc.Culture, $"{Math.Round(bytes / (double)Megabyte, 1)} MB");
+    public static string FormatSize(long bytes, CultureInfo culture) => bytes >= 1024 * Megabyte && bytes % (1024 * Megabyte) == 0
+        ? string.Create(culture, $"{bytes / (1024 * Megabyte)} GB")
+        : string.Create(culture, $"{Math.Round(bytes / (double)Megabyte, 1)} MB");
 }
 
 /// <summary>Why a batch stopped and what was left out.</summary>

@@ -15,6 +15,8 @@ namespace MakeItOffline.Avalonia.Services;
 
 internal static class ExternalDownloaderDetector
 {
+    internal static string ReceivedText(long bytes) => FormattableString.Invariant($"Streamlink · {bytes / 1048576d:F1} MB");
+
     public static ExternalDownloader? Resolve(AppSettings settings, DownloadProfile? profile, ILoggerService? logger = null)
     {
         var global = settings.Download;
@@ -263,7 +265,7 @@ internal sealed record ExternalDownloader(string Executable, string? Arguments, 
                     if (timer.ElapsedMilliseconds < 500) continue;
                     item.DownloadedBytes = file.Position;
                     item.DownloadSpeedBytesPerSecond = (file.Position - previous) / timer.Elapsed.TotalSeconds;
-                    item.ProgressInfo = $"Streamlink · {file.Position / 1048576d:F1} MB";
+                    item.ProgressInfo = ExternalDownloaderDetector.ReceivedText(file.Position);
                     previous = file.Position;
                     timer.Restart();
                 }

@@ -82,9 +82,9 @@ public partial class DownloadService
         item.RedownloadedVideoId = null;
         var outcome = await OldCopies.FinishAsync(videoId, item.QueueId);
         if (outcome == RedownloadOutcome.PutBack)
-            terminal.AppendLine(Loc.T("Redownload.OldFileBack"));
+            terminal.AppendLine(Loc.Saved("Redownload.OldFileBack"));
         else if (outcome == RedownloadOutcome.Waiting)
-            terminal.AppendLine(Loc.T("Redownload.OldCopyLater"));
+            terminal.AppendLine(Loc.Saved("Redownload.OldCopyLater"));
         _logger.LogInformation("Re-download ended: VideoId={VideoId}, Status={Status}, OldCopy={Outcome}", videoId, item.Status, outcome);
     }
 

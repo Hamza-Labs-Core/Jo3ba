@@ -14,9 +14,6 @@ namespace MakeItOffline.Avalonia.Services;
 /// </summary>
 public static class Loc
 {
-    private static readonly Lazy<IReadOnlyDictionary<string, string>> English =
-        new(() => LocalizationService.LoadCatalog("en"));
-
     private static ILocalizationService? _service;
 
     /// <summary>How a text was made, so that it can be made again in another language; kept while the text is in use.</summary>
@@ -46,9 +43,19 @@ public static class Loc
     /// <summary>The text for <paramref name="key"/> in the current language, or the key itself when unknown.</summary>
     public static string T(string key)
     {
-        var text = _service?[key] ?? English.Value.GetValueOrDefault(key, key);
+        var text = _service?[key] ?? LocalizationService.English.GetValueOrDefault(key, key);
         // The key itself comes back for an unknown key; it is not a text of the catalog
         return ReferenceEquals(text, key) || Recipes.TryGetValue(text, out _) ? text : Remember(text, new Recipe(key, null, null));
+    }
+
+    /// <summary>
+    /// The name of a value in the current language, from the catalog text "Type.Value". A value without one keeps its
+    /// name in the code; <c>LocalizationCoverageTests</c> lists the types that have them.
+    /// </summary>
+    public static string Name(Enum value)
+    {
+        var key = $"{value.GetType().Name}.{value}";
+        return LocalizationService.English.ContainsKey(key) ? T(key) : value.ToString();
     }
 
     /// <summary>
@@ -62,6 +69,25 @@ public static class Loc
     }
 
     /// <summary>
+    /// The text for <paramref name="key"/> for what is kept: English, with the numbers of no country, whatever the
+    /// interface language is. A window shows it with <see cref="Shown"/>, so the key needs a place in <see cref="SavedTexts"/>.
+    /// </summary>
+    public static string Saved(string key, params object?[] args) => InEnglish(new Recipe(key, null, args));
+
+    /// <summary><paramref name="text"/> as it is kept (see <see cref="Saved"/>) when this class made it, else as it is.</summary>
+    [return: NotNullIfNotNull(nameof(text))]
+    public static string? InEnglish(string? text) =>
+        text != null && Recipes.TryGetValue(text, out var recipe) ? InEnglish(recipe) : text;
+
+    private static string InEnglish(Recipe recipe)
+    {
+        var pattern = recipe.Pattern ?? LocalizationService.English.GetValueOrDefault(recipe.Key!, recipe.Key!);
+        return recipe.Args == null
+            ? pattern
+            : string.Format(new CountForms(CultureInfo.InvariantCulture), pattern, Array.ConvertAll(recipe.Args, arg => arg is string part ? InEnglish(part) : arg));
+    }
+
+    /// <summary>
     /// What a window shows for a text of a service: a state, a result or an error that is saved, compared or logged
     /// in English (<see cref="SavedTexts"/>) in the interface language, and anything else, like the words of
     /// yt-dlp or a title, as it is.
@@ -71,17 +97,18 @@ public static class Loc
     {
         if (string.IsNullOrWhiteSpace(text))
             return text;
-        return Again(text) ?? SavedTexts.Translate(text, everyLanguage: true) ?? text;
+        return Again(text) ?? SavedTexts.Translate(text) ?? text;
     }
 
     /// <summary>
     /// <paramref name="args"/> with the sentences of a service among them in the interface language, so that
-    /// "Could not save: {0}" reads the same language to its end. Single words are left alone: a title can be one.
+    /// "Could not save: {0}" reads the same language to its end. What a title could be, like "Paused" or "10 videos", is
+    /// left alone (<see cref="SavedTexts"/>).
     /// </summary>
     private static object?[] Translated(object?[] args) => _service is null or { CurrentLanguage: "en" }
         ? args
         : Array.ConvertAll(args, arg => arg is string text && text.Contains(' ') && !Recipes.TryGetValue(text, out _)
-            ? SavedTexts.Translate(text, everyLanguage: false) ?? text
+            ? SavedTexts.Translate(text, reasonsOnly: true) ?? text
             : arg);
 
     /// <summary><paramref name="parts"/> one after the other, following the interface language.</summary>
@@ -169,7 +196,7 @@ public static class Loc
         }
         catch (FormatException)
         {
-            var english = English.Value.GetValueOrDefault(key, key);
+            var english = LocalizationService.English.GetValueOrDefault(key, key);
             try
             {
                 return Remember(string.Format(Culture, english, args), new Recipe(key, null, args));

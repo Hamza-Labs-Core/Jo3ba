@@ -17,10 +17,16 @@ namespace MakeItOffline.Avalonia.Services;
 internal static class SavedTexts
 {
     private static readonly string[] Prefixes = ["Saved.",
-        // Made by the services in the interface language and saved with the queue and the schedules
+        // Saved with the queue, the videos and the schedules; older versions saved them in the interface language
         "Queue.CheckedOnly", "Queue.Skipped", "Queue.ListSkipped", "Download.ProxyList", "Download.SwitchingTo",
         "Download.EveryProxy", "Download.OnlyProxyFailed", "Download.NoProxyWorked", "Download.LastError", "Download.TemporaryHasFile",
-        "Download.ClipNeedsYtDlp", "Subscriptions.NothingToCheck"];
+        "Download.ClipNeedsYtDlp", "Subscriptions.NothingToCheckAllSkippedShort", "Schedule.Skipped", "Schedule.CustomDownload",
+        "CustomDownloads.CannotRun", "CustomDownloads.NothingToRunOn", "CustomDownloads.Queued", "CustomDownloads.AlreadyQueued",
+        "CustomDownloads.DontDownloadSkipped", "CustomDownloads.LeftOut", "CustomDownloads.NotStarted", "CustomDownloads.ChecksFailed", "CustomDownloads.NeedsName",
+        "SettingsValidator.WaitRange", "SettingsValidator.LongestWait", "SettingsValidator.Stall",
+        "Queue.CannotAddAList", "Queue.TheDownloadedFileWasNot", "Redownload.",
+        "Clips.Splitting", "Clips.NotSplitPartsRemoved", "Clips.SplitProblem", "Clips.NoClipsChosen", "Clips.NoFFmpeg", "Clips.NoFile", "Clips.NoNewFile",
+        "Clips.CouldNotMakeFolder", "Clips.ClipIsEmpty", "Clips.StoppedAfter", "Clips.FFmpegExited"];
 
     // Longer than any of ours, e.g. the output of a tool; only its lines are looked at
     private const int LongestText = 2000;
@@ -36,21 +42,28 @@ internal static class SavedTexts
     private sealed class Pattern
     {
         private readonly string _text;
-        private Regex? _regex;
         private readonly List<(int Index, string Format)> _places = [];
+        // Made on first use, by any thread. Which place each group of the expression is: several for a place whose words
+        // depend on its number.
+        private readonly Lazy<(Regex Regex, List<(int Index, string Format, int Form)> Groups)> _expression;
 
         public Pattern(string key, string text)
         {
             Key = key;
             text = WithoutMarks(text);
             _text = text;
+            _expression = new(ToRegex);
             foreach (Match place in Place.Matches(text))
                 _places.Add((int.Parse(place.Groups[1].Value, CultureInfo.InvariantCulture), place.Groups[2].Value));
         }
 
         public string Key { get; }
+
+        /// <summary>More words than a title of a video is likely to share: "Paused" and "{0} videos" are not a reason.</summary>
+        public bool IsReason => Place.Replace(_text, " ").Split(' ', StringSplitOptions.RemoveEmptyEntries).Count(word => word.Any(char.IsLetter)) >= 3
+                                || (_text.Contains(": {", StringComparison.Ordinal) && Place.Replace(_text, " ").Trim().Contains(' '));
+
         public bool HasPlaces => _places.Count > 0;
-        public bool HasCountForms => _places.Any(place => place.Format.Contains('|'));
 
         /// <summary>The characters that are the same in every sentence made from this text.</summary>
         public int FixedLength => Place.Replace(_text, string.Empty).Length;
@@ -60,10 +73,11 @@ internal static class SavedTexts
             if (!HasPlaces)
                 return sentence == Unescape(_text) ? [] : null;
 
+            var (regex, groups) = _expression.Value;
             Match match;
             try
             {
-                match = (_regex ??= ToRegex()).Match(sentence);
+                match = regex.Match(sentence);
             }
             catch (RegexMatchTimeoutException)
             {
@@ -73,41 +87,79 @@ internal static class SavedTexts
             if (!match.Success)
                 return null;
             var values = new object?[_places.Max(place => place.Index) + 1];
-            for (var i = 0; i < _places.Count; i++)
+            for (var i = 0; i < groups.Count; i++)
             {
-                var value = match.Groups[i + 1].Value;
-                // {0:N1} is a number, which every language writes in its own way
-                values[_places[i].Index] = _places[i].Format.Length > 0
-                    && decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var number) ? number : Size.Of(value);
+                if (match.Groups[i + 1] is not { Success: true, Value: var value })
+                    continue;
+                var (index, format, form) = groups[i];
+                values[index] = format.Length == 0 ? Size.Of(value) : value.Any(char.IsAsciiDigit) ? Number(value, format) : form + 1m;
             }
 
             return values;
         }
 
-        private Regex ToRegex()
+        private (Regex Regex, List<(int Index, string Format, int Form)> Groups) ToRegex()
         {
+            var groups = new List<(int Index, string Format, int Form)>();
             var pattern = new StringBuilder(@"\A");
             var end = 0;
             foreach (Match place in Place.Matches(_text))
             {
-                pattern.Append(Regex.Escape(Unescape(_text[end..place.Index]))).Append(place.Groups[2].Length > 0 ? @"([\d.,]+)" : "(.+?)");
+                pattern.Append(Regex.Escape(Unescape(_text[end..place.Index]))).Append(PlaceExpression(groups, int.Parse(place.Groups[1].Value, CultureInfo.InvariantCulture), place.Groups[2].Value));
                 end = place.Index + place.Length;
             }
 
             pattern.Append(Regex.Escape(Unescape(_text[end..]))).Append(@"\z");
-            return new Regex(pattern.ToString(), RegexOptions.Singleline | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(50));
+            return (new Regex(pattern.ToString(), RegexOptions.Singleline | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(50)), groups);
+        }
+
+        private static string PlaceExpression(List<(int Index, string Format, int Form)> groups, int index, string format)
+        {
+            if (!format.Contains('|'))
+            {
+                groups.Add((index, format, 0));
+                return format.Length > 0 ? $"({WrittenNumber})" : "(.+?)";
+            }
+
+            // "one video|two videos|# videos": the words say the number, or it stands among them
+            var forms = format.Split('|').Select((words, form) =>
+            {
+                groups.Add((index, format, form));
+                var around = words.Split('#', 2);
+                return around.Length == 1
+                    ? $"({Regex.Escape(Unescape(words))})"
+                    : $"{Regex.Escape(Unescape(around[0]))}({WrittenNumber}){Regex.Escape(Unescape(around[1]))}";
+            });
+            return $"(?:{string.Join('|', forms)})";
         }
 
         private static string Unescape(string text) => text.Replace("{{", "{").Replace("}}", "}");
     }
 
+    // 1,234.5 and how the other languages write it: 1.234,5 with points, thin spaces or the Arabic separators
+    private const string WrittenNumber = @"\d+(?:[.,\u066b\u066c\u00a0\u202f'\u2019]\d+)*";
+
+    /// <summary>
+    /// The number in <paramref name="written"/>, whatever country wrote it. No text has more than two decimals, so a last
+    /// group longer than <paramref name="format"/> has decimals is a group of thousands: "1.234" is 1234 for {0:N0}.
+    /// </summary>
+    private static decimal Number(string written, string format)
+    {
+        var decimals = format.Contains('|') ? 0 : format.StartsWith('N') ? int.Parse("0" + format[1..], CultureInfo.InvariantCulture)
+            : format.IndexOf('.') is var point and >= 0 ? format.Length - point - 1 : 0;
+        var last = written.LastIndexOfAny(['.', ',', '\u066b']);
+        var hasDecimals = last >= 0 && written.Length - last - 1 <= decimals;
+        var digits = (hasDecimals ? written[..last] : written).Where(char.IsAsciiDigit);
+        return decimal.Parse(string.Concat(digits) + (hasDecimals ? "." + written[(last + 1)..] : string.Empty), CultureInfo.InvariantCulture);
+    }
+
     /// <summary>"931.5 GB", which every language writes in its own way, too.</summary>
     private sealed record Size(decimal Number, string Unit) : IFormattable
     {
-        private static readonly Regex Written = new(@"\A(\d+\.\d+) ([KMGT]?B)\z", RegexOptions.CultureInvariant);
+        private static readonly Regex Written = new(@"\A(\d+)[.,\u066b](\d{1,2}) ([KMGT]?B)\z", RegexOptions.CultureInvariant);
 
         public static object Of(string text) => Written.Match(text) is { Success: true } size
-            ? new Size(decimal.Parse(size.Groups[1].Value, CultureInfo.InvariantCulture), size.Groups[2].Value)
+            ? new Size(decimal.Parse($"{size.Groups[1].Value}.{size.Groups[2].Value}", CultureInfo.InvariantCulture), size.Groups[3].Value)
             : text;
 
         public string ToString(string? format, IFormatProvider? provider) => Number.ToString("0.0##", provider) + " " + Unit;
@@ -123,13 +175,13 @@ internal static class SavedTexts
     /// <paramref name="text"/> in the interface language, or null when nothing in it is one of ours. Several of our
     /// sentences can stand in one text: on lines of their own, one after the other, or behind the title they are about.
     /// </summary>
-    public static string? Translate(string text, bool everyLanguage)
+    public static string? Translate(string text, bool reasonsOnly = false)
     {
         var isLong = text.Length > LongestText;
         if (text.Length > LongestList || (isLong && !text.Contains('\n')) || string.IsNullOrWhiteSpace(text))
             return null;
-        if (!isLong && Find(text, everyLanguage) is { } whole)
-            return Sentences(text, whole.Values, everyLanguage) ?? Loc.F(whole.Key, whole.Values);
+        if (!isLong && Find(text, reasonsOnly) is { } whole)
+            return Sentences(text, whole.Values, reasonsOnly) ?? Loc.F(whole.Key, whole.Values);
 
         foreach (var separator in Separators)
         {
@@ -144,7 +196,7 @@ internal static class SavedTexts
             {
                 var end = i == sentences.Length - 1 ? string.Empty : stop == "." ? stop : string.Empty;
                 var sentence = sentences[i].TrimEnd('\r') + end;
-                shown[i] = Translate(sentence, everyLanguage) is { } translated ? translated : sentence;
+                shown[i] = Translate(sentence, reasonsOnly) is { } translated ? translated : sentence;
                 known |= !ReferenceEquals(shown[i], sentence);
             }
 
@@ -156,7 +208,7 @@ internal static class SavedTexts
 
         for (var at = text.IndexOf(": ", StringComparison.Ordinal); at > 0; at = text.IndexOf(": ", at + 2, StringComparison.Ordinal))
         {
-            if (Find(text[(at + 2)..], everyLanguage) is { } reason)
+            if (Find(text[(at + 2)..], reasonsOnly) is { } reason)
                 return Loc.Together(text[..(at + 2)], Loc.F(reason.Key, reason.Values));
         }
 
@@ -167,7 +219,7 @@ internal static class SavedTexts
     /// The sentences of <paramref name="text"/>, when each is one of ours: "It cannot use the proxy {0}." also fits that
     /// sentence and all that follow it. Null when the text is one sentence.
     /// </summary>
-    private static string? Sentences(string text, object?[] values, bool everyLanguage)
+    private static string? Sentences(string text, object?[] values, bool reasonsOnly)
     {
         if (!values.OfType<string>().Any(value => value.Contains(". ")))
             return null;
@@ -175,7 +227,7 @@ internal static class SavedTexts
         var shown = new string[sentences.Length];
         for (var i = 0; i < sentences.Length; i++)
         {
-            if (Find(sentences[i] + (i < sentences.Length - 1 ? "." : string.Empty), everyLanguage) is not { } found)
+            if (Find(sentences[i] + (i < sentences.Length - 1 ? "." : string.Empty), reasonsOnly) is not { } found)
                 return null;
             shown[i] = Loc.F(found.Key, found.Values);
         }
@@ -184,21 +236,24 @@ internal static class SavedTexts
     }
 
     /// <summary>The key and the values of its places for <paramref name="sentence"/>, or null when it is not one of ours.</summary>
-    /// <param name="everyLanguage">Also look for sentences that were saved in another language than English.</param>
-    public static (string Key, object?[] Values)? Find(string sentence, bool everyLanguage)
+    /// <param name="reasonsOnly">
+    /// The sentence stands inside another text, where it can also be the title of a video: only what is clearly ours
+    /// counts, and only in English, as the services write it.
+    /// </param>
+    public static (string Key, object?[] Values)? Find(string sentence, bool reasonsOnly = false)
     {
-        return Find(English.Value, sentence)
-               ?? (everyLanguage ? Others.Value.Select(texts => Find(texts, sentence)).FirstOrDefault(found => found != null) : null);
+        return Find(English.Value, sentence, reasonsOnly)
+               ?? (reasonsOnly ? null : Others.Value.Select(texts => Find(texts, sentence, false)).FirstOrDefault(found => found != null));
     }
 
-    private static (string Key, object?[] Values)? Find(Dictionary<string, List<Pattern>> texts, string sentence)
+    private static (string Key, object?[] Values)? Find(Dictionary<string, List<Pattern>> texts, string sentence, bool reasonsOnly)
     {
         sentence = WithoutMarks(sentence);
         foreach (var start in new[] { FirstWord(sentence), string.Empty })
         {
             foreach (var pattern in texts.GetValueOrDefault(start) ?? [])
             {
-                if (pattern.Match(sentence) is { } values)
+                if ((!reasonsOnly || pattern.IsReason) && pattern.Match(sentence) is { } values)
                     return (pattern.Key, values);
             }
         }
@@ -210,8 +265,6 @@ internal static class SavedTexts
         LocalizationService.LoadCatalog(code)
             .Where(pair => Prefixes.Any(prefix => pair.Key.StartsWith(prefix, StringComparison.Ordinal)))
             .Select(pair => (Value: WithoutMarks(pair.Value), Pattern: new Pattern(pair.Key, pair.Value)))
-            // "three videos" cannot be read back into a number
-            .Where(text => !text.Pattern.HasCountForms)
             // The text that says the most comes first: "Failed: {0}" also fits "Failed: no space on {0}"
             .OrderByDescending(text => text.Pattern.FixedLength)
             .GroupBy(text => FirstWord(text.Value), text => text.Pattern)

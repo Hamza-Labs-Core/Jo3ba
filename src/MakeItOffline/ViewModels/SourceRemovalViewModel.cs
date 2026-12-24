@@ -116,7 +116,7 @@ public partial class SourceRemovalViewModel(
         var progress = new Progress<BatchOperationProgress>(p =>
         {
             if (Removing)
-                Summary = $"{p.Status} {p.CompletedItems}/{p.TotalItems}";
+                Summary = Loc.Text($"{p.Status} {p.CompletedItems}/{p.TotalItems}");
         });
         try
         {

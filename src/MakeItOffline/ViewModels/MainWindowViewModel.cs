@@ -456,11 +456,11 @@ public partial class MainWindowViewModel : ViewModelBase
             if (kbps >= 1024)
             {
                 var mbps = kbps / 1024.0;
-                return $"{mbps:F1} MB/s";
+                return string.Create(Loc.Culture, $"{mbps:F1} MB/s");
             }
             else
             {
-                return $"{kbps:F1} KB/s";
+                return string.Create(Loc.Culture, $"{kbps:F1} KB/s");
             }
         }
     }
@@ -851,7 +851,7 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 Type = NotificationType.Warning,
                 Title = Loc.T("MainWindow.DownloadsPausedLowDiskSpace"),
-                Message = message,
+                Message = Loc.Shown(message),
                 AutoDismissSeconds = 20
             }, screen: "Queue");
         });
@@ -2270,7 +2270,7 @@ public partial class MainWindowViewModel : ViewModelBase
             using var progress = new Common.OperationProgress<AppUpdateDownloadProgress>(p =>
             {
                 AppUpdateProgress = p.Percentage;
-                AppUpdateStatusText = $"{p.Stage} ({p.Percentage:F0}%)";
+                AppUpdateStatusText = Loc.Text($"{p.Stage} ({p.Percentage:F0}%)");
             });
 
             var staged = await updater.DownloadAndStageUpdateAsync(_latestAppUpdateCheck, progress);

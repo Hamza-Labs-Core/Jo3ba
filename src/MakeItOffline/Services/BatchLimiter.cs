@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using MakeItOffline.Avalonia.Models;
 
@@ -50,7 +51,7 @@ public static class BatchLimiter
         if (limits.MaxVideos > 0 && notListed.Videos + batchItems.Count(i => i.Status == DownloadStatus.Complete) >= limits.MaxVideos)
             return $"{limits.MaxVideos} videos";
         if (limits.MaxBytes > 0 && notListed.Bytes + Bytes(batchItems) >= limits.MaxBytes)
-            return BatchLimits.FormatSize(limits.MaxBytes);
+            return BatchLimits.FormatSize(limits.MaxBytes, CultureInfo.InvariantCulture);
         if (limits.MaxMinutes > 0 && nowUtc - startedUtc >= TimeSpan.FromMinutes(limits.MaxMinutes))
             return $"{limits.MaxMinutes} minutes";
         return null;

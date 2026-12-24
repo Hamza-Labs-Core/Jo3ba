@@ -174,7 +174,7 @@
                                             CornerRadius="3"
                                             Padding="8,4"
                                             VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Status}"
+                                        <TextBlock Text="{Binding Status, Converter={x:Static converters:EnumTextConverter.Instance}}"
                                                    FontSize="12"
                                                    FontWeight="SemiBold" />
                                     </Border>

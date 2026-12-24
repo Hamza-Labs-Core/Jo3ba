@@ -23,14 +23,14 @@ public partial class AppNotification : ShownObject
     private NotificationType _type;
 
     /// <summary>
-    /// Notification title
+    /// Notification title, in the interface language
     /// </summary>
     public string Title
     {
         get => _title;
         set
         {
-            if (SetProperty(ref _title, Loc.Shown(value)))
+            if (SetProperty(ref _title, value))
                 OnPropertyChanged(nameof(LogText));
         }
     }
@@ -38,14 +38,14 @@ public partial class AppNotification : ShownObject
     private string _title = string.Empty;
 
     /// <summary>
-    /// Notification message body
+    /// Notification message body, in the interface language; it can be the title of a video
     /// </summary>
     public string Message
     {
         get => _message;
         set
         {
-            if (SetProperty(ref _message, Loc.Shown(value)))
+            if (SetProperty(ref _message, value))
                 OnPropertyChanged(nameof(LogText));
         }
     }

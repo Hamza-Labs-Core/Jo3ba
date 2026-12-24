@@ -41,7 +41,7 @@ public class NotificationService : INotificationService
         {
             Type = NotificationType.Info,
             Title = title,
-            Message = message,
+            Message = Loc.Shown(message),
             AutoDismissSeconds = autoDismissSeconds
         });
     }
@@ -53,7 +53,7 @@ public class NotificationService : INotificationService
         {
             Type = NotificationType.Success,
             Title = title,
-            Message = message,
+            Message = Loc.Shown(message),
             AutoDismissSeconds = autoDismissSeconds
         });
     }
@@ -65,7 +65,7 @@ public class NotificationService : INotificationService
         {
             Type = NotificationType.Warning,
             Title = title,
-            Message = message,
+            Message = Loc.Shown(message),
             AutoDismissSeconds = autoDismissSeconds
         });
     }
@@ -77,7 +77,7 @@ public class NotificationService : INotificationService
         {
             Type = NotificationType.Error,
             Title = title,
-            Message = message,
+            Message = Loc.Shown(message),
             AutoDismissSeconds = autoDismissSeconds
         });
     }
@@ -89,7 +89,7 @@ public class NotificationService : INotificationService
         {
             Type = NotificationType.Warning,
             Title = title,
-            Message = message,
+            Message = Loc.Shown(message),
             Details = details,
             AutoDismissSeconds = autoDismissSeconds
         });
@@ -102,7 +102,7 @@ public class NotificationService : INotificationService
         {
             Type = NotificationType.Error,
             Title = title,
-            Message = message,
+            Message = Loc.Shown(message),
             Details = details,
             AutoDismissSeconds = autoDismissSeconds
         });
@@ -120,7 +120,7 @@ public class NotificationService : INotificationService
 
         // A failure's OS notification says where the details are; the toast carries them with the log buttons
         var body = notification.Type == NotificationType.Error
-            ? $"{notification.Message} Open Jo3ba for details."
+            ? Loc.F("Saved.OpenJo3baForDetails", notification.Message)
             : notification.Message;
         Desktop?.Offer(new DesktopNotifications.DesktopNotification(appEvent, notification.Title, body, screen));
     }
@@ -132,7 +132,7 @@ public class NotificationService : INotificationService
         {
             Type = NotificationType.Update,
             Title = title,
-            Message = message,
+            Message = Loc.Shown(message),
             ActionText = actionText ?? Loc.T("Initialization.UpdateNow"),
             OnAction = onAction,
             AutoDismissSeconds = 0 // Update notifications don't auto-dismiss

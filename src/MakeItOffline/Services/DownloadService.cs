@@ -284,8 +284,8 @@ public partial class DownloadService
         {
             var listProxy = ProxyRotator.Next(proxies)
                 ?? throw new InvalidOperationException(proxies.Count == 0
-                    ? Loc.T("Download.ProxyListNoUsableProxy")
-                    : Loc.T("Download.EveryProxyRestingNoCount"));
+                    ? Loc.Saved("Download.ProxyListNoUsableProxy")
+                    : Loc.Saved("Download.EveryProxyRestingNoCount"));
             fetchOptions.Proxy = listProxy;
             _logger.LogInformation("Fetching video info through a proxy from the list: Url={Url}, Proxy={Proxy}",
                 item.Url, ProxyList.Redact(listProxy));
@@ -543,7 +543,7 @@ public partial class DownloadService
             // youtube-dl cannot download a part of a video: without this the whole one would be saved as the clip
             if (DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath) && !string.IsNullOrWhiteSpace(item.DownloadSections))
             {
-                var downloaderProblem = Loc.F("Download.ClipNeedsYtDlp", DownloaderChoice.Name(_settings.YtDlpPath));
+                var downloaderProblem = Loc.Saved("Download.ClipNeedsYtDlp", DownloaderChoice.Name(_settings.YtDlpPath));
                 _logger.LogError("Clip not started: the downloader {Downloader} is not yt-dlp. URL={Url}", _settings.YtDlpPath, item.Url);
                 terminal.AppendLine(downloaderProblem);
                 item.Status = Models.DownloadStatus.Failed;
@@ -893,7 +893,7 @@ public partial class DownloadService
                 else if (p.Progress > 0)
                 {
                     item.Progress = p.Progress * 100;
-                    item.ProgressInfo = $"Downloading... {item.Progress:F1}%";
+                    item.ProgressInfo = DownloadingText(item.Progress);
                     item.TotalBytes = YtDlpOutput.ParseSize(p.TotalDownloadSize) ?? item.TotalBytes;
                     item.DownloadedBytes = (long)(item.TotalBytes * p.Progress);
                     fraction = p.Progress;
@@ -1179,8 +1179,8 @@ public partial class DownloadService
                 item.IgnoredError = leftOut;
                 item.Status = Models.DownloadStatus.Cancelled;
                 item.ErrorMessage = string.Empty;
-                item.Warnings = leftOut;
-                item.ProgressInfo = Loc.T("Queue.SkippedByCustomDownload");
+                item.Warnings = Loc.InEnglish(leftOut);
+                item.ProgressInfo = Loc.Saved("Queue.SkippedByCustomDownload");
                 terminal.AppendLine(new string('-', 50));
                 terminal.AppendLine($"Download skipped: {leftOut}");
                 return false;
@@ -2083,7 +2083,7 @@ public partial class DownloadService
                     item.ErrorMessage = string.Empty;
                     item.ErrorType = errorType;
                     item.Warnings = errorMessage;
-                    item.ProgressInfo = Loc.T("Queue.SkippedIgnoredError");
+                    item.ProgressInfo = Loc.Saved("Queue.SkippedIgnoredError");
 
                     terminal.AppendLine(new string('-', 50));
                     terminal.AppendLine($"Download skipped: the error has '{ignoredText}', which Settings ignore ({errorMessage})");
@@ -2289,7 +2289,7 @@ public partial class DownloadService
     /// </summary>
     private bool RefuseTemporary(DownloadItem item, Video video, TerminalInstance terminal)
     {
-        var why = Loc.F("Download.TemporaryHasFile", video.FilePath);
+        var why = Loc.Saved("Download.TemporaryHasFile", video.FilePath);
         _logger.LogWarning("Not downloaded into the Temporary folder: VideoId={VideoId} has a file of its own ({FilePath}, Status={Status})",
             video.Id, video.FilePath ?? string.Empty, video.Status);
         item.Status = Models.DownloadStatus.Failed;
@@ -2800,7 +2800,7 @@ public partial class DownloadService
         item.ActiveVpnRoute = VpnRoutes.Direct;
         if (proxies.Count == 0)
         {
-            var empty = Loc.T("Download.ProxyListEmpty");
+            var empty = Loc.Saved("Download.ProxyListEmpty");
             _logger.LogWarning("The proxy list is on but has no usable proxy; not downloading without one: {Url}", item.Url);
             item.ErrorMessage = empty;
             item.ErrorType = YtDlpErrorType.NetworkError;
@@ -2829,7 +2829,7 @@ public partial class DownloadService
                 // The last proxy's error stays until another proxy is tried, for the "no proxy worked" message
                 item.ErrorMessage = string.Empty;
                 terminal.AppendLine($"Switching proxy: {ProxyList.Redact(previous)} -> {shown}");
-                item.ProgressInfo = Loc.T("Download.SwitchingToNextProxy");
+                item.ProgressInfo = Loc.Saved("Download.SwitchingToNextProxy");
             }
 
             AppendRoute(terminal, null, switching: false);
@@ -2883,19 +2883,22 @@ public partial class DownloadService
         _ => "could not connect"
     };
 
-    internal static string FormatRest(TimeSpan rest) =>
-        rest.TotalHours >= 1 ? $"{rest.TotalHours:0.#} hour{(rest.TotalHours == 1 ? "" : "s")}" : $"{rest.TotalMinutes:0} minutes";
+    internal static string DownloadingText(double percent) => FormattableString.Invariant($"Downloading... {percent:F1}%");
+
+    internal static string FormatRest(TimeSpan rest) => rest.TotalHours >= 1
+        ? FormattableString.Invariant($"{rest.TotalHours:0.#} hour{(rest.TotalHours == 1 ? "" : "s")}")
+        : FormattableString.Invariant($"{rest.TotalMinutes:0} minutes");
 
     /// <summary>No proxy of the list is left for this download: all are resting, or all were tried.</summary>
     private void DescribeNoProxyLeft(DownloadItem item, TerminalInstance terminal, int count, int tried)
     {
         var summary = tried == 0
-            ? Loc.F("Download.EveryProxyResting", count)
+            ? Loc.Saved("Download.EveryProxyResting", count)
             : tried == 1
-                ? Loc.T("Download.OnlyProxyFailed")
-                : Loc.F("Download.NoProxyWorked", tried);
+                ? Loc.Saved("Download.OnlyProxyFailed")
+                : Loc.Saved("Download.NoProxyWorked", tried);
         var last = item.ErrorMessage;
-        item.ErrorMessage = string.IsNullOrWhiteSpace(last) || tried == 0 ? summary : Loc.F("Download.LastError", summary, last);
+        item.ErrorMessage = string.IsNullOrWhiteSpace(last) || tried == 0 ? summary : Loc.Saved("Download.LastError", summary, last);
         if (tried == 0)
             item.ErrorType = YtDlpErrorType.NetworkError;
         item.Status = Models.DownloadStatus.Failed;
@@ -3693,7 +3696,7 @@ public partial class DownloadService
             {
                 _logger.LogWarning("The saved password for {Domain} cannot be read on this computer; downloading without the login", domain);
                 if (_unreadableLogins.TryAdd(domain, 0))
-                    ShowNotice($"Re-enter the password for {domain}",
+                    ShowNotice(Loc.F("Saved.ReEnterThePasswordFor", domain),
                         "The saved password cannot be read on this computer or by this user. Enter it again in Settings → Network → Site logins.");
                 return null;
             }

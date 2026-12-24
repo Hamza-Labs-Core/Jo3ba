@@ -682,6 +682,8 @@ public partial class FileScannerService
         public int ThumbnailFiles { get; set; }
     }
 
+    internal static string LookingText(int files) => FormattableString.Invariant($"Looking through the folders... {files:N0} files");
+
     private DiskFiles ReadFolders(IReadOnlyList<string> roots, IProgress<FileScanProgress>? progress, CancellationToken cancellationToken)
     {
         var disk = new DiskFiles();
@@ -760,7 +762,7 @@ public partial class FileScannerService
                         progress?.Report(new FileScanProgress
                         {
                             Stage = ScanStage.ScanningDirectory,
-                            Message = $"Looking through the folders... {currentSeen:N0} files",
+                            Message = LookingText(currentSeen),
                             ProgressPercent = 10,
                             FilesScanned = currentSeen,
                             CurrentDirectory = Path.GetDirectoryName(file)
