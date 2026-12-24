@@ -518,6 +518,12 @@ public partial class VideoRepository : IVideoRepository
         // Only SaveListOrderAsync and SetListedDatesIfMissingAsync change these
         context.Entry(video).Property(v => v.ListedDate).IsModified = false;
         context.Entry(video).Property(v => v.ListRank).IsModified = false;
+        // Only a scan stores the date of the file: a copy loaded before has none, or one that a real date replaced since
+        if (video.KnownUploadDate == null)
+        {
+            context.Entry(video).Property(v => v.UploadDate).IsModified = false;
+            context.Entry(video).Property(v => v.UploadDateFromFile).IsModified = false;
+        }
 
         if (video.SubtitleFiles != null && video.SubtitleFiles.Count > 0)
         {
@@ -1182,8 +1188,8 @@ public partial class VideoRepository : IVideoRepository
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
         var changed = await context.Videos
-            .Where(v => v.Id == videoId && v.UploadDate == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(v => v.UploadDate, (DateTime?)uploadDate));
+            .Where(v => v.Id == videoId && (v.UploadDate == null || v.UploadDateFromFile))
+            .ExecuteUpdateAsync(s => s.SetProperty(v => v.UploadDate, (DateTime?)uploadDate).SetProperty(v => v.UploadDateFromFile, false));
         return changed > 0;
     }
 
@@ -1229,7 +1235,7 @@ public partial class VideoRepository : IVideoRepository
         {
             var ids = list.Select(v => v.VideoId).ToList();
             var stored = await context.Videos.Where(v => ids.Contains(v.Id))
-                .Select(v => new Services.ListPlace(v.Id, v.UploadDate, v.ListedDate, v.ListRank, v.CreatedAt))
+                .Select(v => new Services.ListPlace(v.Id, v.UploadDateFromFile ? null : v.UploadDate, v.ListedDate, v.ListRank, v.CreatedAt))
                 .ToDictionaryAsync(v => v.VideoId);
             var present = list.Where(v => stored.ContainsKey(v.VideoId)).ToList();
             var before = present.Select(v => stored[v.VideoId]).ToList();
@@ -1238,6 +1244,9 @@ public partial class VideoRepository : IVideoRepository
             {
                 changed += await context.Videos.Where(v => v.Id == place.VideoId)
                     .ExecuteUpdateAsync(s => s
+                        // The list knows better than the date of the file
+                        .SetProperty(v => v.UploadDate, v => v.UploadDateFromFile && place.ListedDate != null ? null : v.UploadDate)
+                        .SetProperty(v => v.UploadDateFromFile, v => v.UploadDateFromFile && place.ListedDate == null)
                         .SetProperty(v => v.ListedDate, place.ListedDate)
                         .SetProperty(v => v.ListRank, place.ListRank)
                         .SetProperty(v => v.CreatedAt, place.CreatedAt));
@@ -1258,13 +1267,14 @@ public partial class VideoRepository : IVideoRepository
         await using var transaction = await context.Database.BeginTransactionAsync();
         var ids = dates.Keys.ToList();
         var missing = await context.Videos
-            .Where(v => ids.Contains(v.Id) && v.UploadDate == null && v.ListedDate == null)
+            .Where(v => ids.Contains(v.Id) && (v.UploadDate == null || v.UploadDateFromFile) && v.ListedDate == null)
             .Select(v => v.Id)
             .ToListAsync();
         foreach (var id in missing)
         {
             var date = dates[id];
-            await context.Videos.Where(v => v.Id == id).ExecuteUpdateAsync(s => s.SetProperty(v => v.ListedDate, date));
+            await context.Videos.Where(v => v.Id == id).ExecuteUpdateAsync(s => s
+                .SetProperty(v => v.ListedDate, date).SetProperty(v => v.UploadDate, (DateTime?)null).SetProperty(v => v.UploadDateFromFile, false));
         }
 
         await transaction.CommitAsync();
@@ -1332,7 +1342,8 @@ public partial class VideoRepository : IVideoRepository
         video.SetTitleFromSite(update.Title);
         video.Description = update.Description ?? video.Description;
         video.Uploader = update.Uploader ?? video.Uploader;
-        video.UploadDate = update.UploadDate ?? video.UploadDate;
+        if (update.UploadDate is { } uploadDate)
+            video.UploadDate = uploadDate;
         video.Duration = update.Duration ?? video.Duration;
         video.ViewCount = update.ViewCount ?? video.ViewCount;
         video.LikeCount = update.LikeCount ?? video.LikeCount;

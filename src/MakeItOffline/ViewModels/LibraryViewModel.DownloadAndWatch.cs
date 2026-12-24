@@ -61,7 +61,7 @@ public partial class LibraryViewModel
             if (temporary)
                 await AddTemporaryAsync(queue, video, Models.DownloadPriority.High);
             else
-                await queue.AddToQueueAsync(video.Url, Models.DownloadPriority.High);
+                await QueueByHandAsync(queue, video, Models.DownloadPriority.High);
         }
         catch (Exception ex)
         {

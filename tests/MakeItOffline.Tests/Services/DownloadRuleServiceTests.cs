@@ -419,6 +419,21 @@ public class DownloadRuleServiceTests : IDisposable
 
     #region Condition Evaluation Tests - UploadDateRange
 
+    [Theory]
+    [InlineData(RuleConditionType.UploadDateRange, "{}")]
+    [InlineData(RuleConditionType.UploadedWithinDays, "30")]
+    public async Task TheDateOfTheFile_IsNoUploadDateForARule(RuleConditionType type, string value)
+    {
+        var rule = CreateTestRule(conditions: [new RuleCondition { Type = type, Value = value }]);
+        var guessed = CreateTestVideo(uploadDate: DateTime.UtcNow.AddDays(-5));
+        guessed.UploadDateFromFile = true;
+        var context = new RuleContext(null, null, DateTime.UtcNow, false);
+
+        RuleEvaluator.Evaluate(rule, CreateTestVideo(uploadDate: DateTime.UtcNow.AddDays(-5)), context).Matches.Should().BeTrue();
+        RuleEvaluator.Evaluate(rule, guessed, context).Should().Be(new RuleResult(false, "upload date"));
+        (await _service.EvaluateRuleAsync(rule, guessed)).Should().BeFalse();
+    }
+
     [Fact]
     public async Task EvaluateRuleAsync_UploadDateRange_WithinRange_ShouldReturnTrue()
     {

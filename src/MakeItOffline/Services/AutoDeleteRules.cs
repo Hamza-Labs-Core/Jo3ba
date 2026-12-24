@@ -76,10 +76,10 @@ public sealed class AutoDeleteRules
     public bool RemoveFromLibraryOnly { get; }
 
     /// <summary>
-    /// The date a video's days count from: its upload, or when Jo3ba got its file, which for an imported one is later
+    /// The date a video's days count from: its upload (never the date of a file, which can be years ago), or when Jo3ba got its file, which for an imported one is later
     /// than its download.
     /// </summary>
-    public DateTime? AgeDateOf(Video video) => CountFromUploadDate && video.UploadDate is { } uploaded
+    public DateTime? AgeDateOf(Video video) => CountFromUploadDate && video.KnownUploadDate is { } uploaded
         ? DateTime.SpecifyKind(uploaded, DateTimeKind.Utc)
         : video.FileAddedAt > video.DownloadedAt ? video.FileAddedAt : video.DownloadedAt;
 

@@ -25,6 +25,47 @@ public static class VideoMarks
         return true;
     }
 
+    /// <summary>
+    /// Marks a video as not downloaded, so that it is offered for download. The path of its file is kept, to link the file
+    /// again when it is there. As in Tartube, a video that is not downloaded is not archived, new or missing; everything
+    /// else about it stays.
+    /// </summary>
+    public static void SetNotDownloaded(Video video, DateTime utcNow)
+    {
+        video.Status = DownloadStatus.Queued;
+        video.DownloadedAt = null;
+        var file = video.FileRemovedAt == null ? video.FilePath : null;
+        video.FilePath = null;
+        video.UnlinkedFilePath = file;
+        video.MarkedNotDownloadedAt = utcNow;
+        video.FileRemovedAt = null;
+        ClearFileMarks(video, utcNow);
+    }
+
+    /// <summary>
+    /// The file is gone, but the user did not ask for the video again: as after "Delete video file only", it shows as not
+    /// downloaded, no check or automatic download takes it up (<see cref="Video.FileRemovedAt"/>), and Download again gets
+    /// it back. The path stays known, so that the file is linked again when it comes back.
+    /// </summary>
+    public static void SetFileGone(Video video, DateTime utcNow)
+    {
+        var file = video.FilePath;
+        video.FileRemovedAt = utcNow;
+        video.FilePath = null;
+        video.UnlinkedFilePath = file;
+        ClearFileMarks(video, utcNow);
+    }
+
+    private static void ClearFileMarks(Video video, DateTime utcNow)
+    {
+        video.IsArchived = false;
+        video.ArchivedAt = null;
+        SetNew(video, false, utcNow);
+        video.IsMissing = false;
+        video.MissingDetectedAt = null;
+        video.MissingReason = null;
+    }
+
     /// <summary>Puts the video in the watch-later list or takes it out; returns whether anything changed.</summary>
     public static bool SetWatchLater(Video video, bool watchLater, DateTime utcNow)
     {

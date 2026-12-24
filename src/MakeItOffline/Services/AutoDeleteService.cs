@@ -434,7 +434,7 @@ public sealed class AutoDeleteService : IAutoDeleteService
         var query = context.Videos
             .Where(v => v.Status == DownloadStatus.Complete && v.FilePath != null && v.FileRemovedAt == null && !v.IsArchived);
         query = rules.CountFromUploadDate
-            ? query.Where(v => v.UploadDate != null ? v.UploadDate < cutoff
+            ? query.Where(v => v.UploadDate != null && !v.UploadDateFromFile ? v.UploadDate < cutoff
                 : v.DownloadedAt != null && v.DownloadedAt < cutoff && (v.FileAddedAt == null || v.FileAddedAt < cutoff))
             : query.Where(v => v.DownloadedAt != null && v.DownloadedAt < cutoff && (v.FileAddedAt == null || v.FileAddedAt < cutoff));
         query = query
