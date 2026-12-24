@@ -1,12 +1,15 @@
 using System.Threading.Tasks;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>A library folder's Details window and its "Schedule checks…", from the folder tree's menu.</summary>
 public partial class LibraryViewModel
 {
-    /// <summary>The Details window of a library folder.</summary>
-    public ContainerDetailsViewModel FolderDetails { get; } = new();
+    private ContainerDetailsViewModel? _folderDetails;
+
+    /// <summary>The Details window of a library folder or a system view.</summary>
+    public ContainerDetailsViewModel FolderDetails => _folderDetails ??= new(() => new ContainerDetailsService(_contextFactory));
 
     internal async Task ShowLibraryFolderDetailsAsync(FolderViewModel folder)
     {

@@ -59,7 +59,7 @@ internal sealed class DownloaderLog(AppSettings settings, Action<string>? write 
     {
         _metadata = metadata;
         if (settings.LogDownloaderFullCommands)
-            RecordText("command", DownloadService.CommandText(options ?? new OptionSet(), url, metadata ? DownloadService.CheckArguments : "", settings.YtDlpPath));
+            RecordText("command", DownloadService.CommandText(options ?? new OptionSet(), url, metadata ? DownloadService.CheckArguments : "", settings));
         if (settings.LogDownloaderCommands)
         {
             var command = metadata ? "yt-dlp --dump-single-json" : "yt-dlp";

@@ -98,6 +98,20 @@ public class UpdateServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CheckForUpdate_OfAnotherFork_ShouldNotCompareWithYtDlp()
+    {
+        var script = CreateMockYtDlpScript("2020.01.01");
+        var program = Path.Combine(_tempDir, "my-fork" + Path.GetExtension(script));
+        File.Move(script, program);
+        using var http = new HttpClient(new StubHttpMessageHandler(_ => throw new InvalidOperationException("nothing to ask")));
+
+        var result = await new UpdateService(new AppSettings { YtDlpPath = program }, http).CheckYtDlpUpdateAsync();
+
+        result.UpdateAvailable.Should().BeFalse();
+        result.ErrorMessage.Should().BeNull();
+    }
+
+    [Fact]
     public async Task CheckForUpdate_OfYoutubeDl_ShouldCompareWithItsOwnReleases()
     {
         var script = CreateMockYtDlpScript("2021.12.17");
@@ -281,6 +295,35 @@ public class UpdateServiceTests : IDisposable
         (await service.UpdateYtDlpAsync()).Should().Be(updated);
 
         service.LastUpdateTerminal!.Output.Should().Contain(answer);
+    }
+
+    [Theory]
+    [InlineData("youtube-dl", "It looks like you installed youtube-dl with a package manager, pip, setup.py or a tarball.", 0, true, "youtube-dl")]
+    [InlineData("my-fork", "ERROR: You installed my-fork with pip", 1, true, "my-fork")]
+    [InlineData("my-fork", "ERROR: You installed my-fork with pip", 1, false, null)]
+    [InlineData("renamed", "ERROR: You installed yt-dlp with pip or using the wheel from PyPi", 1, false, "yt-dlp[default]")]
+    [InlineData("yt-dlp", "ERROR: You installed yt-dlp with pip or using the wheel from PyPi", 1, false, "yt-dlp[default]")]
+    public async Task Update_OfAProgramFromPip_ShouldUpgradeItsOwnPackage(string name, string answer, int exitCode, bool installed, string? upgraded)
+    {
+        var script = CreateMockYtDlpScript("2025.11.12", updateOutput: answer, exitCode: exitCode);
+        var program = Path.Combine(_tempDir, name + Path.GetExtension(script));
+        File.Move(script, program, overwrite: true);
+        File.WriteAllText(Path.Combine(_tempDir, OperatingSystem.IsWindows() ? "python.exe" : "python3"), "not run");
+        var upgrades = new System.Collections.Generic.List<string>();
+        var service = new UpdateService(new AppSettings { YtDlpPath = program })
+        {
+            RunPython = (_, arguments) =>
+            {
+                if (arguments[2] == "show")
+                    return Task.FromResult<(int, string, string)?>((installed ? 0 : 1, "", ""));
+                upgrades.Add(arguments[^1]);
+                return Task.FromResult<(int, string, string)?>((0, "Successfully installed", ""));
+            }
+        };
+
+        (await service.UpdateYtDlpAsync()).Should().Be(upgraded != null);
+
+        upgrades.Should().Equal(upgraded == null ? [] : [upgraded]);
     }
 
     [Fact]

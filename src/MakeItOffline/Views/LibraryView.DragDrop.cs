@@ -25,7 +25,7 @@ namespace MakeItOffline.Avalonia.Views;
 public partial class LibraryView
 {
     /// <summary>How far the mouse moves with the button held before a press becomes a drag.</summary>
-    private const double DragThreshold = 8;
+    internal const double DragThreshold = 8;
 
     private readonly ILoggerService _dragLogger = LoggerService.ForContext<LibraryView>();
 

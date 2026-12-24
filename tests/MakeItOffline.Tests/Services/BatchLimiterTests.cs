@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Data;
@@ -222,7 +223,7 @@ public sealed class BatchLimiterTests : IAsyncLifetime
         _queue.UtcNow = () => now;
         var subscriptions = new Mock<ISubscriptionService>();
         subscriptions.Setup(s => s.GetChannelByIdAsync(1)).ReturnsAsync(new Channel { Id = 1, Name = "One", Url = "u", IsSubscribed = true, AutoDownload = true });
-        subscriptions.Setup(s => s.CheckAllSubscriptionsForNewVideosAsync()).ReturnsAsync(() =>
+        subscriptions.Setup(s => s.CheckAllSubscriptionsForNewVideosAsync(It.IsAny<CancellationToken>())).ReturnsAsync(() =>
         {
             now = now.AddMinutes(45);
             return [new Video { Id = 1, Url = "https://example.com/slow", Title = "Slow", ChannelId = 1 }];

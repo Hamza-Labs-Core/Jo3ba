@@ -177,6 +177,23 @@ public sealed class LibrarySourceExportTests : IDisposable
     }
 
     [Fact]
+    public async Task ExportVideosOfASystemView_ShouldHoldThemAndTheirChannelsOnly()
+    {
+        await SeedAsync();
+
+        LibraryExport export;
+        await using (var stream = new MemoryStream())
+            export = await _source.Service.ExportVideosToStreamAsync([SongUrl, QaUrl], "Favourites", stream);
+
+        export.Metadata.Description.Should().Be("View: Favourites");
+        export.Videos.Select(v => v.Title).Should().BeEquivalentTo("Song", "Q&A");
+        export.Channels.Select(c => c.Name).Should().BeEquivalentTo("Band", "Speaker");
+        export.Playlists.Should().BeEmpty();
+        export.Folders.Should().BeEmpty();
+        export.Settings.Should().BeNull();
+    }
+
+    [Fact]
     public async Task ExportPlaylist_ShouldHoldThePlaylistItsVideosAndTheirChannelsOnly()
     {
         var seeded = await SeedAsync();

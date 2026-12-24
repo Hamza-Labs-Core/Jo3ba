@@ -63,8 +63,8 @@ public partial class DownloadService
             ApplyListProxy(options, item);
             VpnRoutes.Apply(options, _settings.VpnGateways, activeRoute);
 
-            // As in Tartube, a check keeps comments only for a video that has none yet
-            var withComments = CommentThreads.WantedByChecks(_settings) && !await _videoRepository.HasCommentsAsync(simulated.VideoId);
+            // As in Tartube, a check reads comments only for a video that has none yet
+            var withComments = CommentThreads.WantedByChecks(_settings) && !await _videoRepository.AreCommentsReadAsync(simulated.VideoId);
             if (withComments)
                 VideoComments.AddFetchOptions(options, _settings.Download.MaxComments);
 

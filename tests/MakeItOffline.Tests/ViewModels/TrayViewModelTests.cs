@@ -56,6 +56,21 @@ public sealed class TrayViewModelTests
     }
 
     [Fact]
+    public async Task DownloadAll_ShouldLetTheQueueGoOn_AndDownloadEverySubscription_AndStopShouldEndBoth()
+    {
+        _host.Setup(h => h.DownloadAllSubscriptionsAsync()).Returns(Task.CompletedTask);
+        var tray = Create();
+
+        await tray.DownloadAllCommand.ExecuteAsync(null);
+        _queue.Verify(q => q.ResumeAllAsync(), Times.Once);
+        _host.Verify(h => h.DownloadAllSubscriptionsAsync(), Times.Once);
+
+        await tray.StopCommand.ExecuteAsync(null);
+        _host.Verify(h => h.StopChecks(), Times.Once);
+        _queue.Verify(q => q.PauseAllAsync(), Times.Once);
+    }
+
+    [Fact]
     public void ShowHide_ShouldToggleTheWindow_AndQuitShouldQuit()
     {
         var tray = Create();

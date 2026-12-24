@@ -720,6 +720,12 @@ public partial class SubscriptionsViewModel : ViewModelBase
             return;
         }
 
+        if (_settings.DeleteChannelFilesWithoutAsking)
+        {
+            await SourceRemoval.RemoveWithoutAskingAsync(channel);
+            return;
+        }
+
         _logger.LogInformation("Removing channel from library (confirmation skipped): {ChannelId} {Name}", channel.Id, channel.Name);
         await RemovePendingEntryCoreAsync(channel);
     }
@@ -733,6 +739,12 @@ public partial class SubscriptionsViewModel : ViewModelBase
         if (_settings?.ConfirmBeforeRemoveChannel != false)
         {
             PendingRemoval = playlist;
+            return;
+        }
+
+        if (_settings.DeleteChannelFilesWithoutAsking)
+        {
+            await SourceRemoval.RemoveWithoutAskingAsync(playlist);
             return;
         }
 
@@ -1743,7 +1755,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         CheckingChannelId = channel.Id;
         try
         {
-            await RunChannelCheckAsync(channel);
+            await RunChannelCheckAsync(channel, _rowChecks.Token);
             await LoadSubscriptionsAsync();
             await LoadStatsAsync();
         }
@@ -1822,7 +1834,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         CheckingPlaylistId = playlist.Id;
         try
         {
-            await RunPlaylistCheckAsync(playlist);
+            await RunPlaylistCheckAsync(playlist, _rowChecks.Token);
             await LoadSubscriptionsAsync();
             await LoadStatsAsync();
         }
@@ -2090,16 +2102,17 @@ public partial class SubscriptionsViewModel : ViewModelBase
     /// Download Selected: queue what each check finds, as its Download All button does, except for those with
     /// "Don't download" on.
     /// </param>
-    private async Task RunChecksAsync(List<Channel> channelsList, List<Playlist> playlistsList, bool download = false)
+    /// <returns>False when it was stopped, or another check was running.</returns>
+    private async Task<bool> RunChecksAsync(List<Channel> channelsList, List<Playlist> playlistsList, bool download = false)
     {
         if (IsCheckingSubscriptions || IsCheckingInProgress)
-            return;
+            return false;
 
         // "Don't check" leaves a channel or playlist out of Check All and of ticked checks; only its own Check runs it
         var askedFor = channelsList.Count + playlistsList.Count;
         var switches = await FolderSwitches.LoadAsync(_folderRepository);
         if (IsCheckingSubscriptions || IsCheckingInProgress)
-            return;
+            return false;
         channelsList = SubscriptionSwitches.Checkable(channelsList, "Check of subscriptions", _logger, switches.NoChecks);
         playlistsList = SubscriptionSwitches.Checkable(playlistsList, "Check of subscriptions", _logger, switches.NoChecks);
         if (!download)
@@ -2107,7 +2120,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         if (askedFor > 0 && channelsList.Count + playlistsList.Count == 0)
         {
             _ = ShowCheckStatusAsync(Loc.T("Subscriptions.NothingToCheckAllSkipped"));
-            return;
+            return true;
         }
 
         _checkAllCts?.Dispose();
@@ -2131,6 +2144,10 @@ public partial class SubscriptionsViewModel : ViewModelBase
         var totalCount = channelsList.Count + playlistsList.Count;
         var activeNames = new ConcurrentDictionary<string, byte>();
 
+        // One session for all of them, so the Recent view keeps what the first of them found; and one notice at the end
+        var session = DownloadSessionTracker.EnterCheck();
+        var notices = OperationNotices.Group();
+        var ended = string.Empty;
         try
         {
             CheckProgressTotal = totalCount;
@@ -2192,12 +2209,14 @@ public partial class SubscriptionsViewModel : ViewModelBase
                 CheckProgressMessage += " " + Loc.F("Subscriptions.CheckStoppedAtLimit", reached, completed, totalCount);
             _logger.LogInformation("Checked subscriptions: Found={Found}, Queued={Queued}, Checked={Checked}/{Total}, Limit={Limit}",
                 totalFound, totalQueued, completed, totalCount, limited?.Reached ?? "(not reached)");
+            ended = CheckProgressMessage;
 
             await LoadSubscriptionsAsync();
             await LoadStatsAsync();
 
             // Keep message visible briefly (abort immediately if cancelled)
             await Task.Delay(2000, ct);
+            return true;
         }
         catch (OperationCanceledException)
         {
@@ -2207,15 +2226,21 @@ public partial class SubscriptionsViewModel : ViewModelBase
             await LoadSubscriptionsAsync();
             await LoadStatsAsync();
             _ = ShowCheckStatusAsync(cancelledMsg, 5000);
+            ended = cancelledMsg;
+            return false;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error checking subscriptions");
             await RefreshAsync();
-            CheckProgressMessage = Loc.T("Subscriptions.ErrorDuringCheck");
+            CheckProgressMessage = ended = Loc.T("Subscriptions.ErrorDuringCheck");
+            return true;
         }
         finally
         {
+            session?.Dispose();
+            notices.Dispose();
+            OperationNotices.Raise(Loc.T("OperationNotices.SubscriptionCheck"), ended);
             _checkAllCts?.Dispose();
             _checkAllCts = null;
             IsCancellingCheck = false;

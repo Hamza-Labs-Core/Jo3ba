@@ -27,6 +27,8 @@ public static class SettingsDefaults
                 settings.UiLayout = defaults.UiLayout;
                 settings.ConfirmBeforeDeleteVideo = defaults.ConfirmBeforeDeleteVideo;
                 settings.ConfirmBeforeRemoveChannel = defaults.ConfirmBeforeRemoveChannel;
+                settings.DeleteVideoFilesWithoutAsking = defaults.DeleteVideoFilesWithoutAsking;
+                settings.DeleteChannelFilesWithoutAsking = defaults.DeleteChannelFilesWithoutAsking;
                 settings.ConfirmBeforeClearQueue = defaults.ConfirmBeforeClearQueue;
                 settings.ConfirmBeforeDeleteTagOrCollection = defaults.ConfirmBeforeDeleteTagOrCollection;
                 settings.ConfirmBeforeDeleteRuleOrSchedule = defaults.ConfirmBeforeDeleteRuleOrSchedule;
@@ -42,6 +44,7 @@ public static class SettingsDefaults
                 settings.DragVideoUrl = defaults.DragVideoUrl;
                 settings.DragVideoName = defaults.DragVideoName;
                 settings.DragThumbnailPath = defaults.DragThumbnailPath;
+                settings.DragVideoMessages = defaults.DragVideoMessages;
                 settings.DragSeparator = defaults.DragSeparator;
                 settings.VideoPlayer = defaults.VideoPlayer;
                 settings.ExternalPlayerPath = defaults.ExternalPlayerPath;
@@ -73,6 +76,7 @@ public static class SettingsDefaults
                     download.WriteComments = defaults.Download.WriteComments;
                     download.MaxComments = defaults.Download.MaxComments;
                     download.StoreComments = defaults.Download.StoreComments;
+                    download.CheckComments = defaults.Download.CheckComments;
                     download.DownloadDubs = defaults.Download.DownloadDubs;
                     download.AudioTracks = defaults.Download.AudioTracks;
                     download.AudioLanguages = defaults.Download.AudioLanguages;
@@ -151,6 +155,7 @@ public static class SettingsDefaults
             case SettingsSection.Library:
                 settings.Backup.Mode = defaults.Backup.Mode;
                 settings.Backup.KeepCount = defaults.Backup.KeepCount;
+                settings.WarnBelowFreeGb = defaults.WarnBelowFreeGb;
                 settings.PauseDownloadsBelowFreeGb = defaults.PauseDownloadsBelowFreeGb;
                 settings.EmptyTemporaryOnExit = defaults.EmptyTemporaryOnExit;
                 settings.OpenTemporaryOnExit = defaults.OpenTemporaryOnExit;
@@ -170,6 +175,7 @@ public static class SettingsDefaults
 
             case SettingsSection.Tools:
                 settings.YtDlpPath = defaults.YtDlpPath;
+                settings.FilterYtDlpOptions = defaults.FilterYtDlpOptions;
                 settings.FFmpegPath = defaults.FFmpegPath;
                 settings.JavaScriptRuntime = defaults.JavaScriptRuntime;
                 settings.JavaScriptRuntimePath = defaults.JavaScriptRuntimePath;

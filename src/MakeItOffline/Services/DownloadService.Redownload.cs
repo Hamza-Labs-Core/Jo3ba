@@ -29,11 +29,13 @@ public partial class DownloadService
 
     /// <summary>
     /// A re-download leaves yt-dlp's archive out, which lists the video already, and so does the download of a video
-    /// that was marked as not downloaded. Called once every archive is added.
+    /// that was marked as not downloaded. Not that of a video whose file was deleted: only a re-download gets it again.
+    /// Called once every archive is added.
     /// </summary>
     private static void ApplyRedownload(OptionSet options, DownloadItem item, Video video)
     {
-        if (item.IsRedownload || video.MarkedNotDownloadedAt != null || !string.IsNullOrEmpty(video.UnlinkedFilePath))
+        if (item.IsRedownload ||
+            (video.FileRemovedAt == null && (video.MarkedNotDownloadedAt != null || !string.IsNullOrEmpty(video.UnlinkedFilePath))))
             RedownloadKeeper.LeaveOutArchive(options);
     }
 

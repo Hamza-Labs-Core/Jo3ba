@@ -89,6 +89,24 @@ public sealed class LibraryViewModelLivestreamTests : IDisposable, IAsyncLifetim
         _viewModel.IsLivestreamQueueConfirmOpen.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AddToQueue_DownloadsAVideoAgainWhoseFileWasDeleted(bool deleted)
+    {
+        var queue = new Mock<MakeItOffline.Avalonia.Services.IDownloadQueueManager>();
+        _viewModel.WatchQueue = () => queue.Object;
+        var video = Stream(default);
+        if (deleted)
+            (video.Status, video.FileRemovedAt) = (DownloadStatus.Complete, DateTime.UtcNow);
+
+        await _viewModel.AddToQueueCommand.ExecuteAsync(video);
+
+        queue.Verify(q => q.AddToQueueAsync(video.Url, MakeItOffline.Avalonia.Models.DownloadPriority.Normal, null, null, null, false, null,
+            It.Is<MakeItOffline.Avalonia.Models.DownloadChoices>(c => c.IsRedownload)), Times.Exactly(deleted ? 1 : 0));
+        queue.Verify(q => q.AddToQueueAsync(video.Url, MakeItOffline.Avalonia.Models.DownloadPriority.Normal), Times.Exactly(deleted ? 0 : 1));
+    }
+
     [Fact]
     public async Task StreamChoices_PersistAcrossReloadsAndCanBeCleared()
     {

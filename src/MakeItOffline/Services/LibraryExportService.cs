@@ -188,6 +188,13 @@ public class LibraryExportService : ILibraryExportService
         return await WriteSourceExportAsync(export, "selection", export.Metadata.Description ?? "chosen items", stream, cancellationToken);
     }
 
+    public async Task<LibraryExport> ExportVideosToStreamAsync(IReadOnlyCollection<string> urls, string name, Stream stream, CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation("Exporting the {Count} videos of {Name} on their own", urls.Count, name);
+        var export = LibraryFolderExport.ForVideos(await BuildExportAsync(includeSettings: false, cancellationToken), urls, name);
+        return await WriteSourceExportAsync(export, "view", name, stream, cancellationToken);
+    }
+
     private async Task<LibraryExport> WriteSourceExportAsync(LibraryExport export, string kind, string name, Stream stream,
         CancellationToken cancellationToken)
     {
@@ -1020,6 +1027,7 @@ public class LibraryExportService : ILibraryExportService
             FileHash = video.FileHash,
             Uploader = video.Uploader,
             UploadDate = video.UploadDate,
+            UploadDateFromFile = video.UploadDateFromFile,
             ListedDate = video.ListedDate,
             ListRank = video.ListRank,
             ViewCount = video.ViewCount,
@@ -1268,6 +1276,7 @@ public class LibraryExportService : ILibraryExportService
         video.FileHash = export.FileHash;
         video.Uploader = export.Uploader;
         video.UploadDate = export.UploadDate;
+        video.UploadDateFromFile = export.UploadDateFromFile;
         video.ListedDate = export.ListedDate;
         video.ListRank = export.ListRank;
         video.ViewCount = export.ViewCount;

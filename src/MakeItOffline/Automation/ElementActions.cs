@@ -22,7 +22,7 @@ namespace MakeItOffline.Avalonia.Automation;
 /// </summary>
 public static class ElementActions
 {
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// Scroll the control into view and make sure that it can be used. Gives the screen a moment to catch up.

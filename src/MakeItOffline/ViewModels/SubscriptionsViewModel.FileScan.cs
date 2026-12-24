@@ -136,7 +136,8 @@ public partial class SubscriptionsViewModel
                 var toScan = await folders(db);
                 _logger.LogInformation("File scan of {What}: Folders={Count}", name ?? "everything", toScan.Count);
                 var loggerFactory = new SerilogLoggerFactory(Serilog.Log.Logger, dispose: false);
-                var scanner = new FileScannerService(db, loggerFactory.CreateLogger<FileScannerService>(), Models.FileMatchRule.From(_settings));
+                var scanner = new FileScannerService(db, loggerFactory.CreateLogger<FileScannerService>(), Models.FileMatchRule.From(_settings),
+                    FileScannerService.LengthReader(_settings));
                 var progress = new Progress<FileScanProgress>(p => PostToUi(() =>
                 {
                     if (IsScanningFiles)
@@ -147,9 +148,9 @@ public partial class SubscriptionsViewModel
 
             ScanFilesFailed = !result.Success;
             ScanFilesResult = DescribeScan(name, result);
-            _logger.LogInformation("File scan of {What} finished: Success={Success}, Matched={Matched}, Added={Added}, NotFound={NotFound}",
-                name ?? "everything", result.Success, result.MatchedVideos, result.AddedVideos, result.NotFound);
-            if (result.MatchedVideos > 0 || result.AddedVideos > 0 || result.EntriesTakenOver > 0)
+            _logger.LogInformation("File scan of {What} finished: Success={Success}, Matched={Matched}, Added={Added}, NotFound={NotFound}, NotDownloaded={Gone}",
+                name ?? "everything", result.Success, result.MatchedVideos, result.AddedVideos, result.NotFound, result.MarkedNotDownloaded);
+            if (result.HasChanges)
             {
                 await LoadSubscriptionsAsync();
                 await LoadStatsAsync();
@@ -196,6 +197,10 @@ public partial class SubscriptionsViewModel
         else
             parts.Add(Loc.F("Subscriptions.FoundOnDiskMarkedDownloaded", Loc.Text($"{result.MatchedVideos:N0}"),
                 Loc.Text($"{result.NotFound:N0}")));
+        if (result.MarkedNotDownloaded > 0)
+            parts.Add(Loc.F("Subscriptions.MarkedNotDownloadedFileGone", result.MarkedNotDownloaded));
+        if (result.ClipsMarkedMissing > 0)
+            parts.Add(Loc.F("Subscriptions.ClipsMarkedMissing", result.ClipsMarkedMissing));
         if (result.AddedVideos > 0)
             parts.Add(Loc.F("Subscriptions.FilesAddedAsNewVideos", result.AddedVideos));
         if (result.UncertainFiles.Count > 0)
@@ -208,10 +213,14 @@ public partial class SubscriptionsViewModel
 
         var text = $"{what}: {string.Join("; ", parts)}.";
         // A channel's scan also tries folders where it may have been saved; only Scan all's folders are all real ones
-        if (name == null && result.MissingFolders.Count > 0)
-            text += result.MissingFolders.Count == 1
-                ? Loc.F("Subscriptions.NotThere", result.MissingFolders[0])
-                : Loc.F("Subscriptions.FoldersAreNotThereE", result.MissingFolders.Count, result.MissingFolders[0]);
+        var missing = result.MissingFolders.Except(result.UnreachedFolders).ToList();
+        if (name == null && missing.Count > 0)
+            text += missing.Count == 1
+                ? Loc.F("Subscriptions.NotThere", missing[0])
+                : Loc.F("Subscriptions.FoldersAreNotThereE", missing.Count, missing[0]);
+        if (result.UnreachedFolders.Count > 0)
+            text += Loc.F("Subscriptions.FoldersNotScanned", result.VideosUnreached,
+                string.Join(", ", result.UnreachedFolders.Take(3)) + (result.UnreachedFolders.Count > 3 ? ", …" : string.Empty));
         return text;
     }
 }

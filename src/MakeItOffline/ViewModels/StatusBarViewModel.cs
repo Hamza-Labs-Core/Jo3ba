@@ -49,19 +49,19 @@ public partial class StatusBarViewModel : ViewModelBase
     [ObservableProperty]
     private long _sessionDownloadedBytes = 0;
 
-    /// <summary>"D:\ 3.1 GB free" when the download drive is under twice the pause limit; empty otherwise.</summary>
+    /// <summary>"D:\ 3.1 GB free" when the download drive is under the warning limit; empty otherwise.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasLowDiskSpace))]
     private string _lowDiskSpaceText = string.Empty;
 
     public bool HasLowDiskSpace => !string.IsNullOrEmpty(LowDiskSpaceText);
 
-    /// <summary>Shows the download drive's free space when it is under twice the limit (0 = off, nothing shown).</summary>
+    /// <summary>Shows the download drive's free space when it is under the warning limit (0 = off, nothing shown).</summary>
     public void ShowDiskSpace(Services.DriveSpace? space, double limitGb) => LowDiskSpaceText = LowDiskSpaceLabel(space, limitGb);
 
-    /// <summary>"C:\ 3.0 GB free" under twice the limit; empty when there is room, the limit is off or the drive is unknown.</summary>
+    /// <summary>"C:\ 3.0 GB free" under the limit; empty when there is room, the limit is off or the drive is unknown.</summary>
     public static string LowDiskSpaceLabel(Services.DriveSpace? space, double limitGb) =>
-        space != null && limitGb > 0 && space.FreeBytes < 2 * Services.DiskSpace.GbToBytes(limitGb)
+        space != null && limitGb > 0 && space.FreeBytes < Services.DiskSpace.GbToBytes(limitGb)
             ? Loc.F("StatusBar.DriveFree", space.Root, Services.DiskSpace.Format(space.FreeBytes))
             : string.Empty;
 

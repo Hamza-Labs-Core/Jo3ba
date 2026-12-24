@@ -118,6 +118,13 @@ public partial class DataTransferViewModel : ViewModelBase
             stream => isChannel ? export.ExportChannelToStreamAsync(id, stream) : export.ExportPlaylistToStreamAsync(id, stream),
             meta => Loc.F("SourceExport.Exported", name, meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, path));
 
+    /// <summary>Export… of a system view: writes its videos to a file and says what was written, or what went wrong.</summary>
+    public static Task<(bool Success, string Message)> ExportVideosAsync(ILibraryExportService export, IReadOnlyCollection<string> urls,
+        string name, string path) =>
+        ExportPartAsync("videos", urls.Count, path, export.CsvSeparator,
+            stream => export.ExportVideosToStreamAsync(urls, name, stream),
+            meta => Loc.F("SourceExport.Exported", name, meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, path));
+
     /// <summary>
     /// Export… of several channels and playlists (and library folders) together: writes them to one file and says what
     /// was written, or what went wrong.

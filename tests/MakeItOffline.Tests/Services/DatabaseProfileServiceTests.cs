@@ -1,8 +1,10 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Data;
+using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 using Microsoft.Data.Sqlite;
@@ -74,6 +76,32 @@ public sealed class DatabaseProfileServiceTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.SwitchProfileAsync(other.Id));
         Assert.Throws<InvalidOperationException>(() => service.RemoveProfile(active.Id, true));
         Assert.Equal(active, Open().GetActiveProfile());
+    }
+
+    [Fact]
+    public async Task SwitchStopsTheSearchIndexBuildAndGoesOnWithItWhenTheSwitchFails()
+    {
+        using (var database = new DatabaseService(DefaultPath)) await database.InitializeAsync();
+        var service = Open();
+        var gone = await service.CreateProfileAsync("Gone");
+        var other = await service.CreateProfileAsync("Other");
+        SqliteConnection.ClearAllPools();
+        File.Delete(gone.DatabasePath);
+        var running = true;
+        service.StopSearchIndexBuild = () =>
+        {
+            var stopped = running;
+            running = false;
+            return Task.FromResult(stopped);
+        };
+        service.BuildSearchIndex = () => running = true;
+
+        await Assert.ThrowsAsync<FileNotFoundException>(() => service.SwitchProfileAsync(gone.Id));
+        Assert.True(running);
+
+        await service.SwitchProfileAsync(other.Id);
+        Assert.False(running, "the index of the database that was closed goes on when it is opened again");
+        Assert.Equal(other.Id, service.GetActiveProfile().Id);
     }
 
     [Fact]
@@ -198,6 +226,65 @@ public sealed class DatabaseProfileServiceTests : IDisposable
 
         var reopened = Open();
         Assert.Equal("default", reopened.GetActiveProfile().Id);
+    }
+
+    [Fact]
+    public async Task EachDatabaseHasItsOwnDownloadFolderAfterSwitching()
+    {
+        var settings = new AppSettings { DownloadFolder = Path.Combine(_root, "Shared") };
+        var saved = new List<string>();
+        DatabaseProfileService Start() => new(Path.Combine(_root, "profiles.json"), DefaultPath, new TestLoggerService(),
+            getSettings: () => settings, saveSettings: s => { saved.Add(s.DownloadFolder); return Task.CompletedTask; })
+        { ActivityTracker = _activityTracker };
+        using (var database = new DatabaseService(DefaultPath)) await database.InitializeAsync();
+        var service = Start();
+        var first = service.GetActiveProfile();
+        var second = await service.CreateProfileAsync("Second");
+        Assert.Equal(Path.Combine(_root, "Shared"), service.DownloadFolderOf(second));
+
+        // The folder of the closed database changes nothing until it is opened
+        await service.SetDownloadFolderAsync(second.Id, Path.Combine(_root, "Own"));
+        Assert.Equal(Path.Combine(_root, "Shared"), settings.DownloadFolder);
+        await service.SwitchProfileAsync(second.Id);
+        Assert.Equal(Path.Combine(_root, "Own"), settings.DownloadFolder);
+        Assert.Equal([Path.Combine(_root, "Own")], saved);
+
+        // Settings is where the open database's folder is; changing it there leaves the other database alone
+        settings.DownloadFolder = Path.Combine(_root, "Changed");
+        service = Start();
+        Assert.Equal(Path.Combine(_root, "Changed"), settings.DownloadFolder);
+        await service.SwitchProfileAsync(first.Id);
+        Assert.Equal(Path.Combine(_root, "Shared"), settings.DownloadFolder);
+        await service.SetDownloadFolderAsync(first.Id, Path.Combine(_root, "New"));
+        Assert.Equal(Path.Combine(_root, "New"), settings.DownloadFolder);
+        await service.SwitchProfileAsync(second.Id);
+        Assert.Equal(Path.Combine(_root, "Changed"), settings.DownloadFolder);
+    }
+
+    [Fact]
+    public void DatabasesFromBeforeKeepTheSharedFolderAndAnInterruptedSwitchIsFinished()
+    {
+        var now = DateTime.UtcNow;
+        var other = Path.Combine(_root, "other.db");
+        File.WriteAllText(other, string.Empty);
+        var registry = Path.Combine(_root, "profiles.json");
+        var settings = new AppSettings { DownloadFolder = Path.Combine(_root, "Shared") };
+        void Write(string? activeFolder) => File.WriteAllText(registry, System.Text.Json.JsonSerializer.Serialize(new
+        {
+            ActiveId = "default",
+            Profiles = new[] { new DatabaseProfile("default", "Default", DefaultPath, now, now, activeFolder), new DatabaseProfile("other", "Other", other, now, now) }
+        }));
+        DatabaseProfileService Start() => new(registry, DefaultPath, new TestLoggerService(), getSettings: () => settings);
+
+        Write(null);
+        Start();
+        settings.DownloadFolder = Path.Combine(_root, "Changed");
+        Assert.Equal(Path.Combine(_root, "Shared"), Start().GetProfiles().Single(p => p.Id == "other").DownloadFolder);
+
+        Write(Path.Combine(_root, "Cut short"));
+        var service = Start();
+        Assert.Equal(Path.Combine(_root, "Cut short"), settings.DownloadFolder);
+        Assert.Null(service.GetActiveProfile().DownloadFolder);
     }
 
     [Fact]

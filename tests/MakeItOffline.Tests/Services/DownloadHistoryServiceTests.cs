@@ -65,6 +65,33 @@ public sealed class DownloadHistoryServiceTests : IDisposable
     }
 
     [Fact]
+    public void Hours_ShouldShowTheLastDay()
+    {
+        var buckets = DownloadHistoryBuckets.Build([Slot(Utc(2026, 12, 17, 11, 45)), Slot(Utc(2026, 12, 17, 12, 0), 2, 200), Slot(Utc(2026, 12, 16, 12, 45))],
+            HistoryPeriod.Hour, Now, TimeZoneInfo.Utc, DayOfWeek.Monday);
+
+        buckets.Should().HaveCount(24);
+        buckets[0].Start.Should().Be(new DateTime(2026, 12, 16, 13, 0, 0));
+        buckets[^1].Should().Match<HistoryBucket>(b => b.Start == new DateTime(2026, 12, 17, 12, 0, 0) && b.Videos == 2 && b.Bytes == 200);
+        buckets[^2].Videos.Should().Be(1);
+        buckets.Sum(b => b.Videos).Should().Be(3, "a download before the first bar is left out");
+    }
+
+    [Fact]
+    public void Quarters_ShouldShowTenYears()
+    {
+        var buckets = DownloadHistoryBuckets.Build([Slot(Utc(2026, 9, 30, 23, 45)), Slot(Utc(2026, 10, 1), 2), Slot(Utc(2017, 2, 1), 3)],
+            HistoryPeriod.Quarter, Now, TimeZoneInfo.Utc, DayOfWeek.Monday);
+
+        buckets.Should().HaveCount(40);
+        buckets[0].Should().Match<HistoryBucket>(b => b.Start == new DateTime(2017, 1, 1) && b.Videos == 3);
+        buckets[^1].Should().Match<HistoryBucket>(b => b.Start == new DateTime(2026, 10, 1) && b.Videos == 2);
+        buckets[^2].Videos.Should().Be(1);
+        buckets[^1].Label.Should().Be("Q4 2026");
+        buckets[^1].Text.Should().Contain("Q4 2026");
+    }
+
+    [Fact]
     public void Days_ShouldBeCutAtLocalMidnight_InAHalfHourTimeZone()
     {
         // 18:29 UTC is 23:59 in India, 18:30 UTC is midnight

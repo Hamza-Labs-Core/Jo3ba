@@ -9,14 +9,14 @@ using MakeItOffline.Avalonia.Models.Data;
 namespace MakeItOffline.Avalonia.Services;
 
 /// <summary>What dragging videos into another app gives it, as chosen in Settings → General (Tartube's Drag tab).</summary>
-public sealed record VideoDragOptions(bool FilePath, bool Url, bool Name, bool ThumbnailPath, bool Separator)
+public sealed record VideoDragOptions(bool FilePath, bool Url, bool Name, bool ThumbnailPath, bool Separator, bool Messages = false)
 {
     /// <summary>Only the files and their paths, as a new installation has it.</summary>
     public static VideoDragOptions Default { get; } = new(true, false, false, false, false);
 
     public static VideoDragOptions From(AppSettings? settings) => settings == null
         ? Default
-        : new(settings.DragVideoFilePath, settings.DragVideoUrl, settings.DragVideoName, settings.DragThumbnailPath, settings.DragSeparator);
+        : new(settings.DragVideoFilePath, settings.DragVideoUrl, settings.DragVideoName, settings.DragThumbnailPath, settings.DragSeparator, settings.DragVideoMessages);
 }
 
 /// <summary>
@@ -52,6 +52,8 @@ public sealed record VideoDragPayload(string Text, IReadOnlyList<string> Files)
                 lines.Add(video.Title);
             if (options.ThumbnailPath && !string.IsNullOrWhiteSpace(video.ThumbnailFilePath))
                 lines.Add(video.ThumbnailFilePath);
+            if (options.Messages && video.ErrorsAndWarningsText is { } messages)
+                lines.Add(messages);
 
             if (lines.Count == 0)
                 continue;

@@ -324,6 +324,7 @@ public sealed partial class TidyViewModel : ShownObject
         }
         finally
         {
+            OperationNotices.Raise(Loc.T("OperationNotices.Tidy"), StatusText ?? string.Empty);
             IsBusy = false;
             ApplyCommand.NotifyCanExecuteChanged();
         }

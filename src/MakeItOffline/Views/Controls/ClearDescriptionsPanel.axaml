@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MakeItOffline.Avalonia.ViewModels"
+             x:Class="MakeItOffline.Avalonia.Views.Controls.ClearDescriptionsPanel"
+             x:DataType="vm:ClearDescriptionsViewModel"
+             IsVisible="{Binding IsOpen}"
+             Background="{DynamicResource OverlayBackgroundBrush}">
+    <Border Classes="Dialog" MaxWidth="480" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="14">
+            <TextBlock Text="{DynamicResource Loc.Descriptions.Clear}" FontSize="17" FontWeight="Bold"
+                       TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock Text="{Binding Question}" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" />
+            <WrapPanel HorizontalAlignment="Right">
+                <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CancelCommand}" Margin="4" />
+                <Button Content="{DynamicResource Loc.Descriptions.Clear}" Classes="DangerButton" Margin="4"
+                        Command="{Binding ConfirmCommand}" ToolTip.Tip="{DynamicResource Loc.Descriptions.ClearTip}" />
+            </WrapPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

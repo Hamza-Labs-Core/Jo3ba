@@ -150,13 +150,13 @@ public static class RuleEvaluator
                     return durationRange != null && (durationRange.MinSeconds is not int min || seconds >= min) &&
                            (durationRange.MaxSeconds is not int max || seconds <= max);
                 case RuleConditionType.UploadDateRange:
-                    if ((video.UploadDate ?? context.ListedDate) is not { } uploaded)
+                    if ((video.KnownUploadDate ?? context.ListedDate) is not { } uploaded)
                         return null;
                     var dates = JsonSerializer.Deserialize<DateRange>(value);
                     return dates != null && (dates.StartDate is not { } start || uploaded >= start) &&
                            (dates.EndDate is not { } end || uploaded <= end);
                 case RuleConditionType.UploadedWithinDays:
-                    if ((video.UploadDate ?? context.ListedDate) is not { } uploadDate)
+                    if ((video.KnownUploadDate ?? context.ListedDate) is not { } uploadDate)
                         return null;
                     return int.TryParse(value, out var days) && (context.NowUtc.Date - uploadDate.Date).TotalDays <= days;
                 case RuleConditionType.HasSubtitles:

@@ -149,6 +149,7 @@ public sealed class DesktopNotificationTests
     [InlineData(AppEvent.LivestreamEnded)]
     [InlineData(AppEvent.LowDiskSpace)]
     [InlineData(AppEvent.AutoDeleted)]
+    [InlineData(AppEvent.OperationEnded)]
     public void EachEvent_ShouldHaveItsOwnSwitch(AppEvent appEvent)
     {
         _settings.Notifications.Storage = appEvent is not (AppEvent.LowDiskSpace or AppEvent.AutoDeleted);
@@ -157,9 +158,46 @@ public sealed class DesktopNotificationTests
         _settings.Notifications.DownloadFailed = appEvent != AppEvent.DownloadFailed;
         _settings.Notifications.NewVideos = appEvent != AppEvent.NewVideos;
         _settings.Notifications.BackupFailed = appEvent != AppEvent.BackupFailed;
+        _settings.Notifications.Operations = appEvent != AppEvent.OperationEnded;
 
         Gate().Offer(new DesktopNotification(appEvent, "t", "b")).Should().BeFalse();
         _notifier.Shown.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AnOperationThatEnds_ShouldNotifyOnlyWhenAskedTo()
+    {
+        var ended = new DesktopNotification(AppEvent.OperationEnded, "Check of subscriptions", "No new videos found");
+        Gate().Offer(ended).Should().BeFalse("a check that finds nothing is silent unless the person asks");
+
+        _settings.Notifications.Operations = true;
+        Gate().Offer(ended).Should().BeTrue();
+    }
+
+    [Fact]
+    public void OperationNotices_InsideAGroup_ShouldLeaveTheNoticeToTheGroup()
+    {
+        var name = $"Check {Guid.NewGuid():N}";
+        var notices = new List<string>();
+        void OnEnded(string title, string result)
+        {
+            if (title == name)
+                notices.Add(result);
+        }
+
+        OperationNotices.Ended += OnEnded;
+        try
+        {
+            using (OperationNotices.Group())
+                OperationNotices.Raise(name, "one of many");
+            OperationNotices.Raise(name, "all of them");
+        }
+        finally
+        {
+            OperationNotices.Ended -= OnEnded;
+        }
+
+        notices.Should().Equal("all of them");
     }
 
     [Fact]

@@ -243,7 +243,13 @@ public interface ISubscriptionService
     /// </summary>
     Task<ChannelCheckResult> CheckPlaylistForNewVideosStreamingAsync(int playlistId, Action<string> outputCallback, Func<string?>? countFound, CancellationToken cancellationToken)
         => CheckPlaylistForNewVideosStreamingAsync(playlistId, outputCallback, cancellationToken);
-    Task<IEnumerable<Video>> CheckAllSubscriptionsForNewVideosAsync();
+    Task<IEnumerable<Video>> CheckAllSubscriptionsForNewVideosAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads, in the background, the comments finished checks left to read (Settings → Downloads → Get comments with
+    /// checks). Called once what a check found is handed over; nothing needs to wait for it.
+    /// </summary>
+    Task ReadCommentsOfChecksAsync();
 
     // Statistics
     Task<SubscriptionStats> GetSubscriptionStatsAsync();

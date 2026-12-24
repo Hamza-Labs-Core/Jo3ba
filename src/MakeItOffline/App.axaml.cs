@@ -4,6 +4,7 @@ using Avalonia.Data.Core;
 using Avalonia.Data.Core.Plugins;
 using System;
 using System.Linq;
+using System.Net.Http;
 using Avalonia.Markup.Xaml;
 using MakeItOffline.Avalonia.Automation;
 using MakeItOffline.Avalonia.Data;
@@ -45,6 +46,8 @@ public partial class App : Application
 
             // Configure DI container
             ServiceProvider = ConfigureServices();
+            // The windows load web pictures through the proxy of Settings too
+            SettingsProxyHandler.UseForWindows(WebPictureHandler(ServiceProvider, followRedirects: true));
             var localization = ServiceProvider.GetRequiredService<ILocalizationService>();
             Resources.MergedDictionaries.Add(localization.Resources);
             Loc.Use(localization);
@@ -238,6 +241,11 @@ public partial class App : Application
         }
     }
 
+    private static SettingsProxyHandler WebPictureHandler(IServiceProvider services, bool followRedirects) => new(
+        () => services.GetRequiredService<Models.AppSettings>(),
+        () => services.GetRequiredService<DownloadService>().ProxyRotator,
+        proxy => SettingsProxyHandler.CreateHandler(proxy, followRedirects));
+
     private ServiceProvider ConfigureServices()
     {
         var services = new ServiceCollection();
@@ -261,7 +269,8 @@ public partial class App : Application
         // Each repository creates its own short-lived DbContext per operation
         services.AddSingleton(sp => new DatabaseProfileService(AppPaths.DatabaseRegistryPath,
             AppPaths.DefaultDatabasePath, sp.GetRequiredService<ILoggerService>(),
-            getSettings: () => sp.GetRequiredService<Models.AppSettings>()));
+            getSettings: () => sp.GetRequiredService<Models.AppSettings>(),
+            saveSettings: settings => sp.GetRequiredService<ISettingsService>().SaveSettingsAsync(settings)));
         services.AddSingleton<IDatabaseProfileService>(sp => sp.GetRequiredService<DatabaseProfileService>());
         services.AddSingleton<IDbContextFactory<MakeItOfflineDbContext>>(sp => sp.GetRequiredService<DatabaseProfileService>());
 
@@ -377,12 +386,19 @@ public partial class App : Application
 
         // Register queue manager and subscription service with interfaces
         services.AddSingleton<IChannelAvatarService>(sp =>
-            new ChannelAvatarService(getVpnGateways: () => sp.GetRequiredService<Models.AppSettings>().VpnGateways));
-        services.AddSingleton<DownloadQueueManager>();
+            new ChannelAvatarService(new HttpClient(WebPictureHandler(sp, followRedirects: false)) { Timeout = TimeSpan.FromSeconds(20) },
+                getVpnGateways: () => sp.GetRequiredService<Models.AppSettings>().VpnGateways));
+        services.AddSingleton(sp =>
+        {
+            var queue = ActivatorUtilities.CreateInstance<DownloadQueueManager>(sp);
+            DownloadSessionTracker.Current = queue.Sessions;
+            return queue;
+        });
         services.AddSingleton<IDownloadQueueManager>(sp => sp.GetRequiredService<DownloadQueueManager>());
         services.AddSingleton(sp =>
         {
             var subscriptions = ActivatorUtilities.CreateInstance<SubscriptionService>(sp);
+            subscriptions.ProxyRotator = sp.GetRequiredService<DownloadService>().ProxyRotator;
             subscriptions.RemoveEndedDownload = async url =>
             {
                 var queue = sp.GetRequiredService<DownloadQueueManager>();

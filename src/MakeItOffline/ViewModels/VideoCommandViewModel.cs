@@ -10,16 +10,16 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>
-/// Show yt-dlp command… of a video's menu (Tartube: Show system command and Test system command): the command its
-/// download uses, a copy of it, and a test that downloads nothing.
+/// Show yt-dlp command… of a video, channel or playlist (Tartube: Show system command and Test system command): the
+/// command its download uses, a copy of it, and a test that downloads nothing.
 /// </summary>
 public partial class VideoCommandViewModel(ILoggerService logger) : ShownObject
 {
     private VideoDownloadCommand? _command;
     private CancellationTokenSource? _test;
 
-    /// <summary>Builds the command; set by the main window.</summary>
-    public Func<Video, Task<VideoDownloadCommand>>? Describe { get; set; }
+    /// <summary>Builds the command of a video, channel or playlist; set by the main window.</summary>
+    public Func<object, Task<VideoDownloadCommand>>? Describe { get; set; }
 
     /// <summary>Runs the test; set by the main window.</summary>
     public Func<VideoDownloadCommand, CancellationToken, Task<string>>? RunTest { get; set; }
@@ -36,22 +36,23 @@ public partial class VideoCommandViewModel(ILoggerService logger) : ShownObject
     [NotifyCanExecuteChangedFor(nameof(TestCommand))]
     private bool _isTesting;
 
-    public async Task OpenAsync(Video video)
+    public async Task OpenAsync(object source)
     {
         if (IsOpen || Describe == null)
             return;
 
-        (Subject, Text, Note, _command) = (video.Title, string.Empty, string.Empty, null);
+        (Subject, Text, Note, _command) = (source switch { Video video => video.Title, Channel channel => channel.DisplayName, Playlist playlist => playlist.DisplayName, _ => string.Empty },
+            string.Empty, string.Empty, null);
         IsOpen = true;
         try
         {
-            _command = await Describe(video);
+            _command = await Describe(source);
             Text = $"{_command.Program} {_command.Shown}";
             Note = _command.TestLeaks ? Loc.T("VideoCommand.NoTestOnRoute") : string.Empty;
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Could not build the yt-dlp command of video {VideoId}", video.Id);
+            logger.LogError(ex, "Could not build the yt-dlp command of {Source}", Subject);
             Note = Loc.F("VideoCommand.Failed", ex.Message);
         }
         TestCommand.NotifyCanExecuteChanged();

@@ -201,7 +201,7 @@ public sealed class FileNameRefresh
             "title" or "fulltitle" => video.OriginalTitle ?? video.Title,
             "uploader" => video.Uploader,
             "channel" => video.Channel?.Name ?? video.Uploader,
-            "upload_date" => video.UploadDate?.ToString("yyyyMMdd", CultureInfo.InvariantCulture),
+            "upload_date" => video.KnownUploadDate?.ToString("yyyyMMdd", CultureInfo.InvariantCulture),
             "duration" => video.Duration is { } duration
                 ? ((long)duration.TotalSeconds).ToString(CultureInfo.InvariantCulture)
                 : null,

@@ -57,9 +57,9 @@ public sealed class LibraryViewModelStatesTests : IDisposable
         await context.SaveChangesAsync();
     }
 
-    private async Task<LibraryViewModel> CreateAsync()
+    private async Task<LibraryViewModel> CreateAsync(VideoRepository? repository = null)
     {
-        var library = new LibraryViewModel(new VideoRepository(_factory), _factory, folderRepository: new FolderRepository(_factory),
+        var library = new LibraryViewModel(repository ?? new VideoRepository(_factory), _factory, folderRepository: new FolderRepository(_factory),
             videoStateService: new VideoStateService(_factory));
         await WaitAsync(library);
         return library;
@@ -108,6 +108,23 @@ public sealed class LibraryViewModelStatesTests : IDisposable
         library.SystemViews.Single(v => v.Show == LibraryShow.Unsorted).Count.Should().Be(1);
         library.SystemViews.Single(v => v.Show == LibraryShow.All).IsSelected.Should().BeTrue();
         library.NewCountsByChannel.Should().ContainKey(_channel.Id).WhoseValue.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task RegexSearchThatStopped_ShouldSaySo_UntilAnotherSearch()
+    {
+        await SeedAsync();
+        var library = await CreateAsync(new VideoRepository(_factory) { PatternScanLimit = TimeSpan.Zero });
+
+        library.SearchQuery = "re:/e/";
+        await WaitAsync(library);
+
+        library.SearchError.Should().Be(Loc.F("Library.RegexSearchStopped", 10));
+
+        library.SearchQuery = "later";
+        await WaitAsync(library);
+
+        library.HasSearchError.Should().BeFalse();
     }
 
     [Fact]

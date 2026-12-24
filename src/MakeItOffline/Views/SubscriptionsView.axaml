@@ -339,6 +339,8 @@
                                                 <Separator />
                                                 <controls:MarkAllMenuItem MarkCommand="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.MarkAllCommand}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.MoreMenu}">
+                                                    <controls:DescriptionsMenuItem RunCommand="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.DescriptionsCommand}" />
+                                                    <MenuItem Header="{DynamicResource Loc.VideoCommand.MenuItem}" ToolTip.Tip="{DynamicResource Loc.VideoCommand.SourceTip}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.ShowCommandCommand}" CommandParameter="{Binding}" />
                                                     <MenuItem Header="{DynamicResource Loc.Subscriptions.PlaylistRangeMenu}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).EditPlaylistRangeCommand}" CommandParameter="{Binding}"
                                                               ToolTip.Tip="{DynamicResource Loc.Subscriptions.PlaylistRangeTip}" />
                                                     <MenuItem Header="{DynamicResource Loc.ChannelSources.MenuItem}" Command="{Binding #ChannelsListControl.((vm:SubscriptionsViewModel)DataContext).ShowChannelSourcesCommand}" CommandParameter="{Binding}" />
@@ -512,6 +514,8 @@
                                                             <Separator />
                                                             <controls:MarkAllMenuItem MarkCommand="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.MarkAllCommand}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.MoreMenu}">
+                                                                <controls:DescriptionsMenuItem RunCommand="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.DescriptionsCommand}" />
+                                                                <MenuItem Header="{DynamicResource Loc.VideoCommand.MenuItem}" ToolTip.Tip="{DynamicResource Loc.VideoCommand.SourceTip}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.ShowCommandCommand}" CommandParameter="{Binding}" />
                                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.PlaylistRangeMenu}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditPlaylistRangeCommand}" CommandParameter="{Binding}"
                                                                           ToolTip.Tip="{DynamicResource Loc.Subscriptions.PlaylistRangeTip}" />
                                                                 <MenuItem Header="{DynamicResource Loc.ChannelSources.MenuItem}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ShowChannelSourcesCommand}" CommandParameter="{Binding}" />
@@ -597,6 +601,8 @@
                                                 <Separator />
                                                 <controls:MarkAllMenuItem MarkCommand="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.MarkAllCommand}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.MoreMenu}">
+                                                    <controls:DescriptionsMenuItem RunCommand="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.DescriptionsCommand}" />
+                                                    <MenuItem Header="{DynamicResource Loc.VideoCommand.MenuItem}" ToolTip.Tip="{DynamicResource Loc.VideoCommand.SourceTip}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.ShowCommandCommand}" CommandParameter="{Binding}" />
                                                     <MenuItem Header="{DynamicResource Loc.Subscriptions.PlaylistRangeMenu}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).EditPlaylistRangeCommand}" CommandParameter="{Binding}"
                                                               ToolTip.Tip="{DynamicResource Loc.Subscriptions.PlaylistRangeTip}" />
                                                     <MenuItem Header="{DynamicResource Loc.ChannelSources.MenuItem}" Command="{Binding #ChannelsGridControl.((vm:SubscriptionsViewModel)DataContext).ShowChannelSourcesCommand}" CommandParameter="{Binding}" />
@@ -728,6 +734,8 @@
                                                             <Separator />
                                                             <controls:MarkAllMenuItem MarkCommand="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.MarkAllCommand}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.MoreMenu}">
+                                                                <controls:DescriptionsMenuItem RunCommand="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.DescriptionsCommand}" />
+                                                                <MenuItem Header="{DynamicResource Loc.VideoCommand.MenuItem}" ToolTip.Tip="{DynamicResource Loc.VideoCommand.SourceTip}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.ShowCommandCommand}" CommandParameter="{Binding}" />
                                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.PlaylistRangeMenu}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditPlaylistRangeCommand}" CommandParameter="{Binding}"
                                                                           ToolTip.Tip="{DynamicResource Loc.Subscriptions.PlaylistRangeTip}" />
                                                                 <MenuItem Header="{DynamicResource Loc.ChannelSources.MenuItem}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ShowChannelSourcesCommand}" CommandParameter="{Binding}" />
@@ -818,6 +826,8 @@
                                                 <Separator />
                                                 <controls:MarkAllMenuItem MarkCommand="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.MarkAllCommand}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.MoreMenu}">
+                                                    <controls:DescriptionsMenuItem RunCommand="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.DescriptionsCommand}" />
+                                                    <MenuItem Header="{DynamicResource Loc.VideoCommand.MenuItem}" ToolTip.Tip="{DynamicResource Loc.VideoCommand.SourceTip}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.ShowCommandCommand}" CommandParameter="{Binding}" />
                                                     <MenuItem Header="{DynamicResource Loc.Subscriptions.PlaylistRangeMenu}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).EditPlaylistRangeCommand}" CommandParameter="{Binding}"
                                                               ToolTip.Tip="{DynamicResource Loc.Subscriptions.PlaylistRangeTip}" />
                                                     <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToChannel}" Command="{Binding #PlaylistsListControl.((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}" />
@@ -979,6 +989,8 @@
                                                             <Separator />
                                                             <controls:MarkAllMenuItem MarkCommand="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.MarkAllCommand}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.MoreMenu}">
+                                                                <controls:DescriptionsMenuItem RunCommand="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.DescriptionsCommand}" />
+                                                                <MenuItem Header="{DynamicResource Loc.VideoCommand.MenuItem}" ToolTip.Tip="{DynamicResource Loc.VideoCommand.SourceTip}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.ShowCommandCommand}" CommandParameter="{Binding}" />
                                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.PlaylistRangeMenu}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditPlaylistRangeCommand}" CommandParameter="{Binding}"
                                                                           ToolTip.Tip="{DynamicResource Loc.Subscriptions.PlaylistRangeTip}" />
                                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToChannel}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}"
@@ -1060,6 +1072,8 @@
                                                 <Separator />
                                                 <controls:MarkAllMenuItem MarkCommand="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.MarkAllCommand}" />
                                                 <MenuItem Header="{DynamicResource Loc.Common.MoreMenu}">
+                                                    <controls:DescriptionsMenuItem RunCommand="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.DescriptionsCommand}" />
+                                                    <MenuItem Header="{DynamicResource Loc.VideoCommand.MenuItem}" ToolTip.Tip="{DynamicResource Loc.VideoCommand.SourceTip}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).LibraryActions.ShowCommandCommand}" CommandParameter="{Binding}" />
                                                     <MenuItem Header="{DynamicResource Loc.Subscriptions.PlaylistRangeMenu}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).EditPlaylistRangeCommand}" CommandParameter="{Binding}"
                                                               ToolTip.Tip="{DynamicResource Loc.Subscriptions.PlaylistRangeTip}" />
                                                     <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToChannel}" Command="{Binding #PlaylistsGridControl.((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}" />
@@ -1190,6 +1204,8 @@
                                                             <Separator />
                                                             <controls:MarkAllMenuItem MarkCommand="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.MarkAllCommand}" />
                                                             <MenuItem Header="{DynamicResource Loc.Common.MoreMenu}">
+                                                                <controls:DescriptionsMenuItem RunCommand="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.DescriptionsCommand}" />
+                                                                <MenuItem Header="{DynamicResource Loc.VideoCommand.MenuItem}" ToolTip.Tip="{DynamicResource Loc.VideoCommand.SourceTip}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).LibraryActions.ShowCommandCommand}" CommandParameter="{Binding}" />
                                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.PlaylistRangeMenu}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).EditPlaylistRangeCommand}" CommandParameter="{Binding}"
                                                                           ToolTip.Tip="{DynamicResource Loc.Subscriptions.PlaylistRangeTip}" />
                                                                 <MenuItem Header="{DynamicResource Loc.Subscriptions.ConvertToChannel}" Command="{Binding $parent[UserControl].((vm:SubscriptionsViewModel)DataContext).ConvertPlaylistToChannelCommand}" CommandParameter="{Binding}"
@@ -1924,6 +1940,8 @@
 
         <!-- Channel Details Dialog -->
         <controls:SourceRemovalPanel Grid.RowSpan="6" DataContext="{Binding SourceRemoval}" />
+        <controls:VideoCommandPanel x:Name="SourceCommandDialog" Grid.RowSpan="6" DataContext="{Binding LibraryActions.VideoCommand}" />
+        <controls:ClearDescriptionsPanel x:Name="ClearSourceDescriptionsDialog" Grid.RowSpan="6" DataContext="{Binding LibraryActions.ClearDescriptions}" />
         <!-- Remove From Library Confirmation -->
         <Panel Grid.RowSpan="6" IsVisible="{Binding IsRemoveConfirmOpen}"
                Background="{DynamicResource OverlayBackgroundBrush}">

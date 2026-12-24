@@ -36,7 +36,7 @@ public sealed record HistoryPlotOption(bool IsLine, string Label) : ShownRecord
 
 /// <summary>
 /// The history graph of the whole library (Settings → Library &amp; storage), of one channel (its Details) or of a
-/// playlist or library folder (Download history… in its menu): videos downloaded or uploaded per day, week or month, or
+/// playlist or library folder (Download history… in its menu): videos downloaded or uploaded per hour, day, week, month or quarter, or
 /// how many videos have each range of file sizes or lengths; as bars or a line. Reads when first shown, never at start-up.
 /// </summary>
 public partial class DownloadHistoryViewModel : ViewModelBase
@@ -75,7 +75,9 @@ public partial class DownloadHistoryViewModel : ViewModelBase
         [
             new HistoryPeriodOption(HistoryPeriod.Day, Loc.T("DownloadHistory.PerDay")),
             new HistoryPeriodOption(HistoryPeriod.Week, Loc.T("DownloadHistory.PerWeek")),
-            new HistoryPeriodOption(HistoryPeriod.Month, Loc.T("DownloadHistory.PerMonth"))
+            new HistoryPeriodOption(HistoryPeriod.Month, Loc.T("DownloadHistory.PerMonth")),
+            new HistoryPeriodOption(HistoryPeriod.Quarter, Loc.T("DownloadHistory.PerQuarter")),
+            new HistoryPeriodOption(HistoryPeriod.Hour, Loc.T("DownloadHistory.PerHour"))
         ];
         Measures =
         [
@@ -104,7 +106,7 @@ public partial class DownloadHistoryViewModel : ViewModelBase
     /// <summary>The graph is drawn as a line.</summary>
     public bool IsLine => SelectedPlot.IsLine;
 
-    /// <summary>Downloads and uploads are per day, week or month; sizes and lengths are per range.</summary>
+    /// <summary>Downloads and uploads are per stretch of time; sizes and lengths are per range.</summary>
     public bool HasPeriod => SelectedGraph.Graph is HistoryGraph.Downloads or HistoryGraph.Uploads;
 
     public IReadOnlyList<HistoryPeriodOption> Periods { get; }
@@ -139,6 +141,8 @@ public partial class DownloadHistoryViewModel : ViewModelBase
         {
             HistoryPeriod.Week => "DownloadHistory.SummaryWeeks",
             HistoryPeriod.Month => "DownloadHistory.SummaryMonths",
+            HistoryPeriod.Quarter => "DownloadHistory.SummaryQuarters",
+            HistoryPeriod.Hour => "DownloadHistory.SummaryHours",
             _ => "DownloadHistory.SummaryDays"
         },
         Loc.Text($"{Buckets.Sum(b => b.Videos):N0}"),

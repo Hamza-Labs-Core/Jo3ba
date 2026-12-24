@@ -143,6 +143,51 @@ public sealed class CheckedVideoThumbnailTests : IDisposable
         _proxies.Should().Equal(new Uri("socks5://127.0.0.1:18121"));
     }
 
+    private const string Proxy = "socks5h://user:secret@one.invalid:1080";
+
+    [Theory]
+    [InlineData(Check.ChannelStreaming)]
+    [InlineData(Check.PlaylistStreaming)]
+    public async Task Check_WithTheProxyOfSettings_ShouldSaveThePictureThroughIt(Check check)
+    {
+        _settings.Proxy = new ProxySettings { IsEnabled = true, UseList = true, ProxyList = Proxy };
+
+        await RunAsync(check);
+
+        await AssertPictureAsync(Large, file: true);
+        _proxies.Should().Equal(new Uri("socks5://user:secret@one.invalid:1080"));
+    }
+
+    [Theory]
+    [InlineData(null, null, Proxy)]
+    [InlineData(VpnRoutes.Direct, Gateways, Proxy)]
+    [InlineData("Proton 1", Gateways, "socks5h://127.0.0.1:18120")]
+    public async Task Feed_ShouldGoTheWayOfTheCheck(string? route, string? gateways, string expected)
+    {
+        _settings.VpnGateways = gateways ?? string.Empty;
+        _settings.Proxy = new ProxySettings { IsEnabled = true, UseList = true, ProxyList = Proxy };
+
+        await new LivestreamFeedReader(Saver()).ReadAsync("https://site.invalid/feed.xml", route, null, CancellationToken.None);
+
+        _proxies.Should().Equal(new Uri(expected.Replace("socks5h", "socks5")));
+        _host.Requests.Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PicturesAndFeeds_WithoutAProxyThatCanBeUsed_ShouldNeverBeFetchedDirectly(bool resting)
+    {
+        _settings.Proxy = new ProxySettings { IsEnabled = true, UseList = true, ProxyList = resting ? Proxy : "nothing usable" };
+        var saver = Saver();
+        saver.ProxyRotator.Rest(Proxy, "RateLimited");
+
+        (await saver.SaveAsync([Request(1)], null, null, CancellationToken.None)).Should().BeEmpty();
+        (await new LivestreamFeedReader(saver).ReadAsync("https://site.invalid/feed.xml", null, null, CancellationToken.None)).Should().BeNull();
+
+        _proxies.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task Check_OnAppDefaultWithAVpnPool_ShouldUseTheRouteTheCheckWorkedOn()
     {

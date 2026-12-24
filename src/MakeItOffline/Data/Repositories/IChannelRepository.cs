@@ -31,6 +31,9 @@ public interface IChannelRepository
     Task<Channel> AddAsync(Channel channel);
     Task<Channel> UpdateAsync(Channel channel);
     Task RecordCheckAsync(int id, DateTime checkedAt, string? error, string? warnings = null);
+
+    /// <summary>Adds a line to the warnings of its last check, for work that went on after the check.</summary>
+    Task AddCheckWarningAsync(int id, string warning);
     /// <summary>A check read the whole list, so nothing is left from when checks read only its first items.</summary>
     Task SetWholeListReadAsync(int id);
     /// <summary>The list a check got through; empty while one is under way. Changes nothing else.</summary>

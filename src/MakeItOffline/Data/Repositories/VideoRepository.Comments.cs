@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Services;
@@ -14,6 +16,12 @@ public partial class VideoRepository
         return await context.VideoCommentThreads.AnyAsync(t => t.VideoId == videoId);
     }
 
+    public async Task<bool> AreCommentsReadAsync(int videoId)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        return await context.Videos.AnyAsync(v => v.Id == videoId && (v.CommentsReadAt != null || context.VideoCommentThreads.Any(t => t.VideoId == v.Id)));
+    }
+
     public async Task<IReadOnlyList<VideoComment>?> GetCommentsAsync(int videoId, CancellationToken cancellationToken = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
@@ -23,6 +31,8 @@ public partial class VideoRepository
     public async Task<bool> SaveCommentsAsync(int videoId, IReadOnlyList<VideoComment> comments, CancellationToken cancellationToken = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        await context.Videos.Where(v => v.Id == videoId)
+            .ExecuteUpdateAsync(s => s.SetProperty(v => v.CommentsReadAt, DateTime.UtcNow), cancellationToken).ConfigureAwait(false);
         if (!await CommentThreads.StoreAsync(context, videoId, comments, cancellationToken).ConfigureAwait(false))
             return false;
         // "Search in comments" finds them at once, also for a video without a file

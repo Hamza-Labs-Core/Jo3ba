@@ -60,7 +60,7 @@ public static class LibraryTextExportFormatter
                 EscapeCsv(v.Uploader),
                 EscapeCsv(v.Url),
                 EscapeCsv(v.Status.ToString()),
-                EscapeCsv(v.UploadDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+                EscapeCsv((v.UploadDateFromFile ? null : v.UploadDate)?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
                 EscapeCsv(v.Duration?.ToString("c", CultureInfo.InvariantCulture)),
                 EscapeCsv(v.FileSizeBytes?.ToString(CultureInfo.InvariantCulture)),
                 EscapeCsv(v.Format),

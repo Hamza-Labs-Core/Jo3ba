@@ -73,6 +73,8 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     private readonly IYtDlpRunner _runner;
     private readonly Action<OptionSet> _siteAccess;
     private readonly Func<string?, CancellationToken, Task<string?>> _useRoute;
+    private readonly ProxyRotator _proxies;
+    private readonly HttpClient _http;
     private readonly Func<string, IOperationLog> _operationLog;
     private readonly Func<string, string, Task<bool>> _saveThumbnail;
     private readonly Func<DateTime> _now;
@@ -80,7 +82,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     private readonly ILoggerService _logger;
 
     public MetadataRefreshService(IVideoRepository videos, ISubscriptionService subscriptions, DownloadService downloads, AppSettings settings)
-        : this(videos, subscriptions, settings, null, downloads.ApplySiteAccessOptions, null, null, null, useRoute: downloads.UseRouteAsync)
+        : this(videos, subscriptions, settings, null, downloads.ApplySiteAccessOptions, null, null, null, useRoute: downloads.UseRouteAsync, proxies: downloads.ProxyRotator)
     {
     }
 
@@ -94,11 +96,14 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         Func<string, string, Task<bool>>? saveThumbnail,
         Func<DateTime>? now,
         Func<string, CancellationToken, Task<TimeSpan?>>? probeDuration = null,
-        Func<string?, CancellationToken, Task<string?>>? useRoute = null)
+        Func<string?, CancellationToken, Task<string?>>? useRoute = null,
+        ProxyRotator? proxies = null)
     {
+        _proxies = proxies ?? new ProxyRotator();
         _videos = videos;
         _subscriptions = subscriptions;
         _settings = settings;
+        _http = new HttpClient(new SettingsProxyHandler(() => _settings, () => _proxies)) { Timeout = TimeSpan.FromSeconds(30) };
         _runner = runner ?? new YoutubeDlRunner(settings);
         _siteAccess = siteAccess ?? (_ => { });
         _useRoute = useRoute ?? ((choice, _) => Task.FromResult(SubscriptionService.CheckRoutes(choice, _settings.VpnGateways)[0]));
@@ -335,8 +340,8 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         }
 
         // Through the channel's route, like its checks: also tells whether the video is still on the site
-        // As in Tartube, a check keeps comments only for a video that has none yet
-        var withComments = CommentThreads.WantedByChecks(_settings) && !await _videos.HasCommentsAsync(video.Id);
+        // As in Tartube, a check reads comments only for a video that has none yet
+        var withComments = CommentThreads.WantedByChecks(_settings) && !await _videos.AreCommentsReadAsync(video.Id);
         var fetched = withComments
             ? await _subscriptions.FetchVideoWithCommentsAsync(video.Url, route)
             : await _subscriptions.FetchVideoAsync(video.Url, route);
@@ -358,7 +363,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         }
 
         var data = fetched.Data;
-        // App default uses the VPN pool: a picture is then not fetched, or shown from the web, directly
+        // App default uses the VPN pool: a picture is then not fetched, or shown from the web. Else _http uses the Settings proxy
         var direct = route == null && !VpnRoutes.UsesVpn(route, _settings.VpnGateways);
         var companions = new List<string>();
         string? thumbnailFile = null;
@@ -416,6 +421,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         try
         {
             route = await _useRoute(route, cancellationToken);
+            SettingsProxy.ApplyToFetch(options, _settings, _proxies, route, _logger);
         }
         catch (InvalidOperationException ex)
         {
@@ -516,13 +522,11 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     /// <summary>Text taken as it is in a yt-dlp output template: "100%" becomes "100%%".</summary>
     internal static string EscapeTemplate(string text) => text.Replace("%", "%%", StringComparison.Ordinal);
 
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
-
     private async Task<bool> DownloadThumbnailAsync(string url, string path)
     {
         try
         {
-            var bytes = await Http.GetByteArrayAsync(url);
+            var bytes = await _http.GetByteArrayAsync(url);
             await File.WriteAllBytesAsync(path, bytes);
             return true;
         }

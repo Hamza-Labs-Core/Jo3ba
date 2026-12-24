@@ -121,7 +121,30 @@ public class Video : ShownItem
 
     // Metadata
     public string? Uploader { get; set; }
-    public DateTime? UploadDate { get; set; }
+    private DateTime? _uploadDate;
+
+    /// <summary>When the video came out. Setting it, also to the same date, ends <see cref="UploadDateFromFile"/>.</summary>
+    public DateTime? UploadDate
+    {
+        get => _uploadDate;
+        set
+        {
+            _uploadDate = value;
+            UploadDateFromFile = false;
+        }
+    }
+
+    /// <summary>
+    /// <see cref="UploadDate"/> is only the date of the file a scan found, as Tartube takes it when nothing else says when
+    /// the video came out. A date from the site or an .info.json replaces it. It is shown and sorted by, but nothing decides
+    /// by it (<see cref="KnownUploadDate"/>). Added by SchemaRepair.
+    /// </summary>
+    public bool UploadDateFromFile { get; set; }
+
+    /// <summary><see cref="UploadDate"/> unless it is only the date of the file.</summary>
+    [NotMapped]
+    public DateTime? KnownUploadDate => UploadDateFromFile ? null : UploadDate;
+
     public long? ViewCount { get; set; }
 
     /// <summary>The youngest age the site allows to watch it (yt-dlp's <c>age_limit</c>, 18 for adults only); null when unknown.</summary>
@@ -148,6 +171,10 @@ public class Video : ShownItem
 
     public DateTime CreatedAt { get; set; }
     public DateTime? DownloadedAt { get; set; }
+
+    /// <summary>When a check found this video and added it to the library; null for videos added another way. The Recent
+    /// view shows it like Tartube's Recent Videos folder does.</summary>
+    public DateTime? FoundAt { get; set; }
 
     /// <summary>
     /// When Jo3ba got a file that was downloaded earlier (<see cref="DownloadedAt"/>), as an import does: auto-delete
@@ -297,7 +324,7 @@ public class Video : ShownItem
     public DateTime? BookmarkedAt { get; set; }
 
     /// <summary>
-    /// When auto-delete removed the video's files. The row stays (Status Complete) so a channel check does not find
+    /// When auto-delete removed the video's files, or a scan found its file gone. The row stays (Status Complete) so a channel check does not find
     /// the video again; the Library shows it as removed with Download again.
     /// </summary>
     public DateTime? FileRemovedAt { get; set; }
@@ -361,6 +388,12 @@ public class Video : ShownItem
     /// Orders videos that have the same date or none. Added by SchemaRepair.
     /// </summary>
     public long? ListRank { get; set; }
+
+    /// <summary>
+    /// When the video's comments were last read into the database, also when it had none. Checks do not ask for them
+    /// again (<see cref="Data.Repositories.IVideoRepository.AreCommentsReadAsync"/>). Added by SchemaRepair.
+    /// </summary>
+    public DateTime? CommentsReadAt { get; set; }
 
     // Applies only to this check. Moving the video or changing a parent must not set its own switch.
     [NotMapped] internal bool FolderBlocksDownload { get; set; }

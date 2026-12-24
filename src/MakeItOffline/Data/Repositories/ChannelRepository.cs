@@ -350,6 +350,13 @@ public class ChannelRepository : IChannelRepository
             .SetProperty(channel => channel.LastCheckWarnings, warnings));
     }
 
+    public async Task AddCheckWarningAsync(int id, string warning)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        await context.Channels.Where(channel => channel.Id == id).ExecuteUpdateAsync(update => update.SetProperty(channel => channel.LastCheckWarnings,
+            channel => string.IsNullOrEmpty(channel.LastCheckWarnings) ? warning : channel.LastCheckWarnings + "\n" + warning));
+    }
+
     public async Task SetWholeListReadAsync(int id)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();

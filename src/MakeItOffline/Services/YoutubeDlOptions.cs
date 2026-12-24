@@ -136,10 +136,13 @@ internal sealed partial class YoutubeDlOptions : IDisposable
 
     public void Dispose() => LoginConfigFiles.Delete(_mergedLogin);
 
-    /// <summary>The options as <paramref name="program"/> takes them: unchanged (with safe values) for yt-dlp.</summary>
-    public static OptionSet For(string? program, OptionSet options)
+    /// <summary>
+    /// The options as the downloader in Settings takes them: unchanged (with safe values) for yt-dlp, and for another one
+    /// that gets yt-dlp's own options too.
+    /// </summary>
+    public static OptionSet For(Models.AppSettings? settings, OptionSet options)
     {
-        if (!DownloaderChoice.IsYoutubeDl(program))
+        if (!DownloaderChoice.IsFiltered(settings))
             return options.Escaped();
         return Translate(options, out _);
     }

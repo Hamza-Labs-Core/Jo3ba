@@ -62,6 +62,7 @@ public sealed class DesktopNotificationGate
         AppEvent.BackupFailed => settings.BackupFailed,
         AppEvent.LivestreamStarted or AppEvent.LivestreamEnded => settings.Livestreams,
         AppEvent.LowDiskSpace or AppEvent.AutoDeleted => settings.Storage,
+        AppEvent.OperationEnded => settings.Operations,
         _ => true
     };
 

@@ -203,7 +203,7 @@ public sealed class FileTypeNamesTests
         var options = new OptionSet { Output = output };
         var rules = new FileNameRules { TypeFolders = new() { ["temp"] = "parts" } };
 
-        DownloadService.UseTemporaryFolder(options, rules, "youtube-dl").Should().BeNull();
+        DownloadService.UseTemporaryFolder(options, rules, youtubeDl: true).Should().BeNull();
 
         options.Output.Should().Be(output);
         options.ToString().Should().NotContain("--paths");

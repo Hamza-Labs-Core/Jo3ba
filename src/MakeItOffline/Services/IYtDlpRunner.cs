@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using YoutubeDLSharp;
@@ -71,16 +72,16 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProce
     {
         var log = new DownloaderLog(settings);
         log.Start(true, overrideOptions, url);
-        if (DownloaderChoice.IsYoutubeDl(YoutubeDLPath))
+        if (DownloaderChoice.IsFiltered(YoutubeDLPath, settings))
         {
             var fetched = await FetchWithYoutubeDlAsync(url, overrideOptions, ct).ConfigureAwait(false);
             log.Finish(fetched.Success, fetched.ErrorOutput, fetched.Data);
-            return fetched;
+            return HideProxyLogin(fetched);
         }
 
         var result = await _ytdl.RunVideoDataFetch(url, ct: ct, overrideOptions: overrideOptions?.Escaped()).ConfigureAwait(false);
         log.Finish(result.Success, result.ErrorOutput, result.Data);
-        return result;
+        return HideProxyLogin(result);
     }
 
     public async Task<RunResult<string>> RunVideoDownloadAsync(
@@ -92,11 +93,11 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProce
     {
         var log = new DownloaderLog(settings);
         log.Start(false, overrideOptions, url);
-        if (DownloaderChoice.IsYoutubeDl(YoutubeDLPath))
+        if (DownloaderChoice.IsFiltered(YoutubeDLPath, settings))
         {
             var downloaded = await DownloadWithYoutubeDlAsync(url, log.Track(progress), log.Observe(output), overrideOptions, ct).ConfigureAwait(false);
             log.Finish(downloaded.Success, downloaded.ErrorOutput);
-            return downloaded;
+            return HideProxyLogin(downloaded);
         }
 
         var result = await _ytdl.RunVideoDownload(
@@ -107,14 +108,18 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProce
             ct: ct,
             overrideOptions: overrideOptions?.Escaped()).ConfigureAwait(false);
         log.Finish(result.Success, result.ErrorOutput);
-        return result;
+        return HideProxyLogin(result);
     }
+
+    /// <summary>An error can name the proxy with its password; it is shown, logged and saved with the source.</summary>
+    private static RunResult<T> HideProxyLogin<T>(RunResult<T> result) =>
+        new(result.Success, result.ErrorOutput?.Select(Models.ProxyList.RedactAll).ToArray()!, result.Data);
 
     /// <summary>A download whose options have no format is sent none, so that the downloader's own choice applies.</summary>
     private static string? FormatFor(OptionSet? options) =>
         options is { Format: null, SkipDownload: not true } ? null : "bestvideo+bestaudio/best";
 
-    // ===== youtube-dl and yt-dlc: YoutubeDLSharp's own calls add options only yt-dlp has =====
+    // ===== youtube-dl and its forks: YoutubeDLSharp's own calls add options only yt-dlp has =====
 
     private async Task<RunResult<VideoData>> FetchWithYoutubeDlAsync(string url, OptionSet? overrideOptions, CancellationToken ct)
     {

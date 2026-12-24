@@ -122,6 +122,12 @@ public class DownloadSettings
     public bool StoreComments { get; set; }
 
     /// <summary>
+    /// Checks and metadata refreshes get the comments of every video that has none in the database yet (Tartube's
+    /// <c>check_fetch_comments</c>). Needs <see cref="StoreComments"/>, as a check writes no file. Default: false.
+    /// </summary>
+    public bool CheckComments { get; set; }
+
+    /// <summary>
     /// Embed the thumbnail as the video's cover picture (<c>--embed-thumbnail</c>) when no download profile is used.
     /// A profile's own choice wins. Default: false.
     /// </summary>
@@ -415,6 +421,7 @@ public class DownloadSettings
             WriteComments = WriteComments,
             MaxComments = MaxComments,
             StoreComments = StoreComments,
+            CheckComments = CheckComments,
             EmbedThumbnail = EmbedThumbnail,
             EmbedMetadata = EmbedMetadata,
             ConcurrentFragments = ConcurrentFragments,

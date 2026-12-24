@@ -257,7 +257,7 @@ public static class FormatListingService
         Log.Information("Listing formats and subtitles via yt-dlp -J: Url={Url}, Binary={Binary}", url, ytDlpPath);
         var stopwatch = Stopwatch.StartNew();
 
-        using var older = DownloaderChoice.IsYoutubeDl(ytDlpPath) ? YoutubeDlOptions.Prepare(options ?? new()) : null;
+        using var older = DownloaderChoice.IsFiltered(settings) ? YoutubeDlOptions.Prepare(options ?? new()) : null;
         if (older is { LeftOut.Count: > 0 })
             Log.Warning("Left out, {Downloader} does not have them: {Options}", DownloaderChoice.Name(ytDlpPath), string.Join(", ", older.LeftOut));
         var psi = new ProcessStartInfo

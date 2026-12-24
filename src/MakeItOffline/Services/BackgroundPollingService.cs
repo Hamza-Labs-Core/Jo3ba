@@ -128,6 +128,11 @@ public class BackgroundPollingService : IDisposable
         RaiseNextCheckChanged();
     }
 
+    private CancellationTokenSource _stopCheck = new();
+
+    /// <summary>Ends the check that runs now, for "Stop checks and downloads"; the next one is planned as usual.</summary>
+    public void StopCheck() => Interlocked.Exchange(ref _stopCheck, new CancellationTokenSource()).Cancel();
+
     private int IntervalMinutes => Math.Max(MinimumIntervalMinutes, _settings.SubscriptionPollingIntervalMinutes);
 
     /// <summary>Plans the next check from now, or none when background checks are off. Call with the lock held.</summary>
@@ -261,7 +266,9 @@ public class BackgroundPollingService : IDisposable
     /// </summary>
     public async Task CheckAllSubscriptionsAsync()
     {
+        var stop = Volatile.Read(ref _stopCheck).Token;
         using var activity = new LibraryActivity();
+        using var session = DownloadSessionTracker.EnterCheck();
         var stopwatch = Stopwatch.StartNew();
         _logger.LogDebug("CheckAllSubscriptionsAsync started (background polling)");
 
@@ -269,7 +276,8 @@ public class BackgroundPollingService : IDisposable
         {
             _logger.LogInformation("Background polling: Checking all subscriptions for new videos...");
 
-            var newVideos = await _subscriptionService.CheckAllSubscriptionsForNewVideosAsync();
+            var newVideos = await _subscriptionService.CheckAllSubscriptionsForNewVideosAsync(stop);
+            stop.ThrowIfCancellationRequested();
 
             // Convert IEnumerable to list to get count and reuse
             var newVideosList = new System.Collections.Generic.List<Models.Data.Video>(newVideos);
@@ -306,12 +314,23 @@ public class BackgroundPollingService : IDisposable
             var newCount = newVideosList.FindAll(v => !v.IsHeldOlderVideo).Count;
             if (newCount > 0)
                 ChannelCheckRunner.RaiseNewVideosFound(Loc.T("Subscriptions.YourSubscriptions"), newCount);
+            else
+                OperationNotices.Raise(Loc.T("OperationNotices.SubscriptionCheck"), Loc.T("Subscriptions.NoNewVideosFound"));
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            _logger.LogInformation("Background polling stopped by the user after {Duration}s", stopwatch.Elapsed.TotalSeconds);
         }
         catch (Exception ex)
         {
             stopwatch.Stop();
             _logger.LogError(ex, "Background polling failed after {Duration}ms", stopwatch.ElapsedMilliseconds);
             throw;
+        }
+        finally
+        {
+            // Only now: the downloads of what was found do not wait for them
+            _ = _subscriptionService.ReadCommentsOfChecksAsync();
         }
     }
 

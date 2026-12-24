@@ -68,9 +68,13 @@ public class ConfirmationPromptSettingsTests : IDisposable
         settings.ConfirmBeforeDeleteVideo = false;
         settings.ConfirmBeforeRemoveChannel = false;
         settings.ConfirmBeforeClearQueue = false;
+        settings.DeleteVideoFilesWithoutAsking = true;
+        settings.DeleteChannelFilesWithoutAsking = true;
 
         SettingsDefaults.Reset(settings, SettingsSection.General);
 
+        settings.DeleteVideoFilesWithoutAsking.Should().BeFalse();
+        settings.DeleteChannelFilesWithoutAsking.Should().BeFalse();
         settings.ConfirmBeforeDeleteVideo.Should().BeTrue();
         settings.ConfirmBeforeRemoveChannel.Should().BeTrue();
         settings.ConfirmBeforeClearQueue.Should().BeTrue();
@@ -126,6 +130,32 @@ public class ConfirmationPromptSettingsTests : IDisposable
         {
             (await verifyDb.Channels.FindAsync(channel.Id)).Should().BeNull();
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RequestDeleteVideo_WithoutAsking_ShouldDeleteTheFilesOnlyWhenSettingsSaySo(bool deleteFiles)
+    {
+        new AppSettings().DeleteVideoFilesWithoutAsking.Should().BeFalse("the safe choice is the default");
+        var file = Path.Combine(_tempDir, "clip.mp4");
+        await File.WriteAllTextAsync(file, "video");
+        var video = new Video { Title = "Clip", Url = "https://example.com/clip", FilePath = file, Status = MakeItOffline.Avalonia.Models.Data.DownloadStatus.Complete };
+        await _repository.AddAsync(video);
+        var trash = new MakeItOffline.Tests.Services.FakeTrash();
+        var vm = new LibraryViewModel(_repository, _contextFactory,
+            settings: new AppSettings { ConfirmBeforeDeleteVideo = false, DeleteVideoFilesWithoutAsking = deleteFiles })
+        {
+            VideoRemover = new LibraryVideoRemover(_contextFactory, trash, new Mock<ILoggerService>().Object, () => _tempDir)
+        };
+        await TestWait.ForIdleAsync(vm);
+
+        await vm.RequestDeleteVideoCommand.ExecuteAsync(video);
+
+        vm.IsDeleteConfirmOpen.Should().BeFalse();
+        (await _repository.GetByIdAsync(video.Id)).Should().BeNull();
+        File.Exists(file).Should().Be(!deleteFiles);
+        trash.Trashed.Should().HaveCount(deleteFiles ? 1 : 0);
     }
 
     [Theory]
