@@ -460,6 +460,10 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
     public async Task Import_ShouldBringInChannelsAndVideos()
     {
         var file = await Workflows.WriteTartubeExportAsync(app, "imported");
+        await app.RunAsync("home");
+        await app.RunAsync("set", "Show", "All Videos");
+        await app.RunAsync("type", "Search videos...", "Video of imported");
+        await app.RunAsync("wait", "#VideoListBox >> row:1", "--gone", "--timeout", "30");
         await app.RunAsync("click", "Import from Tartube");
         await app.RunAsync("pick", file);
         await app.RunAsync("click", "button:Browse...");
@@ -472,6 +476,9 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("click", "button:Start Import", "--timeout", "60");
         await app.RunAsync("wait", "text:Import Successful", "--timeout", "60");
         await app.RunAsync("click", "button:Close");
+        // The library was open all the while and shows it without being asked again
+        await app.RunAsync("wait", "#VideoListBox >> row:Video of imported", "--timeout", "30");
+        await app.RunAsync("clear", "Search videos...");
         await Workflows.RestoreDownloadFolderAsync(app);
         app.ReadSettings().DownloadFolder.Should().Be(app.Downloads);
 
@@ -691,6 +698,27 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
         await other.RunAsync("wait", "button:Add to Queue", "--timeout", "30");
         await other.RunAsync("click", "button:Dismiss");
         await other.RunAsync("wait", "button:Add to Queue", "--gone");
+    }
+
+    [Fact]
+    public async Task Clipboard_ShouldOfferACopiedVideo_WhenTheAppComesToTheFront()
+    {
+        if (AppFixture.IsVisible)
+            return;
+
+        // As a new installation has it: watched, but not all the time
+        await using var other = await app.StartOtherAsync(settings =>
+        {
+            settings.ClipboardMonitor.Enabled = true;
+            settings.ClipboardMonitor.ContinuousMonitoring = false;
+            settings.ClipboardMonitor.NotificationTimeoutSeconds = 0;
+        });
+
+        await other.RunAsync("clipboard", "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+        await other.RunAsync("open", "subscriptions");
+        await other.RunAsync("click", "Import from Tartube");
+        await other.RunAsync("close", "Import from Tartube");
+        await other.RunAsync("wait", "button:Add to Queue", "--timeout", "30");
     }
 
     [Fact]

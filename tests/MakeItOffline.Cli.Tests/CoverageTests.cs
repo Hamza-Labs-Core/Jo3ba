@@ -157,6 +157,8 @@ public sealed class CoverageTests(AppFixture app)
         return XDocument.Load(file).Descendants()
             .Where(e => InteractiveElements.Contains(e.Name.LocalName))
             .Where(e => !e.Ancestors().Any(a => a.Name.LocalName is "ControlTemplate" or "Style"))
+            // Streamlink's own build, which Jo3ba can install, is for Windows only
+            .Where(e => OperatingSystem.IsWindows() || GetCommand(e) != "InstallStreamlinkCommand")
             .Select(e => new Written(
                 e.Ancestors().Any(a => a.Name.LocalName == "WindowTitleBar.Toolbar") ? "WindowTitleBar" : view,
                 e.Name.LocalName, GetCommand(e), GetValue(e), GetLabels(e)));

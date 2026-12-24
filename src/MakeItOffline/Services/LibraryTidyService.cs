@@ -57,6 +57,9 @@ public sealed record TidyOptions
     /// </summary>
     public bool DeleteDownloadArchive { get; init; }
 
+    /// <summary>Take the videos without a web address out of the library; their files stay.</summary>
+    public bool RemoveWithoutAddress { get; init; }
+
     public bool ChangesFiles => Thumbnails != TidyFileAction.Keep || Descriptions != TidyFileAction.Keep ||
                                 InfoFiles != TidyFileAction.Keep || DeleteAnnotations || ConvertWebp || DeleteDownloadArchive;
 }
@@ -86,14 +89,18 @@ public enum TidyItemKind
     ConvertFile,
 
     /// <summary>yt-dlp's download archive, to move to the Recycle Bin or Trash. It belongs to no video.</summary>
-    DeleteArchive
+    DeleteArchive,
+
+    /// <summary>A video without a web address, to take out of the library. No file is touched.</summary>
+    RemoveVideo
 }
 
 /// <summary>A line of the preview: something found, or a change to make when applied.</summary>
 public sealed record TidyItem(TidyItemKind Kind, int VideoId, string Title, string Path, string? Destination = null)
 {
-    /// <summary>A change to a file; the other kinds are only found.</summary>
-    public bool IsChange => Kind is TidyItemKind.DeleteFile or TidyItemKind.MoveFile or TidyItemKind.ConvertFile or TidyItemKind.DeleteArchive;
+    /// <summary>A change to a file or the library; the other kinds are only found.</summary>
+    public bool IsChange => Kind is TidyItemKind.DeleteFile or TidyItemKind.MoveFile or TidyItemKind.ConvertFile or TidyItemKind.DeleteArchive
+        or TidyItemKind.RemoveVideo;
 }
 
 /// <summary>What a scan found.</summary>
@@ -108,7 +115,7 @@ public sealed record TidyPlan(IReadOnlyList<TidyItem> Items, int Videos, int Out
     bool PlayableSkipped = false);
 
 /// <summary>What applying the changes did.</summary>
-public sealed record TidyResult(int Deleted, int Moved, IReadOnlyList<string> Problems, int Converted = 0);
+public sealed record TidyResult(int Deleted, int Moved, IReadOnlyList<string> Problems, int Converted = 0, int Removed = 0);
 
 /// <summary>How far a scan is.</summary>
 public readonly record struct TidyProgress(int Checked, int Total);
@@ -120,13 +127,14 @@ public readonly record struct TidyProgress(int Checked, int Total);
 /// chosen changes are applied. Only files inside the library's folders (the download folder and the folders of the
 /// channels and playlists) are ever touched: a video whose file is elsewhere is not looked at, and every change is
 /// checked again against the folders when it is applied. Deleted files go to the Recycle Bin or Trash where the system
-/// has one. The records of moved or deleted thumbnails and info files follow them.
+/// has one. The records of moved or deleted thumbnails and info files follow them. With a <see cref="TidyScope"/> only the
+/// videos of one channel, playlist or library folder are looked at, and files of other videos are left alone.
 /// </summary>
-public sealed class LibraryTidyService
+public sealed partial class LibraryTidyService
 {
-    private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
+    internal static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".mp4", ".webm", ".mkv", ".mov", ".avi", ".flv", ".m4v", ".m4a", ".mp3", ".opus", ".ogg", ".wav", ".aac", ".3gp"
+        ".mp4", ".webm", ".mkv", ".mov", ".avi", ".flv", ".m4v", ".m4a", ".mp3", ".opus", ".ogg", ".wav", ".aac", ".flac", ".3gp"
     };
 
     private readonly IDbContextFactory<MakeItOfflineDbContext> _contextFactory;
@@ -135,16 +143,18 @@ public sealed class LibraryTidyService
     private readonly Func<bool> _probeAvailable;
     private readonly IFileTrash _trash;
     private readonly Func<string?> _archive;
+    private readonly Func<bool> _archivesBesideVideos;
     private readonly ILoggerService _logger;
 
     public LibraryTidyService(IDbContextFactory<MakeItOfflineDbContext> contextFactory, AppSettings settings)
         : this(contextFactory, () => settings.DownloadFolder, ProbeFor(settings, out var available), available, null, null,
             () => settings.Download?.DownloadArchiveLocation())
     {
+        _archivesBesideVideos = () => settings.Download?.ArchivePlace == ArchivePlace.BesideVideos;
     }
 
     internal LibraryTidyService(IDbContextFactory<MakeItOfflineDbContext> contextFactory, Func<string?> downloadFolder,
-        IMediaDetailProbe? probe, Func<bool>? probeAvailable, IFileTrash? trash, ILoggerService? logger, Func<string?>? archive = null)
+        IMediaDetailProbe? probe, Func<bool>? probeAvailable, IFileTrash? trash, ILoggerService? logger, Func<string?>? archive = null, Func<bool>? archivesBesideVideos = null)
     {
         _contextFactory = contextFactory;
         _downloadFolder = downloadFolder;
@@ -153,6 +163,7 @@ public sealed class LibraryTidyService
         _logger = logger ?? LoggerService.ForContext<LibraryTidyService>();
         _trash = trash ?? new FileTrash(_logger);
         _archive = archive ?? (() => null);
+        _archivesBesideVideos = archivesBesideVideos ?? (() => false);
     }
 
     private static IMediaDetailProbe ProbeFor(AppSettings settings, out Func<bool> available)
@@ -206,21 +217,35 @@ public sealed class LibraryTidyService
     internal static bool IsInLibrary(string? path, IReadOnlyList<string> folders) =>
         folders.Any(folder => TemporaryVideos.IsInside(path, folder));
 
-    /// <summary>Looks at every downloaded video in the library's folders and lists what it found and would change.</summary>
+    /// <summary>
+    /// Looks at every downloaded video in the library's folders, or only at those of <paramref name="scope"/>, and lists
+    /// what it found and would change.
+    /// </summary>
     public async Task<TidyPlan> ScanAsync(TidyOptions options, IProgress<TidyProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, TidyScope? scope = null)
     {
         var watch = Stopwatch.StartNew();
         var folders = await GetFoldersAsync(cancellationToken).ConfigureAwait(false);
-        _logger.LogInformation("Tidy files: scan started in {Count} folders ({Folders}); options {@Options}",
-            folders.Count, string.Join("; ", folders), options);
+        _logger.LogInformation("Tidy files: scan of {Scope} started in {Count} folders ({Folders}); options {@Options}",
+            scope?.ToString() ?? "the whole library", folders.Count, string.Join("; ", folders), options);
 
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        var videos = await context.Videos.AsNoTracking()
+        var chosen = await VideosOfAsync(context, scope, cancellationToken).ConfigureAwait(false);
+        var others = await LoadOthersAsync(context, scope, cancellationToken).ConfigureAwait(false);
+        var videos = await chosen
             .Where(v => v.FilePath != null && v.FilePath != "")
             .OrderBy(v => v.Id)
-            .Select(v => new TidyVideo(v.Id, v.Title, v.FilePath!, v.ThumbnailFilePath, v.InfoJsonPath, v.DurationSeconds))
+            .Select(v => new TidyVideo(v.Id, v.Title, v.FilePath!, v.ThumbnailFilePath, v.InfoJsonPath, v.DurationSeconds, v.SeparateFiles))
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        videos = videos.Select(v => v with
+        {
+            FilePath = FullPath(v.FilePath) ?? v.FilePath,
+            ThumbnailFilePath = FullPath(v.ThumbnailFilePath),
+            InfoJsonPath = FullPath(v.InfoJsonPath),
+            SeparateFiles = SeparateFiles.Map(v.SeparateFiles, FullPath)
+        }).ToList();
+        var separate = await SeparateFilesOfOneVideoAsync(context, videos, cancellationToken).ConfigureAwait(false);
 
         // Paths are compared here, in memory, never in SQL (stored paths can differ in casing and slashes)
         var inside = videos.Where(v => IsInLibrary(v.FilePath, folders)).ToList();
@@ -234,11 +259,17 @@ public sealed class LibraryTidyService
                 inside.Count);
         }
 
-        var plan = await Task.Run(() => ScanVideosAsync(inside, folders, options, probe, progress, cancellationToken), cancellationToken)
+        var plan = await Task.Run(() => ScanVideosAsync(inside, others, separate, folders, options, probe, progress, cancellationToken), cancellationToken)
             .ConfigureAwait(false);
 
-        if (options.DeleteDownloadArchive && FindArchive() is { } archive)
-            plan.Insert(0, new TidyItem(TidyItemKind.DeleteArchive, 0, Loc.T("Tidy.ArchiveTitle"), archive));
+        if (options.RemoveWithoutAddress)
+            plan.AddRange(await WithoutAddressAsync(chosen, cancellationToken).ConfigureAwait(false));
+        // The archives are the whole library's
+        if (options.DeleteDownloadArchive && scope == null)
+        {
+            var archives = await Task.Run(() => FindArchives(folders), cancellationToken).ConfigureAwait(false);
+            plan.InsertRange(0, archives.Select(archive => new TidyItem(TidyItemKind.DeleteArchive, 0, Loc.T("Tidy.ArchiveTitle"), archive)));
+        }
 
         _logger.LogInformation(
             "Tidy files: scanned {Videos} videos ({Outside} outside the library's folders) in {Elapsed} ms: {Found} found, {Changes} changes",
@@ -246,15 +277,23 @@ public sealed class LibraryTidyService
         return new TidyPlan(plan, inside.Count, outside, folders, playableSkipped);
     }
 
+    /// <summary>The one download archive, or those beside the videos in <paramref name="folders"/>, as Settings keep it.</summary>
+    private List<string> FindArchives(IReadOnlyList<string> folders)
+    {
+        if (!_archivesBesideVideos())
+            return CheckedArchive(_archive()) is { } one ? [one] : [];
+        return DownloadArchive.FindBesideVideos(folders).Select(CheckedArchive).OfType<string>().ToList();
+    }
+
     /// <summary>
     /// The download archive, when it is there and holds what yt-dlp writes in one ("youtube dQw4w9WgXcQ"): its path can
     /// be typed in Settings, and another file of the user's is never deleted for it.
     /// </summary>
-    private string? FindArchive()
+    private string? CheckedArchive(string? path)
     {
         try
         {
-            if (_archive() is not { Length: > 0 } path || !File.Exists(path))
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
                 return null;
             var full = Path.GetFullPath(path);
             var lines = File.ReadLines(full).Where(l => !string.IsNullOrWhiteSpace(l)).Take(20).ToList();
@@ -270,10 +309,10 @@ public sealed class LibraryTidyService
         return null;
     }
 
-    private sealed record TidyVideo(int Id, string Title, string FilePath, string? ThumbnailFilePath, string? InfoJsonPath, int? DurationSeconds);
+    private sealed record TidyVideo(int Id, string Title, string FilePath, string? ThumbnailFilePath, string? InfoJsonPath, int? DurationSeconds, string? SeparateFiles);
 
-    private async Task<List<TidyItem>> ScanVideosAsync(IReadOnlyList<TidyVideo> videos, IReadOnlyList<string> folders,
-        TidyOptions options, IMediaDetailProbe? probe, IProgress<TidyProgress>? progress, CancellationToken cancellationToken)
+    private async Task<List<TidyItem>> ScanVideosAsync(IReadOnlyList<TidyVideo> videos, OtherVideos? others, HashSet<string> separate,
+        IReadOnlyList<string> folders, TidyOptions options, IMediaDetailProbe? probe, IProgress<TidyProgress>? progress, CancellationToken cancellationToken)
     {
         var items = new List<TidyItem>();
         var done = 0;
@@ -283,10 +322,12 @@ public sealed class LibraryTidyService
         {
             cancellationToken.ThrowIfCancellationRequested();
             var listing = ListFolder(group.Key);
+            if (others != null)
+                listing.VideoNames.UnionWith(others.NamesIn(group.Key));
             foreach (var video in group)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                await ScanVideoAsync(video, group.Key, listing, folders, options, probe, items, cancellationToken).ConfigureAwait(false);
+                await ScanVideoAsync(video, others, group.Key, listing, separate, folders, options, probe, items, cancellationToken).ConfigureAwait(false);
                 progress?.Report(new TidyProgress(++done, videos.Count));
             }
         }
@@ -321,8 +362,8 @@ public sealed class LibraryTidyService
         return new FolderListing(true, files, names);
     }
 
-    private async Task ScanVideoAsync(TidyVideo video, string folder, FolderListing listing, IReadOnlyList<string> folders,
-        TidyOptions options, IMediaDetailProbe? probe, List<TidyItem> items, CancellationToken cancellationToken)
+    private async Task ScanVideoAsync(TidyVideo video, OtherVideos? others, string folder, FolderListing listing, HashSet<string> separate,
+        IReadOnlyList<string> folders, TidyOptions options, IMediaDetailProbe? probe, List<TidyItem> items, CancellationToken cancellationToken)
     {
         var path = Path.GetFullPath(video.FilePath);
         if (!listing.Files.Contains(path))
@@ -339,6 +380,9 @@ public sealed class LibraryTidyService
             .Where(f => !string.Equals(f, path, StringComparison.OrdinalIgnoreCase) && MisplacedVideoMover.IsCompanionExtension(f))
             .Where(f => string.Equals(MisplacedVideoMover.OwnerName(Path.GetFileName(f), n => listing.VideoNames.Contains(n) || n == name), name,
                 StringComparison.OrdinalIgnoreCase))
+            // and those with a name or folder of their own, which the library recorded
+            .Union(SeparateFiles.Read(video.SeparateFiles).Where(f => separate.Contains(f) && MisplacedVideoMover.IsCompanionExtension(f) && File.Exists(f)),
+                StringComparer.OrdinalIgnoreCase)
             .ToList();
 
         if (probe != null && !await IsPlayableAsync(probe, path, video.DurationSeconds, cancellationToken).ConfigureAwait(false))
@@ -351,8 +395,14 @@ public sealed class LibraryTidyService
         if (options.CheckMetadata && infoFiles.Count == 0 && !FileExists(video.InfoJsonPath))
             items.Add(new TidyItem(TidyItemKind.NoMetadata, video.Id, video.Title, path));
 
+        // A file with this name can be a video's of another source that uses the same folder
+        if (others?.ShareNameWith(path) == true)
+            return;
+
         foreach (var file in companions)
         {
+            if (others?.Use(file) == true)
+                continue;
             var change = PlanFor(file, folder, options);
             if (change == null)
                 continue;
@@ -456,7 +506,7 @@ public sealed class LibraryTidyService
     /// the library's folders. A video's recorded thumbnail or info file follows the file. Never throws for one file:
     /// its problem is listed.
     /// </summary>
-    public async Task<TidyResult> ApplyAsync(IEnumerable<TidyItem> items, CancellationToken cancellationToken = default)
+    public async Task<TidyResult> ApplyAsync(IEnumerable<TidyItem> items, CancellationToken cancellationToken = default, TidyScope? scope = null)
     {
         var changes = items.Where(i => i.IsChange).ToList();
         var folders = await GetFoldersAsync(cancellationToken).ConfigureAwait(false);
@@ -464,18 +514,23 @@ public sealed class LibraryTidyService
         var deleted = 0;
         var moved = 0;
         var converted = 0;
-        var archive = changes.Any(i => i.Kind == TidyItemKind.DeleteArchive) ? FindArchive() : null;
+        var archives = changes.Any(i => i.Kind == TidyItemKind.DeleteArchive) ? FindArchives(folders) : [];
         var problems = new List<string>();
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
-        foreach (var item in changes)
+        var others = await LoadOthersAsync(context, scope, cancellationToken).ConfigureAwait(false);
+        var own = scope == null
+            ? null
+            : (await (await VideosOfAsync(context, scope, cancellationToken).ConfigureAwait(false))
+                .Select(v => new { v.Id, v.FilePath }).ToListAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(v => v.Id, v => FullPath(v.FilePath));
+        foreach (var item in changes.Where(i => i.Kind != TidyItemKind.RemoveVideo))
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
                 if (item.Kind == TidyItemKind.DeleteArchive)
                 {
-                    // Not in the library's folders: only the archive the settings name now may go
-                    if (archive == null || !AppPaths.SamePath(archive, item.Path))
+                    // Can be outside the library's folders: only an archive the settings use now may go
+                    if (archives.Find(a => AppPaths.SamePath(a, item.Path)) is not { } archive)
                     {
                         problems.Add(Loc.F("Tidy.ProblemGone", item.Path));
                         continue;
@@ -490,6 +545,15 @@ public sealed class LibraryTidyService
                 {
                     problems.Add(Loc.F("Tidy.ProblemOutside", item.Path));
                     _logger.LogWarning("Tidy files: left {File} alone, it is outside the library's folders", item.Path);
+                    continue;
+                }
+
+                // The library may have changed since the scan
+                if (own != null && (!own.TryGetValue(item.VideoId, out var videoFile) || string.IsNullOrEmpty(videoFile) ||
+                                    others!.ShareNameWith(videoFile) || others.Use(item.Path)))
+                {
+                    problems.Add(Loc.F("Tidy.ProblemOther", item.Path));
+                    _logger.LogWarning("Tidy files: left {File} alone, it is not (only) of {Scope}", item.Path, scope!);
                     continue;
                 }
 
@@ -550,20 +614,24 @@ public sealed class LibraryTidyService
         }
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
-        _logger.LogInformation("Tidy files: {Deleted} deleted, {Moved} moved, {Converted} converted, {Problems} problems",
-            deleted, moved, converted, problems.Count);
-        return new TidyResult(deleted, moved, problems, converted);
+        var removed = await RemoveWithoutAddressAsync(changes.Where(i => i.Kind == TidyItemKind.RemoveVideo).ToList(), scope, problems, cancellationToken)
+            .ConfigureAwait(false);
+        _logger.LogInformation("Tidy files: {Deleted} deleted, {Moved} moved, {Converted} converted, {Removed} taken out of the library, {Problems} problems",
+            deleted, moved, converted, removed, problems.Count);
+        return new TidyResult(deleted, moved, problems, converted, removed);
     }
 
     /// <summary>The video's record of the file now names where it went, or nothing when it was deleted.</summary>
-    private static async Task FollowAsync(MakeItOfflineDbContext context, TidyItem item, string? newPath, CancellationToken cancellationToken)
+    private async Task FollowAsync(MakeItOfflineDbContext context, TidyItem item, string? newPath, CancellationToken cancellationToken)
     {
         var video = await context.Videos.FindAsync([item.VideoId], cancellationToken).ConfigureAwait(false);
         if (video == null)
             return;
-        if (AppPaths.SameStoredPath(video.ThumbnailFilePath, item.Path))
+        bool IsIt(string? stored) => AppPaths.SameStoredPath(FullPath(stored), item.Path);
+        if (IsIt(video.ThumbnailFilePath))
             video.ThumbnailFilePath = newPath;
-        if (AppPaths.SameStoredPath(video.InfoJsonPath, item.Path))
+        if (IsIt(video.InfoJsonPath))
             video.InfoJsonPath = newPath;
+        video.SeparateFiles = SeparateFiles.Map(video.SeparateFiles, path => IsIt(path) ? newPath : path);
     }
 }

@@ -21,6 +21,16 @@ enabled summaries to `downloader-YYYYMMDD.log` with its own local Serilog file s
 each day or at 10 MiB and keeps up to 30 files. It does not go to Splunk. Each invocation has a number
 within the current session. The summaries use selected switch names, stage names, error categories,
 warning counts, numeric metadata and progress. Argument values and raw output are excluded.
+
+**Downloader log: full text** adds what yt-dlp runs and prints, word for word: `[command]`, `[stdout]` (progress
+lines and JSON are left out unless you ask for them) and `[stderr]`. All of it starts off. Passwords, cookies, tokens
+and proxy logins are replaced by `***`; addresses, titles and folders are not, so read the file before sharing it.
+A check's JSON is written as the details Jo3ba read from it, not as yt-dlp's exact text.
+Progress lines and JSON can fill the file quickly; the limits above still apply and the oldest files are removed.
+
+**Settings → Advanced → Terminal** chooses, apart from the log, what Queue → Terminal shows of yt-dlp. A download or
+check keeps the lines the terminal showed, so what is left out is not in its kept output either.
+
 These settings affect the shared yt-dlp runner for downloads and checks. They do not cover standalone
 tools such as Streamlink or change what the two app logs record.
 
@@ -35,6 +45,9 @@ Both roll over daily and when a file reaches 10 MB, and keep at most 30 files. E
 `yyyy-MM-dd HH:mm:ss.fff [LVL] [ThreadId] message`.
 
 Warnings and errors are also written to the console when the app is started from a terminal.
+
+An error nothing caught, on any thread, is written with its stack trace before the app ends, and an error in a
+background task nobody waited for is written too (`Services/GlobalExceptionHandler.cs`, both as `Unexpected error`).
 
 ## Copy log
 

@@ -22,7 +22,7 @@ namespace MakeItOffline.Tests.Services;
 public sealed class LivestreamFeedTests : IDisposable
 {
     private const string ChannelId = "UC1234567890123456789012";
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly MakeItOfflineDbContext _context;
     private readonly ChannelRepository _channels;
     private readonly PlaylistRepository _playlists;
@@ -36,7 +36,7 @@ public sealed class LivestreamFeedTests : IDisposable
     public LivestreamFeedTests()
     {
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         var factory = new TestDbContextFactory(options);
@@ -196,6 +196,25 @@ public sealed class LivestreamFeedTests : IDisposable
         await service.SetChannelFeedAsync(channel.Id, LivestreamFeedReader.DefaultFeed(channel));
         (await _channels.GetByIdAsync(channel.Id))!.FeedUrl.Should().BeNull();
         await service.Invoking(s => s.SetChannelFeedAsync(channel.Id, "not an address")).Should().ThrowAsync<ArgumentException>();
+    }
+
+    [Theory]
+    [InlineData("https://www.youtube.com/channel/UCzzzzzzzzzzzzzzzzzzzzzz/videos", "UCzzzzzzzzzzzzzzzzzzzzzz")]
+    [InlineData("https://www.youtube.com/@another", null)]
+    [InlineData("https://www.youtube.com/@another/streams", null)]
+    [InlineData("https://www.youtube.com/@feed/streams", ChannelId)]
+    [InlineData("https://m.youtube.com/@Feed/", ChannelId)]
+    public async Task ChangingTheAddressToAnotherChannel_StopsReadingTheOldFeed(string address, string? expected)
+    {
+        _feed = AtomFeed();
+        var channel = await AddChannelAsync();
+        var service = Service();
+
+        await service.UpdateChannelUrlsAsync(channel.Id, [address]);
+        await service.CheckChannelForNewVideosWithDetailsAsync(channel.Id);
+
+        _feedsRead.Should().Equal(expected == null ? [] : [$"https://www.youtube.com/feeds/videos.xml?channel_id={expected}"]);
+        (await _channels.GetByIdAsync(channel.Id))!.ChannelId.Should().Be(expected, "without an ID in the address, a check fills it in");
     }
 
     [Fact]

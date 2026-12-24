@@ -29,7 +29,7 @@ namespace MakeItOffline.Tests.ViewModels;
 /// </summary>
 public sealed class SameActionsEverywhereTests : IDisposable
 {
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly TestDbContextFactory _factory;
     private readonly Mock<IDownloadQueueManager> _queue = new();
     private readonly Mock<ISubscriptionService> _service = new();
@@ -37,7 +37,7 @@ public sealed class SameActionsEverywhereTests : IDisposable
     public SameActionsEverywhereTests()
     {
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(options))
             context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(options);
@@ -259,9 +259,70 @@ public sealed class SameActionsEverywhereTests : IDisposable
 
         await library.ReDownloadSelectedCommand.ExecuteAsync(null);
 
-        _queue.Verify(q => q.AddToQueueAsync("https://example.com/c1", DownloadPriority.Normal), Times.Once);
+        _queue.Verify(q => q.AddToQueueAsync("https://example.com/c1", DownloadPriority.Normal, null, null, null, false, null,
+            It.Is<DownloadChoices>(c => c.IsRedownload)), Times.Once);
         library.ActionResult.Should().Be("Queued 1 of 1 video(s).");
     }
+
+    [Theory]
+    [InlineData("example.com/c1", true)]
+    [InlineData("example.com/c2", false)]
+    public async Task DownloadWithName_ShouldQueueTheVideoUnderTheNameTyped(string address, bool downloaded)
+    {
+        await SeedAsync();
+        var library = await LibraryAsync();
+        var url = "https://" + address;
+        var video = library.Videos.Single(v => v.Url == url);
+        video.IsDownloaded.Should().Be(downloaded);
+        if (downloaded)
+            video.FilePath = Path.Combine("folder", "Old name.mp4");
+
+        library.DownloadWithNameCommand.Execute(video);
+        var dialog = library.RenameDialog;
+        dialog.Heading.Should().Be(downloaded ? "Download again with name" : "Download with name");
+        dialog.SaveLabel.Should().Be(downloaded ? "Download again" : "Download video");
+        dialog.NewName.Should().Be(downloaded ? "Old name" : "");
+
+        foreach (var refused in new[] { " ", "a/b", "con" })
+        {
+            dialog.NewName = refused;
+            await dialog.SaveCommand.ExecuteAsync(null);
+            dialog.HasError.Should().BeTrue();
+            dialog.IsOpen.Should().BeTrue();
+        }
+
+        _queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>(), null, null, null, false, null, It.IsAny<DownloadChoices>()), Times.Never);
+        var expected = new DownloadChoices { FileName = "My talk", IsRedownload = downloaded };
+        dialog.NewName = "My talk.mp4";
+        await dialog.SaveCommand.ExecuteAsync(null);
+
+        dialog.IsOpen.Should().BeFalse();
+        _queue.Verify(q => q.AddToQueueAsync(url, DownloadPriority.Normal, null, null, null, false, null, expected), Times.Once);
+    }
+
+    [Fact]
+    public async Task DownloadAgainWithName_ShouldDoNothingForTheNameTheFileHas()
+    {
+        await SeedAsync();
+        var library = await LibraryAsync();
+        var video = library.Videos.Single(v => v.Title == "In channel 1");
+        video.FilePath = Path.Combine("folder", "Old name.mp4");
+
+        library.DownloadWithNameCommand.Execute(video);
+        await library.RenameDialog.SaveCommand.ExecuteAsync(null);
+
+        library.RenameDialog.IsOpen.Should().BeFalse();
+        _queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>(), null, null, null, false, null, It.IsAny<DownloadChoices>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(DownloadStatus.Complete, VideoLiveStatus.NotLive, true)]
+    [InlineData(DownloadStatus.Queued, VideoLiveStatus.NotLive, true)]
+    [InlineData(DownloadStatus.Downloading, VideoLiveStatus.NotLive, false)]
+    [InlineData(DownloadStatus.Queued, VideoLiveStatus.Upcoming, false)]
+    [InlineData(DownloadStatus.Queued, VideoLiveStatus.Live, false)]
+    public void DownloadWithName_ShouldBeOfferedOnlyWhenTheVideoCanBeDownloaded(DownloadStatus status, VideoLiveStatus live, bool offered) =>
+        new Video { Url = "https://example.com/v", Title = "V", Status = status, LiveStatus = live }.CanDownloadWithName.Should().Be(offered);
 
     [Fact]
     public async Task VideoMenu_ShouldCopyTheUrl_AndRunACustomDownload()
@@ -282,7 +343,7 @@ public sealed class SameActionsEverywhereTests : IDisposable
         library.StartCustomDownloadCommand.Execute(video);
 
         copied.Should().Be(video.Url);
-        custom!.Value.Targets.VideoUrls.Should().Equal(video.Url);
+        custom!.Value.Targets.Videos.Select(v => v.Url).Should().Equal(video.Url);
         custom.Value.Targets.IsEmpty.Should().BeFalse();
         custom.Value.Name.Should().Be("In playlist");
     }
@@ -293,7 +354,7 @@ public sealed class SameActionsEverywhereTests : IDisposable
         var set = new CustomDownload { Name = "Mine", ProfileId = 3 };
 
         var outcome = await new CustomDownloadRunner(_service.Object, null, _queue.Object, null)
-            .RunAsync(set, CustomDownloadTargets.ForVideos(["https://y/1", "https://y/1", "https://y/2"]));
+            .RunAsync(set, CustomDownloadTargets.ForVideos(new[] { "https://y/1", "https://y/1", "https://y/2" }.Select(url => new Video { Url = url, Title = url })));
 
         outcome.Should().Be(new CustomDownloadOutcome(0, 0, 2, 0, 0) { Videos = 2 });
         _queue.Verify(q => q.AddToQueueAsync("https://y/1", DownloadPriority.Normal, null, 3, null, false, null,

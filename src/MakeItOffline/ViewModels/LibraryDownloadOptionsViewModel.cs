@@ -28,6 +28,23 @@ public partial class LibraryDownloadOptionsViewModel(
     [ObservableProperty] private string? _route;
     [ObservableProperty] private bool _dontCheck;
     [ObservableProperty] private bool _dontDownload;
+    [ObservableProperty] private bool _alwaysSimulate;
+
+    /// <summary>"Don't add videos to the library", of a library folder only. As in Tartube it and the switches above turn each other off.</summary>
+    [ObservableProperty] private bool _dontAddVideos;
+
+    /// <summary>The options are a library folder's, not a video's.</summary>
+    [ObservableProperty] private bool _isFolder;
+
+    partial void OnDontAddVideosChanged(bool value)
+    {
+        if (value)
+            DontCheck = DontDownload = AlwaysSimulate = false;
+    }
+
+    partial void OnDontCheckChanged(bool value) => DontAddVideos &= !value;
+    partial void OnDontDownloadChanged(bool value) => DontAddVideos &= !value;
+    partial void OnAlwaysSimulateChanged(bool value) => DontAddVideos &= !value;
 
     [RelayCommand]
     private async Task EditAsync(object? item)
@@ -36,7 +53,7 @@ public partial class LibraryDownloadOptionsViewModel(
             return;
 
         _target = item;
-        _folder = item is FolderViewModel;
+        IsFolder = _folder = item is FolderViewModel;
         (_id, Subject) = item is Video video ? (video.Id, video.Title) : (((FolderViewModel)item).Id, ((FolderViewModel)item).Name);
         Error = "";
         Profile = null;
@@ -45,13 +62,15 @@ public partial class LibraryDownloadOptionsViewModel(
         {
             await using var db = await factory.CreateDbContextAsync();
             var current = _folder
-                ? await db.Folders.Where(f => f.Id == _id).Select(f => new { f.DownloadProfileId, f.VpnRoute, f.DontCheck, f.DontDownload }).SingleOrDefaultAsync()
-                : await db.Videos.Where(v => v.Id == _id).Select(v => new { v.DownloadProfileId, v.VpnRoute, v.DontCheck, v.DontDownload }).SingleOrDefaultAsync();
+                ? await db.Folders.Where(f => f.Id == _id).Select(f => new { f.DownloadProfileId, f.VpnRoute, f.DontCheck, f.DontDownload, f.AlwaysSimulate, f.DontAddVideos }).SingleOrDefaultAsync()
+                : await db.Videos.Where(v => v.Id == _id).Select(v => new { v.DownloadProfileId, v.VpnRoute, v.DontCheck, v.DontDownload, v.AlwaysSimulate, DontAddVideos = false }).SingleOrDefaultAsync();
             if (current == null)
                 throw new InvalidOperationException(Loc.T("ContainerDetails.NoLongerExists"));
 
             DontCheck = current.DontCheck;
             DontDownload = current.DontDownload;
+            AlwaysSimulate = current.AlwaysSimulate;
+            DontAddVideos = current.DontAddVideos;
             var choices = await db.DownloadProfiles.OrderByDescending(p => p.IsBuiltIn).ThenBy(p => p.Name)
                 .Select(p => new ProfileChoice(p.Id, p.Name)).ToListAsync();
             var inherit = Loc.T("Library.InheritOptions");
@@ -114,10 +133,12 @@ public partial class LibraryDownloadOptionsViewModel(
             var changed = _folder
                 ? await db.Folders.Where(f => f.Id == _id).ExecuteUpdateAsync(u => u
                     .SetProperty(f => f.DownloadProfileId, profile).SetProperty(f => f.VpnRoute, route)
-                    .SetProperty(f => f.DontCheck, DontCheck).SetProperty(f => f.DontDownload, DontDownload))
+                    .SetProperty(f => f.DontCheck, DontCheck).SetProperty(f => f.DontDownload, DontDownload)
+                    .SetProperty(f => f.AlwaysSimulate, AlwaysSimulate).SetProperty(f => f.DontAddVideos, DontAddVideos))
                 : await db.Videos.Where(v => v.Id == _id).ExecuteUpdateAsync(u => u
                     .SetProperty(v => v.DownloadProfileId, profile).SetProperty(v => v.VpnRoute, route)
-                    .SetProperty(v => v.DontCheck, DontCheck).SetProperty(v => v.DontDownload, DontDownload));
+                    .SetProperty(v => v.DontCheck, DontCheck).SetProperty(v => v.DontDownload, DontDownload)
+                    .SetProperty(v => v.AlwaysSimulate, AlwaysSimulate));
             if (changed == 0)
                 throw new InvalidOperationException(Loc.T("ContainerDetails.NoLongerExists"));
             // A later rename or other edit can save the same detached library row.
@@ -127,6 +148,7 @@ public partial class LibraryDownloadOptionsViewModel(
                 video.VpnRoute = route;
                 video.DontCheck = DontCheck;
                 video.DontDownload = DontDownload;
+                video.AlwaysSimulate = AlwaysSimulate;
             }
             else if (_target is FolderViewModel folder)
             {
@@ -135,6 +157,8 @@ public partial class LibraryDownloadOptionsViewModel(
                 row.VpnRoute = route;
                 row.DontCheck = DontCheck;
                 row.DontDownload = DontDownload;
+                row.AlwaysSimulate = AlwaysSimulate;
+                row.DontAddVideos = DontAddVideos;
             }
             logger.LogInformation("Saved download options: Folder={IsFolder}, Id={Id}, ProfileId={ProfileId}, Route={Route}",
                 _folder, _id, profile, route);

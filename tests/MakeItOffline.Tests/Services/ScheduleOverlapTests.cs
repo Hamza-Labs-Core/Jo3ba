@@ -155,9 +155,25 @@ public class ScheduleOverlapTests
         var options = new YoutubeDLSharp.Options.OptionSet();
         options.AddCustomOption("--limit-rate", "100K");
 
-        DownloadService.ApplyOwnSpeedLimit(options, new DownloadItem { Url = "https://www.youtube.com/watch?v=x", SpeedLimitKbps = 750 });
+        DownloadService.ApplyOwnSpeedLimit(options, new DownloadItem { Url = "https://www.youtube.com/watch?v=x", SpeedLimitKbps = 750 }, new AppSettings());
 
         options.ToString().Should().Contain("--limit-rate \"750K\"").And.NotContain("100K");
+    }
+
+    [Theory]
+    [InlineData(null, "200K")]
+    [InlineData(2, "400K")]
+    [InlineData(10, "200K")]
+    public void ApplyOwnSpeedLimit_ForAllDownloads_ShouldDivideByTheNumberThatMayRunAtOnce(int? ofTheSchedule, string expected)
+    {
+        var settings = new AppSettings { MaxConcurrentDownloads = 4 };
+        settings.Bandwidth.LimitIsForAllDownloads = true;
+        var options = new YoutubeDLSharp.Options.OptionSet();
+
+        DownloadService.ApplyOwnSpeedLimit(options,
+            new DownloadItem { Url = "https://www.youtube.com/watch?v=x", SpeedLimitKbps = 800, BatchDownloadsAtOnce = ofTheSchedule }, settings);
+
+        options.ToString().Should().Contain($"--limit-rate \"{expected}\"");
     }
 
     [Fact]
@@ -166,7 +182,7 @@ public class ScheduleOverlapTests
         var options = new YoutubeDLSharp.Options.OptionSet();
         options.AddCustomOption("--limit-rate", "100K");
 
-        DownloadService.ApplyOwnSpeedLimit(options, new DownloadItem { Url = "https://www.youtube.com/watch?v=x" });
+        DownloadService.ApplyOwnSpeedLimit(options, new DownloadItem { Url = "https://www.youtube.com/watch?v=x" }, new AppSettings());
 
         options.ToString().Should().Contain("100K");
     }

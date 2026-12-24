@@ -29,6 +29,13 @@ public class ProxyTestService : IProxyTestService
         _useInjectedClient = false;
     }
 
+    /// <summary>The proxy's address for .NET, which knows socks5 (it resolves names at the proxy too), not yt-dlp's socks5h.</summary>
+    internal static Uri ProxyAddress(ProxySettings settings)
+    {
+        var address = new Uri(settings.GetProxyUrl()!);
+        return address.Scheme == "socks5h" ? new UriBuilder(address) { Scheme = "socks5" }.Uri : address;
+    }
+
     /// <summary>
     /// Constructor for testing with custom HttpClient
     /// When useInjectedClientForProxy is true, uses the injected client for proxy testing too
@@ -94,7 +101,7 @@ public class ProxyTestService : IProxyTestService
             else
             {
                 // Create HTTP client with proxy configuration
-                var proxyUri = new Uri(settings.GetProxyUrl()!);
+                var proxyUri = ProxyAddress(settings);
                 var webProxy = new WebProxy(proxyUri);
 
                 // Configure proxy authentication if credentials are provided
@@ -211,7 +218,7 @@ public class ProxyTestService : IProxyTestService
             else if (proxySettings != null && proxySettings.IsEnabled)
             {
                 // Use proxy
-                var proxyUri = new Uri(proxySettings.GetProxyUrl()!);
+                var proxyUri = ProxyAddress(proxySettings);
                 var webProxy = new WebProxy(proxyUri);
 
                 if (!string.IsNullOrWhiteSpace(proxySettings.Username))

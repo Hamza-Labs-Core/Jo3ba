@@ -1,0 +1,67 @@
+namespace MakeItOffline.Tests.Services.Import;
+
+/// <summary>
+/// A Python script for <see cref="TartubeTestDatabase"/> that pickles objects with the attributes of Tartube's
+/// media.Video, Channel, Playlist and Folder (tt_media.py).
+/// </summary>
+internal static class TartubeScript
+{
+    /// <param name="body">Adds to the database with <c>container(cls, dbid, name, parent, ...)</c> and <c>video(dbid, name, parent, vid, ...)</c>.</param>
+    public static string Of(string body) => Start + "\n" + body + "\n" + End;
+
+    private const string Start = """
+        import pickle, sys, types
+
+        media = types.ModuleType('media')
+        sys.modules['media'] = media
+        registry = {}
+
+        def media_class(name):
+            cls = type(name, (object,), {})
+            cls.__module__ = 'media'
+            setattr(media, name, cls)
+            return cls
+
+        Folder, Channel, Playlist, Video = (media_class(n) for n in ('Folder', 'Channel', 'Playlist', 'Video'))
+
+        def make(cls, dbid, name, parent, defaults, fields):
+            unknown = set(fields) - set(defaults)
+            assert not unknown, 'not an attribute of media.%s: %s' % (cls.__name__, unknown)
+            obj = cls()
+            obj.dbid, obj.name, obj.nickname, obj.natname, obj.parent_obj = dbid, name, name, [name.lower()], parent
+            for key, value in list(defaults.items()) + list(fields.items()):
+                setattr(obj, key, value)
+            if parent is not None:
+                parent.child_list.append(obj)
+            registry[dbid] = obj
+            return obj
+
+        def container(cls, dbid, name, parent=None, **fields):
+            defaults = dict(child_list=[], options_obj=None, external_dir=None, master_dbid=dbid, slave_dbid_list=[],
+                dl_no_db_flag=False, dl_disable_flag=False, dl_sim_flag=False, fav_flag=False, vid_count=0,
+                bookmark_count=0, dl_count=0, fav_count=0, live_count=0, missing_count=0, new_count=0, waiting_count=0,
+                error_list=[], warning_list=[])
+            if cls is Folder:
+                defaults.update(restrict_mode='open', fixed_flag=False, priv_flag=False, temp_flag=False, hidden_flag=False)
+            else:
+                defaults.update(source=None, enhanced=None, rss=None, playlist_id_dict={})
+            return make(cls, dbid, name, parent, defaults, fields)
+
+        def video(dbid, name, parent, vid=None, **fields):
+            defaults = dict(options_obj=None, source='https://www.youtube.com/watch?v=' + vid if vid else None, vid=vid,
+                dl_flag=True, dl_sim_flag=False, split_flag=False, block_flag=False, file_size=None, upload_time=None,
+                receive_time=1700000000, duration=None, index=None, file_name=name, file_ext='.mp4', author=None,
+                descrip=None, short=None, live_mode=0, live_debut_flag=False, was_live_flag=False, live_time=0,
+                live_msg='', archive_flag=False, bookmark_flag=False, fav_flag=False, missing_flag=False, new_flag=False,
+                waiting_flag=False, orig_parent_obj=None, subs_list=[], stamp_list=[], slice_list=[], comment_list=[],
+                error_list=[], warning_list=[], dummy_flag=False, dummy_dir=None, dummy_path=None, dummy_format=None,
+                dummy_sblock_flag=False)
+            return make(Video, dbid, name, parent, defaults, fields)
+        """;
+
+    private const string End = """
+        with open(sys.argv[1], 'wb') as f:
+            pickle.dump(dict(script_name='tartube', script_version='2.5.0', save_date='2026-12-15', save_time='12:00:00',
+                file_type='db', media_reg_dict=registry, media_top_level_list=[i for i in registry if getattr(registry[i], 'parent_obj', None) is None]), f)
+        """;
+}

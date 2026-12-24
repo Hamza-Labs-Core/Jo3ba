@@ -134,8 +134,11 @@ public class ConversionService : IConversionService
 
         try
         {
-            // Get input media info
-            var mediaInfo = await FFProbe.AnalyseAsync(inputPath, null, cts.Token);
+            // Get input media info. Each program run has a token source of its own: a finished one stays registered on
+            // its token, and would throw when a later run is cancelled.
+            IMediaAnalysis mediaInfo;
+            using (var probe = CancellationTokenSource.CreateLinkedTokenSource(cts.Token))
+                mediaInfo = await FFProbe.AnalyseAsync(inputPath, null, probe.Token);
             var duration = mediaInfo.Duration;
 
             _logger.LogDebug("Input media analyzed: Duration={Duration}s, Width={Width}, Height={Height}, VideoCodec={VideoCodec}",
@@ -144,92 +147,77 @@ public class ConversionService : IConversionService
                 mediaInfo.PrimaryVideoStream?.Height ?? 0,
                 mediaInfo.PrimaryVideoStream?.CodecName ?? "none");
 
-            // Build FFmpeg arguments based on preset
-            var processor = FFMpegArguments
-                .FromFileInput(inputPath, true, options => options.WithCustomArgument("-hide_banner"))
-                .OutputToFile(outputPath, true, options =>
+            var audio = preset.Options is { Output: FFmpegOutput.Merge, OnlyAdditionalArgs: false }
+                ? ConversionCommand.FindAudioFor(inputPath)
+                  ?? throw new InvalidOperationException(Loc.F("ConvertVideoDialog.NoAudioToMerge", Path.GetFileName(inputPath)))
+                : null;
+            var passes = ConversionCommand.Build(preset, Path.GetExtension(outputPath).TrimStart('.'));
+
+            // The statistics that a first pass leaves for the second go in a folder of their own
+            var passFolder = passes.Count > 1 ? Directory.CreateTempSubdirectory("jo3ba-convert-") : null;
+            var success = true;
+            try
+            {
+                for (var pass = 0; pass < passes.Count && success; pass++)
+                    success = await RunPassAsync(passes[pass], pass, passes.Count);
+            }
+            catch (Exception) when (cts.IsCancellationRequested)
+            {
+                await DeleteUnfinishedAsync(outputPath);
+                throw new OperationCanceledException(cts.Token);
+            }
+            finally
+            {
+                DeletePassFolder(passFolder);
+            }
+
+            async Task<bool> RunPassAsync(ConversionPass pass, int number, int count)
+            {
+                using var run = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
+                run.Token.ThrowIfCancellationRequested();
+                var input = FFMpegArguments.FromFileInput(Path.GetFullPath(inputPath), true, options => options.WithCustomArgument(pass.InputOptions));
+                if (audio != null)
+                    input = input.AddFileInput(Path.GetFullPath(audio));
+                var processor = input
+                    .OutputToFile(pass.WritesOutput ? Path.GetFullPath(outputPath) : ConversionCommand.NoOutput, true, options =>
+                    {
+                        if (pass.OutputOptions.Length > 0)
+                            options.WithCustomArgument(pass.OutputOptions);
+                    })
+                    .CancellableThrough(run.Token);
+                if (passFolder != null)
+                    processor.Configure(options => options.WorkingDirectory = passFolder.FullName);
+
+                // Set up progress tracking
+                var lastProgress = 0.0;
+                var lastLogTime = DateTime.UtcNow;
+
+                processor.NotifyOnProgress(progressTime =>
                 {
-                    // Video codec
-                    if (!string.IsNullOrEmpty(preset.VideoCodec))
+                    if (duration.TotalSeconds > 0)
                     {
-                        options.WithVideoCodec(preset.VideoCodec);
-                    }
-                    else
-                    {
-                        // Audio-only conversion - remove video stream
-                        options.WithCustomArgument("-vn");
-                    }
+                        var ofPass = Math.Min(100, progressTime.TotalSeconds / duration.TotalSeconds * 100.0);
+                        var currentProgress = (number * 100 + ofPass) / count;
+                        progress?.Report(currentProgress);
 
-                    // Audio codec
-                    if (!string.IsNullOrEmpty(preset.AudioCodec))
-                    {
-                        options.WithAudioCodec(preset.AudioCodec);
-                    }
-
-                    // Video bitrate
-                    if (!string.IsNullOrEmpty(preset.VideoBitrate))
-                    {
-                        options.WithCustomArgument($"-b:v {preset.VideoBitrate}");
-                    }
-
-                    // Audio bitrate
-                    if (!string.IsNullOrEmpty(preset.AudioBitrate))
-                    {
-                        options.WithCustomArgument($"-b:a {preset.AudioBitrate}");
-                    }
-
-                    // Resolution
-                    if (!string.IsNullOrEmpty(preset.Resolution))
-                    {
-                        var parts = preset.Resolution.Split('x');
-                        if (parts.Length == 2 && int.TryParse(parts[0], out var width) && int.TryParse(parts[1], out var height))
+                        // Log progress every 10% or every 10 seconds
+                        var now = DateTime.UtcNow;
+                        if (currentProgress - lastProgress >= 10 || (now - lastLogTime).TotalSeconds >= 10)
                         {
-                            options.WithVideoFilters(filter => filter.Scale(width, height));
+                            _logger.LogDebug("Conversion progress: ConversionId={ConversionId}, Progress={Progress}%",
+                                conversionId, currentProgress);
+                            lastProgress = currentProgress;
+                            lastLogTime = now;
                         }
-                    }
-
-                    // CRF (Constant Rate Factor)
-                    if (preset.CRF.HasValue)
-                    {
-                        options.WithCustomArgument($"-crf {preset.CRF.Value}");
-                    }
-
-                    // Additional arguments
-                    if (!string.IsNullOrEmpty(preset.AdditionalArgs))
-                    {
-                        options.WithCustomArgument(preset.AdditionalArgs);
                     }
                 });
 
-            // Set up progress tracking
-            var lastProgress = 0.0;
-            var lastLogTime = DateTime.UtcNow;
-
-            processor.NotifyOnProgress(progressTime =>
-            {
-                if (duration.TotalSeconds > 0)
-                {
-                    var currentProgress = (progressTime.TotalSeconds / duration.TotalSeconds) * 100.0;
-                    if (currentProgress > 100) currentProgress = 100;
-
-                    progress?.Report(currentProgress);
-
-                    // Log progress every 10% or every 10 seconds
-                    var now = DateTime.UtcNow;
-                    if (currentProgress - lastProgress >= 10 || (now - lastLogTime).TotalSeconds >= 10)
-                    {
-                        _logger.LogDebug("Conversion progress: ConversionId={ConversionId}, Progress={Progress}%",
-                            conversionId, currentProgress);
-                        lastProgress = currentProgress;
-                        lastLogTime = now;
-                    }
-                }
-            });
-
-            // Execute conversion
-            _logger.LogInformation("Starting FFmpeg conversion: ConversionId={ConversionId}", conversionId);
-
-            var success = await processor.ProcessAsynchronously(throwOnError: true);
+                _logger.LogInformation("Starting FFmpeg conversion: ConversionId={ConversionId}, Pass={Pass} of {Count}, Arguments={Arguments}",
+                    conversionId, number + 1, count, pass.OutputOptions);
+                var done = await processor.ProcessAsynchronously(throwOnError: true);
+                cts.Token.ThrowIfCancellationRequested();
+                return done;
+            }
 
             stopwatch.Stop();
 
@@ -281,6 +269,43 @@ public class ConversionService : IConversionService
         {
             _activeConversions.TryRemove(conversionId, out _);
             cts.Dispose();
+        }
+    }
+
+    /// <summary>A cancelled conversion leaves no half file that looks finished.</summary>
+    private async Task DeleteUnfinishedAsync(string path)
+    {
+        // FFmpeg can hold the file for a moment after it was told to stop
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Delete(path);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt == 50)
+                {
+                    _logger.LogWarning("Unfinished conversion not deleted: {Path}: {Error}", path, ex.Message);
+                    return;
+                }
+            }
+            await Task.Delay(100);
+        }
+    }
+
+    private void DeletePassFolder(DirectoryInfo? folder)
+    {
+        if (folder == null)
+            return;
+        try
+        {
+            folder.Delete(recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning("Statistics of the first pass not deleted: {Path}: {Error}", folder.FullName, ex.Message);
         }
     }
 

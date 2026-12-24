@@ -4,7 +4,7 @@ namespace FakeYtDlp;
 
 /// <summary>
 /// Stands in for yt-dlp in tests, so that they are fast and need no network.
-/// What it does depends on the URL: "fail" fails, "slow" takes its time, "list=", "/@" and "/channel/UC…" are
+/// What it does depends on the URL: "fail" fails, "slow" takes its time, "lateinfo" to give its details, "list=", "/@" and "/channel/UC…" are
 /// playlists and channels. Video IDs starting with "upcoming", "livenow", "waslive" and "postlive" are livestreams
 /// (FAKE_YTDLP_LIVE_STATE_FILE moves them on), "/@livech…" channels list such streams, and "renamed…" videos get
 /// a new title each time they are asked for. A channel's "/playlists" lists two playlists, and a "/@…noshorts…" channel
@@ -90,7 +90,9 @@ internal static class Program
 
         if (args.Any(a => a is "-J" or "--dump-single-json" or "-j" or "--dump-json"))
         {
-            Console.WriteLine(Describe(url));
+            if (url.Contains("lateinfo", StringComparison.Ordinal))
+                await Task.Delay(TimeSpan.FromSeconds(30));
+            Console.WriteLine(Describe(url, args.Contains("--write-comments")));
             return 0;
         }
 
@@ -108,12 +110,21 @@ internal static class Program
         return await DownloadAsync(args, url);
     }
 
-    private static string Describe(string url)
+    private static string Describe(string url, bool withComments)
     {
         var channelId = ChannelId(url);
         if (!url.Contains("/@", StringComparison.Ordinal) && !url.Contains("list=", StringComparison.Ordinal) && channelId == null)
         {
-            return JsonSerializer.Serialize(Video(GetId(url)));
+            var video = Video(GetId(url));
+            if (withComments)
+            {
+                video["comments"] = new[]
+                {
+                    new Dictionary<string, object?> { ["id"] = "c1", ["parent"] = "root", ["author"] = "Fake viewer", ["text"] = "A fake comment", ["timestamp"] = 1681560000 }
+                };
+            }
+
+            return JsonSerializer.Serialize(video);
         }
 
         // Names of fake channels and playlists start their video IDs; a /channel/UC… channel uses the end of its ID

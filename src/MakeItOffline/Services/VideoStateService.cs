@@ -49,7 +49,7 @@ public interface IVideoStateService
     /// <summary>Makes the videos favourites or not. Returns how many changed.</summary>
     Task<int> SetFavoriteAsync(IReadOnlyCollection<int> videoIds, bool favorite);
 
-    /// <summary>Marks the videos as downloaded (<see cref="DownloadStatus.Complete"/>) or not downloaded (<see cref="DownloadStatus.Queued"/>) without touching files on disk. Returns how many changed.</summary>
+    /// <summary>Marks the videos as downloaded (<see cref="DownloadStatus.Complete"/>) or not downloaded (<see cref="DownloadStatus.Queued"/>, offered for download again) without touching files on disk; the file is linked again when marked as downloaded. Returns how many changed.</summary>
     Task<int> SetDownloadedAsync(IReadOnlyCollection<int> videoIds, bool downloaded);
 
     /// <summary>
@@ -75,11 +75,14 @@ public interface IVideoStateService
 public sealed class VideoStateService : IVideoStateService
 {
     private readonly IDbContextFactory<MakeItOfflineDbContext> _contextFactory;
+    private readonly Func<string?>? _downloadFolder;
     private readonly ILoggerService _logger;
 
-    public VideoStateService(IDbContextFactory<MakeItOfflineDbContext> contextFactory)
+    /// <param name="downloadFolder">Where a stored path that is not a full path is.</param>
+    public VideoStateService(IDbContextFactory<MakeItOfflineDbContext> contextFactory, Func<string?>? downloadFolder = null)
     {
         _contextFactory = contextFactory;
+        _downloadFolder = downloadFolder;
         _logger = LoggerService.ForContext<VideoStateService>();
     }
 
@@ -168,14 +171,33 @@ public sealed class VideoStateService : IVideoStateService
                 video.Status = DownloadStatus.Complete;
                 video.DownloadedAt ??= now;
                 video.ErrorMessage = null;
+                // The file it had when it was marked as not downloaded
+                if (string.IsNullOrEmpty(video.FilePath) && !string.IsNullOrEmpty(video.UnlinkedFilePath))
+                    video.FilePath = video.UnlinkedFilePath;
+                video.MarkedNotDownloadedAt = null;
                 changed++;
             }
             else
             {
-                if (video.Status != DownloadStatus.Complete)
+                // Earlier versions kept the file of a video marked as not downloaded, so it was never offered again
+                if (video.Status != DownloadStatus.Complete &&
+                    (video.Status == DownloadStatus.Downloading || string.IsNullOrEmpty(video.FilePath)))
                     continue;
                 video.Status = DownloadStatus.Queued;
                 video.DownloadedAt = null;
+                // Without a file it is offered for download; the file itself stays on disk, to be linked again
+                var file = video.FileRemovedAt == null ? video.FilePath : null;
+                video.FilePath = null;
+                video.UnlinkedFilePath = file;
+                video.MarkedNotDownloadedAt = now;
+                video.FileRemovedAt = null;
+                // As in Tartube, a video that is not downloaded is not archived, new or missing
+                video.IsArchived = false;
+                video.ArchivedAt = null;
+                VideoMarks.SetNew(video, false, now);
+                video.IsMissing = false;
+                video.MissingDetectedAt = null;
+                video.MissingReason = null;
                 changed++;
             }
         }
@@ -291,20 +313,23 @@ public sealed class VideoStateService : IVideoStateService
                 || (v.Status == DownloadStatus.Failed && !v.IsMissing && v.ErrorMessage != null && v.ErrorMessage != ""))
             .ToListAsync();
 
+        foreach (var video in candidates)
+            video.FilePath = VideoPlayerService.ResolveVideoFilePath(video.FilePath, _downloadFolder?.Invoke()) ?? video.FilePath;
+
         // A file another library video records is never taken for this one. Paths are compared in memory: stored
         // paths may differ in case or slashes, which SQL would take for other paths
         var recorded = (await context.Videos.AsNoTracking()
                 .Where(v => v.FilePath != null && v.FilePath != "")
                 .Select(v => v.FilePath!)
                 .ToListAsync())
-            .Select(NormalizePath)
+            .Select(FullPath)
             .Where(p => p != null)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var listings = new ConcurrentDictionary<string, IReadOnlyList<string>?>(StringComparer.OrdinalIgnoreCase);
         var list = listFolder ?? MissingVideoDetector.ListFolder;
         string? FindRenamed(Video video) => MissingVideoDetector.FindRenamedFile(video.FilePath!,
             DuplicateDetectionService.ExtractId(video.Url), folder => listings.GetOrAdd(folder, list),
-            file => NormalizePath(file) is { } full && recorded.Contains(full));
+            file => FullPath(file) is { } full && recorded.Contains(full));
 
         var audit = await Task.Run(() => MissingVideoDetector.Audit(candidates, fileExists, FindRenamed));
         var now = DateTime.UtcNow;
@@ -412,15 +437,5 @@ public sealed class VideoStateService : IVideoStateService
         return changed;
     }
 
-    private static string? NormalizePath(string path)
-    {
-        try
-        {
-            return Path.GetFullPath(path);
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
-        {
-            return null;
-        }
-    }
+    private string? FullPath(string? path) => LibraryVideoRemover.FullPath(path, _downloadFolder?.Invoke());
 }

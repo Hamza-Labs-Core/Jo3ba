@@ -22,7 +22,7 @@ namespace MakeItOffline.Tests.Services;
 /// <summary>Videos found by a check sort in the site's order: newest first in a channel, its own order in a playlist.</summary>
 public sealed class ListOrderTests : IDisposable
 {
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly TestDbContextFactory _factory;
     private readonly ChannelRepository _channels;
     private readonly PlaylistRepository _playlists;
@@ -33,7 +33,7 @@ public sealed class ListOrderTests : IDisposable
     public ListOrderTests()
     {
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(options))
             context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(options);

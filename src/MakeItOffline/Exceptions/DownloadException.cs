@@ -142,5 +142,9 @@ public enum DownloadErrorType
     FFmpegNotFound,
     InvalidUrl,
     FileSystemError,
-    Timeout
+    Timeout,
+    /// <summary>An option of the download's profile would leave its VPN route</summary>
+    OptionLeavesRoute,
+    /// <summary>The part wanted of a downloaded video could not be cut out of it</summary>
+    PartNotCut
 }

@@ -36,9 +36,9 @@ public sealed class SubscriptionServiceChannelSourcesTests : IDisposable
 
     public SubscriptionServiceChannelSourcesTests()
     {
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         var factory = new TestDbContextFactory(options);
@@ -111,6 +111,10 @@ public sealed class SubscriptionServiceChannelSourcesTests : IDisposable
         var channel = await SeedChannelAsync();
 
         var listing = await _service.ListChannelSourcesAsync(channel.Id, ChannelSourceKinds.Shorts | ChannelSourceKinds.Playlists);
+
+        // youtube-dl knows no 1:N
+        _runner.FetchCalls.Should().NotBeEmpty()
+            .And.OnlyContain(call => YtDlpArgs.Values(call.Options!, "--playlist-items").Single().StartsWith("1-"));
 
         _runner.FetchCalls.Select(c => c.Url).Should().BeEquivalentTo(
             "https://www.youtube.com/@music/shorts", "https://www.youtube.com/@music/playlists");
@@ -190,6 +194,7 @@ public sealed class SubscriptionServiceChannelSourcesTests : IDisposable
         channel.DownloadFolder = "/media/music";
         channel.LibraryFolderId = folder.Id;
         channel.DontDownload = true;
+        channel.AlwaysSimulate = true;
         await _channels.UpdateAsync(channel);
         var listing = await _service.ListChannelSourcesAsync(channel.Id, ChannelSourceKinds.All);
 
@@ -202,7 +207,21 @@ public sealed class SubscriptionServiceChannelSourcesTests : IDisposable
         saved.Select(p => p.Name).Should().Equal("Music - Live", "Mix", "Live sets");
         saved.Select(p => p.PlaylistId).Should().Equal(null, "PLmix", "PLsets");
         saved.Should().OnlyContain(p => p.ChannelId == channel.Id && p.IsSubscribed && p.AutoDownload && p.VpnRoute == "Direct" &&
-            p.DownloadFolder == "/media/music" && p.LibraryFolderId == folder.Id && p.DontDownload && !p.DontCheck);
+            p.DownloadFolder == "/media/music" && p.LibraryFolderId == folder.Id && p.DontDownload && !p.AlwaysSimulate && !p.DontCheck,
+            "the channel's Always simulate is looked up, never copied");
+    }
+
+    [Fact]
+    public async Task Add_ShouldGiveThePlaylistsTheChannelsDontAddVideos()
+    {
+        var channel = await SeedChannelAsync();
+        channel.DontAddVideos = true;
+        await _channels.UpdateAsync(channel);
+        var listing = await _service.ListChannelSourcesAsync(channel.Id, ChannelSourceKinds.Playlists);
+
+        await _service.AddChannelSourcesAsync(channel.Id, listing.Sources);
+
+        (await _context.Playlists.AsNoTracking().ToListAsync()).Should().NotBeEmpty().And.OnlyContain(p => p.DontAddVideos);
     }
 
     [Fact]

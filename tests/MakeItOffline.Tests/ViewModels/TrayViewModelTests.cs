@@ -9,7 +9,7 @@ using Xunit;
 
 namespace MakeItOffline.Tests.ViewModels;
 
-[Collection("Tray")]
+[Collection("SystemShell")]
 public sealed class TrayViewModelTests
 {
     private readonly ObservableCollection<DownloadItem> _items = [];

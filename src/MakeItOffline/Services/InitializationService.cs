@@ -15,6 +15,7 @@ public class InitializationService
 {
     private readonly SplashViewModel _splashViewModel;
     private readonly IServiceProvider _serviceProvider;
+    private AutoDeleteAfterDownloads? _autoDeleteAfterDownloads;
 
     public InitializationService(SplashViewModel splashViewModel, IServiceProvider serviceProvider)
     {
@@ -775,24 +776,29 @@ public class InitializationService
                 });
             }
 
-            // Auto-delete of old downloads (Settings > Storage): 5 minutes after startup, then once a day when on
+            // Auto-delete of old downloads (Settings > Library & storage): 5 minutes after startup, then once a day when on,
+            // and when its setting says so after the downloads are done
             var autoDelete = _serviceProvider.GetService<IAutoDeleteService>();
             var storageSettings = _serviceProvider.GetService<Models.AppSettings>();
             if (autoDelete != null && storageSettings != null)
             {
                 var saver = _serviceProvider.GetService<SettingsService>();
-                _ = Task.Run(() => AutoDeleteRunner.RunInBackgroundAsync(
-                    autoDelete, () => storageSettings, OperationsHistoryService.Instance,
-                    s => saver?.SaveSettingsAsync(s) ?? Task.CompletedTask,
-                    TimeSpan.FromMinutes(5), TimeSpan.FromHours(1),
-                    deleted: result => _serviceProvider.GetService<INotificationService>()?.ShowEvent(DesktopNotifications.AppEvent.AutoDeleted, new Models.AppNotification
+                Func<Models.AppSettings, Task> save = s => saver?.SaveSettingsAsync(s) ?? Task.CompletedTask;
+                Action<AutoDeleteResult> deleted = result => _serviceProvider.GetService<INotificationService>()?.ShowEvent(
+                    DesktopNotifications.AppEvent.AutoDeleted, new Models.AppNotification
                     {
                         Type = Models.NotificationType.Info,
                         Title = Loc.T("Initialization.AutoDeleteRemovedOldDownloads"),
                         Message = result.Summary,
                         Details = string.Join(Environment.NewLine, result.Lines),
                         AutoDismissSeconds = 20
-                    }, showToast: true, screen: "Library")));
+                    }, showToast: true, screen: "Library");
+                _ = Task.Run(() => AutoDeleteRunner.RunInBackgroundAsync(
+                    autoDelete, () => storageSettings, OperationsHistoryService.Instance, save,
+                    TimeSpan.FromMinutes(5), TimeSpan.FromHours(1), deleted: deleted));
+                if (_serviceProvider.GetService<IDownloadQueueManager>() is { } downloads)
+                    _autoDeleteAfterDownloads ??= new AutoDeleteAfterDownloads(downloads, storageSettings, () => AutoDeleteRunner.RunAsync(
+                        autoDelete, () => storageSettings, OperationsHistoryService.Instance, save, deleted: deleted));
                 Log.Information("Auto-delete scheduled: first check in 5 minutes, Enabled={Enabled}", storageSettings.AutoDeleteEnabled);
             }
 

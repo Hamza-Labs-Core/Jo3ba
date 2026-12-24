@@ -26,17 +26,18 @@ public sealed class ChannelHomeCheckTests : IDisposable
 {
     private const string Home = "https://www.youtube.com/@several";
     private const string ChannelId = "UCaaaaaaaaaaaaaaaaaaaaaa";
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly ChannelRepository _channels;
     private readonly PlaylistRepository _playlists;
     private readonly VideoRepository _videos;
     private readonly AppSettings _settings = new() { YtDlpPath = "yt-dlp", FFmpegPath = "ffmpeg", DownloadFolder = "/tmp/downloads" };
     private readonly List<(string Url, string Options)> _asked = [];
+    private string[] _errors = [];
 
     public ChannelHomeCheckTests()
     {
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(options))
             context.Database.EnsureCreated();
         var factory = new TestDbContextFactory(options);
@@ -61,7 +62,7 @@ public sealed class ChannelHomeCheckTests : IDisposable
             var data = url.EndsWith("/videos", StringComparison.Ordinal) ? videos
                 : url.EndsWith("/shorts", StringComparison.Ordinal) ? shorts
                 : new VideoData { ID = "@several", Title = "Several", Entries = [videos, shorts] };
-            return Task.FromResult(new RunResult<VideoData>(true, [], data));
+            return Task.FromResult(new RunResult<VideoData>(true, _errors, data));
         }
     });
 
@@ -109,5 +110,27 @@ public sealed class ChannelHomeCheckTests : IDisposable
 
         output[0].Should().StartWith("> yt-dlp ").And.Contain("--flat-playlist").And.EndWith($"-- \"{Home}\"");
         output.Count(line => line.StartsWith("> yt-dlp", StringComparison.Ordinal)).Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Check_ShouldShowErrorsAndCommands_OnlyWhenTheTerminalShowsThem(bool shown)
+    {
+        _errors = ["WARNING: refused https://cdn.example.com/a?token=abc123"];
+        _settings.TerminalCheckErrors = _settings.TerminalCommands = shown;
+        var channel = await _channels.AddAsync(new Channel { Url = Home, Name = "Several", IsSubscribed = true });
+        var streamed = new List<string>();
+
+        await CheckAsync(Check.Streaming, channel.Id, streamed);
+        var details = (await Service().CheckChannelForNewVideosWithDetailsAsync(channel.Id)).ToolOutput;
+
+        foreach (var output in new[] { streamed, details })
+        {
+            output.Any(l => l.StartsWith("> yt-dlp", StringComparison.Ordinal)).Should().Be(shown);
+            output.Any(l => l.EndsWith("yt-dlp stderr:", StringComparison.Ordinal)).Should().Be(shown);
+            output.Contains("  WARNING: refused https://cdn.example.com/a?token=***").Should().Be(shown);
+            output.Should().Contain(l => l.Contains("Running yt-dlp data fetch"), "Jo3ba's own lines stay");
+        }
     }
 }

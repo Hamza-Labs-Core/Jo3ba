@@ -1394,6 +1394,20 @@ public class DownloadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DescribeCommand_WithOnlyTheProfilesOptions_ShouldShowOnlyThem()
+    {
+        var profile = HdProfile();
+        profile.CustomArguments = "-f 18";
+        profile.OnlyCustomArguments = true;
+        var video = ExistingVideo(31, new Channel { Id = 9, Name = "HD channel", Url = "https://www.youtube.com/@hd", DownloadProfile = profile });
+
+        var command = await CreateService(videoRepository: CreateDefaultVideoRepositoryMock(video).Object).DescribeCommandAsync(video);
+
+        command.Options.Should().Contain("-f \"18\"").And.Contain("HD channel").And.NotContain("height<=").And.NotContain("--write-thumbnail")
+            .And.NotContain("--sub-langs");
+    }
+
+    [Fact]
     public async Task DescribeCommand_ShouldShowTheDownloadsOptions_WithSecretsHidden()
     {
         var profile = HdProfile();
@@ -1411,6 +1425,19 @@ public class DownloadServiceTests : IDisposable
         command.TestArguments.Should().EndWith($"--simulate --no-download-archive -- \"{video.Url}\"");
         command.TestArguments.LastIndexOf(" --simulate", StringComparison.Ordinal)
             .Should().BeGreaterThan(command.TestArguments.IndexOf("--no-simulate", StringComparison.Ordinal), "yt-dlp uses the last of the two");
+    }
+
+    [Fact]
+    public async Task DescribeCommand_WithYoutubeDl_ShouldShowWhatItIsGiven()
+    {
+        var video = ExistingVideo(32);
+        var settings = new AppSettings { DownloadFolder = Path.GetTempPath(), YtDlpPath = "youtube-dl" };
+
+        var command = await CreateService(settings, CreateDefaultVideoRepositoryMock(video).Object).DescribeCommandAsync(video);
+
+        command.Program.Should().Be("youtube-dl");
+        command.Options.Should().NotContain("--js-runtimes").And.NotContain("--print");
+        command.TestArguments.Should().EndWith($"--simulate --download-archive \"\" -- \"{video.Url}\"");
     }
 
     [Fact]
@@ -2206,6 +2233,7 @@ public class DownloadServiceTests : IDisposable
     [InlineData("something else", BestFormat)]
     [InlineData("1080p", "bestvideo[height<=1080]+bestaudio/best[height<=1080]")]
     [InlineData("360p", "bestvideo[height<=360]+bestaudio/best[height<=360]")]
+    [InlineData("1080p60", "bestvideo[height<=1080][fps<=?60]+bestaudio/best[height<=1080]")]
     public async Task DownloadVideoAsync_WithoutProfile_ShouldUsePreferredQuality(string? quality, string expectedFormat)
     {
         _testSettings.PreferredQuality = quality!;
@@ -2227,6 +2255,25 @@ public class DownloadServiceTests : IDisposable
         await service.DownloadVideoAsync(new DownloadItem { Url = "https://example.com/later", Title = "Later" });
 
         runner.DownloadCalls[0].Options!.Format.ToString().Should().Contain("height<=480");
+    }
+
+    [Theory]
+    [InlineData("aac", AudioConversionFormat.M4a, true, "192K")]
+    [InlineData("vorbis", AudioConversionFormat.Vorbis, true, "4")]
+    [InlineData("flac", AudioConversionFormat.Flac, true, "192K")]
+    [InlineData("wav", AudioConversionFormat.Wav, false, "192K")]
+    public async Task DownloadVideoAsync_WithAnAudioFormat_ShouldEmbedTheThumbnailOnlyWhereItFits(string format, AudioConversionFormat expected, bool embedded, string quality)
+    {
+        var runner = new FakeYtDlpRunner();
+        var profile = new DownloadProfile { Name = "Audio", AudioOnly = true, AudioFormat = format, AudioQuality = "192", EmbedThumbnail = true, EmbedMetadata = true };
+
+        await CreateService(runner: runner).DownloadVideoAsync(new DownloadItem { Url = "https://example.com/audio", Title = "Audio" }, profile);
+
+        var options = runner.DownloadCalls[0].Options!;
+        options.AudioFormat.Should().Be(expected);
+        options.EmbedThumbnail.Should().Be(embedded, "yt-dlp fails a WAV download whose thumbnail is to be embedded");
+        options.EmbedMetadata.Should().BeTrue();
+        options.ToString().Should().Contain($"--audio-quality \"{quality}\"").And.Contain($"--audio-format \"{(format == "aac" ? "m4a" : format)}\"");
     }
 
     #endregion

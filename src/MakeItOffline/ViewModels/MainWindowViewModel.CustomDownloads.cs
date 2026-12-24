@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -35,11 +36,21 @@ public partial class MainWindowViewModel
     internal void RefreshCustomDownloads()
     {
         CustomFileMessage = null;
-        CustomDownloadMirrors = [MirrorChoice.Active, .. (Settings.Mirror?.Instances ?? []).Select(m => new MirrorChoice(m.Id, m.Name))];
+        CustomDownloadMirrors = MirrorChoices();
         CustomDownloadRows.Clear();
         foreach (var set in Settings.CustomDownloads ?? [])
             CustomDownloadRows.Add(new CustomDownloadRow(this, set));
         _ = LoadCustomDownloadProfilesAsync();
+    }
+
+    private IReadOnlyList<MirrorChoice> MirrorChoices() =>
+        [MirrorChoice.Active, .. (Settings.Mirror?.Instances ?? []).Select(m => new MirrorChoice(m.Id, m.Name))];
+
+    /// <summary>Settings closed: the Schedules tab shows the custom downloads as they are now.</summary>
+    partial void OnIsSettingsOverlayVisibleChanged(bool value)
+    {
+        if (!value)
+            Schedules?.RefreshCustomDownloads();
     }
 
     [ObservableProperty]
@@ -53,14 +64,18 @@ public partial class MainWindowViewModel
         CustomFileMessage = null;
         try
         {
-            var profiles = await ProfileChoice.LoadAsync(_profilesService, _logger);
-            var json = SavedOptionFiles.Export(set, profiles.FirstOrDefault(p => p.Id == set.ProfileId)?.Name,
-                Settings.Mirror?.Instances?.FirstOrDefault(m => m.Id == set.MirrorId)?.Name);
+            var profile = set.ProfileId is { } id && _profilesService != null
+                ? (await _profilesService.GetAllProfilesAsync()).FirstOrDefault(p => p.Id == id)
+                : null;
+            var mirror = Settings.Mirror?.Instances?.FirstOrDefault(m => m.Id == set.MirrorId);
+            var json = SavedOptionFiles.Export(set, profile?.Name, mirror?.Name, profile, mirror);
             var path = await SavedOptionFiles.PickAsync(Loc.T("OptionFile.ExportCustom"), "custom-download.json");
             if (string.IsNullOrWhiteSpace(path))
                 return;
             await SavedOptionFiles.SaveAsync(path, json);
             CustomFileMessage = Loc.F("OptionFile.Exported", set.Name);
+            if (profile != null && ProfilePortabilityService.LeftOutOfExport([profile]) is { } leftOut)
+                CustomFileMessage += Environment.NewLine + leftOut;
         }
         catch (Exception ex)
         {
@@ -78,13 +93,19 @@ public partial class MainWindowViewModel
             if (string.IsNullOrWhiteSpace(path))
                 return;
             var json = await SavedOptionFiles.LoadAsync(path);
+            var (set, notes) = await SavedOptionFiles.ImportCustomAsync(json, Settings, _profilesService);
+            // The lists have to have the new profile and mirror before the row picks them
+            CustomDownloadMirrors = MirrorChoices();
+            SettingsScreen.Mirrors.RefreshFromSettings();
             await LoadCustomDownloadProfilesAsync();
-            var set = SavedOptionFiles.ImportCustom(json, Settings, CustomDownloadProfiles);
+            await DownloadProfiles.LoadAsync();
             Settings.CustomDownloads ??= [];
             Settings.CustomDownloads.Add(set);
             CustomDownloadRows.Add(new CustomDownloadRow(this, set));
             await SettingsScreen.CheckForChangesAsync();
-            CustomFileMessage = Loc.F("OptionFile.Imported", set.Name);
+            CustomFileMessage = string.Join(Environment.NewLine, notes.Prepend(Loc.F("OptionFile.Imported", set.Name)));
+            _logger.LogInformation("Custom download imported: {Name} ({Id}), Profile={Profile}, Mirror={Mirror}, Notes={Notes}",
+                set.Name, set.Id, set.ProfileId?.ToString() ?? "(own)", set.MirrorId ?? "(none)", notes);
         }
         catch (Exception ex)
         {
@@ -172,24 +193,36 @@ public partial class MainWindowViewModel
             tree.CustomDownloadRequested += (_, folder) => OpenCustomDownload(CustomDownloadTargets.Folder(folder.Id), folder.Name);
     }
 
-    /// <summary>Opens the chooser for these channels, playlists or library folders.</summary>
+    /// <summary>
+    /// Opens the chooser for these channels, playlists or library folders. While a custom download runs it shows that
+    /// run, with its target and message, until it ends.
+    /// </summary>
     public void OpenCustomDownload(CustomDownloadTargets targets, string name)
     {
+        if (IsCustomDownloadRunning)
+        {
+            IsCustomDownloadOpen = true;
+            _logger.LogInformation("Custom download chooser asked for {Target} while the one of {Running} runs", name, CustomDownloadTarget);
+            return;
+        }
+
         _customDownloadTargets = targets;
         CustomDownloadTarget = name;
         CustomDownloadChoices = (Settings.CustomDownloads ?? []).Where(c => !string.IsNullOrWhiteSpace(c.Name)).ToList();
         SelectedCustomDownload = CustomDownloadChoices.FirstOrDefault(c => c.Id == SelectedCustomDownload?.Id) ?? CustomDownloadChoices.FirstOrDefault();
         CustomDownloadMessage = null;
         IsCustomDownloadOpen = true;
-        _logger.LogInformation("Custom download chooser opened for {Target}: Channels={Channels}, Playlists={Playlists}, Folders={Folders}, Sets={Sets}",
-            name, targets.ChannelIds.Count, targets.PlaylistIds.Count, targets.FolderIds.Count, CustomDownloadChoices.Count);
+        _logger.LogInformation("Custom download chooser opened for {Target}: All={All}, Channels={Channels}, Playlists={Playlists}, Folders={Folders}, Sets={Sets}",
+            name, targets.IsAll, targets.ChannelIds.Count, targets.PlaylistIds.Count, targets.FolderIds.Count, CustomDownloadChoices.Count);
     }
 
     private bool CanRunCustomDownload() => SelectedCustomDownload != null && !IsCustomDownloadRunning;
 
-    /// <summary>Runs the chosen custom download on what the chooser was opened for.</summary>
-    [RelayCommand(CanExecute = nameof(CanRunCustomDownload))]
-    private async Task RunCustomDownloadAsync()
+    /// <summary>
+    /// Runs the chosen custom download on what the chooser was opened for. Its cancel command is the chooser's Stop.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanRunCustomDownload), IncludeCancelCommand = true)]
+    private async Task RunCustomDownloadAsync(CancellationToken cancellationToken)
     {
         if (SelectedCustomDownload is not { } set || _customDownloadTargets is not { } targets)
             return;
@@ -210,41 +243,37 @@ public partial class MainWindowViewModel
 
         IsCustomDownloadRunning = true;
         CustomDownloadMessage = set.CheckFirst ? Loc.T("CustomDownloads.Checking") : Loc.T("CustomDownloads.Queueing");
+        // The limits of Settings count over all of its checks and downloads
+        var limits = BatchLimits.FromSettings(Settings);
+        var limited = limits.IsOff ? null : new LimitedRun(limits, downloads: true);
         try
         {
-            var outcome = await runner.RunAsync(set, targets);
-            CustomDownloadMessage = DescribeCustomDownload(outcome, set);
+            var outcome = await runner.RunAsync(set, targets, cancellationToken, new CustomDownloadRunOptions { Run = limited });
+            CustomDownloadMessage = outcome.Describe(set);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogInformation("Custom download {Name} on {Target} was stopped", set.Name, CustomDownloadTarget);
+            CustomDownloadMessage = Loc.T("CustomDownloads.Stopped");
+        }
+        catch (Exception ex)
         {
             _logger.LogError(ex, "Custom download {Name} failed", set.Name);
             CustomDownloadMessage = Loc.F("CustomDownloads.Failed", ex.Message);
         }
         finally
         {
+            if (limited != null)
+                await limited.CompleteAsync();
             IsCustomDownloadRunning = false;
         }
-    }
-
-    private static string DescribeCustomDownload(CustomDownloadOutcome outcome, CustomDownload set)
-    {
-        if (outcome.Sources + outcome.Videos == 0)
-            return Loc.T("CustomDownloads.NothingToRunOn");
-        var text = outcome.Videos > 0
-            ? Loc.F("CustomDownloads.QueuedVideos", outcome.Queued, outcome.Videos, set.Name)
-            : Loc.F("CustomDownloads.Queued", outcome.Queued, outcome.Sources, set.Name);
-        if (outcome.AlreadyQueued > 0)
-            text += " " + Loc.F("CustomDownloads.AlreadyQueued", outcome.AlreadyQueued);
-        if (outcome.NotDownloaded > 0)
-            text += " " + Loc.F("CustomDownloads.DontDownloadSkipped", outcome.NotDownloaded);
-        return text;
     }
 
     private CustomDownloadRunner? MakeCustomDownloadRunner() =>
         _downloadQueueManager == null || _customDownloadSubscriptions == null
             ? null
             : new CustomDownloadRunner(_customDownloadSubscriptions, _customDownloadChecks, _downloadQueueManager,
-                App.ServiceProvider?.GetService<IFolderRepository>(), _logger);
+                App.ServiceProvider?.GetService<IFolderRepository>(), _logger, App.ServiceProvider?.GetService<ILivestreamRecorder>());
 
     [RelayCommand]
     private void CloseCustomDownload() => IsCustomDownloadOpen = false;

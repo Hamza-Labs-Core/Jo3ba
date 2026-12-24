@@ -33,6 +33,8 @@ public interface IChannelRepository
     Task RecordCheckAsync(int id, DateTime checkedAt, string? error, string? warnings = null);
     /// <summary>A check read the whole list, so nothing is left from when checks read only its first items.</summary>
     Task SetWholeListReadAsync(int id);
+    /// <summary>The list a check got through; empty while one is under way. Changes nothing else.</summary>
+    Task SetReadListAsync(int id, string list);
     /// <summary>Sets the feed read for new livestreams; null uses the site's own. Changes nothing else.</summary>
     Task SetFeedAsync(int id, string? feedUrl);
     Task DeleteAsync(int id);
@@ -68,6 +70,12 @@ public interface IChannelRepository
 
     /// <summary>Sets its "Don't check" and "Don't download" switches. Throws when the channel is gone.</summary>
     Task SetSwitchesAsync(int channelId, bool dontCheck, bool dontDownload);
+
+    /// <summary>Sets its "Always simulate" switch. Throws when the channel is gone.</summary>
+    Task SetAlwaysSimulateAsync(int channelId, bool alwaysSimulate);
+
+    /// <summary>Sets "Don't add videos to the library"; turning it on turns the other switches off.</summary>
+    Task SetDontAddVideosAsync(int channelId, bool dontAddVideos);
 
     /// <summary>Updates the cached local avatar and/or banner file paths for a channel.</summary>
     Task UpdateMediaPathsAsync(int channelId, string? thumbnailFilePath, string? bannerFilePath);

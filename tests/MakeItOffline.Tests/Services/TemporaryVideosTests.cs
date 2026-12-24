@@ -27,9 +27,9 @@ public sealed class TemporaryVideosTests : IDisposable
 
     public TemporaryVideosTests()
     {
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(options))
             context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(options);
@@ -118,6 +118,61 @@ public sealed class TemporaryVideosTests : IDisposable
         File.Exists(thumb).Should().BeFalse();
         (await FindAsync(video.Id)).Should().BeNull();
         (await FindAsync(noFile.Id)).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(TemporaryEntry.NotDownloaded)]
+    [InlineData(TemporaryEntry.FileRemoved)]
+    public async Task EmptyAsync_ShouldKeepTheEntryOfAVideoThatWasListedBefore(TemporaryEntry entry)
+    {
+        var file = MakeFile(Path.Combine(TemporaryFolder, "Talk.mp4"));
+        var subtitle = MakeFile(Path.Combine(TemporaryFolder, "Talk.en.srt"));
+        var thumbnail = MakeFile(Path.Combine(TemporaryFolder, "Talk.jpg"));
+        var info = MakeFile(Path.Combine(_downloads, "Talk.info.json"));
+        var video = await AddAsync("Talk", file, temporary: true, v =>
+        {
+            v.TemporaryEntry = entry;
+            v.ThumbnailFilePath = thumbnail;
+            v.InfoJsonPath = info;
+            v.IsNew = true;
+            v.IsBookmarked = true;
+            v.DownloadedAt = DateTime.UtcNow;
+            v.SubtitleFiles.Add(new SubtitleFile { FilePath = subtitle, LanguageCode = "en", Format = "srt", Video = v });
+        });
+
+        await _temporary.EmptyAsync();
+
+        File.Exists(file).Should().BeFalse();
+        File.Exists(subtitle).Should().BeFalse();
+        File.Exists(info).Should().BeTrue("it is outside the Temporary folder");
+        var saved = (await FindAsync(video.Id))!;
+        saved.Should().BeEquivalentTo(new
+        {
+            IsTemporary = false,
+            TemporaryEntry = TemporaryEntry.None,
+            FilePath = (string?)null,
+            ThumbnailFilePath = (string?)null,
+            InfoJsonPath = info,
+            IsNew = false,
+            IsBookmarked = true
+        });
+        saved.SubtitleFiles.Should().BeEmpty();
+        saved.Status.Should().Be(entry == TemporaryEntry.FileRemoved ? DownloadStatus.Complete : DownloadStatus.Queued);
+        saved.IsFileRemoved.Should().Be(entry == TemporaryEntry.FileRemoved, "a removed file is not downloaded again by itself");
+    }
+
+    [Fact]
+    public async Task KeptThenMovedInAgain_ShouldLeaveTheLibrary()
+    {
+        var file = MakeFile(Path.Combine(TemporaryFolder, "Talk.mp4"));
+        var video = await AddAsync("Talk", file, temporary: true, v => v.TemporaryEntry = TemporaryEntry.NotDownloaded);
+
+        await _temporary.KeepAsync([video.Id]);
+        (await FindAsync(video.Id))!.TemporaryEntry.Should().Be(TemporaryEntry.None);
+        await _temporary.MoveInAsync([video.Id]);
+        await _temporary.EmptyAsync();
+
+        (await FindAsync(video.Id)).Should().BeNull();
     }
 
     [Fact]
@@ -292,5 +347,56 @@ public sealed class TemporaryVideosTests : IDisposable
     {
         new AppSettings().EmptyTemporaryOnExit.Should().BeTrue();
         new AppSettings().OpenTemporaryOnExit.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(DownloadStatus.Failed, null, false, true)]
+    [InlineData(DownloadStatus.Queued, null, false, true)]
+    [InlineData(DownloadStatus.Failed, "kept.mp4", false, false)]
+    [InlineData(DownloadStatus.Queued, "kept.mp4", false, false)]
+    [InlineData(DownloadStatus.Complete, "kept.mp4", false, false)]
+    [InlineData(DownloadStatus.Complete, null, false, false)]
+    [InlineData(DownloadStatus.Complete, "gone.mp4", true, true)]
+    public void DownloadTemporarily_ShouldOnlyBeOffered_WithoutAFileOfItsOwn(DownloadStatus status, string? file, bool removed, bool offered)
+    {
+        new Video { Url = "https://example.org/v", Title = "v", Status = status, FilePath = file, FileRemovedAt = removed ? DateTime.UtcNow : null }
+            .CanDownloadTemporarily.Should().Be(offered);
+    }
+
+    [Fact]
+    public async Task EmptyAsync_ShouldForgetTheSeparateFilesThatWereInTheFolder()
+    {
+        var file = MakeFile(Path.Combine(TemporaryFolder, "Talk.mp4"));
+        var inside = MakeFile(Path.Combine(TemporaryFolder, "Covers", "one.jpg"));
+        var outside = MakeFile(Path.Combine(_downloads, "Covers", "one.jpg"));
+        var video = await AddAsync("Talk", file, temporary: true, v =>
+            (v.TemporaryEntry, v.SeparateFiles) = (TemporaryEntry.NotDownloaded, inside + "\n" + outside));
+
+        await _temporary.EmptyAsync();
+
+        (await FindAsync(video.Id))!.SeparateFiles.Should().Be(outside);
+        File.Exists(outside).Should().BeTrue();
+        File.Exists(inside).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ATemporaryDownloadOfAMarkedVideo_ShouldLeaveTheFileItHadKnown()
+    {
+        var own = MakeFile(Path.Combine(_downloads, "Own.mp4"));
+        var file = MakeFile(Path.Combine(TemporaryFolder, "Talk.mp4"));
+        var video = await AddAsync("Talk", null, change: v => (v.UnlinkedFilePath, v.Status) = (own, DownloadStatus.Queued));
+        await using (var context = _factory.CreateDbContext())
+        {
+            // As the download service saves a finished temporary download
+            var saved = await context.Videos.SingleAsync(v => v.Id == video.Id);
+            (saved.TemporaryEntry, saved.IsTemporary) = (TemporaryVideos.EntryOf(saved), true);
+            (saved.FilePath, saved.Status) = (file, DownloadStatus.Complete);
+            await context.SaveChangesAsync();
+        }
+
+        await _temporary.EmptyAsync();
+
+        (await FindAsync(video.Id))!.Should().BeEquivalentTo(new { FilePath = (string?)null, UnlinkedFilePath = own, Status = DownloadStatus.Queued });
+        File.Exists(own).Should().BeTrue();
     }
 }

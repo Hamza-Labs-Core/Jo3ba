@@ -159,7 +159,9 @@ public sealed class LivestreamTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("open", "settings", "Subscriptions");
         await app.RunAsync("set", "Livestream check interval", "1");
         await app.RunAsync("set", "Open streams in the browser when they start", "on");
+        await app.RunAsync("set", "Minutes without data before a recording ends", "2.4");
         await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
+        app.ReadSettings().Livestreams.InactivityMinutes.Should().Be(2.4);
         app.ReadSettings().Livestreams.CheckIntervalMinutes.Should().Be(1);
         app.ReadSettings().Livestreams.OpenInBrowserOnStart.Should().BeTrue();
         try
@@ -191,6 +193,7 @@ public sealed class LivestreamTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("open", "settings", "Subscriptions");
             await app.RunAsync("set", "Livestream check interval", "5");
             await app.RunAsync("set", "Open streams in the browser when they start", "off");
+            await app.RunAsync("set", "Minutes without data before a recording ends", "3");
             await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
         }
     }

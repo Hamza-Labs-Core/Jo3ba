@@ -28,9 +28,9 @@ public sealed class LibraryViewModelStatesTests : IDisposable
 
     public LibraryViewModelStatesTests()
     {
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(options))
         {
             context.Database.EnsureCreated();

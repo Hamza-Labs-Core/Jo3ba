@@ -147,12 +147,14 @@ public class BatchImportService : IBatchImportService
     }
 
     /// <summary>
-    /// Parses CSV lines and extracts URLs from the first column
+    /// Parses CSV lines (columns separated by commas or vertical bars) and takes the first web address of each row,
+    /// so a library export and Tartube's own CSV can be read as well as a file with the URLs in its first column.
     /// Automatically skips header rows that don't contain valid URLs
     /// </summary>
     private List<string> ParseCsvLines(string[] lines)
     {
         var urls = new List<string>();
+        var separator = CsvText.DetectSeparator(lines);
 
         foreach (var line in lines)
         {
@@ -167,14 +169,11 @@ public class BatchImportService : IBatchImportService
                 continue;
             }
 
-            var parts = line.Split(',');
-            if (parts.Length > 0)
+            var columns = CsvText.Split(line, separator);
+            var address = columns.FirstOrDefault(IsValidUrl) ?? columns[0];
+            if (!string.IsNullOrWhiteSpace(address))
             {
-                var firstColumn = parts[0].Trim();
-                if (!string.IsNullOrWhiteSpace(firstColumn))
-                {
-                    urls.Add(firstColumn);
-                }
+                urls.Add(address);
             }
         }
 

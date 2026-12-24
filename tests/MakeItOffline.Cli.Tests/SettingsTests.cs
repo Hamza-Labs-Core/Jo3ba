@@ -233,7 +233,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("click", "button:Title [ID]");
             await app.RunAsync("type", "Template for selected file type", "lesson.%(ext)s");
             (await app.RunAsync("text")).Should().Contain(".cc-lesson.en.srt");
-            await app.RunAsync("set", "Names by file type", "Thumbnail");
+            await app.RunAsync("set", "Names and folders by file type", "Thumbnail");
             await app.RunAsync("type", "Template for selected file type", "poster.%(ext)s");
             (await app.RunAsync("text")).Should().Contain(".art-poster.jpg");
             await app.RunAsync("check", "Only plain letters, digits, - and _ (no spaces or accents)");
@@ -269,9 +269,9 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("home");
             await app.RunAsync("open", "settings", "Downloads");
             await app.RunAsync("clear", "File-name template");
-            await app.RunAsync("set", "Names by file type", "Thumbnail");
+            await app.RunAsync("set", "Names and folders by file type", "Thumbnail");
             await app.RunAsync("clear", "Template for selected file type");
-            await app.RunAsync("set", "Names by file type", "Subtitles");
+            await app.RunAsync("set", "Names and folders by file type", "Subtitles");
             await app.RunAsync("clear", "Template for selected file type");
             await app.RunAsync("uncheck", "Only plain letters, digits, - and _ (no spaces or accents)");
             await app.RunAsync("set", "Maximum file-name length", "0");
@@ -515,15 +515,18 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
             await PageAsync("Subscriptions");
             await app.RunAsync("set", "Stop after known videos", "5");
             await app.RunAsync("set", "Also for playlists", "on");
+            await app.RunAsync("set", "Count videos that rules leave out", "on");
             await SaveAsync();
 
             var settings = app.ReadSettings();
             settings.StopCheckAfterKnownVideos.Should().Be(5);
             settings.StopPlaylistCheckAfterKnownVideos.Should().BeTrue();
+            settings.CountFilteredVideosAsKnown.Should().BeTrue();
         }
         finally
         {
             await app.RunAsync("set", "Also for playlists", "off");
+            await app.RunAsync("set", "Count videos that rules leave out", "off");
             await app.RunAsync("set", "Stop after known videos", "0");
             await SaveAsync();
         }
@@ -592,7 +595,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("type", "Search settings", "ytdlp version");
         await app.RunAsync("wait", "button:Update yt-dlp");
 
-        await app.RunAsync("type", "Search settings", "nothing like this");
+        await app.RunAsync("type", "Search settings", "zebra crossing");
         await app.RunAsync("wait", "text:No setting matches");
 
         await app.RunAsync("click", "button:Clear search");
@@ -605,6 +608,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
         await PageAsync("Network");
         await app.RunAsync("check", "Limit download speed");
         await app.RunAsync("click", "button:5 MB/s");
+        await app.RunAsync("set", "Speed limits are for", "All downloads together");
         await app.RunAsync("check", "Use other limits at set hours");
         await app.RunAsync("set", "Timed limits from", "22:00");
         await app.RunAsync("set", "Timed limits until", "06:00");
@@ -615,6 +619,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
 
         var bandwidth = app.ReadSettings().Bandwidth;
         bandwidth.LimitKbps.Should().Be(5120);
+        bandwidth.LimitIsForAllDownloads.Should().BeTrue();
         bandwidth.TimedLimitsEnabled.Should().BeTrue();
         bandwidth.ScheduleStart.Should().Be(TimeSpan.FromHours(22));
         bandwidth.ScheduleEnd.Should().Be(TimeSpan.FromHours(6));
@@ -626,6 +631,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
         await app.RunAsync("click", "button:Reset Network to defaults");
         await SaveAsync();
         app.ReadSettings().Bandwidth.LimitEnabled.Should().BeFalse();
+        app.ReadSettings().Bandwidth.LimitIsForAllDownloads.Should().BeFalse();
     }
 
     [Fact]
@@ -1017,7 +1023,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
         await PageAsync("Quality & formats");
         await app.RunAsync("click", "button:New profile");
         await app.RunAsync("type", "Profile name", "My 720p");
-        await app.RunAsync("set", "Profile video quality", "720");
+        await app.RunAsync("set", "Profile video quality", "720p60");
         await app.RunAsync("set", "Profile container", "mkv");
         await app.RunAsync("check", "Embed thumbnail");
         await app.RunAsync("type", "Profile extra arguments", "--no-mtime");
@@ -1026,7 +1032,7 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
         await AppFixture.EventuallyAsync(async () => (await app.RowsAsync(Profiles)).Any(r => r.Contains("My 720p")), "the profile is listed");
         var saved = FindProfile("My 720p")!;
         saved.IsBuiltIn.Should().BeFalse();
-        saved.VideoQuality.Should().Be("720");
+        saved.VideoQuality.Should().Be("720p60");
         saved.Format.Should().Be("mkv");
         saved.EmbedThumbnail.Should().BeTrue();
         saved.CustomArguments.Should().Be("--no-mtime");
@@ -1046,9 +1052,9 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
         FindProfile("My MP3")!.AudioOnly.Should().BeTrue();
 
         await app.RunAsync("click", $"{Profiles} >> row:My MP3 >> Edit");
-        await app.RunAsync("set", "Profile audio format", "m4a");
+        await app.RunAsync("set", "Profile audio format", "flac");
         await app.RunAsync("click", "button:Save profile");
-        await AppFixture.EventuallyAsync(() => Task.FromResult(FindProfile("My MP3")?.AudioFormat == "m4a"), "the change is saved");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(FindProfile("My MP3")?.AudioFormat == "flac"), "the change is saved");
         FindProfile("Audio Only (MP3)")!.AudioQuality.Should().Be("192", "the built-in profile is not changed");
     }
 

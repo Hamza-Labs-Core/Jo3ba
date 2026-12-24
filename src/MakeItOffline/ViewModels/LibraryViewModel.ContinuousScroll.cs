@@ -106,6 +106,15 @@ public partial class LibraryViewModel
             case nameof(AppSettings.LibraryCardSize):
                 _ = UiThread.RunAsync(OnCardSizeChanged);
                 return;
+            case nameof(AppSettings.ShowNicknames):
+                _ = UiThread.RunAsync(OnShowNicknamesChanged);
+                return;
+            case nameof(AppSettings.LibraryShowFrames):
+                _ = UiThread.RunAsync(OnShowFramesChanged);
+                return;
+            case nameof(AppSettings.LibraryShowMarks):
+                _ = UiThread.RunAsync(OnShowMarksChanged);
+                return;
             case nameof(AppSettings.RecentViewDays):
             case nameof(AppSettings.LastDownloadSessionStartedAt):
                 _ = UiThread.RunAsync(OnRecentRuleChanged);

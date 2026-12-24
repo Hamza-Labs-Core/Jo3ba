@@ -34,11 +34,11 @@ public class LibraryViewModelBatchTests : IDisposable, IAsyncLifetime
     public LibraryViewModelBatchTests()
     {
         // Create in-memory database
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
 
         var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>()
-            .UseSqlite(_connection)
+            .UseSqlite(_connection.ConnectionString)
             .Options;
 
         _context = new MakeItOfflineDbContext(options);
@@ -360,7 +360,7 @@ public class LibraryViewModelBatchTests : IDisposable, IAsyncLifetime
     #region Batch Re-Download Tests
 
     [Fact]
-    public async Task ReDownloadSelected_ShouldQueueAllSelectedVideos()
+    public async Task ReDownloadSelected_WithoutAQueue_ShouldLeaveTheVideosAsTheyAre()
     {
         // Arrange
         var video1 = await _videoRepository.AddAsync(CreateTestVideo("Video 1", DownloadStatus.Complete));
@@ -376,9 +376,10 @@ public class LibraryViewModelBatchTests : IDisposable, IAsyncLifetime
         var updatedVideo1 = await _videoRepository.GetByIdAsync(video1.Id);
         var updatedVideo2 = await _videoRepository.GetByIdAsync(video2.Id);
 
-        updatedVideo1!.Status.Should().Be(DownloadStatus.Queued);
-        updatedVideo2!.Status.Should().Be(DownloadStatus.Queued);
-        _viewModel.SelectedVideos.Should().BeEmpty();
+        updatedVideo1!.Status.Should().Be(DownloadStatus.Complete);
+        updatedVideo1.FilePath.Should().Be(video1.FilePath);
+        updatedVideo2!.Status.Should().Be(DownloadStatus.Failed);
+        _viewModel.SelectedVideos.Should().HaveCount(2, "nothing was queued");
     }
 
     #endregion

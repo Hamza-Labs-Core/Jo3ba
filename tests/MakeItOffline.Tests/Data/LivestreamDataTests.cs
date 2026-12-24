@@ -130,8 +130,25 @@ public sealed class LivestreamDataTests : IDisposable
 
         var watched = await repository.GetWatchedLivestreamsAsync(50);
 
-        watched.Select(v => v.Title).Should().Equal("Video upcoming-soon", "Video upcoming-late", "Video postlive001");
+        watched.Select(v => v.Title).Should().Equal("Video postlive001", "Video upcoming-soon", "Video upcoming-late");
         (await repository.GetWatchedLivestreamsAsync(1)).Should().ContainSingle();
+    }
+
+    [Theory]
+    [InlineData(VideoLiveStatus.Live)]
+    [InlineData(VideoLiveStatus.PostLive)]
+    public async Task WatchedLivestreams_WithoutAStartTime_ShouldNotWaitBehindStreamsStillToCome(VideoLiveStatus status)
+    {
+        var repository = await RepositoryAsync();
+        var now = DateTime.UtcNow;
+        for (var i = 0; i < 3; i++)
+            await repository.AddAsync(Stream($"upcoming-{i}", VideoLiveStatus.Upcoming, now.AddDays(i + 1)));
+        await repository.AddAsync(Stream("starting001", VideoLiveStatus.Upcoming, now.AddMinutes(-1)));
+        await repository.AddAsync(Stream("unknown0001", VideoLiveStatus.Upcoming));
+        await repository.AddAsync(Stream("running0001", status));
+
+        (await repository.GetWatchedLivestreamsAsync(3)).Select(v => v.Title)
+            .Should().Equal("Video starting001", "Video running0001", "Video upcoming-0");
     }
 
     [Fact]
@@ -205,6 +222,7 @@ public sealed class LivestreamDataTests : IDisposable
         settings.AutoRecord.Should().Be(AutoRecordMode.AutoDownloadChannels);
         settings.RecordFromStart.Should().BeTrue();
         settings.MaxConcurrentRecordings.Should().Be(2);
+        settings.InactivityMinutes.Should().Be(3);
         settings.WhenStreamEnds.Should().Be(StreamEndAction.Automatic);
     }
 
@@ -215,6 +233,7 @@ public sealed class LivestreamDataTests : IDisposable
         var service = new SettingsService(file);
         var settings = new AppSettings();
         settings.Livestreams.CheckIntervalMinutes = 1;
+        settings.Livestreams.InactivityMinutes = 1.4;
         settings.Livestreams.OpenInBrowserOnStart = true;
         settings.Livestreams.AutoRecord = AutoRecordMode.AllChannels;
         settings.Livestreams.WhenStreamEnds = StreamEndAction.DownloadIfInterrupted;
@@ -222,6 +241,7 @@ public sealed class LivestreamDataTests : IDisposable
 
         var read = await new SettingsService(file).LoadSettingsAsync();
         read.Livestreams.CheckIntervalMinutes.Should().Be(1);
+        read.Livestreams.InactivityMinutes.Should().Be(1.4);
         read.Livestreams.OpenInBrowserOnStart.Should().BeTrue();
         read.Livestreams.AutoRecord.Should().Be(AutoRecordMode.AllChannels);
         read.Livestreams.WhenStreamEnds.Should().Be(StreamEndAction.DownloadIfInterrupted);

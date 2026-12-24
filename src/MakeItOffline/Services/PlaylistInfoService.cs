@@ -16,20 +16,25 @@ namespace MakeItOffline.Avalonia.Services;
 /// </summary>
 public class PlaylistInfoService : IPlaylistInfoService
 {
-    private readonly YoutubeDL _ytdl;
+    private readonly IYtDlpRunner _ytdl;
     private readonly ILoggerService _logger;
     private readonly AppSettings? _settings;
+    private readonly Func<string?, CancellationToken, Task<string?>> _useRoute;
 
-    public PlaylistInfoService(string ytDlpPath, ILoggerService logger, AppSettings? settings = null)
+    public PlaylistInfoService(string ytDlpPath, ILoggerService logger, AppSettings? settings = null, DownloadService? downloads = null)
+        : this(new YoutubeDlRunner(settings ?? new AppSettings()) { YoutubeDLPath = ytDlpPath }, logger, settings,
+            downloads == null ? null : downloads.UseRouteAsync)
     {
+        _logger.LogDebug("PlaylistInfoService initialized with yt-dlp path: {YtDlpPath}", ytDlpPath);
+    }
+
+    internal PlaylistInfoService(IYtDlpRunner runner, ILoggerService logger, AppSettings? settings,
+        Func<string?, CancellationToken, Task<string?>>? useRoute = null)
+    {
+        _ytdl = runner;
         _logger = logger;
         _settings = settings;
-        _ytdl = new YoutubeDL
-        {
-            YoutubeDLPath = ytDlpPath
-        };
-
-        _logger.LogDebug("PlaylistInfoService initialized with yt-dlp path: {YtDlpPath}", ytDlpPath);
+        _useRoute = useRoute ?? ((choice, _) => Task.FromResult(SubscriptionService.CheckRoutes(choice, _settings?.VpnGateways)[0]));
     }
 
     /// <inheritdoc/>
@@ -48,9 +53,9 @@ public class PlaylistInfoService : IPlaylistInfoService
             {
                 FlatPlaylist = true
             };
-            VpnRoutes.Apply(options, _settings?.VpnGateways, vpnRoute);
+            VpnRoutes.Apply(options, _settings?.VpnGateways, await _useRoute(vpnRoute, cancellationToken));
 
-            var result = await _ytdl.RunVideoDataFetch(playlistUrl, ct: cancellationToken, overrideOptions: options);
+            var result = await _ytdl.RunVideoDataFetchAsync(playlistUrl, ct: cancellationToken, overrideOptions: options);
 
             if (result.Success && result.Data != null)
             {
@@ -92,10 +97,15 @@ public class PlaylistInfoService : IPlaylistInfoService
     public Task<List<PlaylistVideoEntry>> GetPlaylistVideosAsync(string playlistUrl, CancellationToken cancellationToken = default)
         => GetPlaylistVideosAsync(playlistUrl, null, cancellationToken);
 
-    public async Task<List<PlaylistVideoEntry>> GetPlaylistVideosAsync(string playlistUrl, string? vpnRoute, CancellationToken cancellationToken = default)
+    public Task<List<PlaylistVideoEntry>> GetPlaylistVideosAsync(string playlistUrl, string? vpnRoute, CancellationToken cancellationToken = default)
+        => GetPlaylistVideosAsync(playlistUrl, vpnRoute, PlaylistRange.None, PlaylistOrder.Normal, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<List<PlaylistVideoEntry>> GetPlaylistVideosAsync(string playlistUrl, string? vpnRoute, PlaylistRange range, PlaylistOrder order,
+        CancellationToken cancellationToken = default)
     {
         var stopwatch = Stopwatch.StartNew();
-        _logger.LogInformation("Fetching playlist videos: URL={Url}", playlistUrl);
+        _logger.LogInformation("Fetching playlist videos: URL={Url}, Range={Range}, Order={Order}", playlistUrl, range.Describe(), order);
 
         try
         {
@@ -104,20 +114,23 @@ public class PlaylistInfoService : IPlaylistInfoService
             {
                 FlatPlaylist = true
             };
-            VpnRoutes.Apply(options, _settings?.VpnGateways, vpnRoute);
+            range.ApplyTo(options);
+            PlaylistOrders.ApplyTo(options, order);
+            VpnRoutes.Apply(options, _settings?.VpnGateways, await _useRoute(vpnRoute, cancellationToken));
 
-            var result = await _ytdl.RunVideoDataFetch(playlistUrl, ct: cancellationToken, overrideOptions: options);
+            var result = await _ytdl.RunVideoDataFetchAsync(playlistUrl, ct: cancellationToken, overrideOptions: options);
 
             if (result.Success && result.Data != null && result.Data.Entries != null)
             {
+                SubscriptionEntries.Prepare(result.Data, playlistUrl);
                 var videos = new List<PlaylistVideoEntry>();
                 int index = 1;
 
-                foreach (var entry in result.Data.Entries)
+                foreach (var entry in result.Data.Entries.Where(entry => !string.IsNullOrEmpty(entry.WebpageUrl)))
                 {
                     var videoEntry = new PlaylistVideoEntry
                     {
-                        Url = entry.Url ?? $"https://www.youtube.com/watch?v={entry.ID}",
+                        Url = entry.WebpageUrl,
                         Title = entry.Title ?? "Unknown Title",
                         Id = entry.ID,
                         Duration = entry.Duration,
@@ -137,17 +150,18 @@ public class PlaylistInfoService : IPlaylistInfoService
             else
             {
                 stopwatch.Stop();
-                _logger.LogWarning("Failed to fetch playlist videos: URL={Url}, Duration={Duration}ms",
-                    playlistUrl, stopwatch.ElapsedMilliseconds);
-                return new List<PlaylistVideoEntry>();
+                var error = string.Join(" ", YtDlpOutput.GetErrors(result.ErrorOutput)).Trim();
+                _logger.LogWarning("Failed to fetch playlist videos: URL={Url}, Duration={Duration}ms, Error={Error}",
+                    playlistUrl, stopwatch.ElapsedMilliseconds, error);
+                throw new PlaylistReadException(error);
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not PlaylistReadException)
         {
             stopwatch.Stop();
             _logger.LogError(ex, "Exception while fetching playlist videos: URL={Url}, Duration={Duration}ms",
                 playlistUrl, stopwatch.ElapsedMilliseconds);
-            return new List<PlaylistVideoEntry>();
+            throw new PlaylistReadException(ex.Message, ex);
         }
     }
 }

@@ -36,6 +36,29 @@ public partial class SettingsViewModel
         }
     }
 
+    // ===== Download archive (DL32) =====
+
+    /// <summary>One file, one beside the videos: in the order of <see cref="ArchivePlace"/>.</summary>
+    public IReadOnlyList<string> ArchivePlaceChoices { get; } =
+        [Loc.T("Settings.Downloads.ArchiveOneFile"), Loc.T("Settings.Downloads.ArchiveBesideVideos")];
+
+    public int ArchivePlaceIndex
+    {
+        get => (int)(Settings.Download?.ArchivePlace ?? ArchivePlace.OneFile);
+        set
+        {
+            if (value < 0 || !Enum.IsDefined(typeof(ArchivePlace), value) || Settings.Download == null || (ArchivePlace)value == Settings.Download.ArchivePlace)
+                return;
+            Settings.Download.ArchivePlace = (ArchivePlace)value;
+            _logger.LogInformation("Download archive: {Place}", Settings.Download.ArchivePlace);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsOneArchive));
+        }
+    }
+
+    /// <summary>The archive's own path is used.</summary>
+    public bool IsOneArchive => ArchivePlaceIndex == (int)ArchivePlace.OneFile;
+
     // ===== Audio tracks of a video with several languages =====
 
     /// <summary>One track, every language, chosen languages: in the order of <see cref="AudioTrackChoice"/>.</summary>
@@ -221,6 +244,8 @@ public partial class SettingsViewModel
         OnPropertyChanged(nameof(HasAdobePassPassword));
         RefreshSecretWatermarks();
         OnPropertyChanged(nameof(InternetShortcutIndex));
+        OnPropertyChanged(nameof(ArchivePlaceIndex));
+        OnPropertyChanged(nameof(IsOneArchive));
         OnPropertyChanged(nameof(AudioTracksIndex));
         OnPropertyChanged(nameof(ChoosesAudioLanguages));
         OnPropertyChanged(nameof(CookieKeyringIndex));

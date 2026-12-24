@@ -148,7 +148,34 @@ public class PlaylistRepository : IPlaylistRepository
             .Where(item => item.Id == playlistId)
             .ExecuteUpdateAsync(update => update
                 .SetProperty(item => item.DontCheck, dontCheck)
-                .SetProperty(item => item.DontDownload, dontDownload));
+                .SetProperty(item => item.DontDownload, dontDownload)
+                .SetProperty(item => item.DontAddVideos, item => item.DontAddVideos && !dontCheck && !dontDownload));
+        if (changed == 0)
+            throw new InvalidOperationException($"Playlist not found: ID {playlistId}");
+    }
+
+    public async Task SetDontAddVideosAsync(int playlistId, bool dontAddVideos)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var changed = await context.Playlists
+            .Where(item => item.Id == playlistId)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(item => item.DontAddVideos, dontAddVideos)
+                .SetProperty(item => item.DontCheck, item => item.DontCheck && !dontAddVideos)
+                .SetProperty(item => item.DontDownload, item => item.DontDownload && !dontAddVideos)
+                .SetProperty(item => item.AlwaysSimulate, item => item.AlwaysSimulate && !dontAddVideos));
+        if (changed == 0)
+            throw new InvalidOperationException($"Playlist not found: ID {playlistId}");
+    }
+
+    public async Task SetAlwaysSimulateAsync(int playlistId, bool alwaysSimulate)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var changed = await context.Playlists
+            .Where(item => item.Id == playlistId)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(item => item.AlwaysSimulate, alwaysSimulate)
+                .SetProperty(item => item.DontAddVideos, item => item.DontAddVideos && !alwaysSimulate));
         if (changed == 0)
             throw new InvalidOperationException($"Playlist not found: ID {playlistId}");
     }
@@ -231,6 +258,8 @@ public class PlaylistRepository : IPlaylistRepository
         context.Entry(playlist).Property(item => item.PlaylistItems).IsModified = false;
         // Only SetWholeListReadAsync changes it
         context.Entry(playlist).Property(item => item.WholeListRead).IsModified = false;
+        // Only SetReadListAsync changes it
+        context.Entry(playlist).Property(item => item.ReadList).IsModified = false;
         // Only SetFeedAsync changes it
         context.Entry(playlist).Property(item => item.FeedUrl).IsModified = false;
         await context.SaveChangesAsync();
@@ -251,6 +280,13 @@ public class PlaylistRepository : IPlaylistRepository
         await using var context = await _contextFactory.CreateDbContextAsync();
         await context.Playlists.Where(playlist => playlist.Id == id)
             .ExecuteUpdateAsync(update => update.SetProperty(playlist => playlist.WholeListRead, true));
+    }
+
+    public async Task SetReadListAsync(int id, string list)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        await context.Playlists.Where(playlist => playlist.Id == id)
+            .ExecuteUpdateAsync(update => update.SetProperty(playlist => playlist.ReadList, list));
     }
 
     public async Task SetFeedAsync(int id, string? feedUrl)
@@ -332,17 +368,19 @@ public class PlaylistRepository : IPlaylistRepository
             .ToDictionaryAsync(g => g.PlaylistId, g => g.Count);
     }
 
-    public async Task AddVideosAsync(int playlistId, IEnumerable<int> videoIds)
+    public async Task<int> AddVideosAsync(int playlistId, IEnumerable<int> videoIds)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
         var linked = await context.PlaylistVideos
             .Where(pv => pv.PlaylistId == playlistId)
-            .Select(pv => pv.VideoId)
+            .Select(pv => new { pv.VideoId, pv.Position })
             .ToListAsync();
 
-        // Positions continue after the existing links, so that the playlist keeps its order
-        var position = linked.Count;
-        foreach (var videoId in videoIds.Distinct().Except(linked))
+        // Positions continue after the existing links, so that the playlist keeps its order. They may have gaps, where a
+        // video was removed from the library
+        var position = linked.Count == 0 ? 0 : linked.Max(pv => pv.Position) + 1;
+        var missing = videoIds.Distinct().Except(linked.Select(pv => pv.VideoId)).ToList();
+        foreach (var videoId in missing)
         {
             context.PlaylistVideos.Add(new PlaylistVideo
             {
@@ -356,6 +394,7 @@ public class PlaylistRepository : IPlaylistRepository
         }
 
         await context.SaveChangesAsync();
+        return missing.Count;
     }
 
     public async Task SetVideoOrderAsync(int playlistId, IReadOnlyList<int> videoIds)

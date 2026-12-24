@@ -140,6 +140,23 @@ public sealed class SearchQueryPlanTests : IClassFixture<SearchQueryPlanTests.Li
         plan.Should().NotContain("TEMP B-TREE", $"the order comes from an index:\n{plan}");
     }
 
+    /// <summary>
+    /// Sort by database order reads the videos in the table's own order (its primary key), in both directions.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DatabaseOrder_ShouldNeedNoSort(bool descending)
+    {
+        await using var context = new MakeItOfflineDbContext(_options);
+        await VideoRepository.ApplySorting(context.Videos, VideoSortBy.DatabaseOrder, descending).Take(25).Select(v => v.Id).ToListAsync();
+
+        var plan = await PlanOfLastQueryAsync();
+
+        plan.Should().NotContain("TEMP B-TREE", $"the table is read in its own order:\n{plan}");
+        plan.Should().NotContain("IX_Videos_", $"no other sort's index is read:\n{plan}");
+    }
+
     /// <summary>Keeps the text and parameters of the last command that read data.</summary>
     private sealed class CommandCapture : DbCommandInterceptor
     {

@@ -33,6 +33,8 @@ public class MakeItOfflineDbContext : DbContext
     public DbSet<ErrorLog> ErrorLogs { get; set; } = null!;
     public DbSet<DownloadQueueItem> DownloadQueue { get; set; } = null!;
     public DbSet<DownloadBatchState> DownloadBatches { get; set; } = null!;
+    public DbSet<CustomDownloadLeftOut> CustomDownloadLeftOuts { get; set; } = null!;
+    public DbSet<RedownloadCopy> RedownloadCopies { get; set; } = null!;
     public DbSet<DownloadProfile> DownloadProfiles { get; set; } = null!;
     public DbSet<Models.Search.SavedSearch> SavedSearches { get; set; } = null!;
     public DbSet<Models.Search.SearchHistory> SearchHistories { get; set; } = null!;
@@ -47,6 +49,9 @@ public class MakeItOfflineDbContext : DbContext
     public DbSet<SiteCredential> SiteCredentials { get; set; } = null!;
     public DbSet<VpnServer> VpnServers { get; set; } = null!;
     public DbSet<VideoCommentText> VideoCommentTexts { get; set; } = null!;
+    public DbSet<VideoCommentThread> VideoCommentThreads { get; set; } = null!;
+    public DbSet<UnlistedDownload> UnlistedDownloads { get; set; } = null!;
+    public DbSet<UnlistedLeftOut> UnlistedLeftOuts { get; set; } = null!;
 
     public MakeItOfflineDbContext()
     {
@@ -385,6 +390,12 @@ public class MakeItOfflineDbContext : DbContext
             entity.Property(e => e.Id).ValueGeneratedNever();
         });
 
+        modelBuilder.Entity<CustomDownloadLeftOut>(entity =>
+        {
+            entity.HasKey(e => new { e.CustomDownloadId, e.VideoId });
+            entity.HasOne(e => e.Video).WithMany().HasForeignKey(e => e.VideoId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         // DownloadProfile configuration
         modelBuilder.Entity<DownloadProfile>(entity =>
         {
@@ -415,6 +426,10 @@ public class MakeItOfflineDbContext : DbContext
             entity.Property(p => p.PostProcessorArguments).HasMaxLength(1000);
             entity.Property(p => p.SourceAddress).HasMaxLength(50);
             entity.Property(p => p.IpVersion).HasConversion<string>().HasMaxLength(10);
+            // Added to older databases as 0 (off) and null (none)
+            entity.Property(p => p.SubtitleFormatList).HasMaxLength(100);
+            entity.Property(p => p.ThrottledRate).HasMaxLength(20);
+            entity.Property(p => p.ExtractorArguments).HasMaxLength(1000);
 
             entity.HasIndex(p => p.Name);
             entity.HasIndex(p => p.IsDefault);
@@ -484,6 +499,27 @@ public class MakeItOfflineDbContext : DbContext
                 .WithOne()
                 .HasForeignKey<VideoCommentText>(c => c.VideoId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // The comment threads kept in the database (DL27); removed with its video
+        modelBuilder.Entity<VideoCommentThread>(entity =>
+        {
+            entity.HasKey(c => c.VideoId);
+            entity.Property(c => c.VideoId).ValueGeneratedNever();
+            entity.HasOne(c => c.Video)
+                .WithOne()
+                .HasForeignKey<VideoCommentThread>(c => c.VideoId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UnlistedLeftOut>().HasKey(e => new { e.CustomDownloadId, e.Url });
+
+        // Goes with its channel or playlist
+        modelBuilder.Entity<UnlistedDownload>(entity =>
+        {
+            entity.HasKey(d => d.Id);
+            entity.HasOne(d => d.Channel).WithMany().HasForeignKey(d => d.ChannelId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(d => d.Playlist).WithMany().HasForeignKey(d => d.PlaylistId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // WatchHistory configuration
@@ -602,6 +638,7 @@ public class MakeItOfflineDbContext : DbContext
             entity.Property(s => s.Name).IsRequired().HasMaxLength(200);
             entity.Property(s => s.Url).HasMaxLength(2000);
             entity.Property(s => s.CronExpression).HasMaxLength(100);
+            entity.Ignore(s => s.CustomDownloadName);
 
             entity.HasOne(s => s.Channel)
                 .WithMany()
@@ -716,10 +753,13 @@ public class MakeItOfflineDbContext : DbContext
         modelBuilder.Entity<Video>(e =>
         {
             e.Property(v => v.FilePath).HasConversion(converter);
+            e.Property(v => v.UnlinkedFilePath).HasConversion(converter);
             e.Property(v => v.PartialFilePath).HasConversion(converter);
             e.Property(v => v.ThumbnailFilePath).HasConversion(converter);
             e.Property(v => v.ThumbnailUrl).HasConversion(converter);
             e.Property(v => v.InfoJsonPath).HasConversion(converter);
+            e.Property(v => v.SeparateFiles).HasConversion(new ValueConverter<string?, string?>(
+                v => v, v => SeparateFiles.Map(v, path => Services.AppPaths.MapLegacy(path))));
             e.Property(v => v.ArchivePath).HasConversion(converter);
         });
         modelBuilder.Entity<Channel>(e =>
@@ -740,6 +780,13 @@ public class MakeItOfflineDbContext : DbContext
             e.Property(q => q.SaveFolder).HasConversion(converter);
             e.Property(q => q.OutputFilePath).HasConversion(converter);
             e.Property(q => q.ThumbnailUrl).HasConversion(converter);
+        });
+        // The paths in Files are mapped by RedownloadCopy.SetAside
+        modelBuilder.Entity<RedownloadCopy>(e =>
+        {
+            e.Property(r => r.FilePath).HasConversion(converter);
+            e.Property(r => r.UnsavedFiles).HasConversion(new ValueConverter<string?, string?>(
+                v => v, v => SeparateFiles.Map(v, path => Services.AppPaths.MapLegacy(path))));
         });
         modelBuilder.Entity<DownloadProfile>(e =>
         {

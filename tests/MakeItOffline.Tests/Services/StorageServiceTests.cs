@@ -34,11 +34,11 @@ public class StorageServiceTests : IDisposable
     public StorageServiceTests()
     {
         // Create in-memory database
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
 
         var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>()
-            .UseSqlite(_connection)
+            .UseSqlite(_connection.ConnectionString)
             .Options;
 
         _context = new MakeItOfflineDbContext(options);
@@ -546,6 +546,20 @@ public class StorageServiceTests : IDisposable
         // Assert
         deletedCount.Should().Be(1);
         File.Exists(orphanedPath).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CleanupOrphanedFilesAsync_ShouldKeepTheFileOfAVideoMarkedAsNotDownloaded()
+    {
+        var video = await CreateTestVideoWithFile("Video 1", "video1.mp4", 1024);
+        var path = video.FilePath!;
+        video.FilePath = null;
+        video.UnlinkedFilePath = path;
+        await _videoRepository.UpdateAsync(video);
+
+        (await _service.CleanupOrphanedFilesAsync()).Should().Be(0);
+
+        File.Exists(path).Should().BeTrue();
     }
 
     [Fact]

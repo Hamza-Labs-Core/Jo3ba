@@ -67,13 +67,16 @@ internal static class VpnRoutes
         return error;
     }
 
-    public static void Apply(OptionSet options, string? configuration, string? name)
+    /// <returns>What was left out because of the route, for the download's log.</returns>
+    public static IReadOnlyList<string> Apply(OptionSet options, string? configuration, string? name)
     {
         if (string.IsNullOrWhiteSpace(name) || IsDirect(name))
         {
             if (IsDirect(name))
                 options.IgnoreConfig = true;
-            return;
+            if (FFmpegProxy.Ignored(options) != null)
+                KeepFFmpegOffTheNetwork(options);
+            return [];
         }
 
         var matches = Read(configuration).Where(route => route.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -87,9 +90,21 @@ internal static class VpnRoutes
         // A user or system yt-dlp config could specify a different proxy or an external downloader.
         options.IgnoreConfig = true;
         ApplyFailFast(options);
+        KeepFFmpegOffTheNetwork(options);
         // Settings → Network's source address or IP version could not reach the gateway on this computer
         NetworkArguments.ClearForLocalGateway(options);
+        return VpnRouteArguments.LeaveOutConfigFile(options)
+            ? [$"VPN route {name}: yt-dlp's own config file (Settings) is left out, it could name another proxy"]
+            : [];
     }
+
+    /// <summary>
+    /// FFmpeg cannot use a SOCKS proxy. yt-dlp hands it some formats and tests by itself, so FFmpeg may read only files
+    /// there: anything on the network fails instead of leaving the route. Merging and converting are not touched.
+    /// </summary>
+    internal const string FFmpegReadsOnlyFiles = "ffmpeg_i:-protocol_whitelist file,pipe,crypto,data";
+
+    internal static void KeepFFmpegOffTheNetwork(OptionSet options) => options.AddCustomOption("--downloader-args", FFmpegReadsOnlyFiles);
 
     /// <summary>Seconds a proxied socket may stay silent before yt-dlp gives up on it (yt-dlp's default is 20).</summary>
     public const int ProxiedSocketTimeoutSeconds = 15;
@@ -116,20 +131,32 @@ internal static class VpnRoutes
         options.ExtractorRetries = ProxiedExtractorRetries;
     }
 
-    public static void ApplyToDownload(OptionSet options, string? configuration, string? name)
+    /// <returns>What was left out because of the route, or of a proxy FFmpeg cannot use, for the download's log.</returns>
+    /// <exception cref="Exceptions.DownloadException">An option of the profile would leave the route.</exception>
+    public static IReadOnlyList<string> ApplyToDownload(OptionSet options, string? configuration, string? name)
     {
-        Apply(options, configuration, name);
+        var notes = Apply(options, configuration, name);
         if (string.IsNullOrWhiteSpace(name) || IsDirect(name))
-            return;
+            return FFmpegProxy.KeepTo(options);
+
+        // The profile's own options come later on the command line and would be used instead of the route's
+        var own = VpnRouteArguments.Take(options, name);
 
         // Select protocols handled by yt-dlp itself. External media downloaders
         // can ignore a SOCKS proxy even when yt-dlp used it to fetch metadata.
         options.Downloader = "native";
+        // The one chosen in Settings or the profile comes later on the command line and would be used instead
+        options.DeleteCustomOption("--downloader");
+        options.DeleteCustomOption("--downloader-args");
+        KeepFFmpegOffTheNetwork(options);
         options.AddCustomOption("--match-filter", "!is_live");
-        var defaultFormat = options.ExtractAudio == true ? "bestaudio/best" : "bestvideo+bestaudio/best";
-        var format = string.IsNullOrWhiteSpace(options.Format) ? defaultFormat : options.Format;
-        options.Format = $"({format})[protocol~='^(https?|http_dash_segments(_generator)?)$']";
+        var defaultFormat = options.ExtractAudio == true || own.ExtractsAudio ? DownloadService.FormatForAudio(options) : DownloadService.BestFormat;
+        options.Format = VpnRouteArguments.Filtered(own.Format ?? (string.IsNullOrWhiteSpace(options.Format) ? defaultFormat : options.Format), name);
+        return [.. notes, .. own.Notes];
     }
+
+    /// <summary>Only formats yt-dlp downloads itself, which keeps to the proxy.</summary>
+    internal const string ProxiedProtocols = "[protocol~='^(https?|http_dash_segments(_generator)?)$']";
 
     /// <summary>
     /// What is wrong with one line of the manual gateways, in plain words, or null when downloads can use it.

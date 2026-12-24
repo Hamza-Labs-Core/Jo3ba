@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using LibraryFilter = MakeItOffline.Avalonia.Models.LibraryFilter;
 using WatchStateFilter = MakeItOffline.Avalonia.Models.WatchStateFilter;
 using MakeItOffline.Avalonia.Models.Data;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Data.Repositories;
 
@@ -28,7 +29,13 @@ public enum VideoSortBy
     /// When the site published the video (newest first when descending), or about when, from a check's list. Videos
     /// without any date come last in both directions; also in a playlist, which otherwise keeps its own order.
     /// </summary>
-    UploadDate
+    UploadDate,
+
+    /// <summary>
+    /// The order the videos were added to the database (Tartube's "database order"): by ID alone, and the reverse.
+    /// Also in a playlist, which otherwise keeps its own order.
+    /// </summary>
+    DatabaseOrder
 }
 
 /// <summary>
@@ -37,7 +44,17 @@ public enum VideoSortBy
 public sealed record PlaylistProfile(string PlaylistName, DownloadProfile Profile);
 
 /// <summary>Library defaults for a queued download. Explicit queue choices take precedence.</summary>
-public sealed record LibraryDownloadDefaults(string? Source, string? Route, string? ProfileName, DownloadProfile? FolderProfile);
+public sealed record LibraryDownloadDefaults(string? Source, string? Route, string? ProfileName, DownloadProfile? FolderProfile)
+{
+    /// <summary>
+    /// The channel or playlist the video is downloaded with, e.g. "channel:5": the one its profile comes from, else its
+    /// channel, else its first playlist. Null for a video of neither.
+    /// </summary>
+    public string? SourceKey { get; init; }
+}
+
+/// <summary>The channel or playlist of a download that gets no library row, with its download profile and defaults.</summary>
+public sealed record UnlistedSourceDetails(Channel? Channel, Playlist? Playlist, LibraryDownloadDefaults Defaults);
 
 /// <summary>
 /// Repository interface for Video entity operations
@@ -47,6 +64,25 @@ public interface IVideoRepository
     Task<IReadOnlyDictionary<int, int>> GetPendingCountsAsync(bool playlists);
     Task<(int Pending, int Today, int ThisWeek)> GetSubscriptionVideoStatsAsync(DateTime today);
     Task<IReadOnlyList<Models.PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId);
+
+    /// <summary>
+    /// The pending videos for a custom download with filters: says which of them it left out before, and has the live
+    /// streams it left out that are due for another look.
+    /// </summary>
+    Task<IReadOnlyList<Models.PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId, Models.CustomDownload set, DateTime utcNow);
+
+    /// <summary>Remembers that a custom download, with its filters as they are, left a video out.</summary>
+    /// <param name="lookAgain">Whether the reason can pass, so that a run a day later looks again.</param>
+    Task SaveLeftOutAsync(int videoId, Models.CustomDownload set, bool lookAgain, DateTime utcNow);
+
+    /// <summary>The same for a video without a library row.</summary>
+    Task SaveUnlistedLeftOutAsync(string url, Models.CustomDownload set, bool lookAgain, DateTime utcNow);
+
+    /// <summary>The addresses of the videos without a library row that the custom download left out and need no other look.</summary>
+    Task<IReadOnlySet<string>> GetUnlistedLeftOutAsync(Models.CustomDownload set, DateTime utcNow);
+
+    /// <summary>The streams of a subscribed channel or playlist that are live now and not downloaded, with their channel.</summary>
+    Task<IReadOnlyList<Video>> GetLiveNowAsync(int? channelId, int? playlistId);
     Task<Video?> GetByIdAsync(int id);
     /// <summary>
     /// Get video by ID with change tracking enabled for editing navigation collections.
@@ -55,17 +91,24 @@ public interface IVideoRepository
     Task<Video?> GetByUrlAsync(string url);
 
     /// <summary>
+    /// Whether another video has its file in <paramref name="folder"/> under <paramref name="name"/> (without extension),
+    /// as a video or audio file of any kind.
+    /// </summary>
+    Task<bool> IsFileNameOfAnotherVideoAsync(string folder, string name, int videoId);
+
+    /// <summary>
     /// Compares the downloaded videos of a channel or playlist with its whole list on the site: those marked
     /// <see cref="Services.MissingVideoDetector.RemovedFromListReason"/> that are listed again lose the mark, and with
     /// <paramref name="markRemoved"/> those no longer listed get it.
     /// </summary>
-    /// <param name="listedIds">The video IDs in the list, without deleted and private placeholders.</param>
+    /// <param name="listedKeys">The <see cref="Services.SubscriptionEntries.KeyOf"/> of each video in the list, without deleted and private placeholders.</param>
     /// <param name="uploadedSince">Only mark videos uploaded at this time or later; null marks videos of any age.</param>
     Task<(int Removed, int Back)> CompareWithListAsync(
-        int? channelId, int? playlistId, IReadOnlySet<string> listedIds, bool markRemoved, DateTime? uploadedSince);
+        int? channelId, int? playlistId, IReadOnlySet<string> listedKeys, bool markRemoved, DateTime? uploadedSince);
 
     /// <summary>Finds the library copy for a flat listing and records newly unavailable entries.</summary>
-    Task<Video?> CheckSubscriptionEntryAsync(string videoId, bool placeholder, SubscriptionFileCheck? check = null);
+    /// <param name="url">The video's address; null for a YouTube video.</param>
+    Task<Video?> CheckSubscriptionEntryAsync(string videoId, bool placeholder, SubscriptionFileCheck? check = null, string? url = null);
 
     /// <summary>
     /// Download folder of a playlist containing the video, if any playlist has one (alphabetical by name when several do).
@@ -97,6 +140,21 @@ public interface IVideoRepository
     /// </summary>
     Task<string?> GetSourceAsync(string url);
     Task<LibraryDownloadDefaults?> GetDownloadDefaultsAsync(string url);
+
+    /// <summary>The channel or playlist an unlisted download comes from, as it is now; null when it was removed.</summary>
+    Task<UnlistedSourceDetails?> GetUnlistedSourceAsync(Models.UnlistedSource source);
+
+    /// <summary>The addresses already downloaded from a channel or playlist that adds no videos to the library.</summary>
+    Task<IReadOnlySet<string>> GetUnlistedDownloadsAsync(int? channelId, int? playlistId);
+
+    /// <summary>Remembers a finished download that got no library row, so the next check leaves it out.</summary>
+    Task AddUnlistedDownloadAsync(string url, Models.UnlistedSource source);
+
+    /// <summary>
+    /// Whether "Always simulate" is on for the video at this URL: its own switch, or that of its channel, one of its
+    /// playlists, or a library folder above any of them. Null when a download of it downloads.
+    /// </summary>
+    Task<Services.SimulatedDownload?> FindAlwaysSimulateAsync(string url);
 
     /// <summary>
     /// Library videos whose address contains this video ID (at most 50), each with its channel and playlists as
@@ -144,8 +202,9 @@ public interface IVideoRepository
 
     /// <summary>
     /// One page of the videos that match <paramref name="filter"/>, with their channel, tags and watch state.
-    /// A playlist keeps its own order, and "continue watching" shows the most recently played first; otherwise
-    /// <paramref name="sortBy"/> orders them.
+    /// A playlist keeps its own order unless the sort is <see cref="VideoSortBy.UploadDate"/> or
+    /// <see cref="VideoSortBy.DatabaseOrder"/>, and "continue watching" shows the most recently played first;
+    /// otherwise <paramref name="sortBy"/> orders them.
     /// </summary>
     Task<IReadOnlyList<Video>> GetPageAsync(LibraryFilter filter, VideoSortBy sortBy, bool descending, int skip, int take, CancellationToken cancellationToken = default);
 
@@ -242,6 +301,18 @@ public interface IVideoRepository
     /// videos are never auto-deleted or moved. Files do not move. Returns how many changed.
     /// </summary>
     Task<int> SetArchivedAsync(IReadOnlyCollection<int> videoIds, bool archived);
+
+    /// <summary>Whether the database keeps a comment thread of the video.</summary>
+    Task<bool> HasCommentsAsync(int videoId);
+
+    /// <summary>The comment thread the database keeps of the video, or null.</summary>
+    Task<IReadOnlyList<VideoComment>?> GetCommentsAsync(int videoId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Keeps the video's comments in the database, in place of its old ones, and for searching. An empty list keeps the
+    /// old ones. Returns whether they were kept.
+    /// </summary>
+    Task<bool> SaveCommentsAsync(int videoId, IReadOnlyList<VideoComment> comments, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -259,6 +330,7 @@ public sealed record VideoMetadataUpdate
     public long? LikeCount { get; init; }
     public int? AgeLimit { get; init; }
     public long? ExpectedFileSizeBytes { get; init; }
+    public long? FileSizeBytes { get; init; }
     public string? ThumbnailUrl { get; init; }
     public string? ThumbnailFilePath { get; init; }
     public IReadOnlyList<string> CompanionFiles { get; init; } = [];

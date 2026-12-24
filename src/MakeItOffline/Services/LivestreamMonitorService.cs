@@ -558,7 +558,9 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
             return;
         }
 
-        await SetRecordingAsideAsync(video);
+        // "Always simulate" only checks the finished video: its recording stays the video's file
+        if (await _videos.FindAlwaysSimulateAsync(video.Url) == null)
+            await SetRecordingAsideAsync(video);
         await ClearEndedRecordingsAsync(video.Url);
         await _queue.AddToQueueAsync(video.Url, Models.DownloadPriority.Normal, video.Channel?.VpnRoute);
         tick.Queued++;

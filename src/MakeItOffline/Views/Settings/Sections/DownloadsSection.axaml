@@ -52,7 +52,7 @@
                              Description="{DynamicResource Loc.Settings.Downloads.MoreIsFasterButSites}"
                              Keywords="concurrent parallel simultaneous max">
             <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.ConcurrentDownloads}" Width="120"
-                           Minimum="1" Maximum="10" Increment="1" FormatString="0"
+                           Minimum="1" Maximum="32" Increment="1" FormatString="0"
                            Value="{Binding Settings.MaxConcurrentDownloads}"/>
         </settings:SettingRow>
 
@@ -179,6 +179,12 @@
             <NumericUpDown AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.MostCommentsPerVideo}" Width="120"
                            Minimum="0" Maximum="100000" Increment="100" FormatString="0"
                            Value="{Binding Settings.Download.MaxComments}"/>
+        </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.StoreComments}"
+                             Description="{DynamicResource Loc.Settings.Downloads.StoreCommentsDescription}"
+                             Keywords="comments database store keep info json">
+            <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.StoreComments}" OnContent="" OffContent=""
+                          IsChecked="{Binding Settings.Download.StoreComments}"/>
         </settings:SettingRow>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Downloads.DubbedAudioTracks}"
                              Description="{DynamicResource Loc.Settings.Downloads.OtherLanguageSoundtracksTheCreator}"
@@ -339,11 +345,16 @@
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock Text="{DynamicResource Loc.CustomDownloads.Livestreams}" VerticalAlignment="Center"/>
-                                <ComboBox Width="240" SelectedIndex="{Binding LivestreamsIndex}"
+                                <ComboBox Width="300" SelectedIndex="{Binding LivestreamsIndex}"
+                                          ToolTip.Tip="{DynamicResource Loc.CustomDownloads.LivestreamsTip}"
                                           AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.Livestreams}">
                                     <ComboBoxItem Content="{DynamicResource Loc.CustomDownloads.LivestreamsAll}"/>
                                     <ComboBoxItem Content="{DynamicResource Loc.CustomDownloads.LivestreamsSkip}"/>
                                     <ComboBoxItem Content="{DynamicResource Loc.CustomDownloads.LivestreamsOnly}"/>
+                                    <ComboBoxItem Content="{DynamicResource Loc.CustomDownloads.LivestreamsSkipBroadcasting}"/>
+                                    <ComboBoxItem Content="{DynamicResource Loc.CustomDownloads.LivestreamsSkipFinished}"/>
+                                    <ComboBoxItem Content="{DynamicResource Loc.CustomDownloads.LivestreamsOnlyBroadcasting}"/>
+                                    <ComboBoxItem Content="{DynamicResource Loc.CustomDownloads.LivestreamsOnlyFinished}"/>
                                 </ComboBox>
                             </StackPanel>
                             <CheckBox Content="{DynamicResource Loc.CustomDownloads.SplitIntoClips}" IsChecked="{Binding SplitIntoClips}"
@@ -519,7 +530,20 @@
                     <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.UseYtDlpDownloadArchive}" OnContent="" OffContent=""
                                   IsChecked="{Binding Settings.Download.UseDownloadArchive}"/>
                 </settings:SettingRow>
+                <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Downloads.ArchivePlace}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.ArchivePlaceDescription}"
+                                     Keywords="download-archive location folder channel beside ytdl-archive.txt">
+                    <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.ArchivePlace}" Width="240"
+                              ItemsSource="{Binding SettingsScreen.ArchivePlaceChoices}" SelectedIndex="{Binding SettingsScreen.ArchivePlaceIndex}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Downloads.ArchiveOutsideLibrary}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.ArchiveOutsideLibraryDescription}"
+                                     Keywords="download-archive outside library classic">
+                    <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.ArchiveOutsideLibrary}" OnContent="" OffContent=""
+                                  IsChecked="{Binding Settings.Download.ArchiveOutsideLibrary}"/>
+                </settings:SettingRow>
                 <settings:SettingRow Classes="Nested Stacked" Title="{DynamicResource Loc.Settings.Downloads.ArchiveFilePath}"
+                                     IsVisible="{Binding SettingsScreen.IsOneArchive}"
                                      Description="{DynamicResource Loc.Settings.Downloads.LeaveBlankToUseDownload}"
                                      Keywords="download-archive path file location">
                     <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.DownloadArchiveFilePath}"

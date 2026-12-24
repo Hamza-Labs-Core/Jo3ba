@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using MakeItOffline.Avalonia.Models.Data;
 
 namespace MakeItOffline.Avalonia.Models;
@@ -58,6 +59,34 @@ public class LibraryExport
 
     /// <summary>Scheduled downloads. Since 2.0.</summary>
     public List<ExportScheduledDownload> ScheduledDownloads { get; set; } = new();
+
+    /// <summary>
+    /// Read from a list (CSV, plain text or Tartube's export) that holds little more than names and addresses: what
+    /// the library already has is only added to.
+    /// </summary>
+    [JsonIgnore]
+    public bool NamesOnly { get; set; }
+
+    /// <summary>Only a part of the file was chosen: a schedule the library has keeps its other targets.</summary>
+    [JsonIgnore]
+    public bool IsPart { get; set; }
+
+    /// <summary>Videos such a list names without an address or a file; they cannot be imported.</summary>
+    [JsonIgnore]
+    public int VideosWithoutAddress { get; set; }
+
+    /// <summary>Sets the counts of <see cref="Metadata"/> to what is here.</summary>
+    internal void CountItems()
+    {
+        Metadata.VideoCount = Videos.Count;
+        Metadata.ChannelCount = Channels.Count;
+        Metadata.PlaylistCount = Playlists.Count;
+        Metadata.TagCount = Tags.Count;
+        Metadata.CollectionCount = Collections.Count;
+        Metadata.FolderCount = Folders.Count;
+        Metadata.DownloadRuleCount = DownloadRules.Count;
+        Metadata.ScheduledDownloadCount = ScheduledDownloads.Count;
+    }
 }
 
 /// <summary>
@@ -115,6 +144,14 @@ public class ExportMetadata
     /// Optional description/notes about the export
     /// </summary>
     public string? Description { get; set; }
+
+    /// <summary>The program a list or a Tartube export comes from; null for this format.</summary>
+    [JsonIgnore]
+    public string? Source { get; set; }
+
+    /// <summary>The library folders, channels and playlists of the file, to choose from when importing.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<Services.Import.ImportItem> Items { get; set; } = [];
 }
 
 /// <summary>
@@ -124,11 +161,17 @@ public class ExportVideo
 {
     public bool DontCheck { get; set; }
     public bool DontDownload { get; set; }
+
+    /// <summary>"Always simulate": a download only fetches the details. Older files leave it off.</summary>
+    public bool AlwaysSimulate { get; set; }
     public required string Url { get; set; }
     public required string Title { get; set; }
     public string? Description { get; set; }
     public string? ThumbnailUrl { get; set; }
     public string? FilePath { get; set; }
+
+    /// <summary>The file on disk of a video marked as not downloaded (<see cref="Video.UnlinkedFilePath"/>).</summary>
+    public string? UnlinkedFilePath { get; set; }
     public string? PartialFilePath { get; set; }
     public long? FileSizeBytes { get; set; }
     public TimeSpan? Duration { get; set; }
@@ -136,6 +179,7 @@ public class ExportVideo
     public string? Quality { get; set; }
     public string? ThumbnailFilePath { get; set; }
     public string? InfoJsonPath { get; set; }
+    public string? SeparateFiles { get; set; }
     public string? FileHash { get; set; }
     public string? Uploader { get; set; }
     public DateTime? UploadDate { get; set; }
@@ -146,7 +190,17 @@ public class ExportVideo
     public Data.DownloadStatus Status { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? DownloadedAt { get; set; }
+
+    /// <summary>When Jo3ba got a file that was downloaded earlier (<see cref="Video.FileAddedAt"/>).</summary>
+    public DateTime? FileAddedAt { get; set; }
+
+    /// <summary>When Tartube's marks were taken over (<see cref="Video.TartubeMarksAt"/>).</summary>
+    public DateTime? TartubeMarksAt { get; set; }
+
+    /// <summary>When it was marked as not downloaded (<see cref="Video.MarkedNotDownloadedAt"/>).</summary>
+    public DateTime? MarkedNotDownloadedAt { get; set; }
     public string? ErrorMessage { get; set; }
+    public string? WarningMessage { get; set; }
     public bool IsFavorite { get; set; }
     public DateTime? FavoriteChangedAt { get; set; }
 
@@ -166,6 +220,48 @@ public class ExportVideo
     public bool IsBookmarked { get; set; }
     public DateTime? BookmarkedAt { get; set; }
 
+    /// <summary>The timestamps and slices saved for the video, as JSON (<see cref="Video.Timestamps"/>).</summary>
+    public string? Timestamps { get; set; }
+    public string? Slices { get; set; }
+
+    /// <summary>
+    /// The video a clip was cut from (its <see cref="Reference"/>); empty when that video is gone, null when this is
+    /// no clip.
+    /// </summary>
+    public string? ClipOf { get; set; }
+
+    /// <summary>Its livestream state and choices; null in files that do not hold them.</summary>
+    public ExportLivestream? Livestream { get; set; }
+
+    /// <summary>Removed online or missing on disk; null in files that do not say.</summary>
+    public bool? IsMissing { get; set; }
+    public DateTime? MissingDetectedAt { get; set; }
+    public string? MissingReason { get; set; }
+
+    /// <summary>When auto-delete removed its files.</summary>
+    public DateTime? FileRemovedAt { get; set; }
+
+    /// <summary>The VPN route its download uses.</summary>
+    public string? VpnRoute { get; set; }
+
+    /// <summary>
+    /// What playlists, collections and clips of the file call this video: its address, or for a video whose address
+    /// is not known its file (or its title).
+    /// </summary>
+    [JsonIgnore]
+    public string Reference => ReferenceOf(Url, FilePath, UnlinkedFilePath, Title);
+
+    internal const string FileReference = "file:";
+    internal const string TitleReference = "title:";
+
+    internal static string ReferenceOf(string url, string? filePath, string? unlinkedFilePath, string title)
+    {
+        if (!string.IsNullOrWhiteSpace(url))
+            return url;
+        var file = string.IsNullOrEmpty(filePath) ? unlinkedFilePath : filePath;
+        return string.IsNullOrEmpty(file) ? TitleReference + title : FileReference + file;
+    }
+
     // Foreign key references (URLs/names instead of IDs)
     public string? ChannelUrl { get; set; }
     public string? FolderPath { get; set; }
@@ -173,6 +269,21 @@ public class ExportVideo
     public List<string> TagNames { get; set; } = new();
     public List<string> CollectionNames { get; set; } = new();
     public List<string> PlaylistUrls { get; set; } = new();
+}
+
+/// <summary>The livestream state of a video and its own choices (<see cref="Video.LiveStatus"/> and what follows it).</summary>
+public class ExportLivestream
+{
+    public VideoLiveStatus Status { get; set; }
+    public DateTime? StartsAt { get; set; }
+    public DateTime? ChangedAt { get; set; }
+    public LiveRecordingState Recording { get; set; }
+    public bool IsCorrected { get; set; }
+    public bool? Alarm { get; set; }
+    public bool? Notify { get; set; }
+    public bool? Open { get; set; }
+    public bool? Record { get; set; }
+    public bool? Download { get; set; }
 }
 
 /// <summary>
@@ -195,6 +306,12 @@ public class ExportChannel
 
     /// <summary>"Don't download": nothing downloads its new videos by itself. Older files leave it off.</summary>
     public bool DontDownload { get; set; }
+
+    /// <summary>"Always simulate": a download only fetches the details. Older files leave it off.</summary>
+    public bool AlwaysSimulate { get; set; }
+
+    /// <summary>"Don't add videos to the library": downloads are only saved to disk. Older files leave it off.</summary>
+    public bool DontAddVideos { get; set; }
     public DateTime? LastChecked { get; set; }
     public DateTime CreatedAt { get; set; }
     public string? DownloadProfileName { get; set; }
@@ -242,6 +359,12 @@ public class ExportPlaylist
 
     /// <summary>"Don't download": nothing downloads its new videos by itself. Older files leave it off.</summary>
     public bool DontDownload { get; set; }
+
+    /// <summary>"Always simulate": a download only fetches the details. Older files leave it off.</summary>
+    public bool AlwaysSimulate { get; set; }
+
+    /// <summary>"Don't add videos to the library": downloads are only saved to disk. Older files leave it off.</summary>
+    public bool DontAddVideos { get; set; }
     public DateTime? LastChecked { get; set; }
     public DateTime CreatedAt { get; set; }
     public string? ChannelUrl { get; set; }
@@ -275,6 +398,12 @@ public class ExportFolder
 {
     public bool DontCheck { get; set; }
     public bool DontDownload { get; set; }
+
+    /// <summary>"Always simulate": a download only fetches the details. Older files leave it off.</summary>
+    public bool AlwaysSimulate { get; set; }
+
+    /// <summary>"Don't add videos to the library": downloads are only saved to disk. Older files leave it off.</summary>
+    public bool DontAddVideos { get; set; }
     public required string Path { get; set; }
     public required string Name { get; set; }
     public string? Description { get; set; }
@@ -339,8 +468,12 @@ public class ExportScheduledDownload
     /// <summary>Runs alone among the exclusive schedules due in the same minute.</summary>
     public bool Exclusive { get; set; }
 
-    /// <summary>"CheckAndDownload" or "CheckOnly". Since 2.0.</summary>
+    /// <summary>"CheckAndDownload", "CheckOnly" or "CustomDownload". Since 2.0.</summary>
     public string Mode { get; set; } = "CheckAndDownload";
+
+    /// <summary>For "CustomDownload": the id and name of the custom download in Settings it runs.</summary>
+    public string? CustomDownloadId { get; set; }
+    public string? CustomDownloadName { get; set; }
 
     /// <summary>Minutes between runs of an Interval schedule. Since 2.0.</summary>
     public int IntervalMinutes { get; set; }
@@ -400,6 +533,7 @@ public class ExportDownloadProfile
     public bool DownloadAllSubtitles { get; set; }
     public ProfileSubtitleMode SubtitleMode { get; set; }
     public SubtitleFormat? SubtitleFormat { get; set; }
+    public string? SubtitleFormatList { get; set; }
     public SponsorBlockMode? SponsorBlockMode { get; set; }
     public bool SplitChapters { get; set; }
     public string? RemoveChapters { get; set; }
@@ -421,6 +555,19 @@ public class ExportDownloadProfile
     public int? MaxNewDownloads { get; set; }
     public string? PlaylistItems { get; set; }
     public PlaylistOrder PlaylistOrder { get; set; }
+    public bool BreakOnExisting { get; set; }
+    public bool BreakOnReject { get; set; }
+    public int? SkipPlaylistAfterErrors { get; set; }
+    public bool WritePlaylistMetafiles { get; set; }
+    public string? ThrottledRate { get; set; }
+    public bool VideoMultistreams { get; set; }
+    public bool PreferFreeFormats { get; set; }
+    public bool AllowUnplayableFormats { get; set; }
+    public bool KeepFullInfoJson { get; set; }
+    public bool HlsSplitDiscontinuity { get; set; }
+    public bool ForceWriteArchive { get; set; }
+    public string? ExtractorArguments { get; set; }
+    public bool OnlyCustomArguments { get; set; }
     public bool EmbedThumbnail { get; set; }
     public bool EmbedMetadata { get; set; }
     public bool IsBuiltIn { get; set; }
@@ -432,6 +579,8 @@ public class ExportDownloadProfile
     public string? ReplaceCharacters { get; set; }
     public string? ReplaceCharactersWith { get; set; }
     public string? FileTypeTemplates { get; set; }
+    public string? FileTypeFolders { get; set; }
+    public bool ExactFileTypeNames { get; set; }
     public string? CustomArguments { get; set; }
     public string? Description { get; set; }
     public DateTime CreatedAt { get; set; }

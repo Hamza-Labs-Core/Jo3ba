@@ -34,6 +34,9 @@ public static class SettingsDefaults
                 settings.ContinuousScrollMode = defaults.ContinuousScrollMode;
                 settings.EnableHoverPreview = defaults.EnableHoverPreview;
                 settings.LibraryCardSize = defaults.LibraryCardSize;
+                settings.ShowNicknames = defaults.ShowNicknames;
+                settings.LibraryShowFrames = defaults.LibraryShowFrames;
+                settings.LibraryShowMarks = defaults.LibraryShowMarks;
                 settings.RecentViewDays = defaults.RecentViewDays;
                 settings.DragVideoFilePath = defaults.DragVideoFilePath;
                 settings.DragVideoUrl = defaults.DragVideoUrl;
@@ -69,6 +72,7 @@ public static class SettingsDefaults
                     download.WriteDescription = defaults.Download.WriteDescription;
                     download.WriteComments = defaults.Download.WriteComments;
                     download.MaxComments = defaults.Download.MaxComments;
+                    download.StoreComments = defaults.Download.StoreComments;
                     download.DownloadDubs = defaults.Download.DownloadDubs;
                     download.AudioTracks = defaults.Download.AudioTracks;
                     download.AudioLanguages = defaults.Download.AudioLanguages;
@@ -92,6 +96,8 @@ public static class SettingsDefaults
                     download.FileNames = defaults.Download.FileNames.Clone();
                     download.UseDownloadArchive = defaults.Download.UseDownloadArchive;
                     download.DownloadArchivePath = defaults.Download.DownloadArchivePath;
+                    download.ArchivePlace = defaults.Download.ArchivePlace;
+                    download.ArchiveOutsideLibrary = defaults.Download.ArchiveOutsideLibrary;
                 });
                 break;
 
@@ -114,6 +120,7 @@ public static class SettingsDefaults
                 settings.SubscriptionBackgroundChecks = defaults.SubscriptionBackgroundChecks;
                 settings.StopCheckAfterKnownVideos = defaults.StopCheckAfterKnownVideos;
                 settings.StopPlaylistCheckAfterKnownVideos = defaults.StopPlaylistCheckAfterKnownVideos;
+                settings.CountFilteredVideosAsKnown = defaults.CountFilteredVideosAsKnown;
                 settings.TrackRemovedVideos = defaults.TrackRemovedVideos;
                 settings.TrackRemovedWithinDays = defaults.TrackRemovedWithinDays;
                 settings.BatchStopAfterVideos = defaults.BatchStopAfterVideos;
@@ -147,6 +154,7 @@ public static class SettingsDefaults
                 settings.EmptyTemporaryOnExit = defaults.EmptyTemporaryOnExit;
                 settings.OpenTemporaryOnExit = defaults.OpenTemporaryOnExit;
                 settings.MoveFilesWithLibraryFolder = defaults.MoveFilesWithLibraryFolder;
+                settings.CsvSeparator = defaults.CsvSeparator;
                 settings.FileMatchMethod = defaults.FileMatchMethod;
                 settings.FileMatchCharacters = defaults.FileMatchCharacters;
                 settings.Clips = defaults.Clips;
@@ -154,6 +162,7 @@ public static class SettingsDefaults
                 settings.AutoDeleteOlderThanDays = defaults.AutoDeleteOlderThanDays;
                 settings.AutoDeleteOnlyWatched = defaults.AutoDeleteOnlyWatched;
                 settings.AutoDeleteKeepFavorites = defaults.AutoDeleteKeepFavorites;
+                settings.AutoDeleteAfterDownloads = defaults.AutoDeleteAfterDownloads;
                 settings.AutoDeleteCountFromUploadDate = defaults.AutoDeleteCountFromUploadDate;
                 settings.AutoDeleteRemoveFromLibraryOnly = defaults.AutoDeleteRemoveFromLibraryOnly;
                 break;
@@ -177,6 +186,17 @@ public static class SettingsDefaults
                 settings.LogDownloaderErrors = defaults.LogDownloaderErrors;
                 settings.LogDownloaderMetadata = defaults.LogDownloaderMetadata;
                 settings.LogDownloaderProgress = defaults.LogDownloaderProgress;
+                settings.LogDownloaderFullCommands = defaults.LogDownloaderFullCommands;
+                settings.LogDownloaderFullOutput = defaults.LogDownloaderFullOutput;
+                settings.LogDownloaderFullErrors = defaults.LogDownloaderFullErrors;
+                settings.LogDownloaderLeaveOutJson = defaults.LogDownloaderLeaveOutJson;
+                settings.LogDownloaderLeaveOutProgress = defaults.LogDownloaderLeaveOutProgress;
+                settings.TerminalCommands = defaults.TerminalCommands;
+                settings.TerminalOutput = defaults.TerminalOutput;
+                settings.TerminalCheckErrors = defaults.TerminalCheckErrors;
+                settings.TerminalDownloadErrors = defaults.TerminalDownloadErrors;
+                settings.TerminalLeaveOutJson = defaults.TerminalLeaveOutJson;
+                settings.TerminalLeaveOutProgress = defaults.TerminalLeaveOutProgress;
                 settings.Splunk = defaults.Splunk;
                 settings.Download = Change(settings.Download, download => download.SponsorBlockApiUrl = defaults.Download.SponsorBlockApiUrl);
                 break;
@@ -240,6 +260,7 @@ public static class SettingsDefaults
     {
         target.LimitEnabled = defaults.LimitEnabled;
         target.LimitKbps = defaults.LimitKbps;
+        target.LimitIsForAllDownloads = defaults.LimitIsForAllDownloads;
         target.ScheduleEnabled = defaults.ScheduleEnabled;
         target.TimedLimitsEnabled = defaults.TimedLimitsEnabled;
         target.ScheduleStart = defaults.ScheduleStart;

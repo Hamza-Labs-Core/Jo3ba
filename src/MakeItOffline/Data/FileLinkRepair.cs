@@ -19,8 +19,27 @@ public sealed class SubscriptionFileCheck
 
     internal ChannelFileFolders? Folders { get; set; }
 
+    /// <summary>The channel that is checked, when it has an address on another site than YouTube.</summary>
+    internal int? OtherSiteChannelId { get; init; }
+
+    /// <summary>The playlist that is checked, when it is not on YouTube.</summary>
+    internal int? OtherSitePlaylistId { get; init; }
+
     /// <summary>
-    /// The library rows, by video ID, whose address is not the usual watch address (short links, extra parameters).
+    /// The videos of that channel or playlist, by video ID, that an earlier version stored with a YouTube address and
+    /// that were never downloaded. Read once per check.
+    /// </summary>
+    internal IReadOnlyDictionary<string, int>? WrongAddresses { get; set; }
+
+    /// <summary>The addresses waiting or downloading in the queue, which finds a video by the address it was added with.</summary>
+    internal IReadOnlySet<string>? QueuedAddresses { get; set; }
+
+    /// <summary>The old addresses of the videos this check gave another one, until their ended downloads are gone.</summary>
+    internal List<string> ReplacedAddresses { get; } = [];
+
+    /// <summary>
+    /// The library rows, by <see cref="SubscriptionEntries.KeyOf"/>, whose address is not the usual watch address (other
+    /// sites, short links, extra parameters).
     /// Read once per check: looking for them again for every video would scan the library thousands of times.
     /// </summary>
     internal ILookup<string, int>? OtherLinks { get; set; }
@@ -175,7 +194,7 @@ internal static class FileLinkRepair
         if (replacements.Count > 0)
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 UPDATE Videos AS target SET FilePath = source.FilePath, ThumbnailFilePath = source.ThumbnailFilePath,
-                    FileSizeBytes = source.FileSizeBytes, DownloadedAt = source.DownloadedAt, Status = source.Status
+                    FileSizeBytes = source.FileSizeBytes, DownloadedAt = source.DownloadedAt, FileAddedAt = source.FileAddedAt, Status = source.Status
                 FROM json_each({JsonSerializer.Serialize(replacements)}) AS pair JOIN Videos AS source ON source.Id = pair.value
                 WHERE target.Id = CAST(pair.key AS INTEGER)
                 """);

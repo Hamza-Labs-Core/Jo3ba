@@ -11,7 +11,11 @@ namespace MakeItOffline.Avalonia.Services;
 public partial class DownloadQueueManager
 {
     /// <inheritdoc />
-    public async Task<bool> AddRecordingAsync(string url, string? vpnRoute, bool waitForStream, DateTime? startsAt)
+    public Task<bool> AddRecordingAsync(string url, string? vpnRoute, bool waitForStream, DateTime? startsAt) =>
+        AddRecordingAsync(url, vpnRoute, waitForStream, startsAt, new RecordingChoices());
+
+    /// <inheritdoc />
+    public async Task<bool> AddRecordingAsync(string url, string? vpnRoute, bool waitForStream, DateTime? startsAt, RecordingChoices choices)
     {
         _logger.LogInformation("AddRecordingAsync: URL={Url}, Route={Route}, WaitForStream={Wait}, StartsAt={StartsAt}",
             url, vpnRoute ?? "(app default)", waitForStream, startsAt?.ToString("o") ?? "(unknown)");
@@ -37,6 +41,9 @@ public partial class DownloadQueueManager
                 // A download of the stream waiting in the queue would fail: it becomes the recording. A recording
                 // that failed or was cancelled starts again.
                 existing.IsLiveRecording = true;
+                // A recording never replaces a file the video has
+                existing.IsRedownload = false;
+                existing.CheckOnly = false;
                 existing.IsWaitingForStream = waitForStream;
                 existing.LiveStartsAt = startsAt;
                 existing.Status = DownloadStatus.Queued;
@@ -56,7 +63,10 @@ public partial class DownloadQueueManager
                     VpnRoute = vpnRoute,
                     Domain = ExtractDomain(url),
                     Status = DownloadStatus.Queued,
-                    Priority = DownloadPriority.High,
+                    ProfileId = choices.ProfileId,
+                    BatchId = choices.Batch?.Id,
+                    SpeedLimitKbps = choices.Batch?.Limits.SpeedLimitKbps is > 0 and var speed ? speed : null,
+                    Priority = choices.Batch?.Limits.Priority ?? DownloadPriority.High,
                     QueuedDate = DateTime.UtcNow,
                     IsLiveRecording = true,
                     IsWaitingForStream = waitForStream,
@@ -69,6 +79,8 @@ public partial class DownloadQueueManager
                 var dbItem = await PersistQueueItemAsync(item);
                 item.DatabaseId = dbItem.Id;
                 await RunOnUIThreadAsync(() => QueueItems.Add(item));
+                if (choices.Batch is { } batch)
+                    batch.Queued++;
                 _logger.LogInformation("Recording added to queue: {Url}, Position={Position}", url, dbItem.QueuePosition);
             }
 

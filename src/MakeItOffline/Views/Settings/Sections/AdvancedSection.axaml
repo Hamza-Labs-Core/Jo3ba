@@ -15,6 +15,19 @@
                       SelectedItem="{Binding SettingsScreen.SelectedLogLevel}"/>
         </settings:SettingRow>
 
+        <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.TerminalOutput.Title}"
+                             Description="{DynamicResource Loc.TerminalOutput.Detail}"
+                             Keywords="yt-dlp terminal output tab command stdout stderr progress JSON">
+            <WrapPanel>
+                <CheckBox Content="{DynamicResource Loc.TerminalOutput.Commands}" IsChecked="{Binding Settings.TerminalCommands}"/>
+                <CheckBox Content="{DynamicResource Loc.TerminalOutput.Output}" IsChecked="{Binding Settings.TerminalOutput}"/>
+                <CheckBox Content="{DynamicResource Loc.TerminalOutput.LeaveOutProgress}" IsChecked="{Binding Settings.TerminalLeaveOutProgress}" IsEnabled="{Binding Settings.TerminalOutput}"/>
+                <CheckBox Content="{DynamicResource Loc.TerminalOutput.LeaveOutJson}" IsChecked="{Binding Settings.TerminalLeaveOutJson}" IsEnabled="{Binding Settings.TerminalOutput}"/>
+                <CheckBox Content="{DynamicResource Loc.TerminalOutput.CheckErrors}" IsChecked="{Binding Settings.TerminalCheckErrors}"/>
+                <CheckBox Content="{DynamicResource Loc.TerminalOutput.DownloadErrors}" IsChecked="{Binding Settings.TerminalDownloadErrors}"/>
+            </WrapPanel>
+        </settings:SettingRow>
+
         <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.LogViewer.Downloader}"
                              Description="{DynamicResource Loc.LogViewer.Detail}"
                              Keywords="yt-dlp logging diagnostics commands progress JSON warnings errors">
@@ -24,6 +37,18 @@
                 <CheckBox Content="{DynamicResource Loc.LogViewer.Errors}" IsChecked="{Binding Settings.LogDownloaderErrors}"/>
                 <CheckBox Content="{DynamicResource Loc.LogViewer.Metadata}" IsChecked="{Binding Settings.LogDownloaderMetadata}"/>
                 <CheckBox Content="{DynamicResource Loc.LogViewer.Progress}" IsChecked="{Binding Settings.LogDownloaderProgress}"/>
+            </WrapPanel>
+        </settings:SettingRow>
+
+        <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.LogViewer.FullText}"
+                             Description="{DynamicResource Loc.LogViewer.FullTextDetail}"
+                             Keywords="yt-dlp logging command stdout stderr progress JSON raw">
+            <WrapPanel>
+                <CheckBox Content="{DynamicResource Loc.LogViewer.FullCommands}" IsChecked="{Binding Settings.LogDownloaderFullCommands}"/>
+                <CheckBox Content="{DynamicResource Loc.LogViewer.FullOutput}" IsChecked="{Binding Settings.LogDownloaderFullOutput}"/>
+                <CheckBox Content="{DynamicResource Loc.LogViewer.LeaveOutProgress}" IsChecked="{Binding Settings.LogDownloaderLeaveOutProgress}" IsEnabled="{Binding Settings.LogDownloaderFullOutput}"/>
+                <CheckBox Content="{DynamicResource Loc.LogViewer.LeaveOutJson}" IsChecked="{Binding Settings.LogDownloaderLeaveOutJson}" IsEnabled="{Binding Settings.LogDownloaderFullOutput}"/>
+                <CheckBox Content="{DynamicResource Loc.LogViewer.FullErrors}" IsChecked="{Binding Settings.LogDownloaderFullErrors}"/>
             </WrapPanel>
         </settings:SettingRow>
 

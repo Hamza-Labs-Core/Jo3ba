@@ -25,15 +25,15 @@ public partial class VideoRepository
     }
 
     public async Task<(int Removed, int Back)> CompareWithListAsync(
-        int? channelId, int? playlistId, IReadOnlySet<string> listedIds, bool markRemoved, DateTime? uploadedSince)
+        int? channelId, int? playlistId, IReadOnlySet<string> listedKeys, bool markRemoved, DateTime? uploadedSince)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
         const string reason = MissingVideoDetector.RemovedFromListReason;
         var videos = context.Videos.AsNoTracking().Where(v =>
-            v.Status == DownloadStatus.Complete && v.FileRemovedAt == null &&
+            v.Url != "" && v.Status == DownloadStatus.Complete && v.FileRemovedAt == null &&
             v.LiveStatus != VideoLiveStatus.Upcoming && v.LiveStatus != VideoLiveStatus.Live &&
             (!v.IsMissing || v.MissingReason == reason));
-        // Only a video this list held before can be gone from it: a channel gives the videos in its list a rank. A
+        // A file a scan added without an address is in no list. Only a video this list held before can be gone from it: a channel gives the videos in its list a rank. A
         // playlist decides only about videos that are in no channel's list and in no other playlist, so that two
         // lists never disagree about one video.
         videos = channelId is { } channel
@@ -46,9 +46,7 @@ public partial class VideoRepository
         var back = new List<int>();
         foreach (var video in known)
         {
-            if (DuplicateDetectionService.ExtractId(video.Url) is not { Length: > 0 } id)
-                continue;
-            if (listedIds.Contains(id))
+            if (listedKeys.Contains(SubscriptionEntries.KeyOf(video.Url)))
             {
                 if (video.IsMissing)
                     back.Add(video.Id);
@@ -85,14 +83,40 @@ public partial class VideoRepository
             (v.Status == DownloadStatus.Failed && v.ErrorMessage != null && v.ErrorMessage.StartsWith(UnavailablePrefix)) ||
             v.Title.Trim().ToLower() == "[deleted video]" || v.Title.Trim().ToLower() == "[private video]"));
 
-    public async Task<Video?> CheckSubscriptionEntryAsync(string videoId, bool placeholder, SubscriptionFileCheck? check = null)
+    public async Task<Video?> CheckSubscriptionEntryAsync(string videoId, bool placeholder, SubscriptionFileCheck? check = null, string? url = null)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
-        var url = $"https://www.youtube.com/watch?v={videoId}";
+        const string watchUrl = SubscriptionEntries.YouTubeWatchUrl;
+        url ??= watchUrl + videoId;
         var videos = context.Videos.AsNoTracking();
         check ??= new SubscriptionFileCheck();
         var primary = await videos.Where(v => v.Url == url)
             .OrderByDescending(v => v.Status == DownloadStatus.Complete).ThenBy(v => v.Id).FirstOrDefaultAsync();
+        if (SubscriptionEntries.IsOtherSite(url))
+        {
+            primary ??= await SmuggledCopyAsync(context, url, check);
+            if (await WrongAddressAsync(context, videoId, check) is { } wrong)
+            {
+                var row = context.Videos.Where(v => v.Id == wrong && v.Url == watchUrl + videoId &&
+                    v.Status != DownloadStatus.Complete && v.Status != DownloadStatus.Downloading);
+                if (primary != null || (await OtherLinksAsync(context, check))[SubscriptionEntries.KeyOf(url)].Any())
+                {
+                    // The video is in the library with its own address too: this one can never be downloaded
+                    await MarkUnavailableAsync(row);
+                }
+                else if ((await QueuedAddressesAsync(context, check)).Contains(watchUrl + videoId))
+                {
+                    return await videos.FirstOrDefaultAsync(v => v.Id == wrong);
+                }
+                else
+                {
+                    if (await CorrectAddressAsync(row, url) > 0)
+                        await RemoveEndedDownloadsAsync(context, watchUrl + videoId, check);
+                    primary = await videos.FirstOrDefaultAsync(v => v.Id == wrong && v.Url == url);
+                }
+            }
+        }
+
         if (primary != null && check.SkipCheck(primary))
             return primary;
         var existing = await FileLinkRepair.CheckAsync(context, primary, check);
@@ -102,14 +126,8 @@ public partial class VideoRepository
 
         // Check short links and URLs with extra parameters. A playlist parameter can also
         // contain the ID, so verify the video itself before linking an alternate row.
-        const string watchUrl = "https://www.youtube.com/watch?v=";
-        check.OtherLinks ??= (await videos.Where(v => v.Url.Length != watchUrl.Length + 11 || !v.Url.StartsWith(watchUrl))
-                .Select(v => new { v.Id, v.Url }).ToListAsync())
-            .Select(link => (link.Id, VideoId: DuplicateDetectionService.ExtractId(link.Url)))
-            .Where(link => !string.IsNullOrEmpty(link.VideoId))
-            .ToLookup(link => link.VideoId!, link => link.Id, StringComparer.Ordinal);
         var primaryId = primary?.Id ?? 0;
-        var alternateIds = check.OtherLinks[videoId].Where(id => id != primaryId).ToList();
+        var alternateIds = (await OtherLinksAsync(context, check))[SubscriptionEntries.KeyOf(url)].Where(id => id != primaryId).ToList();
         // The same address more than once
         if (primary != null)
             alternateIds.AddRange(await videos.Where(v => v.Url == url && v.Id != primaryId).Select(v => v.Id).ToListAsync());
@@ -150,6 +168,91 @@ public partial class VideoRepository
         return existing;
     }
 
+    private static async Task<ILookup<string, int>> OtherLinksAsync(MakeItOfflineDbContext context, SubscriptionFileCheck check)
+    {
+        const string watchUrl = SubscriptionEntries.YouTubeWatchUrl;
+        return check.OtherLinks ??= (await context.Videos.AsNoTracking()
+                .Where(v => v.Url.Length != watchUrl.Length + 11 || !v.Url.StartsWith(watchUrl))
+                .Select(v => new { v.Id, v.Url }).ToListAsync())
+            .ToLookup(link => SubscriptionEntries.KeyOf(link.Url), link => link.Id, StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// The video of the checked channel or playlist that has a YouTube address although it is on another site: earlier
+    /// versions gave every video one. Null for a video that was downloaded.
+    /// </summary>
+    private static async Task<int?> WrongAddressAsync(MakeItOfflineDbContext context, string videoId, SubscriptionFileCheck check)
+    {
+        if (check.OtherSiteChannelId == null && check.OtherSitePlaylistId == null)
+            return null;
+
+        const string watchUrl = SubscriptionEntries.YouTubeWatchUrl;
+        if (check.WrongAddresses == null)
+        {
+            var videos = context.Videos.AsNoTracking();
+            videos = check.OtherSiteChannelId is { } channel
+                ? videos.Where(v => v.ChannelId == channel)
+                : videos.Where(v => v.PlaylistVideos.Any(p => p.PlaylistId == check.OtherSitePlaylistId));
+            check.WrongAddresses = (await videos
+                .Where(v => v.Url.StartsWith(watchUrl) && v.Status != DownloadStatus.Complete && v.Status != DownloadStatus.Downloading &&
+                    string.IsNullOrEmpty(v.FilePath) && v.DownloadedAt == null && v.FileRemovedAt == null)
+                .OrderBy(v => v.Id)
+                .Select(v => new { v.Id, v.Url })
+                .ToListAsync())
+                .DistinctBy(v => v.Url)
+                .ToDictionary(v => v.Url[watchUrl.Length..], v => v.Id, StringComparer.Ordinal);
+        }
+
+        return check.WrongAddresses.TryGetValue(videoId, out var wrong) ? wrong : null;
+    }
+
+    private static async Task<IReadOnlySet<string>> QueuedAddressesAsync(MakeItOfflineDbContext context, SubscriptionFileCheck check) =>
+        check.QueuedAddresses ??= (await context.DownloadQueue.AsNoTracking()
+            .Where(q => q.Status == DownloadStatus.Queued || q.Status == DownloadStatus.Downloading || q.Status == DownloadStatus.Paused)
+            .Select(q => q.Url).ToListAsync()).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The video stored with another value of what yt-dlp adds to the address (<see cref="SubscriptionEntries.SmuggledPart"/>).
+    /// One that is still to be downloaded gets the new value. Reads a range of the index on Url, not the library.
+    /// </summary>
+    private static async Task<Video?> SmuggledCopyAsync(MakeItOfflineDbContext context, string url, SubscriptionFileCheck check)
+    {
+        var address = SubscriptionEntries.WithoutSmuggledPart(url);
+        var first = address + SubscriptionEntries.SmuggledPart;
+        var end = address + "#__youtubedl_smugglf";
+        var videos = context.Videos.AsNoTracking();
+        var stored = await videos.Where(v => v.Url == address || (string.Compare(v.Url, first) >= 0 && string.Compare(v.Url, end) < 0))
+            .OrderByDescending(v => v.Status == DownloadStatus.Complete).ThenBy(v => v.Id).FirstOrDefaultAsync();
+        if (stored == null || url == address || stored.Status is DownloadStatus.Complete or DownloadStatus.Downloading ||
+            !string.IsNullOrEmpty(stored.FilePath) || (await QueuedAddressesAsync(context, check)).Contains(stored.Url))
+            return stored;
+
+        var changed = await context.Videos.Where(v => v.Id == stored.Id && v.Url == stored.Url &&
+                v.Status != DownloadStatus.Complete && v.Status != DownloadStatus.Downloading)
+            .ExecuteUpdateAsync(set => set.SetProperty(v => v.Url, url));
+        if (changed > 0)
+            await RemoveEndedDownloadsAsync(context, stored.Url, check);
+        return await videos.FirstOrDefaultAsync(v => v.Id == stored.Id);
+    }
+
+    /// <summary>Trying an ended download again would add its old address to the library as another video.</summary>
+    private static async Task RemoveEndedDownloadsAsync(MakeItOfflineDbContext context, string oldUrl, SubscriptionFileCheck check)
+    {
+        await context.DownloadQueue.Where(q => q.Url == oldUrl && (q.Status == DownloadStatus.Failed || q.Status == DownloadStatus.Cancelled))
+            .ExecuteDeleteAsync();
+        check.ReplacedAddresses.Add(oldUrl);
+    }
+
+    /// <summary>Gives a video its own address, and takes back the failure the wrong one caused.</summary>
+    private static Task<int> CorrectAddressAsync(IQueryable<Video> video, string url) =>
+        video.ExecuteUpdateAsync(set => set
+            .SetProperty(v => v.Url, url)
+            .SetProperty(v => v.Status, v => v.Status == DownloadStatus.Failed ? DownloadStatus.Queued : v.Status)
+            .SetProperty(v => v.ErrorMessage, (string?)null)
+            .SetProperty(v => v.IsMissing, false)
+            .SetProperty(v => v.MissingDetectedAt, (DateTime?)null)
+            .SetProperty(v => v.MissingReason, (string?)null));
+
     private static bool IsUnavailableFailure(Video video) =>
         video.Status == DownloadStatus.Failed &&
         video.ErrorMessage?.StartsWith(UnavailablePrefix, StringComparison.Ordinal) == true;
@@ -170,11 +273,13 @@ public partial class VideoRepository
         "https://www.youtube.com/watch[?]v=UC" + string.Concat(Enumerable.Repeat("[A-Za-z0-9_-]", 22));
 
     private static IQueryable<Video> Pending(MakeItOfflineDbContext context, HashSet<int> blocked) =>
+        NotDownloaded(context, blocked).Where(v => v.LiveStatus != VideoLiveStatus.Upcoming && v.LiveStatus != VideoLiveStatus.Live);
+
+    private static IQueryable<Video> NotDownloaded(MakeItOfflineDbContext context, HashSet<int> blocked) =>
         context.Videos.Where(v => !v.DontDownload && (v.FolderId == null || !blocked.Contains(v.FolderId.Value)) &&
             PendingStatuses.Contains(v.Status) && !v.IsMissing &&
             string.IsNullOrEmpty(v.FilePath) && !string.IsNullOrEmpty(v.Url) &&
             !EF.Functions.Glob(v.Url, ChannelListingPattern) &&
-            v.LiveStatus != VideoLiveStatus.Upcoming && v.LiveStatus != VideoLiveStatus.Live &&
             !context.Videos.Any(copy => copy.Url == v.Url && copy.Status == DownloadStatus.Complete &&
                 !copy.IsMissing && !string.IsNullOrEmpty(copy.FilePath)));
 
@@ -216,14 +321,33 @@ public partial class VideoRepository
         return (pending, recent?.Today ?? 0, recent?.ThisWeek ?? 0);
     }
 
-    public async Task<IReadOnlyList<PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId)
+    /// <summary>How long a custom download leaves a video alone whose reason to be left out can pass.</summary>
+    private static readonly TimeSpan LookAgainAfter = TimeSpan.FromDays(1);
+
+    public Task<IReadOnlyList<PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId) =>
+        GetPendingAsync(channelId, playlistId, null, DateTime.UtcNow);
+
+    public Task<IReadOnlyList<PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId, Models.CustomDownload set, DateTime utcNow) =>
+        GetPendingAsync(channelId, playlistId, set, utcNow);
+
+    private async Task<IReadOnlyList<PendingDownload>> GetPendingAsync(int? channelId, int? playlistId, Models.CustomDownload? set, DateTime utcNow)
     {
         if (channelId != null && playlistId != null)
             throw new ArgumentException("Specify either channelId or playlistId, not both.");
 
         await using var context = await _contextFactory.CreateDbContextAsync();
         var blocked = (await FolderSwitches.LoadAsync(context)).NoDownloads;
-        var pending = Pending(context, blocked);
+        var setId = set?.Id;
+        var filters = set == null ? null : CustomDownloads.FilterKey(set);
+        var due = utcNow - LookAgainAfter;
+        // A stream left out while it was live is no pending video until the livestream watcher sees its end. The
+        // watcher can be off, so the stream itself is looked at again when it is due.
+        var pending = set == null
+            ? Pending(context, blocked)
+            : NotDownloaded(context, blocked).Where(v =>
+                (v.LiveStatus != VideoLiveStatus.Upcoming && v.LiveStatus != VideoLiveStatus.Live) ||
+                ((v.LiveStatus == VideoLiveStatus.Live || v.LiveStartsAt == null || v.LiveStartsAt <= utcNow) &&
+                 context.CustomDownloadLeftOuts.Any(m => m.CustomDownloadId == setId && m.VideoId == v.Id && m.LeftOutAt <= due)));
         var items = new List<PendingDownload>();
         // For a global run prefer the subscribed channel, then the first subscribed playlist by ID.
         // A global run leaves out channels and playlists with "Don't download" on.
@@ -232,7 +356,12 @@ public partial class VideoRepository
                     (v.Channel.LibraryFolderId == null || !blocked.Contains(v.Channel.LibraryFolderId.Value)) &&
                     (channelId == null ? !v.Channel.DontDownload : v.ChannelId == channelId))
                 .OrderByDescending(v => v.CreatedAt)
-                .Select(v => new PendingDownload(v.Url, v.Channel!.VpnRoute, v.Channel.DownloadProfileId, null))
+                .Select(v => new PendingDownload(v.Url, v.Channel!.VpnRoute, v.Channel.DownloadProfileId, null)
+                {
+                    LiveStatus = v.LiveStatus,
+                    LeftOutBefore = setId != null && context.CustomDownloadLeftOuts.Any(m => m.CustomDownloadId == setId && m.VideoId == v.Id &&
+                        m.Filters == filters && m.LiveStatus == v.LiveStatus && (!m.LookAgain || m.LeftOutAt > due))
+                })
                 .ToListAsync());
         if (channelId == null)
             items.AddRange(await pending.SelectMany(v => v.PlaylistVideos)
@@ -240,8 +369,46 @@ public partial class VideoRepository
                     (p.Playlist.LibraryFolderId == null || !blocked.Contains(p.Playlist.LibraryFolderId.Value)) &&
                     (playlistId == null ? !p.Playlist.DontDownload : p.PlaylistId == playlistId))
                 .OrderBy(p => p.PlaylistId).ThenBy(p => p.Position)
-                .Select(p => new PendingDownload(p.Video.Url, p.Playlist.VpnRoute, p.Playlist.DownloadProfileId, null))
+                .Select(p => new PendingDownload(p.Video.Url, p.Playlist.VpnRoute, p.Playlist.DownloadProfileId, null)
+                {
+                    LiveStatus = p.Video.LiveStatus,
+                    LeftOutBefore = setId != null && context.CustomDownloadLeftOuts.Any(m => m.CustomDownloadId == setId && m.VideoId == p.VideoId &&
+                        m.Filters == filters && m.LiveStatus == p.Video.LiveStatus && (!m.LookAgain || m.LeftOutAt > due))
+                })
                 .ToListAsync());
         return items.DistinctBy(item => item.Url).ToList();
+    }
+
+    public async Task SaveLeftOutAsync(int videoId, Models.CustomDownload set, bool lookAgain, DateTime utcNow)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var video = await context.Videos.AsNoTracking().Where(v => v.Id == videoId).Select(v => new { v.LiveStatus }).FirstOrDefaultAsync();
+        if (video == null)
+            return;
+
+        var mark = await context.CustomDownloadLeftOuts.FindAsync(set.Id, videoId);
+        if (mark == null)
+            context.CustomDownloadLeftOuts.Add(mark = new CustomDownloadLeftOut { CustomDownloadId = set.Id, VideoId = videoId });
+        mark.Filters = CustomDownloads.FilterKey(set);
+        mark.LiveStatus = video.LiveStatus;
+        mark.LookAgain = lookAgain;
+        mark.LeftOutAt = utcNow;
+        await context.SaveChangesAsync();
+    }
+
+    public async Task<IReadOnlyList<Video>> GetLiveNowAsync(int? channelId, int? playlistId)
+    {
+        if (channelId == null == (playlistId == null))
+            throw new ArgumentException("Specify either channelId or playlistId.");
+
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var blocked = (await FolderSwitches.LoadAsync(context)).NoDownloads;
+        return await NotDownloaded(context, blocked).AsNoTracking().Include(v => v.Channel)
+            .Where(v => v.LiveStatus == VideoLiveStatus.Live &&
+                (channelId != null
+                    ? v.ChannelId == channelId && v.Channel!.IsSubscribed
+                    : v.PlaylistVideos.Any(p => p.PlaylistId == playlistId && p.Playlist.IsSubscribed)))
+            .OrderByDescending(v => v.CreatedAt)
+            .ToListAsync();
     }
 }

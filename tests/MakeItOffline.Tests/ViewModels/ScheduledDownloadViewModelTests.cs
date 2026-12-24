@@ -33,9 +33,9 @@ public sealed class ScheduledDownloadViewModelTests : IDisposable
 
     public ScheduledDownloadViewModelTests()
     {
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         _repository = new ScheduledDownloadRepository(new TestDbContextFactory(options));
@@ -187,6 +187,75 @@ public sealed class ScheduledDownloadViewModelTests : IDisposable
         saved.IsEnabled.Should().BeTrue();
         _viewModel.Schedules.Should().ContainSingle(s => s.Name == "Nightly" && s.Target == "Seeded channel");
         _viewModel.Schedules[0].Description.Should().Be($"Daily at {local:t} · Check and download");
+    }
+
+    [Fact]
+    public async Task CustomDownload_ShouldBeChosenSavedAndListedByItsCurrentName()
+    {
+        var first = new CustomDownload { Name = "Podcasts" };
+        var second = new CustomDownload { Name = "Slow" };
+        var settings = new AppSettings();
+        settings.CustomDownloads.AddRange([first, second, new CustomDownload { Name = " " }]);
+        _viewModel.GetSettings = () => settings;
+        await _viewModel.ShowAddDialogCommand.ExecuteAsync(null);
+        FillForm("Nightly", _viewModel.AvailableChannels[0]);
+        _viewModel.IsCustomDownloadMode.Should().BeFalse();
+        _viewModel.SelectedMode = ScheduledDownloadViewModel.Modes.Single(m => m.Value == ScheduleMode.CustomDownload);
+        _viewModel.IsCustomDownloadMode.Should().BeTrue();
+        _viewModel.CustomDownloadChoices.Select(c => c.Label).Should().Equal("Podcasts", "Slow");
+
+        await _viewModel.SaveScheduleCommand.ExecuteAsync(null);
+        _viewModel.ValidationMessage.Should().Be("Choose a custom download");
+
+        _viewModel.SelectedCustomDownload = _viewModel.CustomDownloadChoices[1];
+        await _viewModel.SaveScheduleCommand.ExecuteAsync(null);
+
+        var saved = (await _repository.GetAllAsync()).Single();
+        saved.Mode.Should().Be(ScheduleMode.CustomDownload);
+        saved.CustomDownloadId.Should().Be(second.Id);
+        _viewModel.Schedules[0].Description.Should().EndWith(" · Custom download: Slow");
+
+        // Renamed in Settings, then the tab is shown again
+        second.Name = "Slower";
+        await _viewModel.EnsureLoadedAsync();
+        _viewModel.Schedules[0].Description.Should().EndWith(" · Custom download: Slower");
+        _viewModel.ShowEditDialogCommand.Execute(_viewModel.Schedules[0]);
+        _viewModel.SelectedCustomDownload!.Label.Should().Be("Slower");
+        _viewModel.IsCustomDownloadRemoved.Should().BeFalse();
+
+        // Removed: the list and the form say so, and saving asks for another one
+        settings.CustomDownloads.Remove(second);
+        await _viewModel.EnsureLoadedAsync();
+        _viewModel.Schedules[0].Description.Should().EndWith("(its custom download was removed)");
+        _viewModel.ShowEditDialogCommand.Execute(_viewModel.Schedules[0]);
+        _viewModel.IsCustomDownloadRemoved.Should().BeTrue();
+        await _viewModel.SaveScheduleCommand.ExecuteAsync(null);
+        _viewModel.ValidationMessage.Should().Be("Choose a custom download");
+
+        // Another mode needs none, and forgets it
+        _viewModel.SelectedMode = ScheduledDownloadViewModel.Modes[0];
+        await _viewModel.SaveScheduleCommand.ExecuteAsync(null);
+        _viewModel.ValidationMessage.Should().BeEmpty();
+        (await _repository.GetAllAsync()).Single().CustomDownloadId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task CustomDownload_MadeInSettingsWhileTheFormIsOpen_ShouldBeOffered_AndTheChosenOneStays()
+    {
+        var settings = new AppSettings();
+        _viewModel.GetSettings = () => settings;
+        await _viewModel.ShowAddDialogCommand.ExecuteAsync(null);
+        _viewModel.HasNoCustomDownloads.Should().BeTrue();
+
+        settings.CustomDownloads.Add(new CustomDownload { Name = "New" });
+        _viewModel.RefreshCustomDownloads();
+
+        _viewModel.HasNoCustomDownloads.Should().BeFalse();
+        _viewModel.SelectedCustomDownload = _viewModel.CustomDownloadChoices.Single();
+        settings.CustomDownloads[0].Name = "Newer";
+        _viewModel.RefreshCustomDownloads();
+        _viewModel.SelectedCustomDownload!.Label.Should().Be("Newer");
+        _viewModel.IsCustomDownloadRemoved.Should().BeFalse();
     }
 
     [Fact]

@@ -29,11 +29,11 @@ public class VideoRepositoryWave3Tests : IDisposable
     public VideoRepositoryWave3Tests()
     {
         // Create in-memory database
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
 
         var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>()
-            .UseSqlite(_connection)
+            .UseSqlite(_connection.ConnectionString)
             .Options;
 
         _context = new MakeItOfflineDbContext(options);
@@ -482,7 +482,7 @@ public class VideoRepositoryWave3Tests : IDisposable
         // Assert - Changes should be persisted in new context
         var newContext = new MakeItOfflineDbContext(
             new DbContextOptionsBuilder<MakeItOfflineDbContext>()
-                .UseSqlite(_connection)
+                .UseSqlite(_connection.ConnectionString)
                 .Options);
         var persistedVideo = await newContext.Videos
             .Include(v => v.Tags)

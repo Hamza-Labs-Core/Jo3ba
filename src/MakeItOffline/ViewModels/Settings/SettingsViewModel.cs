@@ -46,6 +46,12 @@ public sealed record IpVersionOption(IpVersion Version, string Label)
     public override string ToString() => Label;
 }
 
+/// <summary>What the speed limits are for, as the Settings list shows it.</summary>
+public sealed record SpeedLimitScopeOption(bool AllDownloads, string Label)
+{
+    public override string ToString() => Label;
+}
+
 /// <summary>A choice of days for the timed limits, as the Settings list shows it.</summary>
 public sealed record TimedLimitDaysOption(TimedLimitDays Days, string Label)
 {
@@ -391,6 +397,7 @@ public partial class SettingsViewModel : ViewModelBase
         OnPropertyChanged(nameof(SelectedIpVersion));
         OnPropertyChanged(nameof(SelectedGeoBypass));
         OnPropertyChanged(nameof(SelectedTimedLimitDays));
+        OnPropertyChanged(nameof(SelectedSpeedLimitScope));
         OnPropertyChanged(nameof(UsesGeoBypassCountry));
         OnPropertyChanged(nameof(UsesGeoBypassIpBlock));
         Mirrors.RefreshFromSettings();
@@ -604,6 +611,7 @@ public partial class SettingsViewModel : ViewModelBase
             }
             OnPropertyChanged();
             OnPropertyChanged(nameof(DownloaderStatus));
+            OnPropertyChanged(nameof(StreamlinkFound));
         }
     }
 
@@ -621,6 +629,18 @@ public partial class SettingsViewModel : ViewModelBase
     public string DownloaderStatus => ExternalDownloaderDetector.Resolve(Settings, null) is { } tool
         ? Loc.F("Settings.FoundAt", tool.Executable)
         : Loc.T("Settings.NotFoundOnPATHOr");
+
+    /// <summary>Where Streamlink is, for Tools &amp; updates.</summary>
+    public string StreamlinkFound => ExternalDownloaderDetector.FindStreamlink(Settings) is { } path
+        ? Loc.F("Settings.FoundAt", path)
+        : Loc.T("MainWindow.NotFound");
+
+    /// <summary>Uses the Streamlink that Tools &amp; updates installed.</summary>
+    internal void UseStreamlink(string path)
+    {
+        Settings.Download.StreamlinkPath = path;
+        RefreshDownloader();
+    }
 
     [RelayCommand]
     private void UseAriaPreset()
@@ -725,6 +745,23 @@ public partial class SettingsViewModel : ViewModelBase
         }
     }
 
+    /// <summary>In the order of <see cref="CsvSeparator"/>.</summary>
+    public IReadOnlyList<string> CsvSeparatorChoices { get; } =
+        [Loc.T("Settings.Library.CsvSeparatorComma"), Loc.T("Settings.Library.CsvSeparatorBar")];
+
+    public int CsvSeparatorIndex
+    {
+        get => (int)Settings.CsvSeparator;
+        set
+        {
+            if (!Enum.IsDefined(typeof(CsvSeparator), value) || value == CsvSeparatorIndex)
+                return;
+            Settings.CsvSeparator = (CsvSeparator)value;
+            _logger.LogInformation("CSV exports are written with: {Separator}", Settings.CsvSeparator);
+            OnPropertyChanged();
+        }
+    }
+
     /// <summary>In the order of <see cref="FileMatchMethod"/>.</summary>
     public IReadOnlyList<string> FileMatchChoices { get; } =
     [
@@ -783,6 +820,7 @@ public partial class SettingsViewModel : ViewModelBase
         OnPropertyChanged(nameof(DownloaderPath));
         OnPropertyChanged(nameof(DownloaderArgs));
         OnPropertyChanged(nameof(DownloaderStatus));
+        OnPropertyChanged(nameof(StreamlinkFound));
     }
 
     // ===== Browser cookies: the browsers and profiles found on this computer =====
@@ -924,7 +962,9 @@ public partial class SettingsViewModel : ViewModelBase
         new(ProxyType.Http, "HTTP"),
         new(ProxyType.Https, "HTTPS"),
         new(ProxyType.Socks4, "SOCKS4"),
-        new(ProxyType.Socks5, "SOCKS5")
+        new(ProxyType.Socks4a, "SOCKS4A"),
+        new(ProxyType.Socks5, "SOCKS5"),
+        new(ProxyType.Socks5h, "SOCKS5H")
     ];
 
     /// <summary>
@@ -1038,6 +1078,29 @@ public partial class SettingsViewModel : ViewModelBase
 
             Settings.Network.IpVersion = value.Version;
             _logger.LogInformation("IP version changed to {IpVersion}", value.Version);
+            OnPropertyChanged();
+        }
+    }
+
+    public IReadOnlyList<SpeedLimitScopeOption> SpeedLimitScopes { get; } =
+    [
+        new(false, Loc.T("Settings.Network.LimitForEach")),
+        new(true, Loc.T("Settings.Network.LimitForAll"))
+    ];
+
+    /// <summary>Whether the speed limits are for each download or for all of them together.</summary>
+    public SpeedLimitScopeOption SelectedSpeedLimitScope
+    {
+        get => SpeedLimitScopes.First(s => s.AllDownloads == Settings.Bandwidth.LimitIsForAllDownloads);
+        set
+        {
+            if (value == null || value.AllDownloads == Settings.Bandwidth.LimitIsForAllDownloads)
+            {
+                return;
+            }
+
+            Settings.Bandwidth.LimitIsForAllDownloads = value.AllDownloads;
+            _logger.LogInformation("Speed limits are for all downloads together: {AllDownloads}", value.AllDownloads);
             OnPropertyChanged();
         }
     }

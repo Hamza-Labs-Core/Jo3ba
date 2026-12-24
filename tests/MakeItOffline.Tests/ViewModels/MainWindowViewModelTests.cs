@@ -110,6 +110,45 @@ public class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task InstallStreamlink_ShouldUseTheProgramAndSaveIt()
+    {
+        var program = Path.Combine(_tempDir, "streamlink.exe");
+        File.WriteAllText(program, "x");
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var viewModel = CreateViewModel();
+        var installing = false;
+        viewModel.InstallStreamlinkProgram = () =>
+        {
+            installing = viewModel.IsInstallingStreamlink;
+            return Task.FromResult(new StreamlinkInstallResult(true, program, "installed"));
+        };
+
+        await viewModel.InstallStreamlinkCommand.ExecuteAsync(null);
+
+        installing.Should().BeTrue();
+        viewModel.IsInstallingStreamlink.Should().BeFalse();
+        viewModel.StreamlinkStatusText.Should().Be("installed");
+        viewModel.StreamlinkInstallWorked.Should().BeTrue();
+        viewModel.SettingsScreen.StreamlinkFound.Should().Contain(program);
+        new SettingsService(_settingsPath).Settings.Download.StreamlinkPath.Should().Be(program);
+    }
+
+    [Fact]
+    public async Task InstallStreamlink_ThatFails_ShouldSayWhyAndKeepThePath()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.Settings.Download.StreamlinkPath = "mine";
+        viewModel.InstallStreamlinkProgram = () => Task.FromResult(new StreamlinkInstallResult(false, null, "no build"));
+
+        await viewModel.InstallStreamlinkCommand.ExecuteAsync(null);
+
+        viewModel.StreamlinkInstallFailed.Should().BeTrue();
+        viewModel.StreamlinkStatusText.Should().Be("no build");
+        viewModel.Settings.Download.StreamlinkPath.Should().Be("mine");
+    }
+
+    [Fact]
     public void SponsorBlock_AfterSettingsAreCopiedIn_ShouldWriteIntoTheCurrentDownloadSettings()
     {
         var viewModel = CreateViewModel();
@@ -348,6 +387,26 @@ public class MainWindowViewModelTests : IDisposable
             expected), Times.Once);
         viewModel.DownloadFormatString.Should().BeEmpty();
         viewModel.DownloadFileName.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AddDownloadCommand_WithoutDownloading_ShouldQueueOnlyACheck()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.ShowAddDownloadDialogCommand.Execute(null);
+        viewModel.NewDownloadUrl = " https://www.youtube.com/watch?v=only1 ";
+        viewModel.SelectedVpnRoute = VpnRoutes.Direct;
+        viewModel.DownloadFileName = "left from before";
+        viewModel.AddWithoutDownloading = true;
+
+        await viewModel.AddDownloadCommand.ExecuteAsync(null);
+
+        var expected = new DownloadChoices { CheckOnly = true };
+        _mockQueueManager.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=only1", DownloadPriority.Normal,
+            VpnRoutes.Direct, null, null, false, null, expected), Times.Once);
+        viewModel.IsAddDownloadDialogOpen.Should().BeFalse();
+        viewModel.ShowAddDownloadDialogCommand.Execute(null);
+        viewModel.AddWithoutDownloading.Should().BeFalse("the next download is an ordinary one");
     }
 
     [Fact]
@@ -885,6 +944,45 @@ public class MainWindowViewModelTests : IDisposable
             It.Is<DownloadChoices>(c => c.CustomDownloadId == set.Id)), Times.Once);
         viewModel.CustomDownloadMessage.Should().Contain("Known only").And.Contain("1");
         viewModel.IsCustomDownloadRunning.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CustomDownloadChooser_WhileItRuns_ShouldKeepItsTargetAndMessage_AndStop()
+    {
+        var viewModel = CreateViewModel();
+        viewModel.Settings.CustomDownloads.Add(new CustomDownload { Name = "Mine" });
+        var subscriptions = new Mock<ISubscriptionService>();
+        subscriptions.Setup(s => s.GetAllChannelSubscriptionsAsync()).ReturnsAsync(
+            [new MakeItOffline.Avalonia.Models.Data.Channel { Id = 4, Name = "Four", Url = "https://www.youtube.com/@four", IsSubscribed = true }]);
+        subscriptions.Setup(s => s.GetAllPlaylistSubscriptionsAsync()).ReturnsAsync([]);
+        var checks = new Mock<IChannelCheckRunner>();
+        checks.Setup(c => c.CheckChannelAsync(4, It.IsAny<CheckTrigger>(), It.IsAny<CancellationToken>()))
+            .Returns(async (int _, CheckTrigger _, CancellationToken token) =>
+            {
+                await Task.Delay(Timeout.Infinite, token);
+                return null!;
+            });
+        viewModel.CustomDownloadRunner = new CustomDownloadRunner(subscriptions.Object, checks.Object, _mockQueueManager.Object, null, new Mock<ILoggerService>().Object);
+        viewModel.OpenCustomDownload(CustomDownloadTargets.Channel(4), "Four");
+        viewModel.RunCustomDownloadCancelCommand.CanExecute(null).Should().BeFalse("nothing runs");
+
+        var run = viewModel.RunCustomDownloadCommand.ExecuteAsync(null);
+        var message = viewModel.CustomDownloadMessage;
+        viewModel.CloseCustomDownloadCommand.Execute(null);
+        viewModel.OpenCustomDownload(CustomDownloadTargets.Channel(5), "Five");
+
+        viewModel.IsCustomDownloadOpen.Should().BeTrue();
+        viewModel.CustomDownloadTarget.Should().Be("Four", "that is what runs");
+        viewModel.CustomDownloadMessage.Should().Be(message).And.NotBeNullOrEmpty();
+        viewModel.RunCustomDownloadCancelCommand.Execute(null);
+        await run;
+
+        viewModel.IsCustomDownloadRunning.Should().BeFalse();
+        viewModel.CustomDownloadTarget.Should().Be("Four");
+        viewModel.CustomDownloadMessage.Should().Be("Stopped. Videos already in the queue stay there.");
+        viewModel.OpenCustomDownload(CustomDownloadTargets.Channel(5), "Five");
+        viewModel.CustomDownloadTarget.Should().Be("Five");
+        viewModel.CustomDownloadMessage.Should().BeNull();
     }
 
     [Fact]

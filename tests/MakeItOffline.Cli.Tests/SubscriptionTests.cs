@@ -415,6 +415,76 @@ public sealed class SubscriptionTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AlwaysSimulate_ShouldToggleFromTheMenuAndTheDetails()
+    {
+        const string more = "row:Seeded channel >> More actions for Seeded channel";
+        bool Saved()
+        {
+            using var context = app.OpenDatabase();
+            return context.Channels.Single(c => c.Name == "Seeded channel").AlwaysSimulate;
+        }
+
+        await app.RunAsync("menu", more, "Always simulate");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(Saved()), "it is on");
+        await app.RunAsync("menu", more, "Details…");
+        (await app.RunAsync("get", "checkbox:Always simulate")).Should().Be("on");
+        await app.RunAsync("click", "checkbox:Always simulate");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(!Saved()), "it is off");
+        await app.RunAsync("click", "button:Close");
+    }
+
+    [Fact]
+    public async Task DontAddVideos_ShouldToggleFromTheMenuAndTheDetails_AndTurnTheOthersOff()
+    {
+        const string more = "row:Seeded channel >> More actions for Seeded channel";
+        (bool NoAdds, bool Simulate) Saved()
+        {
+            using var context = app.OpenDatabase();
+            var channel = context.Channels.Single(c => c.Name == "Seeded channel");
+            return (channel.DontAddVideos, channel.AlwaysSimulate);
+        }
+
+        await app.RunAsync("menu", more, "Always simulate");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(Saved() == (false, true)), "it is simulated");
+        await app.RunAsync("menu", more, "Don't add videos to the library");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(Saved() == (true, false)), "it adds no videos and is not simulated");
+        await app.RunAsync("menu", more, "Details…");
+        (await app.RunAsync("get", "checkbox:Always simulate")).Should().Be("off");
+        (await app.RunAsync("get", "checkbox:Don't add videos to the library")).Should().Be("on");
+        await app.RunAsync("click", "checkbox:Don't add videos to the library");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(Saved() == (false, false)), "it is off");
+        await app.RunAsync("click", "button:Close");
+    }
+
+    [Fact]
+    public async Task DontAddVideos_ShouldDownloadTheFilesAndAddNoVideos()
+    {
+        const string more = "row:Fake filesonly >> More actions for Fake filesonly";
+        await SubscribeAsync("https://www.youtube.com/@filesonly", "Fake filesonly");
+        try
+        {
+            await app.RunAsync("menu", more, "Don't add videos to the library");
+            await app.RunAsync("wait", "row:Fake filesonly", "--value", "Don't add videos to the library");
+            await app.RunAsync("menu", "row:Fake filesonly", "Download pending videos");
+            await app.RunAsync("open", "queue");
+            await app.RunAsync("click", "Start queue");
+
+            for (var i = 1; i <= 3; i++)
+                File.Exists(await SingleFileAsync($"0filesonly{i}")).Should().BeTrue();
+            await using var context = app.OpenDatabase();
+            await AppFixture.EventuallyAsync(async () => await context.UnlistedDownloads.CountAsync(d => d.Url.Contains("filesonly")) == 3, "the three downloads are remembered");
+            (await context.Videos.CountAsync(v => v.Url.Contains("filesonly"))).Should().Be(0);
+        }
+        finally
+        {
+            await app.RunAsync("open", "queue");
+            await app.RunAsync("vm", "run", "Queue.ClearAll");
+            await app.RunAsync("open", "subscriptions");
+            await app.ForgetChannelAsync("Fake filesonly");
+        }
+    }
+
+    [Fact]
     public async Task Search_ShouldFilterChannels()
     {
         await app.RunAsync("type", "textbox:Search channels and playlists...", "no such channel");
@@ -430,12 +500,14 @@ public sealed class SubscriptionTests(AppFixture app) : IAsyncLifetime
 
         // What was searched for before does not limit what is shown
         await app.RunAsync("open", "library");
+        await app.RunAsync("set", "Sort by", "Title");
+        await app.RunAsync("set", "Toggle sort direction (Ascending/Descending)", "off");
         await app.RunAsync("set", "Show", "Favorites");
         await app.RunAsync("type", "Search videos...", "nothing has this name");
         await app.RunAsync("open", "subscriptions");
 
         await app.RunAsync("click", "row:Seeded channel >> View videos");
-        await app.RunAsync("wait", "#VideoListBox", "--value", "A seeded video 2");
+        await app.RunAsync("wait", "#VideoListBox", "--value", "A seeded video ");
         (await app.RunAsync("get", "Show")).Should().Contain("All Videos");
         (await app.RunAsync("text", "#VideoListBox")).Should().NotContain("A seeded video 01");
         await app.RunAsync("click", "button:All Videos");
@@ -541,6 +613,42 @@ public sealed class SubscriptionTests(AppFixture app) : IAsyncLifetime
         finally
         {
             await app.ForgetChannelAsync("Scanned speaker");
+        }
+    }
+
+    [Fact]
+    public async Task Scan_ShouldAddTheFilesTheChannelDoesNotHaveYet()
+    {
+        const string name = "Added speaker";
+        await app.SeedChannelWithFilesOnDiskAsync(name);
+        try
+        {
+            string folder;
+            await using (var context = app.OpenDatabase())
+                folder = (await context.Channels.SingleAsync(c => c.Name == name)).DownloadFolder!;
+            await File.WriteAllTextAsync(Path.Combine(folder, "file name.mp4"), "video");
+            await File.WriteAllTextAsync(Path.Combine(folder, "file name.info.json"),
+                "{\"id\": \"addedscan01\", \"title\": \"A talk only on disk\", \"webpage_url\": \"https://www.youtube.com/watch?v=addedscan01\", \"upload_date\": \"20200102\"}");
+            await app.RunAsync("vm", "run", "Subscriptions.Refresh");
+            await app.RunAsync("wait", $"row:{name}", "--timeout", "30");
+
+            await app.RunAsync("click", $"row:{name} >> Scan files of {name}");
+            await app.RunAsync("wait", "text:1 files added as new videos", "--timeout", "60");
+
+            await using (var context = app.OpenDatabase())
+            {
+                var added = await context.Videos.Include(v => v.Channel).SingleAsync(v => v.Url == "https://www.youtube.com/watch?v=addedscan01");
+                added.Title.Should().Be("A talk only on disk");
+                added.Channel!.Name.Should().Be(name);
+                added.Status.Should().Be(DownloadStatus.Complete);
+                added.UploadDate.Should().Be(new DateTime(2020, 1, 2));
+            }
+
+            await app.RunAsync("click", "Dismiss scan");
+        }
+        finally
+        {
+            await app.ForgetChannelAsync(name);
         }
     }
 

@@ -228,6 +228,48 @@ public static partial class FileNameTemplate
     }
 
     /// <summary>
+    /// What a name made with <paramref name="template"/> has before and after the title, as patterns; null when the
+    /// template has no title.
+    /// </summary>
+    internal static (Regex Before, Regex After)? AroundTitle(string template)
+    {
+        var parts = Parse(template, out _);
+        var title = parts.ToList().FindIndex(IsTitle);
+        if (title < 0)
+            return null;
+        return (Pattern(parts.Take(title)), Pattern(parts.Skip(title + 1)));
+
+        static Regex Pattern(IEnumerable<Part> around) => new(
+            "^" + string.Concat(around.Select(p => p.IsField ? FieldPattern(ReadKey(p.Key!)) : Regex.Escape(p.Text))) + "$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline);
+    }
+
+    /// <summary>Whether the template itself shortens the title ("%(title).80s").</summary>
+    internal static bool ShortensTitle(string template) =>
+        Parse(template, out _).Any(p => IsTitle(p) && p.Spec.Contains('.'));
+
+    private static bool IsTitle(Part part) => part.IsField && ReadKey(part.Key!).Alternatives[0].Field is "title" or "fulltitle";
+
+    private static string FieldPattern(FieldKey key)
+    {
+        if (key.DefaultValue != null || key.Replacement != null)
+            return ".*?";
+        if (key.Alternatives.Count > 1 || key.Alternatives[0].DateFormat != null)
+            return ".+?";
+        var value = key.Alternatives[0].Field switch
+        {
+            "ext" => "[a-z0-9]+",
+            "id" or "display_id" => @"[\w-]+",
+            "upload_date" or "release_date" => @"\d{8}",
+            "resolution" => @"\d+x\d+|audio only",
+            "playlist_index" or "playlist_autonumber" or "autonumber" or "video_autonumber" or "playlist_count" or "n_entries" or
+                "height" or "width" or "duration" or "view_count" or "like_count" or "timestamp" => @"[\d ]+",
+            _ => ".+?"
+        };
+        return $"(?:{value}|NA)";
+    }
+
+    /// <summary>
     /// Why <paramref name="template"/> cannot name files, or null when it can (empty uses the default). A template is a
     /// file name only: no folders, no characters a file name cannot have, fields yt-dlp knows, and %(ext)s.
     /// </summary>

@@ -22,6 +22,8 @@ using ItemStatus = MakeItOffline.Avalonia.Models.DownloadStatus;
 namespace MakeItOffline.Tests.ViewModels;
 
 /// <summary>Watching, opening, converting and correcting the selected videos of the Library.</summary>
+// SystemShell.LastOpened is shared: these classes take turns
+[Collection("SystemShell")]
 public sealed class LibraryViewModelWatchActionsTests : IDisposable, IAsyncLifetime
 {
     private readonly SqliteConnection _connection;
@@ -37,9 +39,9 @@ public sealed class LibraryViewModelWatchActionsTests : IDisposable, IAsyncLifet
     public LibraryViewModelWatchActionsTests()
     {
         SystemShell.IsSuppressed = true;
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         var factory = new TestDbContextFactory(options);
@@ -101,6 +103,29 @@ public sealed class LibraryViewModelWatchActionsTests : IDisposable, IAsyncLifet
         SystemShell.LastOpened.Should().Contain("watch?v=aaaaaaaaaaa");
         (await SavedAsync(first)).Should().Match<Video>(v => !v.IsNew && !v.IsWatchLater);
         (await SavedAsync(other)).Should().Match<Video>(v => v.IsNew && v.IsWatchLater);
+    }
+
+    [Fact]
+    public async Task DownloadTemporarily_QueuesOnlyWhatIsNotDownloaded_IntoTheTemporaryFolder()
+    {
+        var listed = Seed("aaaaaaaaaaa");
+        var removed = Seed("bbbbbbbbbbb", v => (v.Status, v.FileRemovedAt) = (Avalonia.Models.Data.DownloadStatus.Complete, DateTime.UtcNow));
+        var downloaded = Seed("ccccccccccc", v => (v.Status, v.FilePath) = (Avalonia.Models.Data.DownloadStatus.Complete, FileNamed("c.mp4")));
+        var live = Seed("ddddddddddd", v => v.LiveStatus = VideoLiveStatus.Live);
+        var temporary = Seed("eeeeeeeeeee", v => v.IsTemporary = true);
+        Select(listed, removed, downloaded, live, temporary);
+
+        await _viewModel.DownloadTemporarilyCommand.ExecuteAsync(null);
+
+        foreach (var video in new[] { listed, removed })
+        {
+            _queue.Verify(q => q.AddToQueueAsync(video.Url, Avalonia.Models.DownloadPriority.Normal, null, null, null, false,
+                It.Is<string?>(f => f!.EndsWith(TemporaryVideos.FolderName)), new DownloadChoices(true, null, null, false, null, null, false, false)), Times.Once);
+        }
+
+        _queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<Avalonia.Models.DownloadPriority>(), It.IsAny<string?>(), It.IsAny<int?>(),
+            It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<string?>(), It.IsAny<DownloadChoices>()), Times.Exactly(2));
+        _viewModel.SelectedVideos.Should().BeEmpty();
     }
 
     [Fact]

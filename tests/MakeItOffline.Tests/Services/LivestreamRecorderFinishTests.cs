@@ -20,10 +20,11 @@ namespace MakeItOffline.Tests.Services;
 /// <summary>Finish recording: an interrupted recording's unfinished file becomes the video's file.</summary>
 public sealed class LivestreamRecorderFinishTests : IDisposable
 {
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly MakeItOfflineDbContext _context;
     private readonly VideoRepository _videos;
     private readonly ObservableCollection<DownloadItem> _items = [];
+    private readonly Mock<IDownloadQueueManager> _queue = new();
     private readonly LivestreamRecorder _recorder;
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "MakeItOfflineTests", "Finish", Guid.NewGuid().ToString("N"));
 
@@ -31,13 +32,12 @@ public sealed class LivestreamRecorderFinishTests : IDisposable
     {
         Directory.CreateDirectory(_folder);
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         _videos = new VideoRepository(new TestDbContextFactory(options));
-        var queue = new Mock<IDownloadQueueManager>();
-        queue.Setup(q => q.QueueItems).Returns(_items);
-        _recorder = new LivestreamRecorder(queue.Object, _videos);
+        _queue.Setup(q => q.QueueItems).Returns(_items);
+        _recorder = new LivestreamRecorder(_queue.Object, _videos);
     }
 
     public void Dispose()
@@ -93,6 +93,31 @@ public sealed class LivestreamRecorderFinishTests : IDisposable
         saved.PartialFilePath.Should().BeNull();
         saved.LiveStatus.Should().Be(VideoLiveStatus.WasLive);
         saved.LiveRecording.Should().Be(LiveRecordingState.Complete);
+    }
+
+    [Fact]
+    public async Task Finish_JoinsThePictureAndTheSound()
+    {
+        var picture = Write("Talk.f299.mp4.part", 5000);
+        var sound = Write("Talk.f140.m4a.part", 500);
+        var video = await AddAsync(sound);
+        var joiner = new Mock<ISplitMediaTool>();
+        joiner.Setup(j => j.ProbeAsync(picture, "ffmpeg", It.IsAny<System.Threading.CancellationToken>()))
+            .ReturnsAsync(new MediaStreamSummary(true, false, "h264", null, 1, 1, null));
+        joiner.Setup(j => j.ProbeAsync(sound, "ffmpeg", It.IsAny<System.Threading.CancellationToken>()))
+            .ReturnsAsync(new MediaStreamSummary(false, true, null, "aac", null, null, null));
+        joiner.Setup(j => j.MuxAsync(picture, sound, It.IsAny<string>(), "ffmpeg", It.IsAny<System.Threading.CancellationToken>()))
+            .ReturnsAsync((string _, string _, string target, string? _, System.Threading.CancellationToken _) =>
+            {
+                File.WriteAllText(target, "joined");
+                return new SplitMuxResult(true, null);
+            });
+        var recorder = new LivestreamRecorder(_queue.Object, _videos, new AppSettings { FFmpegPath = "ffmpeg" }, joiner.Object);
+
+        (await recorder.FinishAsync(video)).Should().Be(Path.Combine(_folder, "Talk.mkv"));
+
+        Directory.GetFiles(_folder).Should().ContainSingle("both parts are in the joined file");
+        (await _videos.GetByIdAsync(video.Id))!.FilePath.Should().Be(Path.Combine(_folder, "Talk.mkv"));
     }
 
     [Fact]

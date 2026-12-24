@@ -19,6 +19,12 @@ public class Folder
     public bool DontCheck { get; set; }
     public bool DontDownload { get; set; }
 
+    /// <summary>"Always simulate" for everything in it and its subfolders. Added by SchemaRepair.</summary>
+    public bool AlwaysSimulate { get; set; }
+
+    /// <summary>"Don't add videos to the library" for the channels and playlists in it and its subfolders. Added by SchemaRepair.</summary>
+    public bool DontAddVideos { get; set; }
+
     /// <summary>
     /// Name of the folder (e.g., "Music Videos", "Tutorials")
     /// </summary>

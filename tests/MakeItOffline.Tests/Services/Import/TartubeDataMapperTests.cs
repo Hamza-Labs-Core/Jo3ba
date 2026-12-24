@@ -44,7 +44,6 @@ public sealed class TartubeDataMapperTests
             DbId = 9,
             Name = "A " + type,
             Source = "https://www.youtube.com/@switches",
-            AutoDownload = true,
             DlSimFlag = simulate,
             DownloadDisabled = disabled
         };
@@ -55,11 +54,23 @@ public sealed class TartubeDataMapperTests
         var video = mapper.MapVideo(Container("video"), null);
         var folder = TartubeFolderTree.Build(new() { ["9"] = Container("folder") }).Folders.Single();
 
-        video.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload });
-        folder.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload });
+        video.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload, AlwaysSimulate = simulate == true });
+        folder.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload, AlwaysSimulate = simulate == true });
 
-        channel.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload, IsSubscribed = true });
-        playlist.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload, IsSubscribed = true });
+        channel.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload, AlwaysSimulate = simulate == true, IsSubscribed = true });
+        playlist.Should().BeEquivalentTo(new { DontCheck = dontCheck, DontDownload = dontDownload, AlwaysSimulate = simulate == true, IsSubscribed = true });
+    }
+
+    [Fact]
+    public void DontAddVideosToTheDatabase_ShouldBeKept()
+    {
+        TartubeMediaObject Container(string type) => System.Text.Json.JsonSerializer.Deserialize<TartubeMediaObject>(
+            $$"""{"type":"{{type}}","dbid":9,"name":"A","source":"https://www.youtube.com/@a","dl_no_db_flag":true}""")!;
+        var mapper = new TartubeDataMapper();
+
+        mapper.MapChannel(Container("channel")).DontAddVideos.Should().BeTrue();
+        mapper.MapPlaylist(Container("playlist")).DontAddVideos.Should().BeTrue();
+        TartubeFolderTree.Build(new() { ["9"] = Container("folder") }).Folders.Single().DontAddVideos.Should().BeTrue();
     }
 
     [Fact]

@@ -20,6 +20,24 @@ public interface ISubscriptionService
 
     Task<IReadOnlyList<PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId);
 
+    /// <summary>
+    /// The same for a custom download with filters: says which of them it left out before
+    /// (<see cref="PendingDownload.LeftOutBefore"/>), and has the live streams it left out that are due for another look.
+    /// </summary>
+    Task<IReadOnlyList<PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId, CustomDownload set);
+
+    /// <summary>
+    /// The addresses of videos without a library row that the custom download, with its filters as they are, left out
+    /// before (<see cref="UnlistedDownloads"/>).
+    /// </summary>
+    Task<IReadOnlySet<string>> GetUnlistedLeftOutAsync(CustomDownload set);
+
+    /// <summary>Whether an enabled download rule can queue videos of this channel or playlist, so a check of it downloads.</summary>
+    Task<bool> RuleDownloadsFromAsync(int? channelId, int? playlistId);
+
+    /// <summary>The streams of the channel or playlist that are live now and not downloaded.</summary>
+    Task<IReadOnlyList<Video>> GetLiveNowAsync(int? channelId, int? playlistId);
+
     // Channel subscription operations
     Task<Channel> SubscribeToChannelAsync(string url, bool autoDownload = false);
     Task<Channel> SubscribeToChannelAsync(string url, bool autoDownload, string? vpnRoute);
@@ -105,8 +123,20 @@ public interface ISubscriptionService
     /// </summary>
     Task SetChannelSwitchesAsync(int channelId, bool dontCheck, bool dontDownload);
 
+    /// <summary>Sets the channel's "Always simulate" switch (see <see cref="AlwaysSimulate"/>).</summary>
+    Task SetChannelAlwaysSimulateAsync(int channelId, bool alwaysSimulate);
+
+    /// <summary>Sets the channel's "Don't add videos to the library" switch (see <see cref="UnlistedDownloads"/>).</summary>
+    Task SetChannelDontAddVideosAsync(int channelId, bool dontAddVideos);
+
     /// <summary>Sets the playlist's "Don't check" and "Don't download" switches. It stays subscribed either way.</summary>
     Task SetPlaylistSwitchesAsync(int playlistId, bool dontCheck, bool dontDownload);
+
+    /// <summary>Sets the playlist's "Always simulate" switch (see <see cref="AlwaysSimulate"/>).</summary>
+    Task SetPlaylistAlwaysSimulateAsync(int playlistId, bool alwaysSimulate);
+
+    /// <summary>Sets the playlist's "Don't add videos to the library" switch (see <see cref="UnlistedDownloads"/>).</summary>
+    Task SetPlaylistDontAddVideosAsync(int playlistId, bool dontAddVideos);
 
     /// <summary>Sets or clears a playlist's VPN route; null follows App default.</summary>
     Task SetPlaylistVpnRouteAsync(int playlistId, string? vpnRoute);
@@ -171,6 +201,9 @@ public interface ISubscriptionService
     Task<Playlist> FetchPlaylistMetadataAsync(Playlist playlist);
 
     // Check for new videos
+    /// <summary>Whether this channel or playlist adds no videos to the library, by its own switch or that of a folder it is in.</summary>
+    Task<bool> AddsNoVideosAsync(int? channelId, int? playlistId);
+
     Task<IEnumerable<Video>> CheckChannelForNewVideosAsync(int channelId);
     Task<ChannelCheckResult> CheckChannelForNewVideosWithDetailsAsync(int channelId);
     /// <summary>
@@ -184,6 +217,13 @@ public interface ISubscriptionService
     Task<ChannelCheckResult> CheckChannelForNewVideosStreamingAsync(int channelId, Action<string> outputCallback, CancellationToken cancellationToken)
         => CheckChannelForNewVideosStreamingAsync(channelId, outputCallback);
 
+    /// <summary>
+    /// The same as part of a run with a video limit: <paramref name="countFound"/> is called for each video the check adds
+    /// to the library, and the check stops there when it gives the limit reached (<see cref="LimitedRun.CountFound"/>).
+    /// </summary>
+    Task<ChannelCheckResult> CheckChannelForNewVideosStreamingAsync(int channelId, Action<string> outputCallback, Func<string?>? countFound, CancellationToken cancellationToken)
+        => CheckChannelForNewVideosStreamingAsync(channelId, outputCallback, cancellationToken);
+
     Task<IEnumerable<Video>> CheckPlaylistForNewVideosAsync(int playlistId);
     Task<ChannelCheckResult> CheckPlaylistForNewVideosWithDetailsAsync(int playlistId);
     /// <summary>
@@ -196,6 +236,13 @@ public interface ISubscriptionService
     /// </summary>
     Task<ChannelCheckResult> CheckPlaylistForNewVideosStreamingAsync(int playlistId, Action<string> outputCallback, CancellationToken cancellationToken)
         => CheckPlaylistForNewVideosStreamingAsync(playlistId, outputCallback);
+
+    /// <summary>
+    /// The same as part of a run with a video limit: <paramref name="countFound"/> is called for each video the check adds
+    /// to the library, and the check stops there when it gives the limit reached (<see cref="LimitedRun.CountFound"/>).
+    /// </summary>
+    Task<ChannelCheckResult> CheckPlaylistForNewVideosStreamingAsync(int playlistId, Action<string> outputCallback, Func<string?>? countFound, CancellationToken cancellationToken)
+        => CheckPlaylistForNewVideosStreamingAsync(playlistId, outputCallback, cancellationToken);
     Task<IEnumerable<Video>> CheckAllSubscriptionsForNewVideosAsync();
 
     // Statistics
@@ -207,6 +254,9 @@ public interface ISubscriptionService
     /// app's pool with a move to another server when YouTube blocks one. Upcoming streams answer too.
     /// </summary>
     Task<YoutubeDLSharp.RunResult<YoutubeDLSharp.Metadata.VideoData>> FetchVideoAsync(string url, string? vpnRoute);
+
+    /// <summary>As <see cref="FetchVideoAsync"/>, with the video's comments (up to Settings → Downloads → most comments).</summary>
+    Task<YoutubeDLSharp.RunResult<YoutubeDLSharp.Metadata.VideoData>> FetchVideoWithCommentsAsync(string url, string? vpnRoute);
 }
 
 /// <summary>

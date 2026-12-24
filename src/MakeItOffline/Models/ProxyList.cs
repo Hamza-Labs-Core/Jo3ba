@@ -100,6 +100,6 @@ public static partial class ProxyList
         }
     }
 
-    [GeneratedRegex(@"(?<scheme>[A-Za-z][A-Za-z0-9+.-]*)://[^\s/@]+@")]
+    [GeneratedRegex(@"(?<scheme>[A-Za-z0-9+.-]{1,20})://[^\s/@]+@")]
     private static partial Regex Credentials();
 }

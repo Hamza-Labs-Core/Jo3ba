@@ -37,11 +37,11 @@ public class LibraryViewModelTests : IDisposable
     public LibraryViewModelTests()
     {
         // Create in-memory database
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
 
         var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>()
-            .UseSqlite(_connection)
+            .UseSqlite(_connection.ConnectionString)
             .Options;
 
         _context = new MakeItOfflineDbContext(options);
@@ -509,7 +509,7 @@ public class LibraryViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task ReDownloadVideoAsync_ShouldUpdateStatus()
+    public async Task ReDownloadVideoAsync_ShouldLeaveTheVideoAsItIsUntilTheDownloadStarts()
     {
         // Arrange
         var videoPath = OperatingSystem.IsWindows()
@@ -535,8 +535,9 @@ public class LibraryViewModelTests : IDisposable
         await TestWait.ForIdleAsync(viewModel);
 
         // Assert
-        testVideo.Status.Should().Be(DownloadStatus.Queued);
-        testVideo.FilePath.Should().BeNull();
+        var updated = await _repository.GetByIdAsync(testVideo.Id);
+        updated!.Status.Should().Be(DownloadStatus.Failed);
+        updated.FilePath.Should().Be(videoPath);
     }
 
     #endregion

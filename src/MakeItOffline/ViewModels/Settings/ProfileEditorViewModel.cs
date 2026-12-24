@@ -54,7 +54,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
         SaveCommand.NotifyCanExecuteChanged();
     }
 
-    private void UpdatePreviewExtension() => FileNames.Extension = AudioOnly ? AudioFormat : Container;
+    private void UpdatePreviewExtension() => FileNames.Extension = AudioOnly ? DownloadFormats.AudioExtension(AudioFormat) : Container;
 
     partial void OnContainerChanged(string value) => UpdatePreviewExtension();
 
@@ -65,11 +65,11 @@ public partial class ProfileEditorViewModel : ViewModelBase
     /// <summary>Run, and awaited, after a profile is saved.</summary>
     public Func<DownloadProfile, Task>? OnSavedAsync { get; set; }
 
-    public IReadOnlyList<string> VideoQualities { get; } = ["best", "2160", "1440", "1080", "720", "480", "360", "worst"];
+    public IReadOnlyList<string> VideoQualities { get; } = DownloadFormats.VideoQualities;
 
-    public IReadOnlyList<string> Containers { get; } = ["mp4", "mkv", "webm", "mov", "avi", "flv"];
+    public IReadOnlyList<string> Containers { get; } = DownloadFormats.Containers;
 
-    public IReadOnlyList<string> AudioFormats { get; } = ["mp3", "m4a", "opus", "best"];
+    public IReadOnlyList<string> AudioFormats { get; } = DownloadFormats.AudioFormats;
 
     public IReadOnlyList<string> AudioQualities { get; } = ["128", "192", "320", "best"];
 
@@ -101,6 +101,12 @@ public partial class ProfileEditorViewModel : ViewModelBase
 
     [ObservableProperty]
     private string _subtitleFormat = SubtitleArgs.Label(Models.SubtitleFormat.Best);
+
+    /// <summary>Formats in order of preference ("srt/vtt/best") asked for instead of <see cref="SubtitleFormat"/>.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private string? _subtitleFormatList;
 
     [ObservableProperty]
     private bool _embedSubtitles;
@@ -198,6 +204,15 @@ public partial class ProfileEditorViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     private string? _customArguments;
 
+    /// <summary>Tartube's "Use ONLY these options": a download gets the extra arguments and nothing else of the profile or Settings.</summary>
+    [ObservableProperty] private bool _onlyCustomArguments;
+
+    /// <summary>Arguments for yt-dlp's extractors (--extractor-args), one SITE:ARGUMENTS per line.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private string? _extractorArguments;
+
     /// <summary>A yt-dlp format string (-f) used instead of the quality; empty uses the quality.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
@@ -210,13 +225,11 @@ public partial class ProfileEditorViewModel : ViewModelBase
     /// <summary>The first choice of the thumbnail list: jpg, as Settings save them.</summary>
     public static string ThumbnailsAsSettings => Loc.T("Profile.ThumbnailsAsSettings");
 
-    private static readonly string[] VideoContainers = ["mp4", "mkv", "webm", "mov", "avi", "flv"];
-
     /// <summary>The remux choices: keep, the usual containers, and a saved value that is not one of them.</summary>
-    [ObservableProperty] private IReadOnlyList<string> _remuxChoices = [KeepFormat, .. VideoContainers];
+    [ObservableProperty] private IReadOnlyList<string> _remuxChoices = [KeepFormat, .. DownloadFormats.Containers];
 
     /// <summary>The re-encode choices, as <see cref="RemuxChoices"/>.</summary>
-    [ObservableProperty] private IReadOnlyList<string> _recodeChoices = [KeepFormat, .. VideoContainers];
+    [ObservableProperty] private IReadOnlyList<string> _recodeChoices = [KeepFormat, .. DownloadFormats.Containers];
 
     public IReadOnlyList<string> ThumbnailChoices { get; } = [ThumbnailsAsSettings, .. ProfileValidator.ThumbnailFormats];
 
@@ -293,6 +306,45 @@ public partial class ProfileEditorViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     private ProfileChoice<IpVersion?>? _selectedIpVersion;
 
+    /// <summary>Stop a check of a channel or playlist with this profile at the first video that is already downloaded (<c>--break-on-existing</c>).</summary>
+    [ObservableProperty] private bool _breakOnExisting;
+
+    /// <summary>Stop a check at the first video a download rule leaves out (<c>--break-on-reject</c>).</summary>
+    [ObservableProperty] private bool _breakOnReject;
+
+    /// <summary>After this many failed downloads of one channel or playlist its other waiting videos leave the queue (<c>--skip-playlist-after-errors</c>); null never does.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private int? _skipPlaylistAfterErrors;
+
+    /// <summary>Checks also save the description, details and thumbnail of the channel or playlist itself, those of the three that Settings save with a video (<c>--write-playlist-metafiles</c>).</summary>
+    [ObservableProperty] private bool _writePlaylistMetafiles;
+
+    /// <summary>Below this speed, such as "100K", yt-dlp takes the download for throttled and asks the site again (<c>--throttled-rate</c>).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValidationError), nameof(HasValidationError), nameof(CanSave))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private string? _throttledRate;
+
+    /// <summary>Several video streams may go into one file (<c>--video-multistreams</c>); needs a format string that asks for them.</summary>
+    [ObservableProperty] private bool _videoMultistreams;
+
+    /// <summary>Free formats (WebM, Opus) win over others of the same quality (<c>--prefer-free-formats</c>).</summary>
+    [ObservableProperty] private bool _preferFreeFormats;
+
+    /// <summary>Also list and download formats no player can open (<c>--allow-unplayable-formats</c>).</summary>
+    [ObservableProperty] private bool _allowUnplayableFormats;
+
+    /// <summary>Keep private fields, such as file names on this computer, in the .info.json (<c>--no-clean-infojson</c>).</summary>
+    [ObservableProperty] private bool _keepFullInfoJson;
+
+    /// <summary>Split an HLS stream at its ad breaks into formats of its own (<c>--hls-split-discontinuity</c>).</summary>
+    [ObservableProperty] private bool _hlsSplitDiscontinuity;
+
+    /// <summary>"Always simulate" also records the video in the download archive (<c>--force-write-archive</c>).</summary>
+    [ObservableProperty] private bool _forceWriteArchive;
+
     [ObservableProperty] private string? _externalDownloader;
     [ObservableProperty] private string? _externalDownloaderArgs;
 
@@ -315,6 +367,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
         ProfileValidator.ValidateName(Name) is { } nameProblem && !string.IsNullOrEmpty(Name)
             ? nameProblem
             : FileNames.Error ?? ProfileValidator.ValidateCustomArguments(CustomArguments)
+                ?? ProfileValidator.ValidateExtractorArguments(ExtractorArguments)
                 ?? ProfileValidator.ValidateRemoveChapters(RemoveChapters)
                 ?? ProfileValidator.ValidateFormatString(FormatString)
                 ?? ProfileValidator.ValidateConcurrentFragments(ConcurrentFragments)
@@ -326,6 +379,8 @@ public partial class ProfileEditorViewModel : ViewModelBase
                     SourceAddress = SourceAddress ?? string.Empty,
                     IpVersion = SelectedIpVersion?.Value ?? IpVersion.Any
                 })
+                ?? SubtitleArgs.DescribeFormatListProblem(SubtitleFormatList)
+                ?? ProfileAdvancedOptions.DescribeProblem(ThrottledRate, SkipPlaylistAfterErrors)
                 ?? PlaylistRange.Validate(PlaylistStart, PlaylistEnd, MaxNewDownloads, PlaylistItems);
 
     public bool HasValidationError => ValidationError != null;
@@ -398,6 +453,8 @@ public partial class ProfileEditorViewModel : ViewModelBase
         ExternalDownloader = profile.ExternalDownloader;
         ExternalDownloaderArgs = profile.ExternalDownloaderArgs;
         CustomArguments = profile.CustomArguments;
+        OnlyCustomArguments = profile.OnlyCustomArguments;
+        ExtractorArguments = profile.ExtractorArguments;
         SubtitleMode = profile.SubtitleMode switch
         {
             ProfileSubtitleMode.None => NoSubtitles,
@@ -407,6 +464,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
         AllSubtitleLanguages = profile.DownloadAllSubtitles;
         IncludeAutoGeneratedSubtitles = profile.IncludeAutoGeneratedSubtitles;
         SubtitleFormat = SubtitleArgs.Label(profile.SubtitleFormat ?? Models.SubtitleFormat.Best);
+        SubtitleFormatList = profile.SubtitleFormatList;
         EmbedSubtitles = profile.EmbedSubtitles;
         var languages = profile.GetSubtitleLanguages();
         SubtitleLanguages.Fill(languages.Count > 0 ? languages : ["en"]);
@@ -420,8 +478,8 @@ public partial class ProfileEditorViewModel : ViewModelBase
         SplitChapters = profile.SplitChapters;
         RemoveChapters = profile.RemoveChapters;
         FormatString = profile.FormatString;
-        RemuxChoices = WithSaved([KeepFormat, .. VideoContainers], profile.RemuxVideo);
-        RecodeChoices = WithSaved([KeepFormat, .. VideoContainers], profile.RecodeVideo);
+        RemuxChoices = WithSaved([KeepFormat, .. DownloadFormats.Containers], profile.RemuxVideo);
+        RecodeChoices = WithSaved([KeepFormat, .. DownloadFormats.Containers], profile.RecodeVideo);
         RemuxVideo = string.IsNullOrWhiteSpace(profile.RemuxVideo) ? KeepFormat : profile.RemuxVideo.Trim();
         RecodeVideo = string.IsNullOrWhiteSpace(profile.RecodeVideo) ? KeepFormat : profile.RecodeVideo.Trim();
         ConvertThumbnails = string.IsNullOrWhiteSpace(profile.ConvertThumbnails) || !ThumbnailChoices.Contains(profile.ConvertThumbnails.Trim())
@@ -436,6 +494,17 @@ public partial class ProfileEditorViewModel : ViewModelBase
         ExtractorRetries = profile.ExtractorRetries;
         SourceAddress = profile.SourceAddress;
         SelectedIpVersion = IpVersionChoices.FirstOrDefault(c => c.Value == profile.IpVersion) ?? IpVersionChoices[0];
+        BreakOnExisting = profile.BreakOnExisting;
+        BreakOnReject = profile.BreakOnReject;
+        SkipPlaylistAfterErrors = profile.SkipPlaylistAfterErrors;
+        WritePlaylistMetafiles = profile.WritePlaylistMetafiles;
+        ThrottledRate = profile.ThrottledRate;
+        VideoMultistreams = profile.VideoMultistreams;
+        PreferFreeFormats = profile.PreferFreeFormats;
+        AllowUnplayableFormats = profile.AllowUnplayableFormats;
+        KeepFullInfoJson = profile.KeepFullInfoJson;
+        HlsSplitDiscontinuity = profile.HlsSplitDiscontinuity;
+        ForceWriteArchive = profile.ForceWriteArchive;
         var range = PlaylistRange.Of(profile);
         PlaylistStart = range.Start;
         PlaylistEnd = range.End;
@@ -479,6 +548,9 @@ public partial class ProfileEditorViewModel : ViewModelBase
             profile.ExternalDownloader = string.IsNullOrWhiteSpace(ExternalDownloader) ? null : ExternalDownloader.Trim();
             profile.ExternalDownloaderArgs = string.IsNullOrWhiteSpace(ExternalDownloaderArgs) ? null : ExternalDownloaderArgs.Trim();
             profile.CustomArguments = string.IsNullOrWhiteSpace(CustomArguments) ? null : CustomArguments.Trim();
+            profile.OnlyCustomArguments = OnlyCustomArguments;
+            var extractorLines = ProfileValidator.PostProcessorLines(ExtractorArguments);
+            profile.ExtractorArguments = extractorLines.Count == 0 ? null : string.Join("\n", extractorLines);
             profile.SubtitleMode = SubtitleMode switch
             {
                 NoSubtitles => ProfileSubtitleMode.None,
@@ -490,6 +562,7 @@ public partial class ProfileEditorViewModel : ViewModelBase
             profile.SubtitleLanguages = SubtitleLanguages.Codes.Count == 0 ? null : string.Join(",", SubtitleLanguages.Codes);
             var format = SubtitleArgs.FromLabel(SubtitleFormat);
             profile.SubtitleFormat = format == Models.SubtitleFormat.Best ? null : format;
+            profile.SubtitleFormatList = SubtitleArgs.NormalizeFormatList(SubtitleFormatList);
             profile.EmbedSubtitles = EmbedSubtitles;
             profile.SponsorBlockMode = SponsorBlock switch
             {
@@ -517,6 +590,18 @@ public partial class ProfileEditorViewModel : ViewModelBase
             _logger.LogDebug("Profile options: KeepVideo={KeepVideo}, Fixup={Fixup}, PostProcessorLines={PostProcessorLines}, Timeout={Timeout}, Retries={Retries}, PageRetries={PageRetries}, OwnSourceAddress={OwnSourceAddress}, IpVersion={IpVersion}",
                 profile.KeepVideo, profile.FixupPolicy ?? "(default)", postProcessorLines.Count, profile.SocketTimeoutSeconds, profile.Retries,
                 profile.ExtractorRetries, profile.SourceAddress != null, profile.IpVersion?.ToString() ?? "(settings)");
+            profile.BreakOnExisting = BreakOnExisting;
+            profile.BreakOnReject = BreakOnReject;
+            profile.SkipPlaylistAfterErrors = SkipPlaylistAfterErrors;
+            profile.WritePlaylistMetafiles = WritePlaylistMetafiles;
+            profile.ThrottledRate = string.IsNullOrWhiteSpace(ThrottledRate) ? null : ThrottledRate.Trim();
+            profile.VideoMultistreams = VideoMultistreams;
+            profile.PreferFreeFormats = PreferFreeFormats;
+            profile.AllowUnplayableFormats = AllowUnplayableFormats;
+            profile.KeepFullInfoJson = KeepFullInfoJson;
+            profile.HlsSplitDiscontinuity = HlsSplitDiscontinuity;
+            profile.ForceWriteArchive = ForceWriteArchive;
+            _logger.LogDebug("Profile advanced yt-dlp options: {Options}", ProfileAdvancedOptions.Describe(profile));
             var range = PlaylistRange.Of(PlaylistStart, PlaylistEnd, MaxNewDownloads, PlaylistItems);
             profile.PlaylistStart = range.Start;
             profile.PlaylistEnd = range.End;

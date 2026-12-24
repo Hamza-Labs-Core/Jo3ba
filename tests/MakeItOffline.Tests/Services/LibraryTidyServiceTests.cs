@@ -40,9 +40,9 @@ public sealed class LibraryTidyServiceTests : IDisposable
         foreach (var folder in new[] { _library, _channelFolder, _elsewhere })
             Directory.CreateDirectory(folder);
 
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(options))
             context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(options);
@@ -342,6 +342,23 @@ public sealed class LibraryTidyServiceTests : IDisposable
         (await Tidy(archive).ApplyAsync(plan.Items)).Should().BeEquivalentTo(new { Deleted = 1, Moved = 0 });
         File.Exists(archive).Should().BeFalse();
         File.Exists(letter).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task DeleteDownloadArchive_BesideTheVideos_ShouldDeleteThoseInTheLibrarysFolders()
+    {
+        var top = Write(Path.Combine(_library, "ytdl-archive.txt"), "youtube dQw4w9WgXcQ\n");
+        var sub = Write(Path.Combine(_library, "Channel", "ytdl-archive.txt"), "vimeo 12345\n");
+        var notes = Write(Path.Combine(_library, "Notes", "ytdl-archive.txt"), "these are my own notes\n");
+        var outside = Write(Path.Combine(_elsewhere, "ytdl-archive.txt"), "youtube dQw4w9WgXcQ\n");
+        var one = Write(Path.Combine(_elsewhere, "archive.txt"), "youtube dQw4w9WgXcQ\n");
+        var service = new LibraryTidyService(_factory, () => _library, _probe, () => true, _trash, null, () => one, () => true);
+
+        var plan = await service.ScanAsync(new TidyOptions { DeleteDownloadArchive = true });
+        plan.Items.Select(i => i.Path).Should().BeEquivalentTo(top, sub);
+        (await service.ApplyAsync(plan.Items)).Deleted.Should().Be(2);
+
+        new[] { top, sub, notes, outside, one }.Select(File.Exists).Should().Equal(false, false, true, true, true);
     }
 
     [Fact]

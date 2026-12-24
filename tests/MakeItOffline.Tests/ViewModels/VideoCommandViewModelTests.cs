@@ -45,6 +45,16 @@ public sealed class VideoCommandViewModelTests
     }
 
     [Fact]
+    public async Task ACommandOfYoutubeDl_ShowsItsName()
+    {
+        _dialog.Describe = _ => Task.FromResult(Command() with { Program = "youtube-dl" });
+
+        await _dialog.OpenAsync(Video);
+
+        _dialog.Text.Should().StartWith("youtube-dl -f best");
+    }
+
+    [Fact]
     public async Task ARouteThatATestWouldNotUse_TurnsTheTestOff()
     {
         _dialog.Describe = _ => Task.FromResult(Command(leaks: true));

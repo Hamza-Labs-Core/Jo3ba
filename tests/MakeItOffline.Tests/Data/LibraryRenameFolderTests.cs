@@ -32,9 +32,9 @@ public sealed class LibraryRenameFolderTests : IDisposable
 
     public LibraryRenameFolderTests()
     {
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
-        _options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        _options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(_options))
             context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(_options);
@@ -104,6 +104,21 @@ public sealed class LibraryRenameFolderTests : IDisposable
     }
 
     // ===== Renamed with its folder =====
+
+    [Fact]
+    public async Task RenameChannelWithFolder_ShouldMoveTheFileOfAVideoMarkedAsNotDownloaded()
+    {
+        var (channelId, videoId, _) = await SeedChannelAsync();
+        await new VideoStateService(_factory).SetDownloadedAsync([videoId], downloaded: false);
+
+        await Rename().RenameChannelAsync(channelId, "My speaker", Request());
+
+        await using var check = _factory.CreateDbContext();
+        (await check.Videos.SingleAsync(v => v.Id == videoId)).UnlinkedFilePath
+            .Should().Be(Path.Combine(_library, "My speaker", "Talk [aaaaaaaaaaa].mp4"));
+        check.Model.FindEntityType(typeof(Video))!.FindProperty(nameof(Video.UnlinkedFilePath))!.GetValueConverter()
+            .Should().NotBeNull("a path in the old data folder is mapped when read");
+    }
 
     [Fact]
     public async Task RenameChannelWithFolder_ShouldMoveTheFolderAndEveryStoredPath()
@@ -312,7 +327,7 @@ public sealed class LibraryRenameFolderTests : IDisposable
     {
         var (channelId, _, folder) = await SeedChannelAsync();
         var failing = new TestDbContextFactory(new DbContextOptionsBuilder<MakeItOfflineDbContext>()
-            .UseSqlite(_connection).AddInterceptors(new FailingSave()).Options);
+            .UseSqlite(_connection.ConnectionString).AddInterceptors(new FailingSave()).Options);
 
         var act = () => Rename(failing).RenameChannelAsync(channelId, "New", Request());
 
@@ -405,5 +420,34 @@ public sealed class LibraryRenameFolderTests : IDisposable
         catch (IOException)
         {
         }
+    }
+
+    [Fact]
+    public async Task AnOldCopyThatWaitsInTheFolder_ShouldBeFoundInTheNewOne()
+    {
+        var (channelId, videoId, folder) = await SeedChannelAsync();
+        var media = Path.Combine(folder, "Talk [aaaaaaaaaaa].mp4");
+        File.Move(media, media + ".old");
+        await using (var context = _factory.CreateDbContext())
+        {
+            context.RedownloadCopies.Add(new RedownloadCopy
+            {
+                VideoId = videoId,
+                StartedUtc = DateTime.UtcNow,
+                Status = DownloadStatus.Complete,
+                FilePath = media,
+                SetAside = [new SetAsideFile(media, media + ".old", media + " (2).mp4")]
+            });
+            await context.SaveChangesAsync();
+        }
+
+        var result = await Rename().RenameChannelAsync(channelId, "New name", Request());
+
+        await using var after = _factory.CreateDbContext();
+        var copy = await after.RedownloadCopies.SingleAsync();
+        var moved = Path.Combine(result.Folder, Path.GetFileName(media));
+        copy.FilePath.Should().Be(moved);
+        copy.SetAside.Should().Equal(new SetAsideFile(moved, moved + ".old", moved + " (2).mp4"));
+        File.Exists(moved + ".old").Should().BeTrue();
     }
 }

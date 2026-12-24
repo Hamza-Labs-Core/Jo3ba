@@ -323,7 +323,10 @@ public partial class App : Application
             sp.GetRequiredService<IProfileRepository>(),
             sp.GetRequiredService<IMirrorService>())
         {
-            CutService = sp.GetRequiredService<IVideoCutService>()
+            CutService = sp.GetRequiredService<IVideoCutService>(),
+            OldCopies = new RedownloadKeeper(sp.GetRequiredService<IDbContextFactory<MakeItOfflineDbContext>>(),
+                sp.GetRequiredService<IVideoRepository>(), sp.GetRequiredService<ILoggerService>(),
+                () => DownloadService.AppDownloadFolder(sp.GetRequiredService<Models.AppSettings>()))
         });
         services.AddSingleton<IThemeService, ThemeService>();
 
@@ -375,7 +378,17 @@ public partial class App : Application
             new ChannelAvatarService(getVpnGateways: () => sp.GetRequiredService<Models.AppSettings>().VpnGateways));
         services.AddSingleton<DownloadQueueManager>();
         services.AddSingleton<IDownloadQueueManager>(sp => sp.GetRequiredService<DownloadQueueManager>());
-        services.AddSingleton<SubscriptionService>();
+        services.AddSingleton(sp =>
+        {
+            var subscriptions = ActivatorUtilities.CreateInstance<SubscriptionService>(sp);
+            subscriptions.RemoveEndedDownload = async url =>
+            {
+                var queue = sp.GetRequiredService<DownloadQueueManager>();
+                await queue.QueueLoaded;
+                await queue.RemoveEndedAsync(url);
+            };
+            return subscriptions;
+        });
         services.AddSingleton<ISubscriptionService>(sp => sp.GetRequiredService<SubscriptionService>());
 
         // Register clipboard monitoring service

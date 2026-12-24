@@ -74,6 +74,8 @@ class Program
 
         // Initialize Serilog BEFORE anything else
         ConfigureSerilog();
+        var unexpectedErrors = new Services.GlobalExceptionHandler(Services.LoggerService.ForContext<Services.GlobalExceptionHandler>());
+        unexpectedErrors.Register();
         Log.Information("Data folders: {Layout} ({Folder})", dataFolders.Layout, Services.AppPaths.LocalDataFolder);
         foreach (var (warning, text) in dataFolders.Steps)
         {
@@ -99,6 +101,7 @@ class Program
             var isHeadless = args.Contains("--headless");
             Log.Information("Starting Jo3ba application. Headless: {Headless}", isHeadless);
             (isHeadless ? BuildHeadlessApp() : BuildAvaloniaApp())
+                .AfterSetup(_ => unexpectedErrors.WatchDispatcher(global::Avalonia.Threading.Dispatcher.UIThread))
                 .StartWithClassicDesktopLifetime(args);
         }
         catch (Exception ex)

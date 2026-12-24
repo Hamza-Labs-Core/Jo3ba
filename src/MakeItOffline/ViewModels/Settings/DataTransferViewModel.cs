@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
@@ -9,6 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Logging;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Avalonia.Services.Import;
 using MakeItOffline.Avalonia.Views;
 
 namespace MakeItOffline.Avalonia.ViewModels.Settings;
@@ -64,7 +66,7 @@ public partial class DataTransferViewModel : ViewModelBase
             if (string.Equals(ext, ".csv", StringComparison.OrdinalIgnoreCase))
             {
                 var written = await export.ExportLibraryToStreamAsync(Stream.Null, includeSettings: false);
-                var csv = LibraryTextExportFormatter.FormatCsv(written);
+                var csv = LibraryTextExportFormatter.FormatCsv(written, export.CsvSeparator);
                 await WholeFile.WriteTextAsync(path, csv);
                 var message = Loc.F("DataTransfer.ExportedVideosToCSV", written.Videos.Count, path);
                 logger.LogInformation("CSV export finished: {Message}", message);
@@ -100,7 +102,7 @@ public partial class DataTransferViewModel : ViewModelBase
     /// <summary>Writes one library folder on its own to a file and says what was written, or what went wrong.</summary>
     public static Task<(bool Success, string Message)> ExportFolderAsync(ILibraryExportService export, int folderId,
         string folderName, string path) =>
-        ExportPartAsync("library folder", folderId, path,
+        ExportPartAsync("library folder", folderId, path, export.CsvSeparator,
             stream => export.ExportFolderToStreamAsync(folderId, stream),
             meta => Loc.F("LibraryFolderExport.Exported", folderName, meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, path));
 
@@ -109,7 +111,7 @@ public partial class DataTransferViewModel : ViewModelBase
     /// </summary>
     public static Task<(bool Success, string Message)> ExportSourceAsync(ILibraryExportService export, bool isChannel,
         int id, string name, string path) =>
-        ExportPartAsync(isChannel ? "channel" : "playlist", id, path,
+        ExportPartAsync(isChannel ? "channel" : "playlist", id, path, export.CsvSeparator,
             stream => isChannel ? export.ExportChannelToStreamAsync(id, stream) : export.ExportPlaylistToStreamAsync(id, stream),
             meta => Loc.F("SourceExport.Exported", name, meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, path));
 
@@ -119,12 +121,12 @@ public partial class DataTransferViewModel : ViewModelBase
     /// </summary>
     public static Task<(bool Success, string Message)> ExportSelectionAsync(ILibraryExportService export,
         IReadOnlyCollection<int> folderIds, IReadOnlyCollection<int> channelIds, IReadOnlyCollection<int> playlistIds, string path) =>
-        ExportPartAsync("selection", folderIds.Count + channelIds.Count + playlistIds.Count, path,
+        ExportPartAsync("selection", folderIds.Count + channelIds.Count + playlistIds.Count, path, export.CsvSeparator,
             stream => export.ExportSelectionToStreamAsync(folderIds, channelIds, playlistIds, stream),
             meta => Loc.F("SelectionExport.Exported", meta.VideoCount, meta.ChannelCount, meta.PlaylistCount, meta.FolderCount, path));
 
     /// <summary>Writes one part of the library to a file and says what was written, or what went wrong.</summary>
-    private static async Task<(bool Success, string Message)> ExportPartAsync(string kind, int id, string path,
+    private static async Task<(bool Success, string Message)> ExportPartAsync(string kind, int id, string path, CsvSeparator separator,
         Func<Stream, Task<LibraryExport>> exportTo, Func<ExportMetadata, string> describe)
     {
         var logger = LoggerService.ForContext<DataTransferViewModel>();
@@ -142,7 +144,7 @@ public partial class DataTransferViewModel : ViewModelBase
             if (string.Equals(ext, ".csv", StringComparison.OrdinalIgnoreCase))
             {
                 written = await exportTo(Stream.Null);
-                await WholeFile.WriteTextAsync(path, LibraryTextExportFormatter.FormatCsv(written));
+                await WholeFile.WriteTextAsync(path, LibraryTextExportFormatter.FormatCsv(written, separator));
             }
             else if (string.Equals(ext, ".txt", StringComparison.OrdinalIgnoreCase))
             {
@@ -237,6 +239,89 @@ public sealed record ImportStrategyOption(ImportMergeStrategy Strategy, string L
 }
 
 /// <summary>
+/// A library folder, channel or playlist in the Import Data dialog. Leaving one out leaves out what is in it; choosing
+/// one chooses the folders above it too.
+/// </summary>
+public partial class ImportChoiceViewModel : ObservableObject
+{
+    private readonly ImportChoiceViewModel? _parent;
+    private readonly List<ImportChoiceViewModel> _children = [];
+    private readonly Action _changed;
+    private bool _following;
+
+    private ImportChoiceViewModel(ImportItem item, ImportChoiceViewModel? parent, Action changed)
+    {
+        Item = item;
+        _parent = parent;
+        _changed = changed;
+        Indent = new global::Avalonia.Thickness(parent == null ? 0 : parent.Indent.Left + 20, 0, 0, 0);
+    }
+
+    public ImportItem Item { get; }
+
+    public string Name => Item.Kind == ImportItemKind.OtherVideos ? Loc.T("ImportData.OtherVideos") : Item.Name;
+
+    /// <summary>"Channel, 12 videos"</summary>
+    public string Details => Item.Kind switch
+    {
+        ImportItemKind.Folder => Loc.T("ContainerDetails.LibraryFolder") + ", ",
+        ImportItemKind.Channel => Loc.T("BulkEdit.Channel") + ", ",
+        ImportItemKind.Playlist => Loc.T("BulkEdit.Playlist") + ", ",
+        _ => ""
+    } + Loc.F("Library.CountVideos", Item.VideoCount);
+
+    public global::Avalonia.Thickness Indent { get; }
+
+    [ObservableProperty]
+    private bool _isChosen = true;
+
+    partial void OnIsChosenChanged(bool value)
+    {
+        if (_following)
+            return;
+        Follow(value);
+        for (var above = _parent; value && above != null; above = above._parent)
+            above.Set(true);
+        _changed();
+    }
+
+    private void Follow(bool value)
+    {
+        foreach (var child in _children)
+        {
+            child.Set(value);
+            child.Follow(value);
+        }
+    }
+
+    private void Set(bool value)
+    {
+        _following = true;
+        IsChosen = value;
+        _following = false;
+    }
+
+    /// <summary>The lines of a tree from top to bottom, all chosen.</summary>
+    internal static IReadOnlyList<ImportChoiceViewModel> From(IReadOnlyList<ImportItem> items, Action changed)
+    {
+        var lines = new List<ImportChoiceViewModel>();
+        Add(items, null);
+        return lines;
+
+        void Add(IReadOnlyList<ImportItem> level, ImportChoiceViewModel? parent)
+        {
+            foreach (var item in level)
+            {
+                var line = new ImportChoiceViewModel(item, parent, changed);
+                parent?._children.Add(line);
+                lines.Add(line);
+                Add(item.Children, line);
+            }
+        }
+    }
+}
+
+/// <summary>
 /// The Import Data dialog: pick an export, see what is in it, choose how to treat what is already in the library,
 /// and import. The library is backed up first.
 /// </summary>
@@ -287,7 +372,30 @@ public partial class ImportDataViewModel : ViewModelBase
 
     public bool HasResult => !string.IsNullOrEmpty(ResultText);
 
-    private bool CanImport => !IsBusy && !string.IsNullOrEmpty(FilePath);
+    /// <summary>What the file holds, to tick what is imported; every line at its depth.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasChoices))]
+    private IReadOnlyList<ImportChoiceViewModel> _choices = [];
+
+    public bool HasChoices => Choices.Count > 0;
+
+    /// <summary>Tartube's "Import videos": off brings only the folders, channels and playlists.</summary>
+    [ObservableProperty]
+    private bool _importVideos = true;
+
+    private bool CanImport => !IsBusy && !string.IsNullOrEmpty(FilePath) && (!HasChoices || Choices.Any(c => c.IsChosen));
+
+    [RelayCommand]
+    private void SelectAll() => ChooseAll(true);
+
+    [RelayCommand]
+    private void SelectNone() => ChooseAll(false);
+
+    private void ChooseAll(bool chosen)
+    {
+        foreach (var choice in Choices)
+            choice.IsChosen = chosen;
+    }
 
     /// <summary>Reads what a file holds; refuses a file that is not an export.</summary>
     public async Task UseFileAsync(string path)
@@ -299,17 +407,22 @@ public partial class ImportDataViewModel : ViewModelBase
         {
             FilePath = null;
             FileSummary = null;
-            ResultText = $"{Path.GetFileName(path)} is not a Jo3ba export.";
+            Choices = [];
+            ResultText = $"{Path.GetFileName(path)} is not a Jo3ba export, and not an export of Tartube.";
             _logger.LogWarning("Not an export file: {Path}", path);
             return;
         }
 
+        ImportVideos = true;
+        Choices = ImportChoiceViewModel.From(metadata.Items, () => ImportCommand.NotifyCanExecuteChanged());
         FilePath = path;
         FileSummary = Describe(metadata);
     }
 
     internal static string Describe(ExportMetadata metadata) =>
-        $"Exported {metadata.ExportedAt.ToLocalTime():yyyy-MM-dd HH:mm}" +
+        (metadata.Source is { } source
+            ? Loc.F("DataTransfer.ExportOf", source) + (metadata.ExportedAt == default ? "" : $" {metadata.ExportedAt.ToLocalTime():yyyy-MM-dd HH:mm}")
+            : $"Exported {metadata.ExportedAt.ToLocalTime():yyyy-MM-dd HH:mm}") +
         (string.IsNullOrWhiteSpace(metadata.ApplicationVersion) ? "" : Loc.F("DataTransfer.ByVersion", metadata.ApplicationVersion)) +
         Loc.F("DataTransfer.FormatVideosChannels", metadata.Version, metadata.VideoCount, metadata.ChannelCount) +
         $"{metadata.PlaylistCount} playlists, {metadata.FolderCount} library folders, {metadata.TagCount} tags, " +
@@ -334,7 +447,11 @@ public partial class ImportDataViewModel : ViewModelBase
             }
 
             ResultText = Loc.T("DataTransfer.Importing");
-            var result = await _export.ImportLibraryAsync(path, strategy);
+            // Everything: also what belongs to no folder, channel or playlist
+            var result = ImportVideos && Choices.All(c => c.IsChosen)
+                ? await _export.ImportLibraryAsync(path, strategy)
+                : await _export.ImportLibraryAsync(path, strategy,
+                    new ImportSelection(Choices.Where(c => c.IsChosen).Select(c => c.Item.Key).ToHashSet(StringComparer.Ordinal), ImportVideos));
             ResultText = Summarize(result, backup.Message);
             _logger.LogInformation("Import finished: {Result}", ResultText);
             if (result.Success)

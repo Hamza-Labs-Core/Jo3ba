@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Data;
@@ -37,9 +38,9 @@ public sealed class ScheduleTargetsTests : IDisposable
 
     public ScheduleTargetsTests()
     {
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         _repository = new ScheduledDownloadRepository(new TestDbContextFactory(options));
@@ -74,10 +75,13 @@ public sealed class ScheduleTargetsTests : IDisposable
     }
 
     /// <summary>Every check finds these videos, named after the channel or playlist, and is recorded in order.</summary>
-    private void GivenChecksFind(int count, CheckTrigger trigger = CheckTrigger.Schedule)
+    private void GivenChecksFind(int count, CheckTrigger trigger = CheckTrigger.Schedule, Action? onCheck = null, bool countFinds = false)
     {
-        ChannelCheckRun Run(string name)
+        ChannelCheckRun Run(string name, LimitedRun? limited = null)
         {
+            onCheck?.Invoke();
+            for (var i = 0; countFinds && i < count; i++)
+                limited?.CountFound();
             _checked.Add(name);
             var videos = Enumerable.Range(1, count).Select(i => new Video { Url = $"https://www.youtube.com/watch?v={name}{i}", Title = $"{name} {i}" }).ToList();
             var operation = new OperationHistoryEntry { Title = $"Check {name}" };
@@ -87,6 +91,10 @@ public sealed class ScheduleTargetsTests : IDisposable
 
         _runner.Setup(r => r.CheckChannelAsync(It.IsAny<int>(), trigger)).ReturnsAsync((int id, CheckTrigger _) => Run($"channel{id}"));
         _runner.Setup(r => r.CheckPlaylistAsync(It.IsAny<int>(), trigger)).ReturnsAsync((int id, CheckTrigger _) => Run($"playlist{id}"));
+        _runner.Setup(r => r.CheckChannelAsync(It.IsAny<int>(), trigger, It.IsAny<LimitedRun>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((int id, CheckTrigger _, LimitedRun limited, CancellationToken _) => Run($"channel{id}", limited));
+        _runner.Setup(r => r.CheckPlaylistAsync(It.IsAny<int>(), trigger, It.IsAny<LimitedRun>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((int id, CheckTrigger _, LimitedRun limited, CancellationToken _) => Run($"playlist{id}", limited));
     }
 
     private Task<ScheduledDownload> AddScheduleAsync(Action<ScheduledDownload> configure)
@@ -364,37 +372,278 @@ public sealed class ScheduleTargetsTests : IDisposable
         scheduler.LimitsFor(new ScheduledDownload { Name = "x", LimitMinutes = 0, LimitMegabytes = 500 }).Should().Be(new BatchLimits(20, 500L * 1024 * 1024, 0));
     }
 
+    /// <summary>A queue that opens a batch per run; <paramref name="added"/> gets the videos put in it.</summary>
+    private List<DownloadBatch> GivenBatches(List<PendingDownload> added, Func<DownloadBatch, string?>? reached = null)
+    {
+        var batches = new List<DownloadBatch>();
+        _queue.Setup(q => q.OpenBatchAsync(It.IsAny<BatchLimits>(), It.IsAny<DateTime>()))
+            .ReturnsAsync((BatchLimits limits, DateTime started) =>
+            {
+                batches.Add(new DownloadBatch(limits, started) { IsQueueing = true });
+                return batches[^1];
+            });
+        _queue.Setup(q => q.AddToBatchAsync(It.IsAny<DownloadBatch>(), It.IsAny<IReadOnlyList<PendingDownload>>()))
+            .Returns((DownloadBatch batch, IReadOnlyList<PendingDownload> items) =>
+            {
+                added.AddRange(items);
+                batch.Queued += items.Count;
+                return Task.CompletedTask;
+            });
+        _queue.Setup(q => q.CloseBatchAsync(It.IsAny<DownloadBatch>()))
+            .Returns((DownloadBatch batch) =>
+            {
+                batch.IsQueueing = false;
+                return Task.CompletedTask;
+            });
+        _queue.Setup(q => q.LimitReached(It.IsAny<DownloadBatch>())).Returns((DownloadBatch batch) => reached?.Invoke(batch));
+        return batches;
+    }
+
+    private async Task<ScheduledDownload> AddLimitedScheduleAsync(Channel[] channels, Action<ScheduledDownload> configure) =>
+        await AddScheduleAsync(s =>
+        {
+            s.Targets = channels.Select(c => new ScheduledDownloadTarget { ChannelId = c.Id }).ToList();
+            configure(s);
+        });
+
     [Fact]
-    public async Task Limits_ShouldApplyToEachOperationOfARunAndShowWhenABatchStopped()
+    public async Task Limits_ShouldCountOverTheWholeRunAndShowWhenItStopped()
     {
         GivenChecksFind(3);
         var first = await AddChannelAsync("First");
         var second = await AddChannelAsync("Second");
-        var batches = new List<DownloadBatch>();
-        _queue.Setup(q => q.AddBatchToQueueAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<string?>(), It.IsAny<BatchLimits>()))
-            .ReturnsAsync((IReadOnlyList<string> urls, string? _, BatchLimits limits) =>
-            {
-                var batch = new DownloadBatch(limits, _now) { Queued = urls.Count };
-                batches.Add(batch);
-                return batch;
-            });
-        var schedule = await AddScheduleAsync(s =>
-        {
-            s.Targets = [new ScheduledDownloadTarget { ChannelId = first.Id }, new ScheduledDownloadTarget { ChannelId = second.Id }];
-            s.LimitVideos = 2;
-        });
+        var added = new List<PendingDownload>();
+        var batches = GivenBatches(added);
+        var schedule = await AddLimitedScheduleAsync([first, second], s => s.LimitVideos = 2);
 
         var result = await Scheduler().ExecuteScheduleAsync(schedule.Id);
 
         result.Should().Be("Checked 2 of 2: queued 6 of 6 videos");
-        batches.Should().HaveCount(2).And.OnlyContain(b => b.Limits == new BatchLimits(2, 0, 0, 0, 0, DownloadPriority.Normal));
+        added.Should().HaveCount(6);
+        var batch = batches.Should().ContainSingle("both channels share the limit of the run").Subject;
+        batch.Limits.Should().Be(new BatchLimits(2, 0, 0, 0, 0, DownloadPriority.Normal));
+        batch.StartedUtc.Should().Be(_now);
+        batch.IsQueueing.Should().BeFalse("the run is over");
 
-        batches[0].TryBeginStop();
-        batches[0].MarkStopped(new BatchStop("2 videos", 2, ["x"]));
+        batch.TryBeginStop();
+        batch.MarkStopped(new BatchStop("2 videos", 2, ["x"]));
 
         // The schedule hears of the stop in the background
         await TestWait.UntilAsync(async () => (await _repository.GetByIdAsync(schedule.Id))!.LastResult!.Contains("stopped"), "the stop is saved");
         (await _repository.GetByIdAsync(schedule.Id))!.LastResult.Should().Be("Checked 2 of 2: queued 6 of 6 videos; stopped at limit (2 videos)");
+    }
+
+    [Fact]
+    public async Task Limits_ReachedByTheDownloads_ShouldCheckNothingMore()
+    {
+        GivenChecksFind(3);
+        var channels = new[] { await AddChannelAsync("First"), await AddChannelAsync("Second") };
+        GivenBatches([], _ => "2 videos");
+        var schedule = await AddLimitedScheduleAsync(channels, s => s.LimitVideos = 2);
+
+        var result = await Scheduler().ExecuteScheduleAsync(schedule.Id);
+
+        _checked.Should().Equal($"channel{channels[0].Id}");
+        result.Should().Be("Checked 1 of 2: queued 3 of 3 videos");
+        (await _repository.GetByIdAsync(schedule.Id))!.LastResult.Should().Be("Checked 1 of 2: queued 3 of 3 videos; stopped at limit (2 videos)");
+    }
+
+    [Fact]
+    public async Task TimeLimit_ShouldCountFromTheStartOfTheRun_AndCheckNothingAfterIt()
+    {
+        GivenChecksFind(1, onCheck: () => _now = _now.AddMinutes(20));
+        var channels = new[] { await AddChannelAsync("First"), await AddChannelAsync("Second"), await AddChannelAsync("Third") };
+        var batches = GivenBatches([]);
+        var start = _now;
+        var schedule = await AddLimitedScheduleAsync(channels, s => s.LimitMinutes = 30);
+
+        await Scheduler().ExecuteScheduleAsync(schedule.Id);
+
+        _checked.Should().Equal($"channel{channels[0].Id}", $"channel{channels[1].Id}");
+        batches.Should().ContainSingle().Which.StartedUtc.Should().Be(start);
+        (await _repository.GetByIdAsync(schedule.Id))!.LastResult.Should().Be("Checked 2 of 3: queued 2 of 2 videos; stopped at limit (30 minutes)");
+    }
+
+    [Fact]
+    public async Task Limits_OfACheckOnlySchedule_ShouldCountTheVideosItsChecksFind()
+    {
+        GivenChecksFind(3, CheckTrigger.CheckOnlySchedule, countFinds: true);
+        var channels = new[] { await AddChannelAsync("First"), await AddChannelAsync("Second"), await AddChannelAsync("Third") };
+        var schedule = await AddLimitedScheduleAsync(channels, s =>
+        {
+            s.Mode = ScheduleMode.CheckOnly;
+            s.LimitVideos = 5;
+        });
+
+        await Scheduler().ExecuteScheduleAsync(schedule.Id);
+
+        _checked.Should().Equal($"channel{channels[0].Id}", $"channel{channels[1].Id}");
+        (await _repository.GetByIdAsync(schedule.Id))!.LastResult
+            .Should().Be("Checked 2 of 3: 6 new videos wait for Download All on their checks; stopped at limit (5 videos)");
+        _queue.Verify(q => q.OpenBatchAsync(It.IsAny<BatchLimits>(), It.IsAny<DateTime>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task NoLimit_OnTheSchedule_ShouldKeepTheLimitsOfSettingsOutOfItsChecks()
+    {
+        _settings.BatchStopAfterVideos = 1;
+        GivenChecksFind(3, countFinds: true);
+        GivenBatches([]);
+        var channels = new[] { await AddChannelAsync("First"), await AddChannelAsync("Second") };
+        var schedule = await AddLimitedScheduleAsync(channels, s => s.LimitVideos = 0);
+
+        var result = await Scheduler().ExecuteScheduleAsync(schedule.Id);
+
+        result.Should().Be("Checked 2 of 2: queued 6 of 6 videos");
+        _runner.Verify(r => r.CheckChannelAsync(It.IsAny<int>(), It.IsAny<CheckTrigger>(), It.Is<LimitedRun>(run => run.Limits.MaxVideos == 0), It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
+    // ===== Custom downloads (SC2) =====
+
+    private readonly List<(string Url, int? ProfileId, string? CustomDownloadId)> _queued = new();
+
+    /// <summary>The subscriptions with one video waiting in each, checks that succeed, and a queue that takes them.</summary>
+    private void GivenCustomDownloadsRunOn(Channel[] channels, Playlist[] playlists)
+    {
+        _subscriptions.Setup(s => s.GetAllChannelSubscriptionsAsync()).ReturnsAsync(channels);
+        _subscriptions.Setup(s => s.GetAllPlaylistSubscriptionsAsync()).ReturnsAsync(playlists);
+        _subscriptions.Setup(s => s.GetPendingDownloadsAsync(It.IsAny<int?>(), It.IsAny<int?>()))
+            .ReturnsAsync((int? channel, int? playlist) => [new PendingDownload($"https://y/{(channel != null ? "c" : "p")}{channel ?? playlist}", null, 7)]);
+        ChannelCheckRun Checked(string name)
+        {
+            _checked.Add(name);
+            return new ChannelCheckRun(new OperationHistoryEntry(), new ChannelCheckResult { Success = true });
+        }
+
+        _runner.Setup(r => r.CheckChannelAsync(It.IsAny<int>(), CheckTrigger.Schedule, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((int id, CheckTrigger _, CancellationToken _) => Checked($"channel{id}"));
+        _runner.Setup(r => r.CheckPlaylistAsync(It.IsAny<int>(), CheckTrigger.Schedule, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((int id, CheckTrigger _, CancellationToken _) => Checked($"playlist{id}"));
+        _runner.Setup(r => r.CheckChannelAsync(It.IsAny<int>(), CheckTrigger.Schedule, It.IsAny<LimitedRun>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((int id, CheckTrigger _, LimitedRun _, CancellationToken _) => Checked($"channel{id}"));
+        _queue.Setup(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>(), It.IsAny<string?>(), It.IsAny<int?>(),
+                It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<string?>(), It.IsAny<DownloadChoices>()))
+            .Callback((string url, DownloadPriority _, string? _, int? profile, string? _, bool _, string? _, DownloadChoices choices) =>
+                _queued.Add((url, profile, choices.CustomDownloadId)))
+            .Returns(Task.CompletedTask);
+    }
+
+    [Fact]
+    public async Task CustomDownload_ShouldRunItOnEverySubscription_AndRespectTheSwitches()
+    {
+        var normal = await AddChannelAsync("Normal");
+        var noCheck = await AddChannelAsync("No check");
+        noCheck.DontCheck = true;
+        var noDownload = await AddPlaylistAsync("No download");
+        noDownload.DontDownload = true;
+        GivenCustomDownloadsRunOn([normal, noCheck], [noDownload]);
+        var set = new CustomDownload { Name = "Slow", ProfileId = 3 };
+        _settings.CustomDownloads.Add(set);
+        var schedule = await AddScheduleAsync(s =>
+        {
+            s.TargetKind = ScheduleTargetKind.All;
+            s.Mode = ScheduleMode.CustomDownload;
+            s.CustomDownloadId = set.Id;
+        });
+        set.Name = "Renamed";
+
+        var result = await Scheduler().ExecuteScheduleAsync(schedule.Id);
+
+        _checked.Should().Equal($"channel{normal.Id}", $"playlist{noDownload.Id}");
+        _queued.Should().Equal(($"https://y/c{normal.Id}", 3, set.Id));
+        result.Should().Be("Queued 1 video(s) from 2 channel(s) and playlist(s) with \"Renamed\". 1 left out because Don't download is on.");
+        var saved = (await _repository.GetByIdAsync(schedule.Id))!;
+        saved.LastResult.Should().Be(result);
+        saved.CustomDownloadId.Should().Be(set.Id);
+        saved.NextRunTime.Should().BeAfter(_now);
+    }
+
+    [Fact]
+    public async Task CustomDownload_ShouldQueueABatchWithTheSchedulesLimits()
+    {
+        var channel = await AddChannelAsync("One");
+        GivenCustomDownloadsRunOn([channel], []);
+        var items = new List<PendingDownload>();
+        var batches = GivenBatches(items);
+        var set = new CustomDownload { Name = "Limited" };
+        _settings.CustomDownloads.Add(set);
+        var schedule = await AddScheduleAsync(s =>
+        {
+            s.Targets = [new ScheduledDownloadTarget { ChannelId = channel.Id }];
+            s.Mode = ScheduleMode.CustomDownload;
+            s.CustomDownloadId = set.Id;
+            s.LimitVideos = 2;
+        });
+
+        await Scheduler().ExecuteScheduleAsync(schedule.Id);
+
+        _queued.Should().BeEmpty();
+        var batch = batches.Should().ContainSingle().Subject;
+        batch.Limits.MaxVideos.Should().Be(2);
+        batch.IsQueueing.Should().BeFalse();
+        items.Should().ContainSingle().Which.Should().BeEquivalentTo(new { ProfileId = (int?)7, Choices = new { CustomDownloadId = set.Id } });
+        batch.TryBeginStop();
+        batch.MarkStopped(new BatchStop("2 videos", 2, ["x"]));
+        await TestWait.UntilAsync(async () => (await _repository.GetByIdAsync(schedule.Id))!.LastResult!.Contains("stopped at limit (2 videos)"), "the stop is saved");
+    }
+
+    [Fact]
+    public async Task CustomDownload_ThatWasRemoved_ShouldCheckAndDownloadAsUsualAndSaySo()
+    {
+        GivenChecksFind(2);
+        var channel = await AddChannelAsync("One");
+        var schedule = await AddScheduleAsync(s =>
+        {
+            s.Targets = [new ScheduledDownloadTarget { ChannelId = channel.Id }];
+            s.Mode = ScheduleMode.CustomDownload;
+            s.CustomDownloadId = "gone";
+        });
+
+        var result = await Scheduler().ExecuteScheduleAsync(schedule.Id);
+
+        result.Should().Be("Its custom download was removed, so it checked and downloaded as usual. Queued 2 of 2 videos");
+        _checked.Should().Equal($"channel{channel.Id}");
+        (await _repository.GetByIdAsync(schedule.Id))!.IsEnabled.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CustomDownload_WithAMistake_ShouldSayWhatAndQueueNothing()
+    {
+        var channel = await AddChannelAsync("One");
+        GivenCustomDownloadsRunOn([channel], []);
+        var set = new CustomDownload { Name = "Backwards", MinWaitSeconds = 60, MaxWaitSeconds = 5 };
+        _settings.CustomDownloads.Add(set);
+        var schedule = await AddScheduleAsync(s =>
+        {
+            s.Targets = [new ScheduledDownloadTarget { ChannelId = channel.Id }];
+            s.Mode = ScheduleMode.CustomDownload;
+            s.CustomDownloadId = set.Id;
+        });
+
+        var result = await Scheduler().ExecuteScheduleAsync(schedule.Id);
+
+        result.Should().StartWith("\"Backwards\" did not run: ").And.Contain(CustomDownloads.Problem(set));
+        _checked.Should().BeEmpty();
+        _queued.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CustomDownload_WhenAllAreDontCheck_ShouldSayThereIsNothingToCheck()
+    {
+        var channel = await AddChannelAsync("One");
+        channel.DontCheck = true;
+        GivenCustomDownloadsRunOn([channel], []);
+        var set = new CustomDownload { Name = "S" };
+        _settings.CustomDownloads.Add(set);
+        var schedule = await AddScheduleAsync(s =>
+        {
+            s.TargetKind = ScheduleTargetKind.All;
+            s.Mode = ScheduleMode.CustomDownload;
+            s.CustomDownloadId = set.Id;
+        });
+
+        (await Scheduler().ExecuteScheduleAsync(schedule.Id)).Should().Be("Nothing to check: Don't check is on for all of them");
+        _queued.Should().BeEmpty();
     }
 
     // ===== Library folders, and how it runs when others are due or downloads run (SC3, SC13) =====
@@ -425,7 +674,7 @@ public sealed class ScheduleTargetsTests : IDisposable
             s.Mode = ScheduleMode.CheckOnly;
         });
         var folders = new FolderRepository(new TestDbContextFactory(
-            new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options));
+            new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options));
         var scheduler = new SchedulerService(_repository, _queue.Object, _runner.Object, () => false, () => _now, action =>
         {
             action();

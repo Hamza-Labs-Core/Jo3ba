@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,6 +27,9 @@ public class ClipboardMonitorService : IClipboardMonitorService
     public event EventHandler<UrlDetectionResult>? UrlDetected;
 
     public bool IsMonitoring { get; private set; }
+
+    /// <summary>Reads the clipboard's text; a test gives its own.</summary>
+    internal Func<Task<string?>>? ReadText { get; set; }
 
     // YouTube URL patterns
     private static readonly Regex YoutubeVideoRegex = new(
@@ -135,11 +139,17 @@ public class ClipboardMonitorService : IClipboardMonitorService
         return await CheckClipboardAsync();
     }
 
+    public async Task CheckOnFocusAsync()
+    {
+        if (IsMonitoring && !_settings.ContinuousMonitoring)
+            await CheckClipboardAsync();
+    }
+
     private async Task<UrlDetectionResult?> CheckClipboardAsync()
     {
         try
         {
-            var text = await GetClipboardTextAsync();
+            var text = await (ReadText ?? GetClipboardTextAsync)();
 
             if (string.IsNullOrWhiteSpace(text))
             {
@@ -162,7 +172,7 @@ public class ClipboardMonitorService : IClipboardMonitorService
             _logger.LogDebug("Clipboard content changed: {Text}", text.Length > 100 ? text.Substring(0, 100) + "..." : text);
 
             // Try to parse as URL
-            var result = ParseUrl(text);
+            var result = ParseUrl(LinkIn(text));
 
             if (result.IsValid)
             {
@@ -195,6 +205,13 @@ public class ClipboardMonitorService : IClipboardMonitorService
             return null;
         }
     }
+
+    /// <summary>
+    /// The first link that has a line of its own, as Tartube reads the clipboard. A link inside a sentence, or in a
+    /// copied log, was not copied to be downloaded.
+    /// </summary>
+    internal string LinkIn(string text) => text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+        .FirstOrDefault(line => !line.Any(char.IsWhiteSpace) && ParseUrl(line).IsValid) ?? string.Empty;
 
     public async Task<string?> GetClipboardTextAsync()
     {

@@ -90,6 +90,24 @@ public sealed class VideoCommentsTests : IDisposable
     }
 
     [Fact]
+    public async Task Fetch_WithYoutubeDl_ShouldSayItCannot_WithoutRunningIt()
+    {
+        var file = Path.Combine(_folder, "talk.mp4");
+        File.WriteAllText(file, "x");
+        var video = new Video { Id = 1, Title = "A talk", Url = "https://example.com/1", FilePath = file };
+        var videos = new Moq.Mock<MakeItOffline.Avalonia.Data.Repositories.IVideoRepository>();
+        var runner = new FakeYtDlpRunner();
+
+        var result = await new VideoCommentsService(videos.Object, new AppSettings { DownloadFolder = _folder, YtDlpPath = "youtube-dl" }, runner, null)
+            .FetchAsync(video);
+
+        result.Success.Should().BeFalse();
+        result.Error.Should().StartWith("youtube-dl").And.Contain("yt-dlp");
+        runner.FetchCalls.Should().BeEmpty();
+        runner.DownloadCalls.Should().BeEmpty();
+    }
+
+    [Fact]
     public void Read_ShouldTellNoCommentsSavedFromNoComments()
     {
         VideoComments.Read(Encoding.UTF8.GetBytes("""{ "id": "abc", "title": "x" }""")).Should().BeNull();
@@ -196,9 +214,9 @@ public sealed class VideoCommentsTests : IDisposable
 
     private (VideoRepository Videos, SqliteConnection Connection, TestDbContextFactory Factory) Library()
     {
-        var connection = new SqliteConnection("DataSource=:memory:");
+        var connection = TestDatabase.InMemory();
         connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(options))
             context.Database.EnsureCreated();
         var factory = new TestDbContextFactory(options);
@@ -245,6 +263,35 @@ public sealed class VideoCommentsTests : IDisposable
         stored!.InfoJsonPath.Should().Be(Path.Combine(_folder, "A talk.info.json"));
         stored.UploadDate.Should().Be(new DateTime(2023, 4, 15), "the info file also fills a missing upload date");
         (await service.LoadAsync(stored)).Should().HaveCount(5);
+    }
+
+    [Fact]
+    public async Task Fetch_ShouldReplaceAnInfoFileWithAFolderOfItsOwnThere()
+    {
+        var (videos, connection, _) = Library();
+        using var _c = connection;
+        var file = Path.Combine(_folder, "A talk.mp4");
+        await File.WriteAllBytesAsync(file, [1]);
+        var own = Path.Combine(_folder, "meta", "abc.info.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(own)!);
+        await File.WriteAllTextAsync(own, "{}");
+        var video = await AddAsync(videos, "talk", file, own);
+        video.SeparateFiles = own;
+        await videos.UpdateAsync(video);
+        var runner = new FakeYtDlpRunner
+        {
+            DownloadHandler = (_, _, _, _, _) =>
+            {
+                File.WriteAllText(own, InfoJson);
+                return Task.FromResult(new RunResult<string>(true, [], string.Empty));
+            }
+        };
+
+        var result = await new VideoCommentsService(videos, new AppSettings { DownloadFolder = _folder }, runner, null).FetchAsync(video);
+
+        result.Comments.Should().HaveCount(5);
+        runner.DownloadCalls.Single().Options!.ToString().Should().Contain("infojson:" + own.Replace(".info.json", ".%(ext)s"));
+        (await videos.GetByIdAsync(video.Id))!.InfoJsonPath.Should().Be(own);
     }
 
     [Fact]

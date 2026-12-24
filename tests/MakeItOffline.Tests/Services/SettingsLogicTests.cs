@@ -177,7 +177,7 @@ public class SettingsValidatorTests
     [Theory]
     [InlineData(10, null)]
     [InlineData(200000, null)]
-    [InlineData(512, 11)]
+    [InlineData(512, 33)]
     public void TimedLimits_OutOfRange_AreErrors(int kbps, int? downloads)
     {
         var settings = Valid();

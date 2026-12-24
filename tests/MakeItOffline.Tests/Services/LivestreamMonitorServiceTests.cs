@@ -48,9 +48,9 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
     public LivestreamMonitorServiceTests()
     {
         Directory.CreateDirectory(_folder);
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         var factory = new TestDbContextFactory(options);
@@ -661,6 +661,27 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
 
         (await ReloadAsync(video)).LiveStatus.Should().Be(VideoLiveStatus.WasLive);
         _queue.Verify(q => q.AddToQueueAsync(video.Url, It.IsAny<MakeItOffline.Avalonia.Models.DownloadPriority>(), It.IsAny<string?>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task InterruptedRecording_OfASimulatedVideo_ShouldStayItsFile()
+    {
+        _settings.Livestreams.WhenStreamEnds = StreamEndAction.DownloadFinished;
+        var video = await AddStreamAsync(VideoLiveStatus.Live, "livenow0013");
+        var recording = Path.Combine(_folder, "Stream livenow0013.ts");
+        await File.WriteAllTextAsync(recording, "recorded part");
+        var tracked = (await _videos.GetByIdForEditAsync(video.Id))!;
+        tracked.FilePath = recording;
+        tracked.Status = MakeItOffline.Avalonia.Models.Data.DownloadStatus.Complete;
+        tracked.LiveRecording = LiveRecordingState.Interrupted;
+        tracked.AlwaysSimulate = true;
+        await _videos.UpdateAsync(tracked);
+        Answer(video, LiveStatus.WasLive);
+
+        await Monitor().CheckNowAsync();
+
+        File.Exists(recording).Should().BeTrue();
+        (await ReloadAsync(video)).Should().BeEquivalentTo(new { FilePath = recording, Status = MakeItOffline.Avalonia.Models.Data.DownloadStatus.Complete });
     }
 
     [Fact]

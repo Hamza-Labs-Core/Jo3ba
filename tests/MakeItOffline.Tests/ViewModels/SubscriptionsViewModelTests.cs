@@ -40,6 +40,7 @@ public class SubscriptionsViewModelTests
         var playlist = new Playlist { Id = 8, Name = "Playlist", Url = "playlist", IsSubscribed = true };
         _viewModel.Channels.Add(channel);
         _viewModel.Playlists.Add(playlist);
+        _service.Setup(s => s.GetAllChannelSubscriptionsAsync()).ReturnsAsync([channel]);
         var opened = 0;
         var reloads = 0;
         var actions = new LibrarySubscriptionActions(_viewModel, () => opened++,
@@ -412,6 +413,17 @@ public class SubscriptionsViewModelTests
         asked[0].Targets.ChannelIds.Should().Equal(3);
         asked[0].Name.Should().Be("Three");
         asked[1].Targets.PlaylistIds.Should().Equal(5);
+    }
+
+    [Fact]
+    public void StartCustomDownloadForAll_ShouldAskForTheChooserWithAllSubscriptions_WithoutTicks()
+    {
+        var asked = new List<(CustomDownloadTargets Targets, string Name)>();
+        _viewModel.CustomDownloadRequested += (targets, name) => asked.Add((targets, name));
+
+        _viewModel.StartCustomDownloadForAllCommand.Execute(null);
+
+        asked.Should().Equal((CustomDownloadTargets.All, "All channels and playlists"));
     }
 
     [Fact]

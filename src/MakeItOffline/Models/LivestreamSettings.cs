@@ -60,6 +60,8 @@ public partial class LivestreamSettings : ObservableObject
     public const int DefaultGiveUpHours = 24;
     public const int DefaultFeedDays = 7;
     public const int DefaultMaxConcurrentRecordings = 2;
+    public const double DefaultInactivityMinutes = 3;
+    public const double MinInactivityMinutes = 1;
 
     /// <summary>Watch upcoming and live streams for when they start and end.</summary>
     [ObservableProperty]
@@ -110,6 +112,13 @@ public partial class LivestreamSettings : ObservableObject
     /// <summary>Recordings run beside downloads, up to this many at once.</summary>
     [ObservableProperty]
     private int _maxConcurrentRecordings = DefaultMaxConcurrentRecordings;
+
+    /// <summary>
+    /// A recording that receives nothing for this many minutes is ended and saved, like one whose stream ended
+    /// (Tartube's livestream_dl_timeout). Parts of a minute count; at least <see cref="MinInactivityMinutes"/>.
+    /// </summary>
+    [ObservableProperty]
+    private double _inactivityMinutes = DefaultInactivityMinutes;
 
     [ObservableProperty]
     private StreamEndAction _whenStreamEnds = StreamEndAction.Automatic;

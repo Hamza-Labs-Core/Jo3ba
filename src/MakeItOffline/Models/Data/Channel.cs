@@ -98,6 +98,14 @@ public partial class Channel : ObservableObject
     public bool WholeListRead { get; set; } = true;
 
     /// <summary>
+    /// The list the last check got through to its end or to where it may stop (its addresses, range and order), empty
+    /// while a check is under way, was cut short or never ran: only a check of the same list may stop early
+    /// (<see cref="Services.KnownVideoLimit"/>). Null for a channel from before this was kept, which is taken as read
+    /// once it was checked.
+    /// </summary>
+    public string? ReadList { get; set; } = string.Empty;
+
+    /// <summary>
     /// The RSS or Atom feed read after a check to find new livestreams; null uses YouTube's own feed
     /// (<c>feeds/videos.xml?channel_id=UC…</c>). Only SetFeedAsync changes it.
     /// </summary>
@@ -125,11 +133,44 @@ public partial class Channel : ObservableObject
     [NotifyPropertyChangedFor(nameof(DontDownloadMenuHeader))]
     private bool _dontDownload;
 
+    /// <summary>
+    /// "Always simulate" (Tartube's <c>dl_sim_flag</c>): a download of one of its videos, also one asked for by hand,
+    /// only fetches the details (see <see cref="Services.AlwaysSimulate"/>). Added by SchemaRepair.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AlwaysSimulateMenuHeader))]
+    private bool _alwaysSimulate;
+
+    /// <summary>
+    /// "Don't add videos to the library" (Tartube's <c>dl_no_db_flag</c>): its downloads are only saved to disk
+    /// (see <see cref="Services.UnlistedDownloads"/>). As in Tartube it and the switches above turn each other off.
+    /// Added by SchemaRepair.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DontAddVideosMenuHeader))]
+    private bool _dontAddVideos;
+
+    partial void OnDontAddVideosChanged(bool value)
+    {
+        if (value)
+            DontCheck = DontDownload = AlwaysSimulate = false;
+    }
+
+    partial void OnDontCheckChanged(bool value) => DontAddVideos &= !value;
+    partial void OnDontDownloadChanged(bool value) => DontAddVideos &= !value;
+    partial void OnAlwaysSimulateChanged(bool value) => DontAddVideos &= !value;
+
+    [NotMapped]
+    public string DontAddVideosMenuHeader => Services.SubscriptionSwitches.DontAddVideosMenuHeader(DontAddVideos);
+
     [NotMapped]
     public string DontCheckMenuHeader => Services.SubscriptionSwitches.DontCheckMenuHeader(DontCheck);
 
     [NotMapped]
     public string DontDownloadMenuHeader => Services.SubscriptionSwitches.DontDownloadMenuHeader(DontDownload);
+
+    [NotMapped]
+    public string AlwaysSimulateMenuHeader => Services.SubscriptionSwitches.AlwaysSimulateMenuHeader(AlwaysSimulate);
 
     /// <summary>
     /// Favourite channel: new videos discovered for this channel are automatically marked as favourites.

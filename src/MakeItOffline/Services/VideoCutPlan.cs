@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.Services;
@@ -12,6 +13,25 @@ namespace MakeItOffline.Avalonia.Services;
 public readonly record struct TimeRange(TimeSpan Start, TimeSpan End)
 {
     public TimeSpan Length => End - Start;
+}
+
+/// <summary>What FFmpeg lists of a file's streams.</summary>
+/// <param name="Videos">Video tracks, without cover pictures.</param>
+/// <param name="Attachments">Files attached to it, such as yt-dlp's details.</param>
+/// <param name="Covers">The stream numbers of the cover pictures.</param>
+public sealed partial record MediaStreams(int Videos, int Attachments, IReadOnlyList<int> Covers)
+{
+    /// <summary>Reads "Stream #0:4: Video: mjpeg (…) (attached pic)" lines.</summary>
+    public static MediaStreams Read(string listing)
+    {
+        var streams = Line().Matches(listing).Select(m => (Number: int.Parse(m.Groups["number"].Value, CultureInfo.InvariantCulture),
+            Kind: m.Groups["kind"].Value, IsCover: m.Groups["rest"].Value.Contains("(attached pic)", StringComparison.Ordinal))).ToList();
+        return new MediaStreams(streams.Count(s => s is { Kind: "Video", IsCover: false }), streams.Count(s => s.Kind == "Attachment"),
+            streams.Where(s => s is { Kind: "Video", IsCover: true }).Select(s => s.Number).ToList());
+    }
+
+    [GeneratedRegex(@"^\s*Stream #0:(?<number>\d+)[^:\r\n]*: (?<kind>Video|Audio|Subtitle|Data|Attachment): (?<rest>[^\r\n]*)", RegexOptions.Multiline)]
+    private static partial Regex Line();
 }
 
 /// <summary>
@@ -224,6 +244,94 @@ public static class VideoCutPlan
         else
         {
             args.AddRange(["-c", "copy", "-avoid_negative_ts", "make_zero"]);
+        }
+
+        AddContainerOptions(args, output);
+        args.Add(output);
+        return args;
+    }
+
+    /// <summary>Whether a cover picture is copied into this kind of file from a file of its own: FFmpeg makes a video track of it otherwise, or refuses it.</summary>
+    internal static bool NeedsPictureFile(string output) => IsOgg(output) || IsMatroska(output);
+
+    internal static bool IsOgg(string output) => HasExtension(output, ".opus", ".ogg", ".oga");
+
+    private static bool IsMatroska(string output) => HasExtension(output, ".mkv", ".mka");
+
+    private static bool HoldsPictures(string output) => HasExtension(output, ".mp4", ".m4v", ".mov", ".m4a", ".mp3", ".flac");
+
+    private static bool HasExtension(string file, params string[] extensions) =>
+        extensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>FFmpeg arguments that save one cover picture as a file.</summary>
+    internal static IReadOnlyList<string> PictureArguments(string source, int stream, string output) =>
+        ["-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i", source, "-map", $"0:{stream}", "-frames:v", "1", "-c", "copy", "-f", "image2", "-update", "1", output];
+
+    /// <summary>FFmpeg's metadata file with a cover picture as Ogg files hold it (a FLAC picture block in base64).</summary>
+    internal static string PictureTag(byte[] picture, string mimeType)
+    {
+        using var block = new MemoryStream();
+        // The front cover, its type, no description, and no size or colours: players read those from the picture
+        Number(3);
+        Number(mimeType.Length);
+        block.Write(Encoding.ASCII.GetBytes(mimeType));
+        for (var i = 0; i < 5; i++)
+            Number(0);
+        Number(picture.Length);
+        block.Write(picture);
+        return $";FFMETADATA1\nMETADATA_BLOCK_PICTURE={Convert.ToBase64String(block.ToArray()).Replace("=", "\\=", StringComparison.Ordinal)}\n";
+
+        void Number(int value)
+        {
+            Span<byte> bytes = stackalloc byte[4];
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(bytes, value);
+            block.Write(bytes);
+        }
+    }
+
+    /// <summary>
+    /// FFmpeg arguments that cut one part as yt-dlp's --download-sections leaves it: from the key frame before the start,
+    /// with the details, covers and attachments, and all chapters at the times they have in the whole video.
+    /// </summary>
+    /// <param name="picture">For a file that <see cref="NeedsPictureFile"/>: the picture file or <see cref="PictureTag"/> to add.</param>
+    internal static IReadOnlyList<string> PartArguments(string source, TimeSpan start, TimeSpan? end, string output, bool reEncode,
+        MediaStreams streams, string? picture = null)
+    {
+        var args = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-ss", Seconds(start) };
+        if (end is { } e && e > start)
+            args.AddRange(["-t", Seconds(e - start)]);
+        // The second input is for the chapters, which FFmpeg cuts with the first
+        args.AddRange(["-i", source, "-i", source]);
+        if (picture != null && IsOgg(output))
+            args.AddRange(["-f", "ffmetadata", "-i", picture]);
+
+        args.AddRange(["-map", "0:V?", "-map", "0:a?", "-map", "0:s?"]);
+        var covers = HoldsPictures(output) ? streams.Covers : [];
+        foreach (var cover in covers)
+            args.AddRange(["-map", $"0:{cover}"]);
+        if (IsMatroska(output))
+            args.AddRange(["-map", "0:t?"]);
+        args.AddRange(["-map_metadata", "0", "-map_chapters", "1"]);
+
+        if (reEncode && streams.Videos > 0)
+            args.AddRange(["-crf", "20", "-c:s", "copy"]);
+        else
+            args.AddRange(["-c", "copy", "-avoid_negative_ts", "make_zero"]);
+        // A copied FLAC file keeps the length of the whole one in its header; encoding it again loses nothing
+        if (HasExtension(output, ".flac"))
+            args.AddRange(["-c:a", "flac"]);
+        for (var i = 0; i < covers.Count; i++)
+            args.AddRange([$"-c:v:{streams.Videos + i}", "copy", $"-disposition:v:{streams.Videos + i}", "attached_pic"]);
+
+        if (picture != null && IsOgg(output))
+        {
+            args.AddRange(["-map_metadata:s:a:0", "0:s:a:0", "-map_metadata:s:a:0", "2:g"]);
+        }
+        else if (picture != null)
+        {
+            var extension = Path.GetExtension(picture);
+            args.AddRange(["-attach", picture, $"-metadata:s:t:{streams.Attachments}", $"mimetype=image/{(extension == ".png" ? "png" : "jpeg")}",
+                $"-metadata:s:t:{streams.Attachments}", "filename=cover" + extension]);
         }
 
         AddContainerOptions(args, output);

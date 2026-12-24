@@ -15,6 +15,16 @@ public interface IDownloadQueueManager
 
     /// <summary>A download finished or failed for good (not paused, cancelled or about to be retried).</summary>
     event EventHandler<DownloadItem>? DownloadEnded;
+
+    /// <summary>
+    /// A download was cancelled or skipped, so nothing came of it. Apart from <see cref="DownloadEnded"/>, which tells
+    /// the user about results.
+    /// </summary>
+    event EventHandler<DownloadItem>? DownloadCancelled
+    {
+        add { }
+        remove { }
+    }
     int MaxConcurrentDownloads { get; set; }
     int ActiveDownloadCount { get; }
 
@@ -50,6 +60,21 @@ public interface IDownloadQueueManager
     /// </summary>
     Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<string> urls, string? vpnRoute, BatchLimits limits);
     Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits);
+
+    /// <summary>The same, with <paramref name="addFirst"/> adding recordings to the batch before the videos.</summary>
+    Task<DownloadBatch> AddBatchToQueueAsync(IReadOnlyList<PendingDownload> items, BatchLimits limits, Func<DownloadBatch, Task> addFirst);
+
+    /// <summary>
+    /// Starts a batch that videos are added to bit by bit, while a run of checks finds them. Its limits hold back
+    /// downloads from the first one on; the waiting ones are taken off the queue once <see cref="CloseBatchAsync"/> was called.
+    /// </summary>
+    /// <param name="startedUtc">When the run began; the time limit counts from here.</param>
+    Task<DownloadBatch> OpenBatchAsync(BatchLimits limits, DateTime startedUtc);
+    Task AddToBatchAsync(DownloadBatch batch, IReadOnlyList<PendingDownload> items);
+    Task CloseBatchAsync(DownloadBatch batch);
+
+    /// <summary>The limit the batch reached, e.g. "20 videos", or null while it may go on.</summary>
+    string? LimitReached(DownloadBatch batch);
     Task RemoveFromQueueAsync(Guid queueId);
     Task RemoveBatchFromQueueAsync(IEnumerable<Guid> queueIds);
 
@@ -99,6 +124,9 @@ public interface IDownloadQueueManager
     /// the stream is being downloaded already.
     /// </summary>
     Task<bool> AddRecordingAsync(string url, string? vpnRoute, bool waitForStream, DateTime? startsAt);
+
+    /// <summary>The same with a profile, or in a batch: it counts towards the batch's limits and has its speed limit and priority.</summary>
+    Task<bool> AddRecordingAsync(string url, string? vpnRoute, bool waitForStream, DateTime? startsAt, RecordingChoices choices);
 
     /// <summary>Ends a recording and keeps what was recorded as a playable file. Cancel discards it instead.</summary>
     Task StopRecordingAsync(Guid queueId);

@@ -5,7 +5,8 @@ namespace MakeItOffline.Avalonia.Models;
 
 /// <summary>
 /// When a batch of downloads stops: after this many videos, this many bytes or this many minutes. A batch is the
-/// videos queued together from one operation (Download All, a schedule run, a rule's downloads). 0 is no limit.
+/// videos queued together from one operation: Download All, or all channels of one schedule run or Download Selected
+/// (<see cref="Services.LimitedRun"/>, where the limits stop the checks too). 0 is no limit.
 /// A schedule's batch can also run its own way: at most <see cref="MaxAtOnce"/> of its downloads at once, each at
 /// most <see cref="SpeedLimitKbps"/> fast, queued at <see cref="Priority"/>.
 /// </summary>
@@ -108,7 +109,7 @@ public readonly record struct FinishedDownloads(int Videos, long Bytes)
 }
 
 /// <summary>
-/// Videos queued together from one operation, stopped as a whole when one of its <see cref="Limits"/> is reached.
+/// Videos queued together from one operation or run, stopped as a whole when one of its <see cref="Limits"/> is reached.
 /// Downloads already running finish; the waiting ones are taken off the queue.
 /// </summary>
 public sealed class DownloadBatch

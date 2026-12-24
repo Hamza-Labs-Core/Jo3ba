@@ -32,7 +32,8 @@ public partial class SubscriptionService
             if (_settings.TrackRemovedVideos && !whole)
                 _logger.LogInformation("Removed videos are not looked for in {Name}: the check did not read its whole list", name);
 
-            var listed = entries.Where(e => !string.IsNullOrEmpty(e.ID) && !IsPlaceholder(e)).Select(e => e.ID).ToHashSet(StringComparer.Ordinal);
+            var listed = entries.Where(e => !string.IsNullOrEmpty(e.WebpageUrl) && !IsPlaceholder(e))
+                .Select(e => SubscriptionEntries.KeyOf(e.WebpageUrl)).ToHashSet(StringComparer.Ordinal);
             DateTime? since = _settings.TrackRemovedWithinDays > 0 ? DateTime.UtcNow.Date.AddDays(-_settings.TrackRemovedWithinDays) : null;
             var (removed, back) = await _videoRepository.CompareWithListAsync(channelId, playlistId, listed,
                 _settings.TrackRemovedVideos && whole && listed.Count > 0, since);

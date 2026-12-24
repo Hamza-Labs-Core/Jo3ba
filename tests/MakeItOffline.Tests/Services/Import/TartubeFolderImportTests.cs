@@ -134,7 +134,7 @@ public sealed class TartubeContainerFolderTests
     [Fact]
     public void ExternalDir_ShouldTakePrecedenceOverFolderTree_AndWorkWithoutDownloadsPath()
     {
-        var extPath = Path.Combine("E:", "Archive", "CustomChannel");
+        var extPath = Path.Combine(OperatingSystem.IsWindows() ? @"E:\" : "/", "Archive", "CustomChannel");
         var channel = new TartubeMediaObject { Type = "channel", DbId = 10, Name = "Band", ExternalDir = extPath };
         var downloads = Path.Combine("D:", "tartube-data", "downloads");
 
@@ -146,7 +146,7 @@ public sealed class TartubeContainerFolderTests
     }
 
     [Fact]
-    public void MasterDbId_ShouldResolveAlternativeContainer_Chain_ExternalTarget_Loop_AndMissingTarget()
+    public void MasterDbId_ShouldResolveToTheOwnFolderOfTheOther_AsTartubeDoes_AndFallBackWhenItIsMissing()
     {
         var downloads = Path.Combine("D:", "tartube-data", "downloads");
         var extDir = Path.Combine("E:", "SharedMedia", "Lectures");
@@ -181,23 +181,22 @@ public sealed class TartubeContainerFolderTests
         altResolved.ResolvedMasterDbId.Should().Be(10);
         altResolved.Folder.Should().Be(Path.Combine(downloads, "Music", "MainChannel"));
 
-        // Chain: 30 -> 20 -> 10
+        // One step only: 30 -> 20, whatever 20 uses itself (Tartube's get_actual_dir)
         var chainResolved = TartubeDataMapper.ResolveContainerFolder(chainChannel, downloads, tree);
         chainResolved.Kind.Should().Be(TartubeDestinationKind.AlternativeContainer);
-        chainResolved.ResolvedMasterDbId.Should().Be(10);
-        chainResolved.Folder.Should().Be(Path.Combine(downloads, "Music", "MainChannel"));
+        chainResolved.ResolvedMasterDbId.Should().Be(20);
+        chainResolved.Folder.Should().Be(Path.Combine(downloads, "AltChannel"));
 
-        // Alternative destination pointing to a folder with external_dir
+        // Alternative destination pointing to a folder with external_dir: its place in the tree, too
         var altExtResolved = TartubeDataMapper.ResolveContainerFolder(altToExt, downloads, tree);
         altExtResolved.Kind.Should().Be(TartubeDestinationKind.AlternativeContainer);
         altExtResolved.ResolvedMasterDbId.Should().Be(40);
-        altExtResolved.Folder.Should().Be(extDir);
+        altExtResolved.Folder.Should().Be(Path.Combine(downloads, "ExternalFolder"));
 
-        // Cycle: 60 -> 61 -> 60 stops safely and falls back to own folder-tree path
+        // Two that point to each other: each uses the other's folder
         var loopResolved = TartubeDataMapper.ResolveContainerFolder(loopA, downloads, tree);
-        loopResolved.Kind.Should().Be(TartubeDestinationKind.FolderTree);
-        loopResolved.FallbackReason.Should().Contain("cycle");
-        loopResolved.Folder.Should().Be(Path.Combine(downloads, "LoopA"));
+        loopResolved.Kind.Should().Be(TartubeDestinationKind.AlternativeContainer);
+        loopResolved.Folder.Should().Be(Path.Combine(downloads, "LoopB"));
 
         // Self-reference (master_dbid == own dbid) means no alternative destination
         var selfResolved = TartubeDataMapper.ResolveContainerFolder(selfRef, downloads, tree);
@@ -236,9 +235,9 @@ public sealed class TartubeFolderImportTests : IDisposable
 
     public TartubeFolderImportTests()
     {
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(options);
@@ -379,7 +378,7 @@ public sealed class TartubeFolderImportTests : IDisposable
         var extChan = TartubeFolderExport.Container("channel", 30, "ExternalChannel", "https://www.youtube.com/@external");
         extChan.ExternalDir = extChannelDir;
         var altPlaylist = TartubeFolderExport.Container("playlist", 40, "SharedPlaylist", "https://www.youtube.com/playlist?list=shared");
-        altPlaylist.MasterDbId = 20; // Chain: 40 -> 20 -> 10
+        altPlaylist.MasterDbId = 20; // Which saves in 10 itself: 40 uses the own folder of 20
         var extPlaylist = TartubeFolderExport.Container("playlist", 50, "ExternalPlaylist", "https://www.youtube.com/playlist?list=extpl");
         extPlaylist.ExternalDir = extPlaylistDir;
 
@@ -410,7 +409,7 @@ public sealed class TartubeFolderImportTests : IDisposable
             (await read.Channels.SingleAsync(c => c.Name == "PrimaryChannel")).DownloadFolder.Should().Be(primaryPath);
             (await read.Channels.SingleAsync(c => c.Name == "SecondaryChannel")).DownloadFolder.Should().Be(primaryPath);
             (await read.Channels.SingleAsync(c => c.Name == "ExternalChannel")).DownloadFolder.Should().Be(extChannelDir);
-            (await read.Playlists.SingleAsync(p => p.Name == "SharedPlaylist")).DownloadFolder.Should().Be(primaryPath);
+            (await read.Playlists.SingleAsync(p => p.Name == "SharedPlaylist")).DownloadFolder.Should().Be(Path.Combine(_downloads, "SecondaryChannel"));
             (await read.Playlists.SingleAsync(p => p.Name == "ExternalPlaylist")).DownloadFolder.Should().Be(extPlaylistDir);
         }
 

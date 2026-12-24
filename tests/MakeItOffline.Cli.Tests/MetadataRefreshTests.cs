@@ -52,5 +52,16 @@ public sealed class MetadataRefreshTests(AppFixture app) : IAsyncLifetime
         after.InfoJsonPath.Should().Be(info);
         (await app.ReadYtDlpLogAsync()).Should().Contain(l => l.Contains(id) && l.Contains("--skip-download") && l.Contains("--force-overwrites"));
         await app.RunAsync("click", "#LibraryActionResult >> button:Dismiss");
+
+        // From the file saved with it: nothing is asked of the site
+        var calls = (await app.ReadYtDlpLogAsync()).Count(l => l.Contains(id));
+        await File.WriteAllTextAsync(info, "{\"title\":\"Title from the file\",\"duration\":12}");
+        await app.RunAsync("menu", $"{List} >> row:{after.Title}", "Reload metadata from file");
+        await AppFixture.EventuallyAsync(async () => (await LiveSeeds.FindAsync(app, id))!.Title == "Title from the file",
+            "the title is read from the info file", seconds: 60);
+        await app.RunAsync("wait", "#LibraryActionResult >> button:Dismiss", "--timeout", "30");
+        (await LiveSeeds.FindAsync(app, id))!.FileSizeBytes.Should().Be(new FileInfo(file).Length);
+        (await app.ReadYtDlpLogAsync()).Count(l => l.Contains(id)).Should().Be(calls);
+        await app.RunAsync("click", "#LibraryActionResult >> button:Dismiss");
     }
 }

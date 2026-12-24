@@ -57,6 +57,10 @@ internal static class ExternalDownloaderDetector
         return new ExternalDownloader(path, args, streamlink);
     }
 
+    /// <summary>The Streamlink that Settings name, else the one on the PATH; null when there is none.</summary>
+    public static string? FindStreamlink(AppSettings settings) =>
+        Find(TrimOrNull(settings.Download?.StreamlinkPath) ?? "streamlink", settings.YtDlpPath);
+
     private static string? TrimOrNull(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
@@ -103,6 +107,48 @@ internal sealed record ExternalDownloader(string Executable, string? Arguments, 
     private const int MaxStreamlinkTitleLength = 120;
     private const int MaxCapturedStderrLines = 40;
 
+    /// <summary>Streamlink's options that name another proxy, or a file that could, with the shortest start it takes.</summary>
+    private static readonly (string Name, string Shortest)[] LeavesRoute =
+        [("--http-proxy", "--http-p"), ("--https-proxy", "--https"), ("--config", "--co")];
+
+    /// <summary>The user's arguments that a VPN route allows; null outside a route.</summary>
+    private IReadOnlyList<string>? RouteArguments { get; init; }
+
+    /// <summary>
+    /// Streamlink for a VPN route: the user's arguments come after the route's proxy and another proxy among them would
+    /// win. Returns the names of those left out.
+    /// </summary>
+    public (ExternalDownloader Streamlink, IReadOnlyList<string> LeftOut) ForRoute()
+    {
+        var kept = new List<string>();
+        var leftOut = new List<string>();
+        var tokens = UserArguments();
+        for (var index = 0; index < tokens.Count; index++)
+        {
+            var name = tokens[index].Split('=', 2)[0];
+            if (LeavesRoute.FirstOrDefault(o => VpnRouteArguments.Means(name, o.Name, o.Shortest)).Name is not { } option)
+            {
+                kept.Add(tokens[index]);
+                continue;
+            }
+
+            leftOut.Add(option);
+            // Its value is the next argument
+            if (name.Length == tokens[index].Length)
+                index++;
+        }
+
+        return (this with { RouteArguments = kept }, leftOut);
+    }
+
+    private IReadOnlyList<string> UserArguments()
+    {
+        var args = Arguments ?? "";
+        if (args.StartsWith("streamlink:", StringComparison.OrdinalIgnoreCase))
+            args = args["streamlink:".Length..];
+        return string.IsNullOrWhiteSpace(args) ? [] : ProfileValidator.Tokenize(args);
+    }
+
     public void Apply(OptionSet options)
     {
         if (IsStreamlink) return;
@@ -127,14 +173,8 @@ internal sealed record ExternalDownloader(string Executable, string? Arguments, 
             start.ArgumentList.Add(proxy);
         }
 
-        var args = Arguments ?? "";
-        if (args.StartsWith("streamlink:", StringComparison.OrdinalIgnoreCase))
-            args = args["streamlink:".Length..];
-        if (!string.IsNullOrWhiteSpace(args))
-        {
-            foreach (var token in ProfileValidator.Tokenize(args))
-                start.ArgumentList.Add(token);
-        }
+        foreach (var token in RouteArguments ?? UserArguments())
+            start.ArgumentList.Add(token);
 
         start.ArgumentList.Add("--stdout");
         start.ArgumentList.Add("--");
@@ -143,13 +183,21 @@ internal sealed record ExternalDownloader(string Executable, string? Arguments, 
         return start;
     }
 
+    /// <summary>
+    /// Records what Streamlink writes. Until it is complete the file ends in ".part"; when the run fails or is cancelled,
+    /// that file stays unless nothing was written.
+    /// </summary>
+    /// <param name="end">Ends the recording and completes the file with what was written.</param>
+    /// <param name="writing">Told the finished file's name before anything is written.</param>
     public async Task<RunResult<string>> RecordAsync(
         DownloadItem item,
         string folder,
         CancellationToken ct,
         string? proxy = null,
         TerminalInstance? terminal = null,
-        ILoggerService? logger = null)
+        ILoggerService? logger = null,
+        CancellationToken end = default,
+        Func<string, Task>? writing = null)
     {
         Directory.CreateDirectory(folder);
         var rawTitle = item.Title?.Trim();
@@ -166,10 +214,17 @@ internal sealed record ExternalDownloader(string Executable, string? Arguments, 
         if (string.IsNullOrWhiteSpace(title))
             title = "Stream";
 
+        // An earlier recording of this download stays
         var target = Path.Combine(folder, $"{title} [{item.QueueId:N}].ts");
-        var partial = Path.Combine(folder, $"streamlink-{Guid.NewGuid():N}.part");
+        for (var n = 2; File.Exists(target) || File.Exists(target + ".part"); n++)
+            target = Path.Combine(folder, $"{title} [{item.QueueId:N}] ({n}).ts");
+        var partial = target + ".part";
+        if (writing != null)
+            await writing(target);
         using var process = Process.Start(StreamlinkCommand(item.Url, proxy)) ?? throw new IOException("Streamlink did not start");
         using var killOnCancel = ct.Register(() => TryKill(process));
+        // Ending the recording keeps what it wrote, as when the stream ends
+        using var killOnEnd = end.Register(() => TryKill(process));
 
         var stderrLines = new List<string>();
         Task? stderrTask = null;
@@ -197,7 +252,8 @@ internal sealed record ExternalDownloader(string Executable, string? Arguments, 
                 }
             });
 
-            await using (var file = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 81920, true))
+            // Unbuffered: what was received is in the file at once, also when the app ends unexpectedly
+            await using (var file = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.Read, bufferSize: 0, useAsync: true))
             {
                 var buffer = new byte[81920];
                 var timer = Stopwatch.StartNew();
@@ -217,7 +273,7 @@ internal sealed record ExternalDownloader(string Executable, string? Arguments, 
 
             await process.WaitForExitAsync(ct);
             await stderrTask;
-            if (process.ExitCode != 0 || new FileInfo(partial).Length == 0)
+            if ((process.ExitCode != 0 && !end.IsCancellationRequested) || new FileInfo(partial).Length == 0)
             {
                 string[] errors;
                 lock (stderrLines)
@@ -230,7 +286,7 @@ internal sealed record ExternalDownloader(string Executable, string? Arguments, 
                 return new(false, errors, null!);
             }
 
-            File.Move(partial, target, overwrite: true);
+            File.Move(partial, target);
             return new(true, [], target);
         }
         finally
@@ -241,7 +297,7 @@ internal sealed record ExternalDownloader(string Executable, string? Arguments, 
                 try { await stderrTask.WaitAsync(TimeSpan.FromSeconds(2)); }
                 catch { }
             }
-            TryDelete(partial);
+            DeleteIfEmpty(partial);
         }
     }
 
@@ -258,16 +314,16 @@ internal sealed record ExternalDownloader(string Executable, string? Arguments, 
         }
     }
 
-    private static void TryDelete(string path)
+    private static void DeleteIfEmpty(string path)
     {
         try
         {
-            if (File.Exists(path))
-                File.Delete(path);
+            if (new FileInfo(path) is { Exists: true, Length: 0 } file)
+                file.Delete();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Best-effort cleanup of partial file.
+            // Best-effort cleanup of an empty file.
         }
     }
 }

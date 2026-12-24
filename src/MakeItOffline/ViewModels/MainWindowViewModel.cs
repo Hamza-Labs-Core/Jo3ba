@@ -157,6 +157,13 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private bool _temporaryDownload;
 
+    /// <summary>
+    /// Add Download: put the video in the library with its details, listed as not downloaded (Tartube's "just check the
+    /// videos"). What is picked for the file itself does not count then.
+    /// </summary>
+    [ObservableProperty]
+    private bool _addWithoutDownloading;
+
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ListFormatsCommand))]
     private bool _isListingFormats;
@@ -703,13 +710,15 @@ public partial class MainWindowViewModel : ViewModelBase
                          new TagRepository(contextFactory), new CollectionRepository(contextFactory), new ProfileRepository(contextFactory),
                          Settings, _logger, contextFactory);
         DataTransfer = new ViewModels.Settings.DataTransferViewModel(export, backups);
-        DataTransfer.LibraryImported += () => Dispatcher.UIThread.Post(() =>
-        {
-            _logger.LogInformation("Library imported: reading it again");
-            _subscriptionsViewModel.RefreshCommand.Execute(null);
-            _libraryViewModel.RefreshCommand.Execute(null);
-        });
+        DataTransfer.LibraryImported += ReadLibraryAgain;
     }
+
+    private void ReadLibraryAgain() => Dispatcher.UIThread.Post(() =>
+    {
+        _logger.LogInformation("Library imported: reading it again");
+        _subscriptionsViewModel.RefreshCommand.Execute(null);
+        _libraryViewModel.RefreshCommand.Execute(null);
+    });
 
     /// <summary>
     /// The Site logins part of Settings, and the "Add login" of a download that needs one, which opens its form
@@ -892,7 +901,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         // Initialize queue view model
         var batchImportService = new Services.BatchImportService(_logger);
-        var playlistInfoService = new Services.PlaylistInfoService(Settings.YtDlpPath, _logger, Settings);
+        var playlistInfoService = new Services.PlaylistInfoService(Settings.YtDlpPath, _logger, Settings, App.ServiceProvider?.GetService<DownloadService>());
         _queueViewModel = new QueueViewModel(downloadQueueManager, _logger, batchImportService, playlistInfoService,
             duplicateDetectionService: App.ServiceProvider?.GetService<IDuplicateDetectionService>(), settings: Settings,
             profilesService: _profilesService, mirrorService: _mirrorService);
@@ -1125,21 +1134,20 @@ public partial class MainWindowViewModel : ViewModelBase
         // Subscribe to clipboard URL detection events
         clipboardService.UrlDetected += OnUrlDetected;
 
-        // Turning clipboard watching on or off in Settings takes effect right away
+        // Changing how the clipboard is watched in Settings takes effect right away
         Settings.ClipboardMonitor.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName != nameof(ClipboardMonitorSettings.Enabled))
+            if (e.PropertyName is not (nameof(ClipboardMonitorSettings.Enabled)
+                or nameof(ClipboardMonitorSettings.ContinuousMonitoring)
+                or nameof(ClipboardMonitorSettings.PollingIntervalSeconds)))
             {
                 return;
             }
 
+            clipboardService.StopMonitoring();
             if (Settings.ClipboardMonitor.Enabled)
             {
                 _ = clipboardService.StartMonitoringAsync();
-            }
-            else
-            {
-                clipboardService.StopMonitoring();
             }
         };
 
@@ -1351,6 +1359,7 @@ public partial class MainWindowViewModel : ViewModelBase
         CancelFormatListing();
         SkipLibrary = false;
         TemporaryDownload = false;
+        AddWithoutDownloading = false;
         SaveFolder = DownloadService.AppDownloadFolder(Settings);
         IsAddDownloadDialogOpen = true;
         NewDownloadUrl = url?.Trim() ?? string.Empty;
@@ -1420,11 +1429,50 @@ public partial class MainWindowViewModel : ViewModelBase
         TemporaryDownload = false;
     }
 
+    /// <summary>
+    /// Puts the video in the library without downloading it: the queue fetches its details, on the route and with the
+    /// profile chosen. As in Tartube, one that is already there is not added again.
+    /// </summary>
+    private async Task AddToLibraryOnlyAsync(string url)
+    {
+        AddDownloadError = null;
+        if (_downloadQueueManager == null)
+            return;
+
+        try
+        {
+            if (_queueViewModel != null && await _queueViewModel.DescribeDuplicateOfAsync(url) is { } duplicate)
+            {
+                _logger.LogInformation("Add to the library without downloading: {Url} is a duplicate", url);
+                AddDownloadError = duplicate;
+                return;
+            }
+
+            await _downloadQueueManager.RemoveEndedAsync(url);
+            await _downloadQueueManager.AddToQueueAsync(url, DownloadPriority.Normal, VpnRoutes.Selection(SelectedVpnRoute),
+                SelectedProfile?.Id, null, false, null, new DownloadChoices(CheckOnly: true));
+            _logger.LogInformation("Added without downloading: {Url}, Profile={Profile}", url, SelectedProfile?.Name ?? "(settings)");
+            CloseAddDownloadDialog();
+            NavigateToQueue();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to add without downloading: {Url}", url);
+            AddDownloadError = Loc.F("AddDownload.CouldNotAdd", ex.Message);
+        }
+    }
+
     [RelayCommand]
     private async Task AddDownloadAsync()
     {
         if (string.IsNullOrWhiteSpace(NewDownloadUrl))
             return;
+
+        if (AddWithoutDownloading)
+        {
+            await AddToLibraryOnlyAsync(NewDownloadUrl.Trim());
+            return;
+        }
 
         if (!DownloadSectionParser.TryBuild(ClipStartTime, ClipEndTime, out var downloadSections, out var clipError))
         {
@@ -2028,6 +2076,8 @@ public partial class MainWindowViewModel : ViewModelBase
     private void OnImportCompleted(object? sender, ImportCompletedEventArgs e)
     {
         _logger.LogInformation("Import completed event received. Success: {Success}", e.Result.Success);
+        if (e.Result.Success)
+            ReadLibraryAgain();
 
         // Auto-hide progress indicator after 5 seconds on completion
         _ = Task.Run(async () =>

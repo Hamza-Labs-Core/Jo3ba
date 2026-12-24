@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace MakeItOffline.Avalonia.Models.Import;
@@ -31,6 +32,10 @@ public class TartubeExport
     /// </summary>
     [JsonPropertyName("db_dict")]
     public Dictionary<string, TartubeMediaObject> DbDict { get; set; } = new();
+
+    /// <summary>What names the items that could not be read, written by convert_tartube_db.py and added to when the file is read.</summary>
+    [JsonPropertyName("skipped_items")]
+    public List<string>? SkippedItems { get; set; }
 }
 
 /// <summary>
@@ -74,9 +79,6 @@ public class TartubeMediaObject
     [JsonPropertyName("file_ext")]
     public string? FileExt { get; set; }
 
-    [JsonPropertyName("file_dir")]
-    public string? FileDir { get; set; }
-
     [JsonPropertyName("file_size")]
     public long? FileSize { get; set; }
 
@@ -85,6 +87,10 @@ public class TartubeMediaObject
 
     [JsonPropertyName("dl_sim_flag")]
     public bool? DlSimFlag { get; set; }
+
+    /// <summary>"Don't add videos to the database": downloads are only saved to disk.</summary>
+    [JsonPropertyName("dl_no_db_flag")]
+    public bool? DlNoDbFlag { get; set; }
 
     [JsonPropertyName("upload_time")]
     public long? UploadTime { get; set; }
@@ -95,11 +101,33 @@ public class TartubeMediaObject
     [JsonPropertyName("duration")]
     public int? Duration { get; set; }
 
-    [JsonPropertyName("description")]
+    /// <summary>The whole description; Tartube's <c>short</c> is only its first line.</summary>
+    [JsonPropertyName("descrip")]
     public string? Description { get; set; }
 
-    [JsonPropertyName("short_descrip")]
-    public string? ShortDescription { get; set; }
+    /// <summary>The uploader's name.</summary>
+    [JsonPropertyName("author")]
+    public string? Uploader { get; set; }
+
+    /// <summary>Groups of three: start and stop as "1:15:52" (stop may be null) and a title (may be null).</summary>
+    [JsonPropertyName("stamp_list")]
+    public JsonElement? StampList { get; set; }
+
+    /// <summary>Objects with category, action, start_time and stop_time in seconds (stop_time may be null).</summary>
+    [JsonPropertyName("slice_list")]
+    public JsonElement? SliceList { get; set; }
+
+    /// <summary>Objects with id, text, parent, timestamp, author, likes, fav_flag and ul_flag.</summary>
+    [JsonPropertyName("comment_list")]
+    public JsonElement? CommentList { get; set; }
+
+    /// <summary>Errors of the last check or download.</summary>
+    [JsonPropertyName("error_list")]
+    public JsonElement? ErrorList { get; set; }
+
+    /// <summary>Warnings of the last check or download.</summary>
+    [JsonPropertyName("warning_list")]
+    public JsonElement? WarningList { get; set; }
 
     [JsonPropertyName("bookmark_flag")]
     public bool? BookmarkFlag { get; set; }
@@ -123,7 +151,7 @@ public class TartubeMediaObject
     public bool? BlockFlag { get; set; }
 
     [JsonPropertyName("live_mode")]
-    public int? LiveMode { get; set; } // 0=not live, 1=upcoming, 2=live, 3=was live
+    public int? LiveMode { get; set; } // 0=not live, 1=upcoming, 2=live
 
     [JsonPropertyName("live_debut_flag")]
     public bool? LiveDebutFlag { get; set; }
@@ -131,8 +159,17 @@ public class TartubeMediaObject
     [JsonPropertyName("was_live_flag")]
     public bool? WasLiveFlag { get; set; }
 
+    /// <summary>When an upcoming stream starts, in Unix time; 0 when not known.</summary>
+    [JsonPropertyName("live_time")]
+    public double? LiveTime { get; set; }
+
+    /// <summary>The place of a video in its playlist, as the site gives it.</summary>
     [JsonPropertyName("index")]
     public int? Index { get; set; }
+
+    /// <summary>The place in Tartube's list of its parent, written by convert_tartube_db.py; not Tartube's own field.</summary>
+    [JsonPropertyName("child_position")]
+    public int? ChildPosition { get; set; }
 
     /// <summary>A folder Tartube made itself, which the user cannot delete (its system folders).</summary>
     [JsonPropertyName("fixed_flag")]
@@ -154,38 +191,17 @@ public class TartubeMediaObject
     public string? ExternalDir { get; set; }
 
     // Channel/Playlist specific fields
-    [JsonPropertyName("channel_id")]
-    public string? ChannelId { get; set; }
-
-    [JsonPropertyName("playlist_id")]
-    public string? PlaylistId { get; set; }
-
     [JsonPropertyName("rss")]
     public string? Rss { get; set; }
 
     [JsonPropertyName("dl_disable_flag")]
     public bool? DownloadDisabled { get; set; }
 
-    [JsonPropertyName("dl_auto_flag")]
-    public bool? AutoDownload { get; set; }
-
-    [JsonPropertyName("last_check")]
-    public string? LastChecked { get; set; }
-
-    [JsonPropertyName("uploader")]
-    public string? Uploader { get; set; }
-
-    [JsonPropertyName("uploader_url")]
-    public string? UploaderUrl { get; set; }
-
-    [JsonPropertyName("view_count")]
-    public long? ViewCount { get; set; }
-
-    [JsonPropertyName("like_count")]
-    public long? LikeCount { get; set; }
-
-    [JsonPropertyName("thumbnail")]
-    public string? ThumbnailUrl { get; set; }
+    /// <summary>
+    /// Whether downloads are only saved to disk. The three switches turn each other off in Tartube; where a database has
+    /// more than one, the stricter one counts.
+    /// </summary>
+    public bool DontAddVideos => DlNoDbFlag == true && DownloadDisabled != true && DlSimFlag != true;
 
     // Helper properties - use smart detection that considers both Type and URL patterns
     public bool IsVideo => Type.Equals("video", StringComparison.OrdinalIgnoreCase);
@@ -220,10 +236,6 @@ public class TartubeMediaObject
             // YouTube playlist patterns
             if (Source.Contains("/playlist?list=", StringComparison.OrdinalIgnoreCase) ||
                 Source.Contains("&list=", StringComparison.OrdinalIgnoreCase))
-                return true;
-
-            // Check PlaylistId field - if present, it's likely a playlist
-            if (!string.IsNullOrWhiteSpace(PlaylistId))
                 return true;
 
             return false;
@@ -267,7 +279,7 @@ public class TartubeMediaObject
     /// </summary>
     public TimeSpan? GetDurationTimeSpan()
     {
-        if (Duration == null) return null;
+        if (Duration is null or < 0) return null;
         return TimeSpan.FromSeconds(Duration.Value);
     }
 }
@@ -302,122 +314,6 @@ public class TartubeImportResult
                $"{PlaylistsImported} playlists, {FoldersImported} folders) " +
                $"| Skipped: {TotalSkipped} | Errors: {Errors} | Duration: {Duration.TotalSeconds:F1}s";
     }
-}
-
-/// <summary>
-/// Import options/configuration
-/// </summary>
-public class TartubeImportOptions
-{
-    /// <summary>
-    /// Path to Tartube JSON export file or tartube.db file
-    /// </summary>
-    public string SourcePath { get; set; } = string.Empty;
-
-    /// <summary>
-    /// Path to Tartube data directory (for resolving file paths)
-    /// </summary>
-    public string? TartubeDataDirectory { get; set; }
-
-    /// <summary>
-    /// Import videos
-    /// </summary>
-    public bool ImportVideos { get; set; } = true;
-
-    /// <summary>
-    /// Import channels
-    /// </summary>
-    public bool ImportChannels { get; set; } = true;
-
-    /// <summary>
-    /// Import playlists
-    /// </summary>
-    public bool ImportPlaylists { get; set; } = true;
-
-    /// <summary>
-    /// Import folders
-    /// </summary>
-    public bool ImportFolders { get; set; } = true;
-
-    /// <summary>
-    /// Import user flags (bookmarks, favorites, archive)
-    /// </summary>
-    public bool ImportUserFlags { get; set; } = true;
-
-    /// <summary>
-    /// Import metadata only (don't verify file existence)
-    /// </summary>
-    public bool MetadataOnly { get; set; } = false;
-
-    /// <summary>
-    /// Skip videos with missing files
-    /// </summary>
-    public bool SkipMissingFiles { get; set; } = true;
-
-    /// <summary>
-    /// Skip Tartube system folders (Temporary Videos, etc.)
-    /// </summary>
-    public bool SkipSystemFolders { get; set; } = true;
-
-    /// <summary>
-    /// Tartube system folders to skip during import
-    /// </summary>
-    public HashSet<string> SystemFoldersToSkip { get; set; } = new()
-    {
-        "Temporary Videos",
-        "All Videos", // This is a virtual folder in Tartube
-    };
-
-    /// <summary>
-    /// Target folder ID to import into (null = root)
-    /// </summary>
-    public int? TargetFolderId { get; set; }
-
-    /// <summary>
-    /// Handle conflicts when video already exists
-    /// </summary>
-    public ConflictResolution ConflictResolution { get; set; } = ConflictResolution.Skip;
-
-    /// <summary>
-    /// Maximum depth for nested folders (0 = unlimited)
-    /// </summary>
-    public int MaxFolderDepth { get; set; } = 0;
-
-    /// <summary>
-    /// Mark imported channels as subscribed
-    /// </summary>
-    public bool MarkChannelsAsSubscribed { get; set; } = true;
-
-    /// <summary>
-    /// Preserve auto-download settings from Tartube
-    /// </summary>
-    public bool PreserveAutoDownloadSettings { get; set; } = false;
-}
-
-/// <summary>
-/// How to handle conflicts during import
-/// </summary>
-public enum ConflictResolution
-{
-    /// <summary>
-    /// Skip importing if item already exists
-    /// </summary>
-    Skip,
-
-    /// <summary>
-    /// Update existing item with imported data
-    /// </summary>
-    Update,
-
-    /// <summary>
-    /// Create duplicate with suffix (e.g., "Video (2)")
-    /// </summary>
-    Duplicate,
-
-    /// <summary>
-    /// Ask user for each conflict
-    /// </summary>
-    Ask
 }
 
 /// <summary>
@@ -474,15 +370,4 @@ public class TartubeIdMapping
     public int TotalMappings =>
         _videoMapping.Count + _channelMapping.Count +
         _playlistMapping.Count + _folderMapping.Count;
-}
-
-/// <summary>
-/// Tartube live stream status enum
-/// </summary>
-public enum TartubeLiveStatus
-{
-    NotLive = 0,
-    Upcoming = 1,
-    Live = 2,
-    WasLive = 3
 }

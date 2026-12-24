@@ -17,6 +17,12 @@ public sealed record RuleContext(int? ChannelId, int? PlaylistId, DateTime NowUt
 {
     /// <summary>The playlists each video is in, by video ID, when one check found videos of several sources.</summary>
     public IReadOnlyDictionary<int, IReadOnlyCollection<int>>? PlaylistsOfVideos { get; init; }
+
+    /// <summary>
+    /// About when the video was uploaded, as its list says. Used only where a check decides whether to read on, for a
+    /// video without an upload date.
+    /// </summary>
+    public DateTime? ListedDate { get; init; }
 }
 
 /// <summary>Whether a rule matches a video, and which data it lacked when it could not tell.</summary>
@@ -58,6 +64,21 @@ public static class RuleEvaluator
         if (results.Any(r => r.Result == true))
             return new RuleResult(true, null);
         return new RuleResult(false, unknown == null ? null : FieldName(unknown.Type));
+    }
+
+    /// <summary>
+    /// Whether the rule downloads, and can match a video of this channel or playlist: its other conditions are only
+    /// known once the videos are.
+    /// </summary>
+    public static bool CanDownloadFrom(DownloadRule rule, Channel? channel, Playlist? playlist)
+    {
+        var conditions = rule.GetConditions();
+        if (!rule.IsEnabled || conditions.Count == 0 || rule.GetActions().Effect != RuleEffect.Download)
+            return false;
+        var scope = conditions.Where(c => c.Type == RuleConditionType.ChannelIs).ToList();
+        var video = new Video { Url = string.Empty, Title = string.Empty, ChannelId = channel?.Id ?? playlist?.ChannelId };
+        var context = new RuleContext(channel?.Id, playlist?.Id, DateTime.UtcNow, FoundByCheck: true);
+        return scope.Count == 0 || scope.Any(c => InScope(c, video, context));
     }
 
     /// <summary>The data a condition needs, as said when it is missing.</summary>
@@ -129,13 +150,13 @@ public static class RuleEvaluator
                     return durationRange != null && (durationRange.MinSeconds is not int min || seconds >= min) &&
                            (durationRange.MaxSeconds is not int max || seconds <= max);
                 case RuleConditionType.UploadDateRange:
-                    if (video.UploadDate is not { } uploaded)
+                    if ((video.UploadDate ?? context.ListedDate) is not { } uploaded)
                         return null;
                     var dates = JsonSerializer.Deserialize<DateRange>(value);
                     return dates != null && (dates.StartDate is not { } start || uploaded >= start) &&
                            (dates.EndDate is not { } end || uploaded <= end);
                 case RuleConditionType.UploadedWithinDays:
-                    if (video.UploadDate is not { } uploadDate)
+                    if ((video.UploadDate ?? context.ListedDate) is not { } uploadDate)
                         return null;
                     return int.TryParse(value, out var days) && (context.NowUtc.Date - uploadDate.Date).TotalDays <= days;
                 case RuleConditionType.HasSubtitles:

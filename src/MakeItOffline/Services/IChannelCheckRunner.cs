@@ -17,7 +17,13 @@ public enum CheckTrigger
     Startup,
 
     /// <summary>A "Check only" schedule: nothing is downloaded, not even what a Download rule chose.</summary>
-    CheckOnlySchedule
+    CheckOnlySchedule,
+
+    /// <summary>
+    /// The user pressed a button that downloads what the check finds. Used for a channel or playlist that adds no
+    /// videos to the library, which is only read when something downloads (<see cref="UnlistedDownloads"/>).
+    /// </summary>
+    UserDownload
 }
 
 /// <summary>One check: the operation it shows in the Queue and what it found.</summary>
@@ -34,10 +40,18 @@ public interface IChannelCheckRunner
     Task<ChannelCheckRun> CheckChannelAsync(int channelId, CheckTrigger trigger, CancellationToken cancellationToken)
         => CheckChannelAsync(channelId, trigger);
 
+    /// <summary>Checks it as part of a run whose limits all its checks and downloads share.</summary>
+    Task<ChannelCheckRun> CheckChannelAsync(int channelId, CheckTrigger trigger, LimitedRun run, CancellationToken cancellationToken)
+        => CheckChannelAsync(channelId, trigger, cancellationToken);
+
     Task<ChannelCheckRun> CheckPlaylistAsync(int playlistId, CheckTrigger trigger);
 
     Task<ChannelCheckRun> CheckPlaylistAsync(int playlistId, CheckTrigger trigger, CancellationToken cancellationToken)
         => CheckPlaylistAsync(playlistId, trigger);
+
+    /// <summary>Checks it as part of a run whose limits all its checks and downloads share.</summary>
+    Task<ChannelCheckRun> CheckPlaylistAsync(int playlistId, CheckTrigger trigger, LimitedRun run, CancellationToken cancellationToken)
+        => CheckPlaylistAsync(playlistId, trigger, cancellationToken);
 }
 
 /// <summary>Live output of one check.</summary>

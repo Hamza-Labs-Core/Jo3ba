@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using MakeItOffline.Avalonia.Services;
 
 namespace MakeItOffline.Avalonia.Models.Data;
 
@@ -40,7 +41,7 @@ public class DownloadProfile
     public string? Format { get; set; }
 
     /// <summary>
-    /// Video quality selector (e.g., "1080", "720", "best", "worst")
+    /// Video quality selector (e.g., "1080", "720", "1080p60", "best", "worst"), see <see cref="DownloadFormats.VideoQualities"/>
     /// </summary>
     public string? VideoQuality { get; set; }
 
@@ -55,7 +56,7 @@ public class DownloadProfile
     public bool AudioOnly { get; set; }
 
     /// <summary>
-    /// Audio format for audio-only downloads (e.g., "mp3", "m4a", "opus")
+    /// Audio format for audio-only downloads (e.g., "mp3", "m4a", "flac"), see <see cref="DownloadFormats.AudioFormats"/>
     /// </summary>
     public string? AudioFormat { get; set; }
 
@@ -73,6 +74,9 @@ public class DownloadProfile
     /// The subtitle format asked for (<see cref="ProfileSubtitleMode.Custom"/> only); null keeps what the site gives.
     /// </summary>
     public SubtitleFormat? SubtitleFormat { get; set; }
+
+    /// <summary>Formats in order of preference, such as "srt/vtt/best", asked for instead of <see cref="SubtitleFormat"/>.</summary>
+    public string? SubtitleFormatList { get; set; }
 
     /// <summary>
     /// SponsorBlock for downloads with this profile; null follows Settings → Download Behavior → SponsorBlock.
@@ -151,6 +155,12 @@ public class DownloadProfile
     public string? ReplaceCharactersWith { get; set; }
     public string? FileTypeTemplates { get; set; }
 
+    /// <summary>Folders per output type as JSON (<see cref="FileNameRules.TypeFolders"/>).</summary>
+    public string? FileTypeFolders { get; set; }
+
+    /// <summary><see cref="FileNameRules.ExactTypeNames"/>.</summary>
+    public bool ExactFileTypeNames { get; set; }
+
     /// <summary>
     /// The profile's file-name rules, or null when it sets none (then the download follows Settings). See
     /// <see cref="Services.FileNameTemplate.Resolve"/>.
@@ -160,6 +170,8 @@ public class DownloadProfile
         var rules = new FileNameRules
         {
             TypeTemplates = FileNameRules.ReadTemplates(FileTypeTemplates),
+            TypeFolders = FileNameRules.MapFolders(FileNameRules.ReadTemplates(FileTypeFolders)),
+            ExactTypeNames = ExactFileTypeNames,
             Template = string.IsNullOrWhiteSpace(OutputTemplate) ? null : OutputTemplate.Trim(),
             RestrictToAscii = RestrictFileNames,
             WindowsSafe = WindowsFileNames,
@@ -176,6 +188,9 @@ public class DownloadProfile
         var normalized = rules?.Normalized();
         FileTypeTemplates = normalized?.TypeTemplates is { } templates
             ? System.Text.Json.JsonSerializer.Serialize(templates) : null;
+        FileTypeFolders = normalized?.TypeFolders is { } folders
+            ? System.Text.Json.JsonSerializer.Serialize(folders) : null;
+        ExactFileTypeNames = normalized?.ExactTypeNames ?? false;
         OutputTemplate = normalized?.Template;
         RestrictFileNames = normalized?.RestrictToAscii ?? false;
         WindowsFileNames = normalized?.WindowsSafe ?? false;
@@ -263,6 +278,77 @@ public class DownloadProfile
     public Models.PlaylistOrder PlaylistOrder { get; set; }
 
     /// <summary>
+    /// Stop a check of a channel or playlist with this profile at the first video that is already downloaded
+    /// (<c>--break-on-existing</c>).
+    /// </summary>
+    public bool BreakOnExisting { get; set; }
+
+    /// <summary>
+    /// Stop a check at the first video a download rule leaves out (<c>--break-on-reject</c>).
+    /// </summary>
+    public bool BreakOnReject { get; set; }
+
+    /// <summary>
+    /// After this many failed downloads of one channel or playlist its other waiting videos leave the queue
+    /// (<c>--skip-playlist-after-errors</c>); null never does.
+    /// </summary>
+    public int? SkipPlaylistAfterErrors { get; set; }
+
+    /// <summary>
+    /// Checks also save the description, details and thumbnail of the channel or playlist itself, those of the three
+    /// that Settings save with a video (<c>--write-playlist-metafiles</c>).
+    /// </summary>
+    public bool WritePlaylistMetafiles { get; set; }
+
+    /// <summary>
+    /// Below this speed, such as "100K", yt-dlp takes the download for throttled and asks the site again
+    /// (<c>--throttled-rate</c>).
+    /// </summary>
+    public string? ThrottledRate { get; set; }
+
+    /// <summary>
+    /// Several video streams may go into one file (<c>--video-multistreams</c>); needs a format string that asks for them.
+    /// </summary>
+    public bool VideoMultistreams { get; set; }
+
+    /// <summary>
+    /// Free formats (WebM, Opus) win over others of the same quality (<c>--prefer-free-formats</c>).
+    /// </summary>
+    public bool PreferFreeFormats { get; set; }
+
+    /// <summary>
+    /// Also list and download formats no player can open (<c>--allow-unplayable-formats</c>).
+    /// </summary>
+    public bool AllowUnplayableFormats { get; set; }
+
+    /// <summary>
+    /// Keep private fields, such as file names on this computer, in the .info.json (<c>--no-clean-infojson</c>).
+    /// </summary>
+    public bool KeepFullInfoJson { get; set; }
+
+    /// <summary>
+    /// Split an HLS stream at its ad breaks into formats of its own (<c>--hls-split-discontinuity</c>).
+    /// </summary>
+    public bool HlsSplitDiscontinuity { get; set; }
+
+    /// <summary>
+    /// "Always simulate" also records the video in the download archive (<c>--force-write-archive</c>).
+    /// </summary>
+    public bool ForceWriteArchive { get; set; }
+
+    /// <summary>
+    /// Arguments for yt-dlp's site extractors (<c>--extractor-args</c>), one <c>SITE:ARGUMENTS</c> per line, such as
+    /// <c>youtube:skip=dash,hls;player_client=android</c>.
+    /// </summary>
+    public string? ExtractorArguments { get; set; }
+
+    /// <summary>
+    /// "Use only these options" (Tartube's direct_cmd_flag): a download gets <see cref="CustomArguments"/> and nothing
+    /// else of this profile or Settings, except what Jo3ba needs to run yt-dlp and find the file.
+    /// </summary>
+    public bool OnlyCustomArguments { get; set; }
+
+    /// <summary>
     /// Profile description
     /// </summary>
     public string? Description { get; set; }
@@ -294,6 +380,9 @@ public class DownloadProfile
     /// </summary>
     public string ToYtDlpOptions()
     {
+        if (OnlyCustomArguments)
+            return CustomArguments?.Trim() ?? string.Empty;
+
         var options = new List<string>();
 
         if (AudioOnly)
@@ -301,22 +390,21 @@ public class DownloadProfile
             // Audio-only options
             options.Add("-x"); // Extract audio
 
-            if (!string.IsNullOrWhiteSpace(FormatString))
-            {
-                options.Add("-f");
-                options.Add(FormatString.Trim());
-            }
+            options.Add("-f");
+            options.Add(!string.IsNullOrWhiteSpace(FormatString) ? FormatString.Trim() :
+                KeepVideo ? Services.DownloadService.BestFormat : Services.DownloadService.BestAudioFormat);
 
             if (!string.IsNullOrEmpty(AudioFormat))
             {
                 options.Add("--audio-format");
-                options.Add(AudioFormat);
+                // yt-dlp's "aac" is a bare stream named .m4a; its "m4a" is the same AAC in an MP4 file
+                options.Add(AudioFormat == "aac" ? "m4a" : AudioFormat);
             }
 
             if (!string.IsNullOrEmpty(AudioQuality))
             {
                 options.Add("--audio-quality");
-                options.Add($"{AudioQuality}K");
+                options.Add(int.TryParse(AudioQuality, out var kbps) ? Services.AudioQuality.For(AudioFormat, kbps, false) : $"{AudioQuality}K");
             }
         }
         else
@@ -394,6 +482,8 @@ public class DownloadProfile
             options.Add(FixupPolicy.Trim());
         }
 
+        options.AddRange(Services.ProfileAdvancedOptions.ForDownload(this));
+
         // Output template
         if (!string.IsNullOrEmpty(OutputTemplate))
         {
@@ -415,6 +505,12 @@ public class DownloadProfile
         {
             options.Add("--trim-filenames");
             options.Add(MaxFileNameLength.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        foreach (var line in Services.ProfileValidator.PostProcessorLines(ExtractorArguments))
+        {
+            options.Add("--extractor-args");
+            options.Add(line);
         }
 
         // Custom arguments
@@ -442,7 +538,8 @@ public class DownloadProfile
     {
         ProfileSubtitleMode.None => [],
         ProfileSubtitleMode.Custom => SubtitleArgs.Build(DownloadAllSubtitles, GetSubtitleLanguages(), IncludeAutoGeneratedSubtitles,
-            SubtitleFormat ?? Models.SubtitleFormat.Best, convert: false, EmbedSubtitles),
+            SubtitleFormat ?? Models.SubtitleFormat.Best, convert: false, EmbedSubtitles,
+            formatList: SubtitleFormatList),
         _ => null
     };
 
@@ -461,33 +558,8 @@ public class DownloadProfile
             return "worstvideo+worstaudio/worst";
         }
 
-        // Parse resolution from quality string (e.g., "1080" or "1080p")
-        var resolution = ParseResolution(VideoQuality);
-
-        if (resolution > 0)
-        {
-            return $"bestvideo[height<={resolution}]+bestaudio/best[height<={resolution}]";
-        }
-
-        // If we can't parse it, use it as-is (advanced format strings)
-        return VideoQuality;
-    }
-
-    /// <summary>
-    /// Parse resolution from string (e.g., "1080p" -> 1080)
-    /// </summary>
-    private static int ParseResolution(string qualityString)
-    {
-        if (string.IsNullOrEmpty(qualityString))
-            return 0;
-
-        // Remove 'p' suffix and try to parse
-        var resString = qualityString.TrimEnd('p', 'P');
-
-        if (int.TryParse(resString, out var resolution))
-            return resolution;
-
-        return 0;
+        // A height such as "1080", "1080p" or "1080p60"; anything else is used as it is (advanced format strings)
+        return DownloadFormats.SelectorFor(VideoQuality) ?? VideoQuality;
     }
 
     /// <summary>
@@ -496,6 +568,9 @@ public class DownloadProfile
     public string GetDescription()
     {
         var parts = new List<string>();
+        if (OnlyCustomArguments)
+            return string.IsNullOrWhiteSpace(CustomArguments) ? "Only yt-dlp's defaults" : $"Only {YtDlpText.Hide(CustomArguments.Trim())}";
+
         if (AudioOnly)
         {
             parts.Add($"Audio only ({AudioFormat ?? "best"} @ {AudioQuality ?? "best"} kbps)");
@@ -506,7 +581,7 @@ public class DownloadProfile
         if (!string.IsNullOrWhiteSpace(FormatString))
             parts.Add($"format {FormatString.Trim()}");
         else if (!string.IsNullOrEmpty(VideoQuality) && VideoQuality != "best")
-            parts.Add($"{VideoQuality}p");
+            parts.Add(VideoQuality.Contains('p', StringComparison.OrdinalIgnoreCase) ? VideoQuality : $"{VideoQuality}p");
         else
             parts.Add("Best quality");
 
@@ -535,7 +610,8 @@ public class DownloadProfile
         else if (SubtitleMode == ProfileSubtitleMode.Custom)
         {
             var languages = DownloadAllSubtitles ? "all languages" : string.Join(", ", GetSubtitleLanguages());
-            var format = SubtitleFormat is { } chosen && chosen != Models.SubtitleFormat.Best ? $" as {chosen}" : string.Empty;
+            var format = SubtitleArgs.NormalizeFormatList(SubtitleFormatList) is { } list ? $" as {list}"
+                : SubtitleFormat is { } chosen && chosen != Models.SubtitleFormat.Best ? $" as {chosen}" : string.Empty;
             parts.Add($"subtitles: {(languages.Length > 0 ? languages : "default language")}{format}");
         }
 
@@ -577,6 +653,7 @@ public class DownloadProfile
             EmbedSubtitles = EmbedSubtitles,
             SubtitleMode = SubtitleMode,
             SubtitleFormat = SubtitleFormat,
+            SubtitleFormatList = SubtitleFormatList,
             SubtitleLanguages = SubtitleLanguages,
             IncludeAutoGeneratedSubtitles = IncludeAutoGeneratedSubtitles,
             DownloadAllSubtitles = DownloadAllSubtitles,
@@ -599,6 +676,8 @@ public class DownloadProfile
             ReplaceCharacters = ReplaceCharacters,
             ReplaceCharactersWith = ReplaceCharactersWith,
             FileTypeTemplates = FileTypeTemplates,
+            FileTypeFolders = FileTypeFolders,
+            ExactFileTypeNames = ExactFileTypeNames,
             ExternalDownloader = ExternalDownloader,
             ExternalDownloaderArgs = ExternalDownloaderArgs,
             Aria2Path = Aria2Path,
@@ -617,6 +696,19 @@ public class DownloadProfile
             ExtractorRetries = ExtractorRetries,
             SourceAddress = SourceAddress,
             IpVersion = IpVersion,
+            BreakOnExisting = BreakOnExisting,
+            BreakOnReject = BreakOnReject,
+            SkipPlaylistAfterErrors = SkipPlaylistAfterErrors,
+            WritePlaylistMetafiles = WritePlaylistMetafiles,
+            ThrottledRate = ThrottledRate,
+            VideoMultistreams = VideoMultistreams,
+            PreferFreeFormats = PreferFreeFormats,
+            AllowUnplayableFormats = AllowUnplayableFormats,
+            KeepFullInfoJson = KeepFullInfoJson,
+            HlsSplitDiscontinuity = HlsSplitDiscontinuity,
+            ForceWriteArchive = ForceWriteArchive,
+            ExtractorArguments = ExtractorArguments,
+            OnlyCustomArguments = OnlyCustomArguments,
             Description = Description,
             CreatedAt = DateTime.UtcNow
         };

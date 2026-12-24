@@ -195,9 +195,102 @@ public sealed class MarkDownloadedTests : IDisposable
         await using var check = await _factory.CreateDbContextAsync();
         var c1 = await check.Videos.SingleAsync(v => v.Title == "C1");
         c1.Status.Should().Be(DownloadStatus.Queued);
-        c1.FilePath.Should().Be("C:/v/c1.mp4", "files are never touched");
+        c1.FilePath.Should().BeNull("a video with a file is not offered for download");
+        c1.UnlinkedFilePath.Should().Be("C:/v/c1.mp4", "the file stays on disk and is found again");
         (await check.Videos.SingleAsync(v => v.Title == "C2")).Status.Should().Be(DownloadStatus.Failed);
         (await check.Videos.SingleAsync(v => v.Title == "O1")).Status.Should().Be(DownloadStatus.Complete);
+    }
+
+    [Fact]
+    public async Task MarkedNotDownloaded_ShouldBeDownloadableAgain_AndFindItsFileWhenMarkedDownloaded()
+    {
+        var file = Path.Combine(_tempDir, "kept.mp4");
+        await File.WriteAllTextAsync(file, "video");
+        int id;
+        await using (var ctx = await _factory.CreateDbContextAsync())
+        {
+            var channel = new Channel { Name = "C", Url = "https://example.com/@c", IsSubscribed = true };
+            var video = new Video
+            {
+                Title = "Kept",
+                Url = "https://www.youtube.com/watch?v=abcdefghijk",
+                Channel = channel,
+                Status = DownloadStatus.Complete,
+                DownloadedAt = DateTime.UtcNow,
+                FilePath = file,
+                IsNew = true,
+                IsArchived = true,
+                IsMissing = true,
+                MissingReason = "gone online"
+            };
+            ctx.Add(video);
+            await ctx.SaveChangesAsync();
+            id = video.Id;
+        }
+
+        var service = new VideoStateService(_factory);
+        var repository = new MakeItOffline.Avalonia.Data.Repositories.VideoRepository(_factory);
+        (await repository.GetSystemViewCountsAsync()).NotDownloaded.Should().Be(0);
+
+        (await service.SetDownloadedAsync([id], downloaded: false)).Should().Be(1);
+
+        (await repository.GetSystemViewCountsAsync()).NotDownloaded.Should().Be(1);
+        (await repository.GetPendingCountsAsync(playlists: false)).Values.Should().Equal(1);
+        File.Exists(file).Should().BeTrue();
+        await using (var ctx = await _factory.CreateDbContextAsync())
+        {
+            var video = await ctx.Videos.SingleAsync();
+            video.ShowDownloadAction.Should().BeTrue();
+            (video.IsNew, video.IsArchived, video.IsMissing).Should().Be((false, false, false), "as in Tartube");
+            LibraryVideoRemover.FilesOf(video, null).Files.Should().Contain(file, "removing the video with its files still finds it");
+        }
+
+        (await service.SetDownloadedAsync([id], downloaded: true)).Should().Be(1);
+        await using (var ctx = await _factory.CreateDbContextAsync())
+        {
+            var video = await ctx.Videos.SingleAsync();
+            (video.FilePath, video.UnlinkedFilePath).Should().Be((file, null));
+            video.Status.Should().Be(DownloadStatus.Complete);
+        }
+    }
+
+    [Fact]
+    public async Task AVideoAnEarlierVersionMarked_CanBeMarkedAgain_AndARemovedFileIsNotRemembered()
+    {
+        await using (var ctx = await _factory.CreateDbContextAsync())
+        {
+            ctx.Videos.AddRange(
+                new Video { Title = "Old mark", Url = "https://example.com/1", Status = DownloadStatus.Queued, FilePath = "C:/v/1.mp4" },
+                new Video { Title = "Running", Url = "https://example.com/2", Status = DownloadStatus.Downloading, FilePath = "C:/v/2.mp4" },
+                new Video { Title = "Removed", Url = "https://example.com/3", Status = DownloadStatus.Complete, FilePath = "C:/v/3.mp4", FileRemovedAt = DateTime.UtcNow });
+            await ctx.SaveChangesAsync();
+        }
+
+        (await new VideoStateService(_factory).SetDownloadedAsync([1, 2, 3], downloaded: false)).Should().Be(2);
+
+        await using var check = await _factory.CreateDbContextAsync();
+        var videos = await check.Videos.ToDictionaryAsync(v => v.Title);
+        videos["Old mark"].FilePath.Should().BeNull();
+        videos["Old mark"].UnlinkedFilePath.Should().Be("C:/v/1.mp4");
+        videos["Running"].FilePath.Should().Be("C:/v/2.mp4");
+        (videos["Removed"].FilePath, videos["Removed"].UnlinkedFilePath, videos["Removed"].FileRemovedAt).Should().Be((null, null, null));
+    }
+
+    [Fact]
+    public async Task AScan_ShouldLinkTheFileAgain_AsTartubesRefreshDoes()
+    {
+        var file = Path.Combine(_tempDir, "Kept [abcdefghijk].mp4");
+        await File.WriteAllTextAsync(file, "video");
+        await using (var ctx = await _factory.CreateDbContextAsync())
+        {
+            ctx.Videos.Add(new Video { Title = "Kept", Url = "https://www.youtube.com/watch?v=abcdefghijk", Status = DownloadStatus.Queued, UnlinkedFilePath = file });
+            await ctx.SaveChangesAsync();
+            (await new FileScannerService(ctx).ScanAndMatchFilesAsync(_tempDir)).MatchedVideos.Should().Be(1);
+        }
+
+        await using var check = await _factory.CreateDbContextAsync();
+        var video = await check.Videos.SingleAsync();
+        (video.FilePath, video.UnlinkedFilePath, video.Status).Should().Be((file, null, DownloadStatus.Complete));
     }
 
     private sealed class TestDbContextFactory(string connectionString) : IDbContextFactory<MakeItOfflineDbContext>

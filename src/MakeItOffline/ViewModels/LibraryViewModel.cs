@@ -306,7 +306,7 @@ public partial class LibraryViewModel : ViewModelBase
         _logger = LoggerService.ForContext<LibraryViewModel>();
         _contextFactory = contextFactory ?? new SimpleDbContextFactory();
         _videoRepository = videoRepository ?? new VideoRepository(_contextFactory);
-        _videoStateService = videoStateService ?? new VideoStateService(_contextFactory);
+        _videoStateService = videoStateService ?? new VideoStateService(_contextFactory, GetDownloadFolder);
         _settings = settings;
         _hoverPreviewService = hoverPreviewService;
         _mirrorService = mirrorService
@@ -322,7 +322,17 @@ public partial class LibraryViewModel : ViewModelBase
         FolderTreeViewModel = new FolderTreeViewModel(folderRepository) { DownloadOptions = DownloadOptions };
         ConvertDialog = new ConvertVideoDialogViewModel(() =>
             App.ServiceProvider?.GetService<IConversionService>()
-            ?? new ConversionService(_settings ?? new AppSettings(), _videoRepository, _logger));
+            ?? new ConversionService(_settings ?? new AppSettings(), _videoRepository, _logger))
+        {
+            FinishConversion = async (video, input, output, options) =>
+            {
+                var problems = await new ConvertedOriginals(_contextFactory, new FileTrash(_logger), _logger, GetDownloadFolder)
+                    .FinishAsync(video, input, output, options);
+                if (options.DeletesOriginal() || options.RenameThumbnail)
+                    await RefreshAsync();
+                return problems;
+            }
+        };
         FolderTreeViewModel.SelectedFolderChanged += OnLibraryFolderChosen;
         FolderTreeViewModel.SourceChosen += OnLibraryFolderSourceChosen;
         FolderTreeViewModel.ContentChanged += (_, _) => _ = LoadPageAsync(CurrentPage);
@@ -331,6 +341,7 @@ public partial class LibraryViewModel : ViewModelBase
         FolderTreeViewModel.DetailsRequested += (_, folder) => _ = ShowLibraryFolderDetailsAsync(folder);
         FolderTreeViewModel.ScheduleRequested += (_, folder) => _ = ScheduleLibraryFolderAsync(folder);
         FolderTreeViewModel.HistoryRequested += (_, folder) => _ = ShowLibraryFolderHistoryAsync(folder);
+        FolderTreeViewModel.TidyRequested += scope => _ = OpenTidyAsync(scope);
         FolderTreeViewModel.RunRequested += (folder, download) => _ = RunLibraryFolderAsync(folder, download);
         FolderTreeViewModel.MarkAllRequested += request => _ = MarkAllAsync(request);
 
@@ -1005,12 +1016,15 @@ public partial class LibraryViewModel : ViewModelBase
 
     /// <summary>Library → Tools → Tidy files (LI24): check the downloaded files, and delete or move the files saved with them.</summary>
     [RelayCommand]
-    private async Task TidyFilesAsync()
+    private Task TidyFilesAsync() => OpenTidyAsync(null);
+
+    private async Task OpenTidyAsync(TidyScope? scope)
     {
-        _logger.LogInformation("Event: {Event}, Data: {@Data}", Logging.LogEvents.UserClick, new { Action = "OpenTidyFiles" });
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", Logging.LogEvents.UserClick,
+            new { Action = "OpenTidyFiles", Kind = scope?.Kind.ToString(), scope?.Id });
         var settings = CurrentSettings ?? new AppSettings();
         var dialog = new TidyViewModel(App.ServiceProvider?.GetService<LibraryTidyService>()
-                                       ?? new LibraryTidyService(_contextFactory, settings));
+                                       ?? new LibraryTidyService(_contextFactory, settings), scope);
         dialog.LibraryChanged += () => _ = RefreshAsync();
         dialog.OpenFFmpegSettingsRequested += OpenFFmpegSettings;
         if (ShowTidyOverride != null)
@@ -1246,14 +1260,9 @@ public partial class LibraryViewModel : ViewModelBase
 
         try
         {
-            // Update status to queued for re-download
-            video.Status = Models.Data.DownloadStatus.Queued;
-            video.FilePath = null;
-            video.FileSizeBytes = null;
-            await _videoRepository.UpdateAsync(video);
-
-            _logger.LogInformation("Video {Title} marked for re-download; adding it to the download queue", video.Title);
-            await QueueVideosAsync([video]);
+            // The video keeps its file, and stays playable, until the download starts (RedownloadKeeper)
+            _logger.LogInformation("Re-download of {Title}: adding it to the download queue", video.Title);
+            await QueueVideosAsync([video], again: true);
         }
         catch (Exception ex)
         {
@@ -2042,7 +2051,7 @@ public partial class LibraryViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanExecuteBatchOperation))]
     private async Task ReDownloadSelectedAsync()
     {
-        if (_batchOperationService == null || SelectedVideos.Count == 0)
+        if (SelectedVideos.Count == 0)
             return;
 
         IsPerformingBatchOperation = true;
@@ -2050,20 +2059,9 @@ public partial class LibraryViewModel : ViewModelBase
 
         try
         {
-            using var progress = new OperationProgress<BatchOperationProgress>(p =>
-            {
-                BatchOperationProgress = p.PercentageComplete;
-                BatchOperationStatus = $"{p.Status} ({p.CompletedItems}/{p.TotalItems})";
-            });
-
-            var videoIds = SelectedVideos.Select(v => v.Id).ToList();
-            var videos = SelectedVideos.ToList();
-            var queuedCount = await _batchOperationService.ReDownloadVideosAsync(videoIds, progress);
-
-            // That only marks them as not downloaded: the downloads start from the queue
-            _logger.LogInformation("Batch re-download: {QueuedCount} videos marked; adding them to the download queue", queuedCount);
-            await QueueVideosAsync(videos);
-            SelectedVideos.Clear();
+            _logger.LogInformation("Batch re-download: adding {Count} videos to the download queue", SelectedVideos.Count);
+            if (await QueueVideosAsync(SelectedVideos.ToList(), again: true))
+                SelectedVideos.Clear();
         }
         catch (Exception ex)
         {

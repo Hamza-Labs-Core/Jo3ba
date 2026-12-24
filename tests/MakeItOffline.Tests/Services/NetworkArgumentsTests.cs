@@ -201,4 +201,16 @@ public class NetworkArgumentsTests
         settings.Network.Retries.Should().BeNull();
         settings.Network.IpVersion.Should().Be(IpVersion.Any);
     }
+
+    [Fact]
+    public void ADownloadOnARoute_ShouldNotUseTheExternalDownloader()
+    {
+        var options = new OptionSet();
+        new ExternalDownloader("aria2c", "aria2c:-x 8", IsStreamlink: false).Apply(options);
+        options.ToString().Should().Contain("aria2c");
+
+        VpnRoutes.ApplyToDownload(options, "Route=socks5h://127.0.0.1:18101", "Route");
+
+        options.ToString().Should().NotContain("aria2c", "it cannot use the route's proxy").And.Contain("native");
+    }
 }

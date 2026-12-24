@@ -40,8 +40,8 @@ public partial class BandwidthSettings : ObservableObject
     public const int MinKbps = 64;
     public const int MaxKbps = 102400;
 
-    /// <summary>The most downloads at once the timed limits allow, as Settings → Downloads does.</summary>
-    public const int MaxDownloadsAtOnce = 10;
+    /// <summary>The most downloads at once Settings → Downloads, the queue and the timed limits allow, as in Tartube.</summary>
+    public const int MaxDownloadsAtOnce = 32;
 
     /// <summary>
     /// Enable bandwidth limiting
@@ -55,6 +55,13 @@ public partial class BandwidthSettings : ObservableObject
     /// </summary>
     [ObservableProperty]
     private int _limitKbps = 1024;
+
+    /// <summary>
+    /// Every speed limit (the usual one, the timed one and a schedule's) is for all downloads together: as in
+    /// Tartube, each download gets an equal share of it (<see cref="ShareKbps"/>). Off, it is for each download.
+    /// </summary>
+    [ObservableProperty]
+    private bool _limitIsForAllDownloads;
 
     /// <summary>
     /// The old "limit only between certain hours" switch: the speed limit applied inside the hours and none outside.
@@ -166,18 +173,27 @@ public partial class BandwidthSettings : ObservableObject
             : usual;
 
     /// <summary>
+    /// What one download may use of a limit of <paramref name="kbps"/>: all of it, or its share when the limit is for
+    /// all downloads together and <paramref name="downloadsAtOnce"/> of them may run at once.
+    /// </summary>
+    public int ShareKbps(int kbps, int downloadsAtOnce) =>
+        LimitIsForAllDownloads ? Math.Max(1, kbps / Math.Max(1, downloadsAtOnce)) : kbps;
+
+    /// <summary>
     /// Build yt-dlp bandwidth limiting options
     /// </summary>
     /// <param name="currentTime">Current time for schedule checking (defaults to DateTime.Now)</param>
+    /// <param name="usualDownloadsAtOnce">How many downloads run at once outside the timed limits</param>
     /// <returns>yt-dlp command line options for bandwidth limiting</returns>
-    public List<string> ToYtDlpOptions(DateTime? currentTime = null)
+    public List<string> ToYtDlpOptions(DateTime? currentTime = null, int usualDownloadsAtOnce = 1)
     {
         var options = new List<string>();
-        if (SpeedLimitKbpsAt(currentTime ?? DateTime.Now) is int kbps)
+        var time = currentTime ?? DateTime.Now;
+        if (SpeedLimitKbpsAt(time) is int kbps)
         {
             // Format: number followed by K for KB/s
             options.Add("--limit-rate");
-            options.Add($"{kbps}K");
+            options.Add($"{ShareKbps(kbps, MaxDownloadsAt(usualDownloadsAtOnce, time))}K");
         }
 
         return options;
@@ -224,6 +240,7 @@ public partial class BandwidthSettings : ObservableObject
         {
             LimitEnabled = LimitEnabled,
             LimitKbps = LimitKbps,
+            LimitIsForAllDownloads = LimitIsForAllDownloads,
             ScheduleEnabled = ScheduleEnabled,
             TimedLimitsEnabled = TimedLimitsEnabled,
             ScheduleStart = ScheduleStart,

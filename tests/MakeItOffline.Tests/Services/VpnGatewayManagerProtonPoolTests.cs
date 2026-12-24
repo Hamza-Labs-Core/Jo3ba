@@ -42,9 +42,9 @@ public sealed class VpnGatewayManagerProtonPoolTests : IDisposable
         File.WriteAllText(_wireProxyPath, "test double");
         _settingsService = new SettingsService(Path.Combine(_root, "settings.json"));
 
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         _servers = new VpnServerRepository(new TestDbContextFactory(options));

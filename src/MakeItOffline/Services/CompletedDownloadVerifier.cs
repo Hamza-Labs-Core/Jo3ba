@@ -247,6 +247,22 @@ public sealed partial class CompletedDownloadVerifier
         _fileTimeout = fileTimeout ?? TimeSpan.FromSeconds(5);
     }
 
+    /// <summary>Whether the file has a moving picture; null when the probe gives no answer.</summary>
+    internal async Task<bool?> HasPictureAsync(string path, CancellationToken cancellationToken)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(_probeTimeout);
+        try
+        {
+            var detail = await _probe.ProbeAsync(path, 0, limit.Token).ConfigureAwait(false);
+            return detail?.Streams.Any(s => s.Kind == "video" && !s.IsCoverArt);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// How far a stream's length may be from the video's: 1%, at least 1 s (but never more than a tenth of a short
     /// video), at most 10 s.

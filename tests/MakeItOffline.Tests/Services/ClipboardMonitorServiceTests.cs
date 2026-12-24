@@ -38,6 +38,34 @@ public class ClipboardMonitorServiceTests : IDisposable
         // Cleanup if needed
     }
 
+    [Theory]
+    [InlineData(true, false, 1)]
+    [InlineData(false, false, 0)]
+    public async Task CheckOnFocus_ShouldLookAtTheClipboardOnce_WhenWatchingIsOn(bool enabled, bool continuous, int reads)
+    {
+        var read = 0;
+        var settings = new ClipboardMonitorSettings { Enabled = enabled, ContinuousMonitoring = continuous };
+        var service = new ClipboardMonitorService(_logger, settings)
+        {
+            ReadText = () => { read++; return Task.FromResult<string?>("not a link"); }
+        };
+        await service.StartMonitoringAsync();
+
+        await service.CheckOnFocusAsync();
+
+        read.Should().Be(reads);
+    }
+
+    [Theory]
+    [InlineData("https://youtu.be/dQw4w9WgXcQ", "https://youtu.be/dQw4w9WgXcQ")]
+    [InlineData("  https://youtu.be/dQw4w9WgXcQ \r\n", "https://youtu.be/dQw4w9WgXcQ")]
+    [InlineData("My list\nhttps://youtu.be/dQw4w9WgXcQ\nhttps://youtu.be/aaaaaaaaaaa", "https://youtu.be/dQw4w9WgXcQ")]
+    [InlineData("Full log: app.log\n[12:00:01] Added https://www.youtube.com/watch?v=dQw4w9WgXcQ to the queue", "")]
+    [InlineData("yt-dlp -f best https://www.youtube.com/watch?v=dQw4w9WgXcQ", "")]
+    [InlineData("nothing here", "")]
+    public void LinkIn_ShouldTakeOnlyALinkOnALineOfItsOwn(string text, string link) =>
+        new ClipboardMonitorService(_logger, new ClipboardMonitorSettings()).LinkIn(text).Should().Be(link);
+
     #region URL Parsing Tests
 
     [Theory]

@@ -138,6 +138,89 @@ public class DownloadQueueManagerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ASchedulesSpeedLimitForAllDownloads_ShouldBeDividedByItsOwnNumberAtOnce()
+    {
+        _settings.MaxConcurrentDownloads = 4;
+        _settings.DelayBetweenDownloadsMs = 0;
+        _settings.Bandwidth.LimitIsForAllDownloads = true;
+        var command = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runner = new FakeYtDlpRunner
+        {
+            DownloadHandler = (_, _, _, _, options) =>
+            {
+                command.TrySetResult(options!.ToString());
+                return Task.FromResult(new YoutubeDLSharp.RunResult<string>(false, ["ERROR: [generic] x: Video unavailable"], null!));
+            }
+        };
+        var service = new DownloadService(_settings, _videoRepository, _logger, null, runner);
+        var queue = new DownloadQueueManager(_queueRepository, service, _logger, _throttleService, _settings)
+        {
+            AcquireTerminalAsync = title => Task.FromResult<TerminalInstance?>(new TerminalInstance { Title = title })
+        };
+        try
+        {
+            await queue.AddBatchToQueueAsync([new PendingDownload("https://example.org/scheduled", null, null)],
+                BatchLimits.None.Running(2, 600, DownloadPriority.Normal));
+
+            await TestWait.ForAsync(command.Task);
+            Assert.Contains("--limit-rate \"300K\"", await command.Task);
+        }
+        finally
+        {
+            await queue.ClearAllAsync();
+        }
+    }
+
+    [Theory]
+    [InlineData(2, new[] { "a1", "a2" })]
+    [InlineData(null, new[] { "a1", "a2", "a3", "a4" })]
+    public async Task SkipPlaylistAfterErrors_ShouldTakeTheRestOfTheListOffTheQueue(int? errors, string[] tried)
+    {
+        _settings.MaxConcurrentDownloads = 1;
+        _settings.DelayBetweenDownloadsMs = 0;
+        var profile = new MakeItOffline.Avalonia.Models.Data.DownloadProfile { Name = "Stops", SkipPlaylistAfterErrors = errors };
+        var failing = new MakeItOffline.Avalonia.Models.Data.Channel { Url = "https://example.org/a", Name = "A", DownloadProfile = profile };
+        var other = new MakeItOffline.Avalonia.Models.Data.Channel { Url = "https://example.org/b", Name = "B", DownloadProfile = profile };
+        string[] ids = ["a1", "a2", "b1", "a3", "a4", "b2"];
+        foreach (var id in ids)
+            _context.Add(new MakeItOffline.Avalonia.Models.Data.Video { Url = $"https://example.org/{id}", Title = id, Channel = id[0] == 'a' ? failing : other });
+        await _context.SaveChangesAsync();
+        var started = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var runner = new FakeYtDlpRunner
+        {
+            DownloadHandler = (url, _, _, _, _) =>
+            {
+                started.Enqueue(url.Split('/')[^1]);
+                return Task.FromResult(new YoutubeDLSharp.RunResult<string>(false, ["ERROR: [generic] x: Video unavailable"], null!));
+            }
+        };
+        var service = new DownloadService(_settings, _videoRepository, _logger, null, runner);
+        var queue = new DownloadQueueManager(_queueRepository, service, _logger, _throttleService, _settings)
+        {
+            AcquireTerminalAsync = title => Task.FromResult<TerminalInstance?>(new TerminalInstance { Title = title })
+        };
+        try
+        {
+            await TestWait.ForAsync(queue.QueueLoaded);
+            await queue.PauseAllAsync();
+            foreach (var id in ids)
+                await queue.AddToQueueAsync($"https://example.org/{id}");
+            await queue.ResumeAllAsync();
+            for (var i = 0; i < 200 && queue.QueueItems.ToList().Any(q => q.Status is DownloadStatus.Queued or DownloadStatus.Downloading); i++)
+                await Task.Delay(100);
+
+            Assert.Equal(tried, started.Where(id => id[0] == 'a').OrderBy(id => id));
+            Assert.Equal(["b1", "b2"], started.Where(id => id[0] == 'b').OrderBy(id => id));
+            Assert.Equal(errors != null, queue.QueueItems.Any(q => q.ProgressInfo.Contains("the 2 waiting were taken off the queue")));
+            Assert.Equal(started.Count, await _context.DownloadQueue.AsNoTracking().CountAsync());
+        }
+        finally
+        {
+            await queue.ClearAllAsync();
+        }
+    }
+
+    [Fact]
     public async Task UpdateBeforeDownloads_ShouldHoldTheFirstDownloadUntilYtDlpIsUpdated()
     {
         _settings.Update.UpdateYtDlpBeforeDownloads = true;
@@ -883,6 +966,14 @@ public class DownloadQueueManagerTests : IAsyncLifetime
     {
         using var holdStop = new ManualResetEventSlim();
         var (item, stopped) = await AddRunningItemAsync(holdStop);
+        var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var signals = 0;
+        _queueManager.DownloadCancelled += (_, _) =>
+        {
+            Interlocked.Increment(ref signals);
+            cancelled.TrySetResult();
+        };
+        _queueManager.DownloadEnded += (_, _) => Interlocked.Add(ref signals, 100);
 
         try
         {
@@ -895,6 +986,37 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         {
             holdStop.Set();
         }
+
+        await TestWait.ForAsync(cancelled.Task);
+        Assert.Equal(1, signals);
+    }
+
+    [Fact]
+    public async Task CancellingAWaitingDownload_ShouldSayThatItWasCancelled_NotThatItEnded()
+    {
+        var signals = new System.Collections.Generic.List<string>();
+        _queueManager.DownloadCancelled += (_, item) => signals.Add("cancelled " + item.Url);
+        _queueManager.DownloadEnded += (_, item) => signals.Add("ended " + item.Url);
+        await _queueManager.PauseAllAsync();
+        await _queueManager.AddToQueueAsync("https://example.com/waits");
+
+        await _queueManager.CancelDownloadAsync(_queueManager.QueueItems.Single().QueueId);
+
+        Assert.Equal(["cancelled https://example.com/waits"], signals);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task AVideoWithoutAnAddress_ShouldNeverBeQueued(string url)
+    {
+        await _queueManager.PauseAllAsync();
+
+        await _queueManager.AddToQueueAsync(url);
+        var batch = await _queueManager.AddBatchToQueueAsync([new PendingDownload(url, null, null)], new BatchLimits());
+
+        Assert.Empty(_queueManager.QueueItems);
+        Assert.Equal(0, batch.Queued);
     }
 
     [Fact]

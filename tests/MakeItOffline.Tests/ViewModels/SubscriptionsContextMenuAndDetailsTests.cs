@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
@@ -49,6 +51,39 @@ public class SubscriptionsContextMenuAndDetailsTests : IDisposable
         {
             // Best-effort cleanup
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Remove_WhileTheListIsReadAgain_ShouldTakeTheRowOut(bool channel)
+    {
+        // Every read returns new objects, as the database does
+        var removed = false;
+        _service.Setup(s => s.GetAllChannelSubscriptionsAsync()).ReturnsAsync(() => removed && channel ? [] : [new Channel { Id = 1, Name = "Chan", Url = "https://www.youtube.com/@chan" }]);
+        _service.Setup(s => s.GetAllPlaylistSubscriptionsAsync()).ReturnsAsync(() => removed && !channel ? [] : [new Playlist { Id = 1, Name = "PL", Url = "https://www.youtube.com/playlist?list=PL1" }]);
+        await _viewModel.ReloadAsync();
+        object row = channel ? _viewModel.Channels.Single() : _viewModel.Playlists.Single();
+
+        var oldRead = new TaskCompletionSource<IEnumerable<Playlist>>();
+        Task? reading = null;
+        _viewModel.RemoveEntryAsync = async _ =>
+        {
+            await _viewModel.ReloadAsync();
+            _service.Setup(s => s.GetAllPlaylistSubscriptionsAsync()).Returns(oldRead.Task);
+            reading = _viewModel.ReloadAsync();
+            await Task.Delay(100);
+            _service.Setup(s => s.GetAllPlaylistSubscriptionsAsync()).ReturnsAsync(() => channel ? [new Playlist { Id = 1, Name = "PL", Url = "https://www.youtube.com/playlist?list=PL1" }] : []);
+            removed = true;
+        };
+        await _viewModel.RemovePendingEntryCoreAsync(row);
+        oldRead.SetResult([new Playlist { Id = 1, Name = "PL", Url = "https://www.youtube.com/playlist?list=PL1" }]);
+        await reading!;
+
+        _viewModel.Channels.Should().HaveCount(channel ? 0 : 1);
+        _viewModel.Playlists.Should().HaveCount(channel ? 1 : 0);
+        _viewModel.FilteredChannels.Should().HaveCount(channel ? 0 : 1);
+        _viewModel.FilteredPlaylists.Should().HaveCount(channel ? 1 : 0);
     }
 
     [Fact]

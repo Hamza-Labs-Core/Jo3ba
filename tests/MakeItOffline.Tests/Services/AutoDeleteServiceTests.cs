@@ -35,9 +35,9 @@ public sealed class AutoDeleteServiceTests : IDisposable
 
     public AutoDeleteServiceTests()
     {
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(options))
             context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(options);
@@ -443,5 +443,26 @@ public sealed class AutoDeleteServiceTests : IDisposable
 
         autoDelete.Runs.Should().Be(0);
         _settings.AutoDeleteLastRunUtc.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ARelativePath_ShouldBeInTheDownloadFolder()
+    {
+        _settings.DownloadFolder = _scratch;
+        var file = Write("Channel/Talk.mp4", 50);
+        var picture = Write("Channel/Talk.jpg", 5);
+        var shared = Write("Channel/Shared.mp4", 50);
+        var talk = Downloaded(0, 100, Path.Combine("Channel", "Talk.mp4"));
+        talk.ThumbnailFilePath = Path.Combine("Channel", "Talk.jpg");
+        var talkId = await AddAsync(talk);
+        await AddAsync(Downloaded(0, 100, shared));
+        await AddAsync(Downloaded(0, 1, Path.Combine("Channel", "Shared.mp4")));
+
+        var result = await _service.DeleteAsync();
+
+        result.Deleted.Should().Be(1);
+        (File.Exists(file), File.Exists(picture), File.Exists(shared)).Should().Be((false, false, true), "another video uses the last one");
+        await using var context = _factory.CreateDbContext();
+        (await context.Videos.SingleAsync(v => v.Id == talkId)).Should().BeEquivalentTo(new { FilePath = (string?)null, ThumbnailFilePath = (string?)null });
     }
 }

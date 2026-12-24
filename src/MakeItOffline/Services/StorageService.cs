@@ -23,6 +23,9 @@ public class StorageService : IStorageService
         ? AppPaths.DefaultDownloadFolder
         : _settings.DownloadFolder;
 
+    /// <summary>A path of the library: one that is not a full path is in the download folder.</summary>
+    private string FullPath(string? stored) => LibraryVideoRemover.FullPath(stored, DownloadFolder) ?? stored ?? string.Empty;
+
     public StorageService(
         IVideoRepository videoRepository,
         AppSettings settings,
@@ -105,7 +108,7 @@ public class StorageService : IStorageService
             // Detect missing files
             stats.MissingFileCount = videosList.Count(v =>
                 !string.IsNullOrEmpty(v.FilePath) &&
-                !File.Exists(v.FilePath));
+                !File.Exists(FullPath(v.FilePath)));
 
             _logger.LogInformation("GetStorageStatisticsAsync: Analysis complete. Videos={VideoCount}, Orphaned={OrphanedCount}, Missing={MissingCount}",
                 stats.VideoCount,
@@ -135,7 +138,7 @@ public class StorageService : IStorageService
 
             var downloadFolder = DownloadFolder;
             var result = videosWithFiles
-                .GroupBy(v => Path.GetDirectoryName(v.FilePath!) ?? downloadFolder)
+                .GroupBy(v => Path.GetDirectoryName(FullPath(v.FilePath)) ?? downloadFolder)
                 .ToDictionary(
                     g => g.Key,
                     g => g.Sum(v => v.FileSizeBytes ?? 0)
@@ -284,7 +287,7 @@ public class StorageService : IStorageService
         {
             var allVideos = await _videoRepository.GetAllAsync();
             var missingVideos = allVideos
-                .Where(v => !string.IsNullOrEmpty(v.FilePath) && !File.Exists(v.FilePath))
+                .Where(v => !string.IsNullOrEmpty(v.FilePath) && !File.Exists(FullPath(v.FilePath)))
                 .ToList();
 
             var cleanedCount = 0;
@@ -371,29 +374,37 @@ public class StorageService : IStorageService
             {
                 if (!string.IsNullOrEmpty(video.FilePath))
                 {
-                    trackedPaths.Add(video.FilePath);
+                    trackedPaths.Add(FullPath(video.FilePath));
                 }
 
                 if (!string.IsNullOrEmpty(video.ThumbnailFilePath))
                 {
-                    trackedPaths.Add(video.ThumbnailFilePath);
+                    trackedPaths.Add(FullPath(video.ThumbnailFilePath));
                 }
 
                 if (!string.IsNullOrEmpty(video.InfoJsonPath))
                 {
-                    trackedPaths.Add(video.InfoJsonPath);
+                    trackedPaths.Add(FullPath(video.InfoJsonPath));
+                }
+
+                // The file of a video marked as not downloaded is kept
+                if (!string.IsNullOrEmpty(video.UnlinkedFilePath))
+                {
+                    trackedPaths.Add(FullPath(video.UnlinkedFilePath));
                 }
 
                 if (!string.IsNullOrEmpty(video.PartialFilePath))
                 {
-                    trackedPaths.Add(video.PartialFilePath);
+                    trackedPaths.Add(FullPath(video.PartialFilePath));
                 }
+
+                trackedPaths.UnionWith(Data.SeparateFiles.Read(video.SeparateFiles));
 
                 foreach (var subtitle in video.SubtitleFiles)
                 {
                     if (!string.IsNullOrEmpty(subtitle.FilePath))
                     {
-                        trackedPaths.Add(subtitle.FilePath);
+                        trackedPaths.Add(FullPath(subtitle.FilePath));
                     }
                 }
             }

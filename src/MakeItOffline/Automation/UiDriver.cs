@@ -399,6 +399,13 @@ public sealed class UiDriver
         {
             var owner = await _finder.FindAsync(selector, a.Window);
             await ElementActions.EnsureUsableAsync(owner, a.Has("force"));
+            if (ElementActions.LostItsMenu(owner) && DateTime.UtcNow < deadline)
+            {
+                _logger.LogDebug("Automation: {Selector} left the window before its menu opened; finding it again", selector);
+                await Task.Delay(50);
+                continue;
+            }
+
             var close = await ElementActions.OpenMenuAsync(owner);
             await SettleAsync();
 

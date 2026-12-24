@@ -28,9 +28,9 @@ public sealed class ContainerToolsTests : IDisposable
 
     public ContainerToolsTests()
     {
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
-        _options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        _options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         using var context = new MakeItOfflineDbContext(_options);
         context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(_options);
@@ -359,6 +359,28 @@ public sealed class ContainerToolsTests : IDisposable
             channel.ExtraUrls.Should().Be("https://www.youtube.com/channel/UC1");
             (await check.Playlists.SingleAsync()).Url.Should().Be("https://www.youtube.com/playlist?list=PL2");
         }
+    }
+
+    [Fact]
+    public async Task Apply_ShouldForgetTheIdOfAChannelThatBecomesAnotherOne()
+    {
+        const string id = "UC1234567890123456789012";
+        await using (var db = Open())
+        {
+            db.Channels.Add(new Channel { Name = "Old", Url = "https://www.youtube.com/@old/videos", ChannelId = id, CreatedAt = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+        }
+
+        async Task<string?> IdAfterAsync(string find, string with)
+        {
+            var replace = new SourceUrlReplace(_factory);
+            await replace.ApplyAsync(SourceUrlReplace.Preview(await replace.ReadAllAsync(), find, with, regex: false, matchCase: true));
+            await using var check = Open();
+            return (await check.Channels.SingleAsync()).ChannelId;
+        }
+
+        (await IdAfterAsync("/videos", "/streams")).Should().Be(id, "another tab is the same channel");
+        (await IdAfterAsync("@old", "@new")).Should().BeNull("its feed would be the old channel's");
     }
 
     [Fact]

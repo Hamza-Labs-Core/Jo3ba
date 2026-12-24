@@ -25,6 +25,7 @@ public class SchedulerService : IDisposable
     private readonly AppSettings? _settings;
     private readonly QuitWhenDone? _quitWhenDone;
     private readonly IFolderRepository? _folders;
+    private readonly ILivestreamRecorder? _recorder;
     private int _startupSchedulesRan;
     private readonly ILoggerService _logger;
     private Timer? _timer;
@@ -45,6 +46,7 @@ public class SchedulerService : IDisposable
     /// <param name="settings">The default batch limits; without settings, batches have no limits.</param>
     /// <param name="quitWhenDone">Quits the app after a run of a schedule that says so.</param>
     /// <param name="folders">The library folders, for schedules that check the channels and playlists of one.</param>
+    /// <param name="recorder">Records live streams, for schedules that run a custom download which wants only those.</param>
     public SchedulerService(
         IScheduledDownloadRepository repository,
         IDownloadQueueManager queueManager,
@@ -55,8 +57,10 @@ public class SchedulerService : IDisposable
         ISubscriptionService? subscriptions = null,
         AppSettings? settings = null,
         QuitWhenDone? quitWhenDone = null,
-        IFolderRepository? folders = null)
+        IFolderRepository? folders = null,
+        ILivestreamRecorder? recorder = null)
     {
+        _recorder = recorder;
         _quitWhenDone = quitWhenDone;
         _folders = folders;
         _subscriptions = subscriptions;
@@ -385,7 +389,9 @@ public class SchedulerService : IDisposable
                     return ChannelGone;
                 }
 
-                result = await CheckTargetsAsync(schedule, targets, trigger, stops);
+                result = schedule.Mode == ScheduleMode.CustomDownload
+                    ? await RunCustomDownloadAsync(schedule, targets, trigger, stops)
+                    : await CheckTargetsAsync(schedule, targets, trigger, stops);
             }
 
             var now = _utcNow();
@@ -534,6 +540,28 @@ public class SchedulerService : IDisposable
         .Running(schedule.MaxDownloadsAtOnce, schedule.SpeedLimitKbps, ScheduleOverlap.DownloadPriorityOf(schedule.Priority));
 
     /// <summary>
+    /// One run of the schedule, whose checks and downloads share its limits. Null when neither the schedule nor Settings
+    /// has any; a schedule set to "no limit" still needs the run, so that its checks do not take the limits of Settings.
+    /// </summary>
+    private LimitedRun? StartRun(ScheduledDownload schedule, ScheduleStops stops)
+    {
+        var limits = LimitsFor(schedule);
+        return limits.IsOff && (_settings == null || BatchLimits.FromSettings(_settings).IsOff)
+            ? null
+            : new LimitedRun(limits, schedule.Mode != ScheduleMode.CheckOnly, _utcNow) { OnBatch = stops.Watch };
+    }
+
+    /// <summary>The run is over: its batch may stop now, and the result says so when its checks stopped at a limit.</summary>
+    private static async Task CompleteRunAsync(LimitedRun? run, ScheduleStops stops)
+    {
+        if (run == null)
+            return;
+        if (run.Reached is { } reached)
+            stops.Add(reached);
+        await run.CompleteAsync();
+    }
+
+    /// <summary>
     /// The schedule does not run now: it waits for its next time, and says why. A one-time schedule stays due, so it
     /// runs in a later cycle once nothing holds it back.
     /// </summary>
@@ -549,9 +577,58 @@ public class SchedulerService : IDisposable
     }
 
     /// <summary>
+    /// Runs the schedule's custom download on its channels and playlists, with the schedule's limits. When the custom
+    /// download was removed from Settings, the schedule checks and downloads as usual (as in Tartube) and says so.
+    /// </summary>
+    private async Task<string> RunCustomDownloadAsync(ScheduledDownload schedule, IReadOnlyList<Target> targets, CheckTrigger trigger, ScheduleStops stops)
+    {
+        if (CustomDownloads.Find(_settings, schedule.CustomDownloadId) is not { } set)
+        {
+            _logger.LogWarning("Schedule {ScheduleName}: its custom download {CustomDownloadId} was removed; it checks and downloads as usual",
+                schedule.Name, schedule.CustomDownloadId ?? "(none)");
+            return Loc.F("Schedule.CustomDownloadRemoved", await CheckTargetsAsync(schedule, targets, trigger, stops));
+        }
+
+        if (CustomDownloads.Problem(set) is { } problem)
+        {
+            _logger.LogWarning("Schedule {ScheduleName}: custom download {CustomDownload} not run: {Problem}", schedule.Name, set.Name, problem);
+            return Loc.F("Schedule.CustomDownloadNotRun", set.Name, problem);
+        }
+
+        if (_subscriptions == null)
+        {
+            _logger.LogWarning("Schedule {ScheduleName}: custom download {CustomDownload} cannot run without the subscriptions", schedule.Name, set.Name);
+            return Loc.T("CustomDownloads.CannotRun");
+        }
+
+        var runner = new CustomDownloadRunner(_subscriptions, _checkRunner, _queueManager, _folders, _logger, _recorder);
+        var limited = StartRun(schedule, stops);
+        try
+        {
+            var outcome = await runner.RunAsync(set,
+                new CustomDownloadTargets(
+                    targets.Where(t => t.ChannelId != null).Select(t => t.ChannelId!.Value).ToList(),
+                    targets.Where(t => t.PlaylistId != null).Select(t => t.PlaylistId!.Value).ToList(), []),
+                options: new CustomDownloadRunOptions
+                {
+                    Trigger = trigger,
+                    SkipDontCheck = true,
+                    CheckDontDownload = true,
+                    Run = limited,
+                    ShouldStop = () => _disposed
+                });
+            return outcome.Describe(set);
+        }
+        finally
+        {
+            await CompleteRunAsync(limited, stops);
+        }
+    }
+
+    /// <summary>
     /// Checks each channel and playlist as its own operation, one after another, never at once. Check and download
-    /// queues what each found as one batch on its route, as its Download All button does; check only leaves the
-    /// videos on the operations.
+    /// queues what each found on its route, all as one batch; check only leaves the videos on the operations. Nothing
+    /// more is checked once the run reached a limit.
     /// </summary>
     private async Task<string> CheckTargetsAsync(ScheduledDownload schedule, IReadOnlyList<Target> targets, CheckTrigger trigger, ScheduleStops stops)
     {
@@ -572,50 +649,69 @@ public class SchedulerService : IDisposable
         }
 
         var limits = LimitsFor(schedule);
+        var limited = StartRun(schedule, stops);
         var checkOnly = schedule.Mode == ScheduleMode.CheckOnly;
         if (checkOnly)
             trigger = CheckTrigger.CheckOnlySchedule;
         _logger.LogInformation("Schedule {ScheduleName} checks {Count} channel(s) and playlist(s), {Mode}, limits {Limits}, downloads {Running}",
             schedule.Name, targets.Count, schedule.Mode, limits.Describe(), limits.DescribeRunning());
 
-        int found = 0, queued = 0, failed = 0;
+        int found = 0, queued = 0, failed = 0, checkedCount = 0;
         string? lastError = null;
-        foreach (var target in targets)
+        try
         {
-            if (_disposed)
-                break;
-
-            var run = target.ChannelId is int channelId
-                ? await _checkRunner.CheckChannelAsync(channelId, trigger)
-                : await _checkRunner.CheckPlaylistAsync(target.PlaylistId!.Value, trigger);
-            if (!run.Result.Success)
+            foreach (var target in targets)
             {
-                failed++;
-                lastError = run.Result.ErrorMessage;
-                continue;
-            }
+                if (_disposed)
+                    break;
+                if (limited?.Reached is { } reached)
+                {
+                    _logger.LogInformation("Schedule {ScheduleName} stops before {Target}: limit reached ({Limit})", schedule.Name, target.Name, reached);
+                    break;
+                }
 
-            var newVideos = run.Operation.FoundVideos.Count;
-            found += newVideos;
-            if (checkOnly || newVideos == 0)
-                continue;
-            if (target.DontDownload)
-            {
-                // Checked, so its new videos are in the library; nothing is queued for it
-                _logger.LogInformation("Schedule {ScheduleName} does not queue the {Found} new video(s) of {Target}: Don't download is on",
-                    schedule.Name, newVideos, target.Name);
-                continue;
-            }
+                var run = (target.ChannelId, limited) switch
+                {
+                    (int channelId, null) => await _checkRunner.CheckChannelAsync(channelId, trigger),
+                    (int channelId, _) => await _checkRunner.CheckChannelAsync(channelId, trigger, limited, CancellationToken.None),
+                    (null, null) => await _checkRunner.CheckPlaylistAsync(target.PlaylistId!.Value, trigger),
+                    _ => await _checkRunner.CheckPlaylistAsync(target.PlaylistId!.Value, trigger, limited, CancellationToken.None)
+                };
+                // The time limit ends a check under way, which did not fail
+                if (!run.Result.Success && limited?.Reached != null)
+                    break;
+                checkedCount++;
+                if (!run.Result.Success)
+                {
+                    failed++;
+                    lastError = run.Result.ErrorMessage;
+                    continue;
+                }
 
-            var result = await _foundVideoQueuer.QueueFoundAsync(run.Operation, limits);
-            queued += result.Added;
-            if (result.Batch != null)
-                stops.Watch(result.Batch);
-            _logger.LogInformation("Schedule {ScheduleName} queued {Queued} of {Found} video(s) of {Target}",
-                schedule.Name, result.Added, newVideos, target.Name);
+                var newVideos = run.Operation.FoundVideos.Count;
+                found += newVideos;
+                if (checkOnly || newVideos == 0)
+                    continue;
+                if (target.DontDownload)
+                {
+                    // Checked, so its new videos are in the library; nothing is queued for it
+                    _logger.LogInformation("Schedule {ScheduleName} does not queue the {Found} new video(s) of {Target}: Don't download is on",
+                        schedule.Name, newVideos, target.Name);
+                    continue;
+                }
+
+                var result = await _foundVideoQueuer.QueueFoundAsync(run.Operation, limits, run: limited);
+                queued += result.Added;
+                _logger.LogInformation("Schedule {ScheduleName} queued {Queued} of {Found} video(s) of {Target}",
+                    schedule.Name, result.Added, newVideos, target.Name);
+            }
+        }
+        finally
+        {
+            await CompleteRunAsync(limited, stops);
         }
 
-        if (targets.Count == 1)
+        if (targets.Count == 1 && checkedCount == 1)
         {
             if (failed == 1)
                 return $"Check failed: {lastError}";
@@ -626,7 +722,7 @@ public class SchedulerService : IDisposable
                 : $"Queued {queued} of {found} videos";
         }
 
-        var summary = $"Checked {targets.Count - failed} of {targets.Count}: " + (found == 0
+        var summary = $"Checked {checkedCount - failed} of {targets.Count}: " + (found == 0
             ? "no new videos"
             : checkOnly ? $"{found} new videos wait for Download All on their checks" : $"queued {queued} of {found} videos");
         return failed > 0 ? $"{summary}; {failed} failed ({lastError})" : summary;
@@ -647,6 +743,13 @@ public class SchedulerService : IDisposable
             batch.Stopped += stop => _ = OnStoppedAsync(stop);
             if (batch.Stop is { } stopped)
                 _ = OnStoppedAsync(stopped);
+        }
+
+        /// <summary>The run's checks stopped at this limit.</summary>
+        public void Add(string reason)
+        {
+            lock (_lock)
+                _reasons.Add(reason);
         }
 
         /// <summary>The result to save now, with the stops so far; later stops update it.</summary>

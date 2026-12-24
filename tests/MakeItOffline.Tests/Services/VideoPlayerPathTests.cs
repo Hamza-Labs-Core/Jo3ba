@@ -9,6 +9,7 @@ using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels;
+using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -183,11 +184,11 @@ public class VideoPlayerPathTests
         var tempDir = Path.Combine(Path.GetTempPath(), "MakeItOfflineTests", "BrokenPathRepair", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
 
-        using var connection = new SqliteConnection("DataSource=:memory:");
+        using var connection = TestDatabase.InMemory();
         connection.Open();
 
         var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>()
-            .UseSqlite(connection)
+            .UseSqlite(connection.ConnectionString)
             .Options;
 
         await using var context = new MakeItOfflineDbContext(options);

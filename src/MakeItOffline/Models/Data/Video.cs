@@ -50,7 +50,35 @@ public class Video
 
     public string? Description { get; set; }
     public string? ThumbnailUrl { get; set; }
-    public string? FilePath { get; set; }
+    private string? _filePath;
+
+    /// <summary>The downloaded file; null when the video is not downloaded. A new file replaces <see cref="UnlinkedFilePath"/>.</summary>
+    public string? FilePath
+    {
+        get => _filePath;
+        set
+        {
+            _filePath = value;
+            // A temporary download goes again, and leaves the entry as it was
+            if (string.IsNullOrEmpty(value) || TemporaryEntry != TemporaryEntry.None)
+                return;
+            UnlinkedFilePath = null;
+            MarkedNotDownloadedAt = null;
+        }
+    }
+
+    /// <summary>
+    /// The file the video had when it was marked as not downloaded: it stays on disk, and marking the video as
+    /// downloaded links it again. Null otherwise. Added by SchemaRepair.
+    /// </summary>
+    public string? UnlinkedFilePath { get; set; }
+
+    /// <summary>
+    /// When the video was marked as not downloaded, until it has a file or is marked as downloaded: yt-dlp's archive
+    /// still lists it, and its next download must not be skipped for that. Added by SchemaRepair.
+    /// </summary>
+    public DateTime? MarkedNotDownloadedAt { get; set; }
+
     public string? PartialFilePath { get; set; }  // Path to .part file for resume capability
     public long? FileSizeBytes { get; set; }
     private TimeSpan? _duration;
@@ -81,6 +109,12 @@ public class Video
     public string? FileHash { get; set; }               // SHA256 hash of video file for duplicate detection
 
     /// <summary>
+    /// Files saved with the video under a name or in a folder of their own, one full path per line
+    /// (see <see cref="MakeItOffline.Avalonia.Data.SeparateFiles"/>). Null when every file is found by the video's name.
+    /// </summary>
+    public string? SeparateFiles { get; set; }
+
+    /// <summary>
     /// Returns the best available thumbnail path (local file takes priority over URL)
     /// </summary>
     public string? ThumbnailDisplay => !string.IsNullOrEmpty(ThumbnailFilePath) ? ThumbnailFilePath : ThumbnailUrl;
@@ -108,8 +142,24 @@ public class Video
     public bool ShowDownloadAction => !IsDownloaded && Status != DownloadStatus.Downloading &&
         string.IsNullOrWhiteSpace(FilePath) && !string.IsNullOrWhiteSpace(Url);
 
+    /// <summary>Whether it can be downloaded, or downloaded again, under a file name typed for it: not while it downloads, and not a stream that has not ended.</summary>
+    [NotMapped]
+    public bool CanDownloadWithName => (IsDownloaded || ShowDownloadAction) && !string.IsNullOrWhiteSpace(Url) && !IsWaitingLivestream;
+
     public DateTime CreatedAt { get; set; }
     public DateTime? DownloadedAt { get; set; }
+
+    /// <summary>
+    /// When Jo3ba got a file that was downloaded earlier (<see cref="DownloadedAt"/>), as an import does: auto-delete
+    /// counts from here, never from the old date. Null when both are the same. Added by SchemaRepair.
+    /// </summary>
+    public DateTime? FileAddedAt { get; set; }
+
+    /// <summary>
+    /// When Tartube's marks were taken over. Another import leaves the marks alone, so one that was taken off in Jo3ba
+    /// does not come back. Added by SchemaRepair.
+    /// </summary>
+    public DateTime? TartubeMarksAt { get; set; }
     public string? ErrorMessage { get; set; }
 
     /// <summary>
@@ -221,6 +271,17 @@ public class Video
     /// </summary>
     public bool IsTemporary { get; set; }
 
+    /// <summary>
+    /// What stays of a temporary video when the Temporary folder is emptied: nothing, or the entry it had in the library
+    /// before its temporary download. Added by SchemaRepair.
+    /// </summary>
+    public TemporaryEntry TemporaryEntry { get; set; }
+
+    /// <summary>Not downloaded, with an address: "Download temporarily" can be chosen for it.</summary>
+    [NotMapped]
+    public bool CanDownloadTemporarily => !IsTemporary && (IsFileRemoved || !IsDownloaded && string.IsNullOrEmpty(FilePath)) && Status != DownloadStatus.Downloading &&
+        !IsWaitingLivestream && Services.DownloadAndWatch.CanWatch(this);
+
     // States the user tracks, like Tartube's new, waiting and bookmark marks. Independent of the download status.
 
     /// <summary>Downloaded and not played since. Cleared by saved progress, Mark watched or Mark as not new.</summary>
@@ -280,6 +341,9 @@ public class Video
     public bool DontCheck { get; set; }
     public bool DontDownload { get; set; }
 
+    /// <summary>"Always simulate": its downloads only fetch its details. Added by SchemaRepair.</summary>
+    public bool AlwaysSimulate { get; set; }
+
     /// <summary>
     /// An older video found when checks began to read whole lists (<see cref="Services.OlderVideoHold"/>): automatic
     /// downloads leave it alone, and it can be downloaded by hand. Added by SchemaRepair.
@@ -300,6 +364,9 @@ public class Video
 
     // Applies only to this check. Moving the video or changing a parent must not set its own switch.
     [NotMapped] internal bool FolderBlocksDownload { get; set; }
+
+    /// <summary>Set on a video that a check found but that is in no library row: its source adds no videos (<see cref="Services.UnlistedDownloads"/>).</summary>
+    [NotMapped] internal Models.UnlistedSource? Unlisted { get; set; }
     [NotMapped] internal bool SkipAutomaticDownload => DontDownload || FolderBlocksDownload || IsHeldOlderVideo;
     public int? DownloadProfileId { get; set; }
     public DownloadProfile? DownloadProfile { get; set; }
@@ -333,6 +400,19 @@ public class Video
     public static int? ToSeconds(TimeSpan? duration) => duration is { } d && d >= TimeSpan.Zero
         ? (int)Math.Min(int.MaxValue, Math.Floor(d.TotalSeconds))
         : null;
+}
+
+/// <summary>The library entry a temporary video leaves behind (<see cref="Video.TemporaryEntry"/>).</summary>
+public enum TemporaryEntry
+{
+    /// <summary>None: the video leaves the library with the Temporary folder.</summary>
+    None,
+
+    /// <summary>It was listed and not downloaded, and is so again.</summary>
+    NotDownloaded,
+
+    /// <summary>Its file had been removed, and it is shown so again.</summary>
+    FileRemoved
 }
 
 /// <summary>

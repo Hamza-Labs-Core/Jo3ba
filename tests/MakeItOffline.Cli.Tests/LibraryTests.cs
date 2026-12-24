@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 
 namespace MakeItOffline.Cli.Tests;
 
@@ -6,6 +7,9 @@ namespace MakeItOffline.Cli.Tests;
 public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
 {
     private const string List = "#VideoListBox";
+
+    /// <summary>Copied over a link a test left: the app offers to download one, over the list the next test uses.</summary>
+    private const string NoLink = "no link";
 
     public async Task InitializeAsync()
     {
@@ -244,6 +248,7 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
 
     [Theory]
     [InlineData("Title", "A seeded video 01")]
+    [InlineData("Database order", "A seeded video 01")]
     [InlineData("Date Created", "A seeded video 40")]
     [InlineData("Uploader", null)]
     [InlineData("File Size", null)]
@@ -340,6 +345,7 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
         {
             await app.RunAsync("click", "Copy channel address");
             await AppFixture.EventuallyAsync(async () => (await app.RunAsync("clipboard")).Contains("https://www.youtube.com/@seeded"), "the address is copied");
+            await app.RunAsync("clipboard", NoLink);
         }
 
         await app.RunAsync("click", "button:Close");
@@ -418,6 +424,7 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
             var copy = (await app.RunAsync("tree")).Split('\n').First(l => l.Contains("Copy"));
             await app.RunAsync("click", copy.Split('"')[1]);
             await AppFixture.EventuallyAsync(async () => (await app.RunAsync("clipboard")).Contains("seed0000004"), "the URL is copied");
+            await app.RunAsync("clipboard", NoLink);
         }
 
         await app.RunAsync("click", "button:Close");
@@ -621,12 +628,14 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("set", "#LibraryDownloadOptionsDialog >> Profile for downloads", "Audio Only (MP3)");
             await app.RunAsync("set", "#LibraryDownloadOptionsDialog >> VPN route", "Direct");
             await app.RunAsync("check", "#LibraryDownloadOptionsDialog >> Don't download");
+            await app.RunAsync("check", "#LibraryDownloadOptionsDialog >> Always simulate");
             await app.RunAsync("click", "#LibraryDownloadOptionsDialog >> button:Save");
             await app.RunAsync("wait", "#LibraryDownloadOptionsDialog", "--gone");
             await using var context = app.OpenDatabase();
             var folder = context.Folders.Single(f => f.Name == name);
             folder.DontCheck.Should().BeFalse();
             folder.DontDownload.Should().BeTrue();
+            folder.AlwaysSimulate.Should().BeTrue();
             folder.VpnRoute.Should().Be("Direct");
             folder.DownloadProfileId.Should().Be(context.DownloadProfiles.Single(p => p.Name == "Audio Only (MP3)").Id);
         }
@@ -840,6 +849,87 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
             await using var context = app.OpenDatabase();
             context.WatchHistories.RemoveRange(context.WatchHistories);
             await context.SaveChangesAsync();
+        }
+    }
+
+    [Fact]
+    public async Task NicknamesAndMarks_ShouldFollowTheSettingsAtOnce_AndBeSaved()
+    {
+        const string nickname = "Zz nickname tour";
+        const string siteName = "Zz name on the site tour";
+        await using (var context = app.OpenDatabase())
+        {
+            context.Videos.Add(new MakeItOffline.Avalonia.Models.Data.Video
+            {
+                Url = "https://www.youtube.com/watch?v=nicknames1",
+                Title = nickname,
+                OriginalTitle = siteName,
+                Status = MakeItOffline.Avalonia.Models.Data.DownloadStatus.Complete,
+                IsNew = true,
+                IsWatchLater = true,
+                IsBookmarked = true,
+                IsArchived = true,
+                CreatedAt = DateTime.UtcNow,
+                DownloadedAt = DateTime.UtcNow
+            });
+            await context.SaveChangesAsync();
+        }
+
+        try
+        {
+            await app.RunAsync("click", "Refresh library");
+            await app.RunAsync("type", "Search videos...", "nickname");
+            await WaitForFirstAsync(nickname);
+            var row = $"{List} >> row:1";
+            (await app.RunAsync("text", row)).Should().Contain(nickname).And.Contain("New");
+
+            // Chosen in Settings: they are saved, and the Library that is open follows at once
+            await app.RunAsync("open", "settings", "General");
+            await app.RunAsync("set", "Show nicknames", "off");
+            await app.RunAsync("set", "Draw frames", "off");
+            await app.RunAsync("set", "Show marks", "off");
+            await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
+            var saved = app.ReadSettings();
+            saved.ShowNicknames.Should().BeFalse();
+            saved.LibraryShowFrames.Should().BeFalse();
+            saved.LibraryShowMarks.Should().BeFalse();
+
+            await app.RunAsync("home");
+            await AppFixture.EventuallyAsync(
+                async () => (await app.RowsAsync(List)).FirstOrDefault()?.Contains(siteName) == true,
+                "the list shows the name on the site");
+            (await app.RunAsync("text", row)).Should().NotContain(nickname).And.NotContain("New");
+
+            // The favourite button and the action buttons stay
+            (await app.RunAsync("get", $"{row} >> Toggle favorite", "enabled")).Should().Be("yes");
+            (await app.RunAsync("get", $"{row} >> Open in browser", "enabled")).Should().Be("yes");
+            (await app.RunAsync("get", $"{row} >> Video info", "enabled")).Should().Be("yes");
+
+            // The gallery too
+            await app.RunAsync("click", "Toggle between list and gallery view");
+            var gallery = await app.RunAsync("text", "#GalleryScrollViewer");
+            gallery.Should().Contain(siteName).And.NotContain(nickname).And.NotContain("New");
+
+            // Back on: the nickname and the marks return
+            await app.RunAsync("open", "settings", "General");
+            await app.RunAsync("set", "Show nicknames", "on");
+            await app.RunAsync("set", "Draw frames", "on");
+            await app.RunAsync("set", "Show marks", "on");
+            await app.RunAsync("home");
+            (await app.RunAsync("text", "#GalleryScrollViewer")).Should().Contain(nickname).And.Contain("New");
+            await app.RunAsync("click", "Toggle between list and gallery view");
+            (await app.RunAsync("text", row)).Should().Contain(nickname).And.Contain("New");
+        }
+        finally
+        {
+            await app.RunAsync("vm", "run", "Library.SetListViewMode");
+            await app.RunAsync("clear", "Search videos...");
+            await using (var context = app.OpenDatabase())
+            {
+                await context.Videos.Where(v => v.Title == nickname).ExecuteDeleteAsync();
+            }
+
+            await app.RunAsync("click", "Refresh library");
         }
     }
 }

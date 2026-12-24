@@ -166,6 +166,13 @@ public static class AppPaths
         return string.Equals(WindowsForm(stored), WindowsForm(path), StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// A text that is equal for the paths <see cref="SameStoredPath(string?, string?)"/> calls the same, to look up a
+    /// file among many.
+    /// </summary>
+    internal static string StoredPathKey(string path) =>
+        OperatingSystem.IsWindows() ? WindowsForm(path).ToUpperInvariant() : path;
+
     private static string WindowsForm(string path)
     {
         var p = path.Replace('/', '\\');

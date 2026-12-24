@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using MakeItOffline.Avalonia.Models;
+using MakeItOffline.Avalonia.Models.Data;
 
 namespace MakeItOffline.Avalonia.Services;
 
@@ -76,6 +77,20 @@ public static partial class ChannelTabs
     /// <summary>Whether two addresses are the same tab or playlist (scheme, www, case and a last slash aside).</summary>
     public static bool SameSource(string a, string b) =>
         string.Equals(SubscriptionUrls.Key(a), SubscriptionUrls.Key(b), StringComparison.Ordinal);
+
+    /// <summary>
+    /// Gives a channel other addresses. Its ID names the feed that is read for new streams, so it follows the first one:
+    /// an address without an ID, such as @name, leaves it to the next check, unless it is still the same channel.
+    /// </summary>
+    public static void SetAddresses(Channel channel, IReadOnlyList<string> urls)
+    {
+        if (SubscriptionUrls.ChannelIdOf(urls[0]) is { } id)
+            channel.ChannelId = id;
+        else if (!SameSource(BaseUrl(channel.Url) ?? channel.Url, BaseUrl(urls[0]) ?? urls[0]))
+            channel.ChannelId = null;
+        channel.Url = urls[0];
+        channel.ExtraUrls = urls.Count > 1 ? string.Join("\n", urls.Skip(1)) : null;
+    }
 
     private static string Under(string channelUrl, string tab) =>
         (BaseUrl(channelUrl) ?? throw new ArgumentException("Not a YouTube channel address: " + channelUrl, nameof(channelUrl))) + "/" + tab;

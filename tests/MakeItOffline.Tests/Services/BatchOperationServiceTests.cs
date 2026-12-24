@@ -35,11 +35,11 @@ public class BatchOperationServiceTests : IDisposable
     public BatchOperationServiceTests()
     {
         // Create in-memory database
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
 
         var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>()
-            .UseSqlite(_connection)
+            .UseSqlite(_connection.ConnectionString)
             .Options;
 
         _context = new MakeItOfflineDbContext(options);
@@ -343,33 +343,6 @@ public class BatchOperationServiceTests : IDisposable
         movedCount.Should().Be(1);
         var updatedVideo = await _videoRepository.GetByIdAsync(video.Id);
         updatedVideo!.FolderId.Should().BeNull();
-    }
-
-    #endregion
-
-    #region Re-download Tests
-
-    [Fact]
-    public async Task ReDownloadVideosAsync_ShouldQueueAllVideos_WhenValidIdsProvided()
-    {
-        // Arrange
-        var video1 = await CreateTestVideo("Video 1", DownloadStatus.Complete);
-        var video2 = await CreateTestVideo("Video 2", DownloadStatus.Failed);
-
-        var videoIds = new[] { video1.Id, video2.Id };
-
-        // Act
-        var queuedCount = await _service.ReDownloadVideosAsync(videoIds);
-
-        // Assert
-        queuedCount.Should().Be(2);
-        var updatedVideo1 = await _videoRepository.GetByIdAsync(video1.Id);
-        var updatedVideo2 = await _videoRepository.GetByIdAsync(video2.Id);
-
-        updatedVideo1!.Status.Should().Be(DownloadStatus.Queued);
-        updatedVideo1.FilePath.Should().BeNull();
-        updatedVideo2!.Status.Should().Be(DownloadStatus.Queued);
-        updatedVideo2.FilePath.Should().BeNull();
     }
 
     #endregion

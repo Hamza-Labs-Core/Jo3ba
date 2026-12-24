@@ -31,9 +31,9 @@ public sealed class LibraryExportFormatTests : IDisposable
 
         public Library(AppSettings? settings = null)
         {
-            _connection = new SqliteConnection("DataSource=:memory:");
+            _connection = TestDatabase.InMemory();
             _connection.Open();
-            var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+            var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
             using (var context = new MakeItOfflineDbContext(options))
                 context.Database.EnsureCreated();
             Factory = new TestDbContextFactory(options);
@@ -96,6 +96,76 @@ public sealed class LibraryExportFormatTests : IDisposable
         await using var stream = new MemoryStream();
         await _source.Service.ExportLibraryToStreamAsync(stream, includeSettings: false);
         return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    [Fact]
+    public async Task RoundTrip_ShouldFindTheCustomDownloadOfASchedule_ByIdThenByName_AndWarnWhenThereIsNone()
+    {
+        var set = new CustomDownload { Name = "Slow" };
+        var settings = new AppSettings();
+        settings.CustomDownloads.Add(set);
+        using var source = new Library(settings);
+        await using (var context = source.Open())
+        {
+            context.ScheduledDownloads.Add(new ScheduledDownload
+            {
+                Name = "Custom",
+                TargetKind = ScheduleTargetKind.All,
+                Mode = ScheduleMode.CustomDownload,
+                CustomDownloadId = set.Id,
+                NextRunTime = DateTime.UtcNow.AddDays(1)
+            });
+            await context.SaveChangesAsync();
+        }
+
+        await using var stream = new MemoryStream();
+        await source.Service.ExportLibraryToStreamAsync(stream, includeSettings: false);
+        var json = Encoding.UTF8.GetString(stream.ToArray());
+
+        async Task<(string? Id, ImportResult Result)> ImportWithAsync(params CustomDownload[] sets)
+        {
+            var own = new AppSettings();
+            own.CustomDownloads.AddRange(sets);
+            using var target = new Library(own);
+            var result = await target.ImportAsync(json);
+            await using var context = target.Open();
+            var schedule = await context.ScheduledDownloads.SingleAsync();
+            schedule.Mode.Should().Be(ScheduleMode.CustomDownload);
+            return (schedule.CustomDownloadId, result);
+        }
+
+        var renamed = await ImportWithAsync(new CustomDownload { Name = "slow" }, new CustomDownload { Id = set.Id, Name = "Renamed" });
+        renamed.Id.Should().Be(set.Id, "the id wins over the name");
+        renamed.Result.Warnings.Should().BeEmpty();
+
+        var sameName = new CustomDownload { Name = "slow" };
+        var byName = await ImportWithAsync(new CustomDownload { Name = "Other" }, sameName);
+        byName.Id.Should().Be(sameName.Id);
+        byName.Result.Warnings.Should().BeEmpty();
+
+        var twice = await ImportWithAsync(new CustomDownload { Name = "Slow" }, new CustomDownload { Name = "Slow" });
+        twice.Id.Should().Be(set.Id, "a name used twice does not say which one is meant");
+        twice.Result.Warnings.Should().ContainSingle().Which.Should().Contain("Custom").And.Contain("Slow");
+
+        var none = await ImportWithAsync();
+        none.Id.Should().Be(set.Id);
+        none.Result.Warnings.Should().ContainSingle().Which.Should().Contain("checks and downloads as usual");
+    }
+
+    [Fact]
+    public async Task RoundTrip_ShouldKeepTheSeparateFilesOfAVideo()
+    {
+        await SeedSourceAsync();
+        await using (var context = _source.Open())
+        {
+            (await context.Videos.SingleAsync()).SeparateFiles = "D:/Art/a.jpg\nD:/Meta/a.info.json";
+            await context.SaveChangesAsync();
+        }
+
+        await _target.ImportAsync(await ExportSourceAsync());
+
+        await using var read = _target.Open();
+        (await read.Videos.SingleAsync()).SeparateFiles.Should().Be("D:/Art/a.jpg\nD:/Meta/a.info.json");
     }
 
     [Fact]
@@ -286,16 +356,35 @@ public sealed class LibraryExportFormatTests : IDisposable
     }
 
     [Fact]
+    public async Task RoundTrip_ShouldKeepDontAddVideos()
+    {
+        await using (var context = _source.Open())
+        {
+            context.Add(new Folder { Name = "Music", DontAddVideos = true });
+            context.Add(new Channel { Url = "https://www.youtube.com/@band", Name = "Band", DontAddVideos = true, CreatedAt = DateTime.UtcNow });
+            context.Add(new Playlist { Url = "https://www.youtube.com/playlist?list=PLlive", Name = "Live", DontAddVideos = true, CreatedAt = DateTime.UtcNow });
+            await context.SaveChangesAsync();
+        }
+
+        (await _target.ImportAsync(await ExportSourceAsync())).Success.Should().BeTrue();
+
+        await using var target = _target.Open();
+        (await target.Folders.SingleAsync()).DontAddVideos.Should().BeTrue();
+        (await target.Channels.SingleAsync()).DontAddVideos.Should().BeTrue();
+        (await target.Playlists.SingleAsync()).DontAddVideos.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task RoundTrip_ShouldKeepVideoMarksTagsCollectionsAndTheLibraryFoldersOfChannelsAndPlaylists()
     {
         var since = new DateTime(2026, 3, 1, 12, 0, 0, DateTimeKind.Utc);
         await using (var context = _source.Open())
         {
-            var music = new Folder { Name = "Music", DontCheck = true };
+            var music = new Folder { Name = "Music", DontCheck = true, AlwaysSimulate = true };
             context.Folders.Add(music);
             await context.SaveChangesAsync();
-            var channel = new Channel { Url = "https://www.youtube.com/@band", Name = "Band", LibraryFolderId = music.Id, CreatedAt = DateTime.UtcNow };
-            var playlist = new Playlist { Url = "https://www.youtube.com/playlist?list=PLlive", Name = "Live", LibraryFolderId = music.Id, CreatedAt = DateTime.UtcNow };
+            var channel = new Channel { Url = "https://www.youtube.com/@band", Name = "Band", LibraryFolderId = music.Id, AlwaysSimulate = true, CreatedAt = DateTime.UtcNow };
+            var playlist = new Playlist { Url = "https://www.youtube.com/playlist?list=PLlive", Name = "Live", LibraryFolderId = music.Id, AlwaysSimulate = true, CreatedAt = DateTime.UtcNow };
             var tag = new Tag { Name = "concert", CreatedAt = DateTime.UtcNow };
             var collection = new Collection { Name = "Best of", CreatedAt = DateTime.UtcNow };
             var video = new Video
@@ -303,6 +392,7 @@ public sealed class LibraryExportFormatTests : IDisposable
                 Url = "https://www.youtube.com/watch?v=bbbbbbbbbbb",
                 Title = "Song",
                 DontDownload = true,
+                AlwaysSimulate = true,
                 Channel = channel,
                 Status = DownloadStatus.Complete,
                 CreatedAt = DateTime.UtcNow,
@@ -331,6 +421,10 @@ public sealed class LibraryExportFormatTests : IDisposable
         var imported = await target.Videos.Include(v => v.Tags).Include(v => v.Collections).SingleAsync();
         folder.DontCheck.Should().BeTrue();
         folder.DontDownload.Should().BeFalse();
+        folder.AlwaysSimulate.Should().BeTrue();
+        (await target.Channels.SingleAsync()).AlwaysSimulate.Should().BeTrue();
+        (await target.Playlists.SingleAsync()).AlwaysSimulate.Should().BeTrue();
+        imported.AlwaysSimulate.Should().BeTrue();
         imported.DontDownload.Should().BeTrue();
         imported.DontCheck.Should().BeFalse();
         imported.IsNew.Should().BeTrue();
@@ -433,7 +527,8 @@ public sealed class LibraryExportFormatTests : IDisposable
     {
         await using (var context = _source.Open())
         {
-            var audio = new DownloadProfile { Name = "Audio talks", AudioOnly = true };
+            var audio = ProfileAdvancedOptionsTests.Everything();
+            (audio.Name, audio.AudioOnly) = ("Audio talks", true);
             context.DownloadProfiles.Add(audio);
             context.Channels.Add(new Channel { Url = "https://www.youtube.com/@speaker", Name = "Speaker", DownloadProfile = audio, CreatedAt = DateTime.UtcNow });
             context.Playlists.Add(new Playlist { Url = "https://www.youtube.com/playlist?list=PL1", Name = "Lectures", DownloadProfile = audio, CreatedAt = DateTime.UtcNow });
@@ -448,6 +543,7 @@ public sealed class LibraryExportFormatTests : IDisposable
         result.Success.Should().BeTrue(result.ErrorMessage);
         await using var check = _target.Open();
         var profile = await check.DownloadProfiles.SingleAsync(p => p.Name == "Audio talks");
+        ProfileAdvancedOptionsTests.NewFields(profile).Should().BeEquivalentTo(ProfileAdvancedOptionsTests.NewFields(ProfileAdvancedOptionsTests.Everything()));
         (await check.Channels.SingleAsync()).DownloadProfileId.Should().Be(profile.Id);
         (await check.Playlists.SingleAsync()).DownloadProfileId.Should().Be(profile.Id);
     }

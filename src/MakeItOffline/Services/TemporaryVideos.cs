@@ -30,9 +30,10 @@ public sealed record TemporaryMoveResult(int Moved, IReadOnlyList<string> Skippe
 /// <see cref="FolderName"/> inside the app's download folder. Videos are downloaded into it (Add Download → Temporary
 /// download) or moved into it from the Library. When the app closes it is emptied (Settings → Library &amp; storage):
 /// its videos leave the library and their files in the folder are deleted for good. A file outside the folder is
-/// never touched: a temporary video whose file is somewhere else stays in the library and stops being temporary.
+/// never touched: a temporary video whose file is somewhere else stays in the library and stops being temporary. A video
+/// that was already listed when it was downloaded temporarily goes back to not downloaded.
 /// </summary>
-public sealed class TemporaryVideos
+public sealed partial class TemporaryVideos
 {
     /// <summary>The folder's name inside the app's download folder (Tartube calls it "Temporary Videos" too).</summary>
     public const string FolderName = "Temporary Videos";
@@ -123,7 +124,7 @@ public sealed class TemporaryVideos
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var temporary = await context.Videos.AsNoTracking()
             .Where(v => v.IsTemporary)
-            .Select(v => new { v.Id, v.Title, v.FilePath })
+            .Select(v => new { v.Id, v.Title, v.FilePath, v.TemporaryEntry })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         if (temporary.Count == 0)
@@ -139,14 +140,16 @@ public sealed class TemporaryVideos
         {
             var keep = outside.Select(v => v.Id).ToList();
             await context.Videos.Where(v => keep.Contains(v.Id))
-                .ExecuteUpdateAsync(s => s.SetProperty(v => v.IsTemporary, false), cancellationToken)
+                .ExecuteUpdateAsync(s => s.SetProperty(v => v.IsTemporary, false).SetProperty(v => v.TemporaryEntry, TemporaryEntry.None), cancellationToken)
                 .ConfigureAwait(false);
             foreach (var video in outside)
                 _logger.LogWarning("Kept temporary VideoId={VideoId} ({Title}): its file is outside the Temporary folder ({File})",
                     video.Id, video.Title, video.FilePath ?? string.Empty);
         }
 
-        var remover = new LibraryVideoRemover(_contextFactory, _deleter, _logger, () => _downloadFolder(), _removeRow,
+        var listedBefore = temporary.Where(v => v.TemporaryEntry != TemporaryEntry.None).Select(v => v.Id).ToHashSet();
+        var remover = new LibraryVideoRemover(_contextFactory, _deleter, _logger, () => _downloadFolder(),
+            id => listedBefore.Contains(id) ? RestoreEntryAsync(id, folder) : RemoveRowAsync(id),
             mayDelete: file => IsInside(file, folder));
         // The folder deleted by hand (its drive still there): nothing is left to delete, the entries still go
         var folderGone = !Directory.Exists(folder) && DiskSpace.RootOf(folder) is { } root && Directory.Exists(root);
@@ -197,7 +200,7 @@ public sealed class TemporaryVideos
             var done = new List<(string From, string To)>();
             try
             {
-                var problem = moveFiles ? _mover.MoveFiles(video, target, done) : null;
+                var problem = moveFiles ? _mover.MoveFiles(video, target, done, await Data.SeparateFiles.SharedAsync(context, video, cancellationToken).ConfigureAwait(false)) : null;
                 if (problem != null)
                 {
                     skipped.Add($"{video.Title}: {problem}");
@@ -206,6 +209,9 @@ public sealed class TemporaryVideos
                 }
 
                 video.IsTemporary = temporary;
+                video.TemporaryEntry = TemporaryEntry.None;
+                // Its file from now on, in place of one it had when it was marked as not downloaded
+                video.FilePath = video.FilePath;
                 await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
                 moved++;
                 _logger.LogInformation("VideoId={VideoId} ({Title}) is {State}; files moved: {Moved}",

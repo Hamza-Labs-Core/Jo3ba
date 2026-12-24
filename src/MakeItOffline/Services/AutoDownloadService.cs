@@ -36,31 +36,12 @@ public class AutoDownloadService
     }
 
     /// <summary>
-    /// Check all subscriptions and queue videos for auto-download
-    /// </summary>
-    public async Task<int> CheckAndQueueNewVideosAsync()
-    {
-        var queuedCount = 0;
-
-        try
-        {
-            // Check all subscriptions for new videos
-            var newVideos = await _subscriptionService.CheckAllSubscriptionsForNewVideosAsync();
-
-            // Queue videos using the overload that accepts a collection
-            queuedCount = await QueueVideosForAutoDownloadAsync(newVideos);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error checking for new videos");
-        }
-
-        return queuedCount;
-    }
-
-    /// <summary>
     /// Queue already-fetched videos for auto-download (used by BackgroundPollingService to avoid duplicate checks)
     /// </summary>
+    /// <remarks>
+    /// Their batch's time limit counts from now, not from the start of the checks: checks that take longer than the limit
+    /// would otherwise leave nothing to download, every time.
+    /// </remarks>
     public async Task<int> QueueVideosForAutoDownloadAsync(IEnumerable<Video> videos)
     {
         var queuedCount = 0;
@@ -76,8 +57,7 @@ public class AutoDownloadService
             var list = videos.Where(v => !v.SkipAutomaticDownload).ToList();
             if (_rules != null && list.Count > 0)
             {
-                var applied = await _rules.ApplyToFoundVideosAsync(list,
-                    await _playlistRepository.GetPlaylistIdsOfVideosAsync(list.Select(v => v.Id).ToList()));
+                var applied = await ApplyRulesAsync(_rules, list);
                 foreach (var note in applied.Notes)
                     _logger.LogInformation("Auto-download: {Note}", note);
                 foreach (var skipped in applied.Skipped)
@@ -94,12 +74,12 @@ public class AutoDownloadService
                     var priority = (Models.DownloadPriority)(int)match.Rule.GetActions().Priority;
                     if (batch != null)
                     {
-                        batch.Add(new PendingDownload(match.Video.Url, route, null, priority));
+                        batch.Add(new PendingDownload(match.Video.Url, route, null, priority) { Unlisted = match.Video.Unlisted });
                         continue;
                     }
 
                     // The rules counted the match when they judged the video
-                    await _downloadQueue.AddToQueueAsync(match.Video.Url, priority, route);
+                    await QueueAsync(match.Video, priority, route);
                     queuedCount++;
                 }
             }
@@ -124,17 +104,20 @@ public class AutoDownloadService
                 {
                     if (batch != null)
                     {
-                        batch.Add(new PendingDownload(video.Url, route, null));
+                        batch.Add(new PendingDownload(video.Url, route, null) { Unlisted = video.Unlisted });
                         continue;
                     }
 
-                    await _downloadQueue.AddToQueueAsync(video.Url, Models.DownloadPriority.Normal, route);
+                    await QueueAsync(video, Models.DownloadPriority.Normal, route);
                     queuedCount++;
                 }
             }
 
             if (batch is { Count: > 0 })
-                queuedCount += (await _downloadQueue.AddBatchToQueueAsync(batch, limits)).Queued;
+            {
+                var queued = await _downloadQueue.AddBatchToQueueAsync(batch, limits);
+                queuedCount += queued.Queued;
+            }
 
             _logger.LogInformation("Queued {Count} videos for auto-download, Limits={Limits}", queuedCount, limits.Describe());
         }
@@ -144,6 +127,27 @@ public class AutoDownloadService
         }
 
         return queuedCount;
+    }
+
+    private Task QueueAsync(Video video, Models.DownloadPriority priority, string? route) => video.Unlisted == null
+        ? _downloadQueue.AddToQueueAsync(video.Url, priority, route)
+        : _downloadQueue.AddToQueueAsync(video.Url, priority, route, null, null, true, null, new DownloadChoices { Unlisted = video.Unlisted });
+
+    /// <summary>Judges the rules. Videos without a library row have no ID to look their playlist up with, so each source is judged by itself.</summary>
+    private async Task<FoundVideoRules> ApplyRulesAsync(IDownloadRuleService rules, List<Video> videos)
+    {
+        var listed = videos.Where(v => v.Unlisted == null).ToList();
+        var applied = await rules.ApplyToFoundVideosAsync(listed,
+            await _playlistRepository.GetPlaylistIdsOfVideosAsync(listed.Select(v => v.Id).ToList()));
+        foreach (var source in videos.Where(v => v.Unlisted != null).GroupBy(v => (v.Unlisted!.ChannelId, v.Unlisted.PlaylistId)))
+        {
+            var more = await rules.ApplyToFoundVideosAsync(source.ToList(), source.Key.ChannelId, source.Key.PlaylistId);
+            applied.Notes.AddRange(more.Notes);
+            applied.Skipped.AddRange(more.Skipped);
+            applied.ToDownload.AddRange(more.ToDownload);
+        }
+
+        return applied;
     }
 
     /// <summary>
@@ -165,6 +169,12 @@ public class AutoDownloadService
             {
                 return (true, channel.VpnRoute);
             }
+        }
+
+        if (video.Unlisted?.PlaylistId is int unlistedId)
+        {
+            var from = await _playlistRepository.GetByIdAsync(unlistedId);
+            return (from is { IsSubscribed: true, AutoDownload: true, DontDownload: false }, from?.VpnRoute);
         }
 
         var playlist = await _playlistRepository.GetAutoDownloadPlaylistForVideoAsync(video.Id);
@@ -189,29 +199,4 @@ public class AutoDownloadService
     private async Task<string?> GetChannelRouteAsync(Video video) => video.ChannelId is int channelId
         ? (await _subscriptionService.GetChannelByIdAsync(channelId))?.VpnRoute
         : null;
-
-    /// <summary>
-    /// Get statistics about auto-downloaded videos
-    /// </summary>
-    public async Task<AutoDownloadStats> GetStatsAsync()
-    {
-        var stats = await _subscriptionService.GetSubscriptionStatsAsync();
-
-        return new AutoDownloadStats
-        {
-            NewVideosToday = stats.NewVideosToday,
-            NewVideosThisWeek = stats.NewVideosThisWeek,
-            SubscriptionsWithAutoDownload = stats.SubscribedChannels // Simplified
-        };
-    }
-}
-
-/// <summary>
-/// Statistics about auto-download functionality
-/// </summary>
-public class AutoDownloadStats
-{
-    public int NewVideosToday { get; set; }
-    public int NewVideosThisWeek { get; set; }
-    public int SubscriptionsWithAutoDownload { get; set; }
 }
