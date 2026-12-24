@@ -125,7 +125,7 @@ public sealed class FileScannerKnownVideosTests : IDisposable
     [InlineData("19690720 landing", null)]
     [InlineData("Talk", null)]
     public void TheUploadDate_IsOnlyAClearDateInTheName(string name, string? date) =>
-        FileScannerService.DateOf(name)?.ToString("yyyy-MM-dd").Should().Be(date);
+        FileScannerService.DateOf(name)?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture).Should().Be(date);
 
     // 2. Names that are more than the title
 

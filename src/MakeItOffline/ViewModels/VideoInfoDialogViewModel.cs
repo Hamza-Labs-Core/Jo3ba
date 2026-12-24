@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Diagnostics;
+using System.Globalization;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MakeItOffline.Avalonia.Models;
@@ -220,11 +221,11 @@ public partial class VideoInfoDialogViewModel : ShownObject
     public string Quality => Video.Quality ?? Loc.T("Common.Unknown");
 
     public string UploadDate => Video.UploadDate.HasValue
-        ? Video.UploadDate.Value.ToString("yyyy-MM-dd")
+        ? Video.UploadDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
         : Loc.T("Common.Unknown");
 
     public string DownloadedAt => Video.DownloadedAt.HasValue
-        ? Video.DownloadedAt.Value.ToString("yyyy-MM-dd HH:mm")
+        ? Video.DownloadedAt.Value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
         : Loc.T("Duplicates.NotDownloaded");
 
     public string ViewCount => Video.ViewCount.HasValue

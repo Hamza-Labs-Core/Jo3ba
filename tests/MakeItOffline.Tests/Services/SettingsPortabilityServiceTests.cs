@@ -226,6 +226,26 @@ public sealed class SettingsPortabilityServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task BackUp_ShouldKeepTheNewestWhateverYearTheOlderNamesHave()
+    {
+        var backups = Path.Combine(_folder, "backups");
+        Directory.CreateDirectory(backups);
+        for (var i = 0; i < SettingsPortabilityService.BackupsToKeep; i++)
+        {
+            // Written by an older version on a Thai computer; the names run against the times
+            var old = Path.Combine(backups, $"settings-before-import-25690101-0000{59 - i:00}.json");
+            await File.WriteAllTextAsync(old, "{}");
+            File.SetLastWriteTimeUtc(old, new DateTime(2026, 1, 1, 0, i, 0, DateTimeKind.Utc));
+        }
+
+        var path = await SettingsPortabilityService.BackUpAsync(NewSettings(), backups, new DateTime(2026, 12, 24, 9, 0, 0));
+
+        File.Exists(path).Should().BeTrue();
+        Directory.GetFiles(backups).Should().HaveCount(SettingsPortabilityService.BackupsToKeep);
+        File.Exists(Path.Combine(backups, "settings-before-import-25690101-000059.json")).Should().BeFalse("it is the oldest");
+    }
+
+    [Fact]
     public async Task ExportToFile_ShouldWriteAFileThePreviewReads()
     {
         var path = Path.Combine(_folder, "out", "settings.json");

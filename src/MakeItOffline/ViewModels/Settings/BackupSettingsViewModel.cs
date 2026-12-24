@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -107,8 +108,8 @@ public partial class BackupSettingsViewModel : ViewModelBase
         SummaryText = backups.Count == 0
             ? Loc.T("BackupSettings.NoBackupsYet")
             : backups.Count == 1
-                ? Loc.F("BackupSettings.LastBackup1", Loc.Text($"{backups[0].CreatedAt:yyyy-MM-dd HH:mm}"), size)
-                : Loc.F("BackupSettings.LastBackupN", Loc.Text($"{backups[0].CreatedAt:yyyy-MM-dd HH:mm}"), backups.Count, size);
+                ? Loc.F("BackupSettings.LastBackup1", backups[0].CreatedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), size)
+                : Loc.F("BackupSettings.LastBackupN", backups[0].CreatedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), backups.Count, size);
         OnPropertyChanged(nameof(Settings));
         OnPropertyChanged(nameof(BackupsFolder));
         OnPropertyChanged(nameof(SelectedMode));

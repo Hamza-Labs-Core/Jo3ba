@@ -253,7 +253,7 @@ public static class NetworkArguments
         string.IsNullOrWhiteSpace(proxy) ? null
         : proxy.Any(c => char.IsControl(c) || c == '"') ? Loc.T("ProxyList.NotAValidAddress")
         // The list puts "Line 3:" before these; here they are a sentence of their own
-        : ProxyList.DescribeProblem(proxy) is { Length: > 0 } problem ? char.ToUpper(problem[0]) + problem[1..] : null;
+        : ProxyList.DescribeProblem(proxy) is { Length: > 0 } problem ? char.ToUpperInvariant(problem[0]) + problem[1..] : null;
 
     /// <summary>What is wrong with a user agent, in plain words, or null when it is fine or empty.</summary>
     public static string? DescribeUserAgentProblem(string? userAgent)

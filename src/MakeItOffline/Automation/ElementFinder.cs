@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -264,7 +265,7 @@ public sealed class ElementFinder
             ListBoxItem item => item.IsSelected ? "selected" : string.Empty,
             Expander expander => expander.IsExpanded ? "expanded" : "collapsed",
             TreeViewItem tree => tree.IsSelected ? "selected" : string.Empty,
-            DatePicker date => date.SelectedDate?.ToString("yyyy-MM-dd") ?? string.Empty,
+            DatePicker date => date.SelectedDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty,
             TimePicker time => time.SelectedTime?.ToString(@"hh\:mm") ?? string.Empty,
             SelectableTextBlock text => GetText(text),
             TextBlock text => GetText(text),

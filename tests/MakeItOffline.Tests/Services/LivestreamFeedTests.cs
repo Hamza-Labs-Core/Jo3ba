@@ -54,7 +54,7 @@ public sealed class LivestreamFeedTests : IDisposable
     private static string Watch(string id) => $"https://www.youtube.com/watch?v={id}";
 
     private static string AtomEntry(string url, DateTime published) =>
-        $"<entry><title>Feed {url[^11..]}</title><link rel=\"alternate\" href=\"{url}\"/><published>{published:yyyy-MM-ddTHH:mm:ss}+00:00</published></entry>";
+        $"<entry><title>Feed {url[^11..]}</title><link rel=\"alternate\" href=\"{url}\"/><published>{published.ToString("s", System.Globalization.CultureInfo.InvariantCulture)}+00:00</published></entry>";
 
     private static string AtomFeed(params string[] entries) =>
         $"<?xml version=\"1.0\" encoding=\"UTF-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\"><link rel=\"self\" href=\"https://x\"/>{string.Concat(entries)}</feed>";

@@ -18,11 +18,11 @@ public class AssSubtitleParser : SubtitleParserBase
 {
     private static readonly Regex DialoguePattern = new(
         @"^Dialogue:\s*(.+)$",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex FormatPattern = new(
         @"^Format:\s*(.+)$",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     protected override string SupportedFormat => "ass";
 

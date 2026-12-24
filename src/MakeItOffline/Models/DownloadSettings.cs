@@ -398,7 +398,7 @@ public class DownloadSettings
             "chrome", "chromium", "firefox", "edge", "brave", "opera", "safari", "vivaldi", "whale"
         };
 
-        return validBrowsers.Contains(CookiesFromBrowser.ToLower());
+        return validBrowsers.Contains(CookiesFromBrowser.ToLowerInvariant());
     }
 
     /// <summary>

@@ -34,36 +34,36 @@ public class ClipboardMonitorService : IClipboardMonitorService
     // YouTube URL patterns
     private static readonly Regex YoutubeVideoRegex = new(
         @"(?:https?://)?(?:www\.|m\.)?(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/embed/|youtube\.com/v/)([a-zA-Z0-9_-]{11})",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex YoutubeShortRegex = new(
         @"(?:https?://)?(?:www\.|m\.)?youtube\.com/shorts/([a-zA-Z0-9_-]{11})",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex YoutubeChannelRegex = new(
         @"(?:https?://)?(?:www\.|m\.)?youtube\.com/channel/([a-zA-Z0-9_-]+)",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex YoutubeUserRegex = new(
         @"(?:https?://)?(?:www\.|m\.)?youtube\.com/@([a-zA-Z0-9_-]+)",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex YoutubePlaylistRegex = new(
         @"(?:https?://)?(?:www\.|m\.)?youtube\.com/playlist\?list=([a-zA-Z0-9_-]+)",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex YoutubeLiveRegex = new(
         @"(?:https?://)?(?:www\.|m\.)?youtube\.com/live/([a-zA-Z0-9_-]{11})",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     // General video URL patterns (for other platforms)
     private static readonly Regex VimeoRegex = new(
         @"(?:https?://)?(?:www\.)?vimeo\.com/(\d+)",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex DailymotionRegex = new(
         @"(?:https?://)?(?:www\.)?dailymotion\.com/video/([a-zA-Z0-9]+)",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     public ClipboardMonitorService(ILogger<ClipboardMonitorService> logger, ClipboardMonitorSettings settings)
     {

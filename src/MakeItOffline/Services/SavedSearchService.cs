@@ -241,7 +241,7 @@ public class SavedSearchService
         try
         {
             using var context = _contextFactory.CreateDbContext();
-            var lower = name.Trim().ToLower();
+            var lower = name.Trim().ToLowerInvariant();
             return context.SavedSearches.Any(s => s.Name!.ToLower() == lower);
         }
         catch (Exception ex)

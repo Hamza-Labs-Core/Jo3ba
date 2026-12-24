@@ -25,15 +25,15 @@ public class DuplicateDetectionService : IDuplicateDetectionService
     private static readonly Dictionary<string, Regex> VideoIdPatterns = new()
     {
         // YouTube patterns
-        ["youtube_watch"] = new Regex(@"(?:youtube\.com/watch\?.*v=|youtu\.be/)([a-zA-Z0-9_-]{11})(?![a-zA-Z0-9_-])", RegexOptions.Compiled | RegexOptions.IgnoreCase),
-        ["youtube_embed"] = new Regex(@"youtube\.com/(?:embed|shorts|live)/([a-zA-Z0-9_-]{11})(?![a-zA-Z0-9_-])", RegexOptions.Compiled | RegexOptions.IgnoreCase),
-        ["youtube_v"] = new Regex(@"youtube\.com/v/([a-zA-Z0-9_-]{11})(?![a-zA-Z0-9_-])", RegexOptions.Compiled | RegexOptions.IgnoreCase),
+        ["youtube_watch"] = new Regex(@"(?:youtube\.com/watch\?.*v=|youtu\.be/)([a-zA-Z0-9_-]{11})(?![a-zA-Z0-9_-])", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
+        ["youtube_embed"] = new Regex(@"youtube\.com/(?:embed|shorts|live)/([a-zA-Z0-9_-]{11})(?![a-zA-Z0-9_-])", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
+        ["youtube_v"] = new Regex(@"youtube\.com/v/([a-zA-Z0-9_-]{11})(?![a-zA-Z0-9_-])", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
 
         // Vimeo patterns
-        ["vimeo"] = new Regex(@"vimeo\.com/(?:video/)?(?:channels/[^/]+/)?(\d+)", RegexOptions.Compiled | RegexOptions.IgnoreCase),
+        ["vimeo"] = new Regex(@"vimeo\.com/(?:video/)?(?:channels/[^/]+/)?(\d+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
 
         // Dailymotion patterns
-        ["dailymotion"] = new Regex(@"(?:dailymotion\.com/video/|dai\.ly/)([a-zA-Z0-9]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase),
+        ["dailymotion"] = new Regex(@"(?:dailymotion\.com/video/|dai\.ly/)([a-zA-Z0-9]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
     };
 
     public DuplicateDetectionService(

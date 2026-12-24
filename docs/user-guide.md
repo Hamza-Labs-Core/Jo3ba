@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.35.
+This guide covers Jo3ba 1.0.0-beta.36.
 
 ## Contents
 
@@ -366,6 +366,10 @@ The strip above the list switches views: **All videos**, **Not downloaded**, **N
 - **Recent** lists the videos downloaded, or found by a check, in the last 7 days. **Settings → General → Recent
   view shows the last … days** changes the days; 0 shows only the videos downloaded or found since the latest check or
   download started.
+
+Finished downloads appear in the Library by themselves, where the sort order puts them. If you have scrolled down, the
+rows you are reading stay in place. While a video's menu is open, the list waits until you close it. To see videos that
+a check just found, press `F5`.
 
 Right-click a view for **Mark all videos as**, **Descriptions**, **Export…** and **Details…**. They work on the videos
 the view shows now, with the selected channel, the search and the filters.
@@ -1128,9 +1132,10 @@ save by themselves. Each page has **Reset to defaults**.
 | Tools & updates | yt-dlp program and updates (youtube-dl works too, but yt-dlp is recommended: clips, comments, SponsorBlock and several audio tracks need it; you can enter the name of another youtube-dl fork) and **Leave out yt-dlp's own options** for youtube-dl and other forks; the JavaScript runtime yt-dlp uses and its program; FFmpeg program and installer; Streamlink installer (Windows); app version and updates |
 | Advanced | Log detail; SponsorBlock server; Splunk logging; reset all settings |
 
-**Interface language** changes the whole app at once; running downloads and what you are typing are kept. Logs, the
-terminal and messages from yt-dlp stay in English. In number boxes, type decimals with a point or a comma, without
-thousands separators.
+**Interface language** changes the whole app at once; running downloads and what you are typing are kept. **Computer's
+language**, which a new installation starts with, uses the language of your computer when Jo3ba has it, and English
+otherwise. Logs, the terminal and messages from yt-dlp stay in English. In number boxes, type decimals with a point or a
+comma, without thousands separators.
 
 ### Subtitles
 

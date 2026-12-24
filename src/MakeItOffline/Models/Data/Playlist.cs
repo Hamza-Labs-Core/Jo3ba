@@ -190,7 +190,7 @@ public partial class Playlist : ShownObject
     /// <summary>Its last check's error and warnings, for its details.</summary>
     [NotMapped]
     public string? CheckProblemsText => HasCheckProblems
-        ? string.Join("\n\n", new[] { LastCheckError, LastCheckWarnings }.Where(t => !string.IsNullOrWhiteSpace(t)))
+        ? Services.Loc.Join("\n\n", new[] { LastCheckError, LastCheckWarnings }.Where(t => !string.IsNullOrWhiteSpace(t)).Select(Services.Loc.ShownError))
         : null;
     public string? VpnRoute { get; set; }
     public DateTime CreatedAt { get; set; }

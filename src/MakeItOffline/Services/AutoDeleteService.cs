@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -17,7 +18,7 @@ public sealed record AutoDeleteCandidate(int VideoId, string Title, string FileP
     string ItemLabel = "", int Days = 0) : ShownRecord
 {
     public string Text => Loc.F("AutoDelete.DownloadedOn", DiskSpace.Format(Bytes), Title,
-        Loc.Text($"{DownloadedAt.ToLocalTime():yyyy-MM-dd}"));
+        DownloadedAt.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
 }
 
 /// <summary>What auto-delete would remove of one channel, playlist or library folder.</summary>

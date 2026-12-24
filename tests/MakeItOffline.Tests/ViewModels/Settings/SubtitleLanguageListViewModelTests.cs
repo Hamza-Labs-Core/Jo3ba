@@ -22,6 +22,9 @@ public sealed class SubtitleLanguageListViewModelTests
         list.Search = "Español";
         list.SelectedLanguageToAdd!.Code.Should().Be("es");
 
+        list.Search = "العَرَبِيّة";
+        list.SelectedLanguageToAdd!.Code.Should().Be("ar", "vowel marks do not matter");
+
         list.Search = "de";
         list.Matches.Should().Contain(l => l.Code == "de");
 

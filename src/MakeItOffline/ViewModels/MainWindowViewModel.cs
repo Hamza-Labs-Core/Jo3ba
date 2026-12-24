@@ -96,6 +96,8 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private object _currentContentViewModel;
 
+    partial void OnCurrentContentViewModelChanged(object value) => _libraryViewModel.IsShown = value == _libraryViewModel;
+
     // Computed properties for tab highlighting
     public bool IsLibraryActive => CurrentView == "Library";
     public bool IsQueueActive => CurrentView == "Queue";
@@ -608,11 +610,11 @@ public partial class MainWindowViewModel : ViewModelBase
     public ViewModels.Settings.SettingsViewModel SettingsScreen { get; }
 
     private ILocalizationService? _localization;
-    public IReadOnlyList<InterfaceLanguage> AvailableLanguages => _localization?.AvailableLanguages ?? [];
+    public IReadOnlyList<InterfaceLanguage> AvailableLanguages => _localization?.Choices ?? [];
 
     public InterfaceLanguage? SelectedLanguage
     {
-        get => AvailableLanguages.FirstOrDefault(language => language.Code == _localization?.CurrentLanguage);
+        get => _localization?.Choice;
         set
         {
             if (value != null && _localization != null)

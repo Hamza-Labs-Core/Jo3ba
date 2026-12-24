@@ -228,6 +228,8 @@ public sealed class MetadataRefreshServiceTests : IDisposable
     {
         var video = await AddDownloadedAsync("Gone", "deleted0001");
 
+        // Its years are Hijri, which a saved note does not follow. This changes the culture of this test only
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("ar-SA");
         var result = await Service().RefreshAsync([video.Id], "Gone");
 
         result.Unavailable.Should().Be(1);

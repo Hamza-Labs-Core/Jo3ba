@@ -36,7 +36,7 @@ public class LibraryExportService : ILibraryExportService
     public const string CurrentVersion = "2.0";
 
     /// <summary>"jo3ba-export-2026-12-01-093000.json"</summary>
-    public static string GetDefaultExportFileName() => $"jo3ba-export-{DateTime.Now:yyyy-MM-dd-HHmmss}.json";
+    public static string GetDefaultExportFileName() => FormattableString.Invariant($"jo3ba-export-{DateTime.Now:yyyy-MM-dd-HHmmss}.json");
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -2156,7 +2156,7 @@ public class LibraryExportService : ILibraryExportService
             return same.Id;
 
         var named = string.IsNullOrWhiteSpace(schedule.CustomDownloadName) ? []
-            : (_settings.CustomDownloads ?? []).Where(c => string.Equals(c.Name, schedule.CustomDownloadName, StringComparison.CurrentCultureIgnoreCase)).ToList();
+            : (_settings.CustomDownloads ?? []).Where(c => string.Equals(ArabicMarks.Without(c.Name), ArabicMarks.Without(schedule.CustomDownloadName), StringComparison.InvariantCultureIgnoreCase)).ToList();
         if (named.Count == 1)
             return named[0].Id;
 

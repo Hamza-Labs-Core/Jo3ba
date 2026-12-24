@@ -67,11 +67,10 @@ public class SettingsService : ISettingsService
     {
         try
         {
-            if (File.Exists(_settingsPath))
-            {
-                var json = File.ReadAllText(_settingsPath);
-                return Migrate(JsonSerializer.Deserialize<AppSettings>(json, _jsonOptions) ?? new AppSettings(), json);
-            }
+            if (!File.Exists(_settingsPath))
+                return SettingsDefaults.NewInstallation();
+            var json = File.ReadAllText(_settingsPath);
+            return Migrate(JsonSerializer.Deserialize<AppSettings>(json, _jsonOptions) ?? new AppSettings(), json);
         }
         catch (Exception ex)
         {
@@ -89,11 +88,10 @@ public class SettingsService : ISettingsService
     {
         try
         {
-            if (File.Exists(_settingsPath))
-            {
-                var json = await File.ReadAllTextAsync(_settingsPath);
-                return Migrate(JsonSerializer.Deserialize<AppSettings>(json, _jsonOptions) ?? new AppSettings(), json);
-            }
+            if (!File.Exists(_settingsPath))
+                return SettingsDefaults.NewInstallation();
+            var json = await File.ReadAllTextAsync(_settingsPath);
+            return Migrate(JsonSerializer.Deserialize<AppSettings>(json, _jsonOptions) ?? new AppSettings(), json);
         }
         catch (Exception ex)
         {
@@ -196,7 +194,7 @@ public class SettingsService : ISettingsService
     /// </summary>
     public async Task ResetToDefaultsAsync()
     {
-        var defaults = new AppSettings();
+        var defaults = SettingsDefaults.NewInstallation();
         await SaveSettingsAsync(defaults);
     }
 

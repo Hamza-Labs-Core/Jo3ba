@@ -226,11 +226,14 @@ public static class SettingsPortabilityService
     {
         Directory.CreateDirectory(folder);
         var when = nowLocal ?? DateTime.Now;
-        var path = Path.Combine(folder, $"settings-before-import-{when:yyyyMMdd-HHmmss}.json");
+        var path = Path.Combine(folder, FormattableString.Invariant($"settings-before-import-{when:yyyyMMdd-HHmmss}.json"));
         await File.WriteAllTextAsync(path, JsonSerializer.Serialize(current, JsonOptions));
         foreach (var old in Directory.GetFiles(folder, "settings-before-import-*.json")
-                     .OrderByDescending(f => Path.GetFileName(f), StringComparer.Ordinal)
-                     .Skip(BackupsToKeep))
+                     // Not by name: older versions wrote the year of the computer's calendar, such as 2569
+                     .Where(f => Path.GetFileName(f) != Path.GetFileName(path))
+                     .OrderByDescending(File.GetLastWriteTimeUtc)
+                     .ThenByDescending(f => Path.GetFileName(f), StringComparer.Ordinal)
+                     .Skip(BackupsToKeep - 1))
         {
             try
             {

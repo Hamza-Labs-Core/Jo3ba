@@ -15,7 +15,7 @@ internal sealed class SubscriptionMatcher
 {
     private readonly Dictionary<string, Channel> _channelsById = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Channel> _channelsByUrl = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, Channel> _channelsByName = new(StringComparer.CurrentCultureIgnoreCase);
+    private readonly Dictionary<string, Channel> _channelsByName = new(StringComparer.InvariantCultureIgnoreCase);
     private readonly Dictionary<string, Playlist> _playlistsById = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Playlist> _playlistsByUrl = new(StringComparer.Ordinal);
 
@@ -47,7 +47,7 @@ internal sealed class SubscriptionMatcher
 
     /// <summary>A channel of the library with the candidate's name, to warn that it may be the same one.</summary>
     public Channel? FindSameName(SubscriptionCandidate candidate) =>
-        string.IsNullOrWhiteSpace(candidate.Title) ? null : _channelsByName.GetValueOrDefault(candidate.Title.Trim());
+        string.IsNullOrWhiteSpace(candidate.Title) ? null : _channelsByName.GetValueOrDefault(ArabicMarks.Without(candidate.Title.Trim()));
 
     /// <summary>What adding the candidate would do.</summary>
     public SubscriptionMatch Match(SubscriptionCandidate candidate)
@@ -85,7 +85,7 @@ internal sealed class SubscriptionMatcher
         }
 
         if (!string.IsNullOrWhiteSpace(channel.Name))
-            _channelsByName.TryAdd(channel.Name.Trim(), channel);
+            _channelsByName.TryAdd(ArabicMarks.Without(channel.Name.Trim()), channel);
     }
 
     public void Register(Playlist playlist)

@@ -36,6 +36,18 @@ internal sealed class Tour(AppFixture app)
         await app.RunAsync("home");
     }
 
+    /// <summary>
+    /// Searches the Library and waits until the found row stays. The search starts a moment after typing and empties the
+    /// list before it fills it again; a reload that was already waiting can show the row before that.
+    /// </summary>
+    private async Task SearchLibraryAsync(string title)
+    {
+        await DoAsync("type", "Search videos...", title);
+        await DoAsync("vm", "run", "Library.Search");
+        await AppFixture.EventuallyAsync(async () => await app.RunAsync("vm", "get", "Library.IsLoading") == "False", "the search ends");
+        await DoAsync("wait", $"#VideoListBox >> row:{title}", "--timeout", "30");
+    }
+
     private async Task DoAsync(params string[] args) => await app.RunAsync(args);
 
     private async Task LookAsync() => await app.RunAsync("tree");
@@ -2613,8 +2625,7 @@ internal sealed class Tour(AppFixture app)
         await LiveSeeds.AddLivestreamAsync(app, live, MakeItOffline.Avalonia.Models.Data.VideoLiveStatus.Live);
         await DoAsync("home");
         await DoAsync("set", "Show", "All Videos");
-        await DoAsync("type", "Search videos...", upcoming);
-        await DoAsync("wait", $"#VideoListBox >> row:{upcoming}", "--timeout", "30");
+        await SearchLibraryAsync(upcoming);
         await DoAsync("contextmenu", $"#VideoListBox >> row:{upcoming}");
         await LookAsync();
         await DoAsync("click", "menuitem:Livestream");
@@ -2635,8 +2646,7 @@ internal sealed class Tour(AppFixture app)
             video.LiveRecording = MakeItOffline.Avalonia.Models.Data.LiveRecordingState.Interrupted;
             video.PartialFilePath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "unfinishtr1.mp4.part");
         });
-        await DoAsync("type", "Search videos...", interrupted);
-        await DoAsync("wait", $"#VideoListBox >> row:{interrupted}", "--timeout", "30");
+        await SearchLibraryAsync(interrupted);
         await DoAsync("contextmenu", $"#VideoListBox >> row:{interrupted}");
         await DoAsync("click", "menuitem:Livestream");
         await DoAsync("wait", "menuitem:Finish recording");
@@ -2646,8 +2656,7 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("press", "Escape");
         await DoAsync("clear", "Search videos...");
         await LiveSeeds.ForgetVideosAtAsync(app, interrupted);
-        await DoAsync("type", "Search videos...", live);
-        await DoAsync("wait", $"#VideoListBox >> row:{live}", "--timeout", "30");
+        await SearchLibraryAsync(live);
         await DoAsync("click", $"#VideoListBox >> row:{live} >> Add to download queue");
         await DoAsync("wait", "#LivestreamQueueDialog >> button:Queue anyway");
         await LookAsync();
@@ -2692,8 +2701,7 @@ internal sealed class Tour(AppFixture app)
         await LiveSeeds.AddLivestreamAsync(app, late, MakeItOffline.Avalonia.Models.Data.VideoLiveStatus.NotLive);
         await DoAsync("home");
         await DoAsync("set", "Show", "All Videos");
-        await DoAsync("type", "Search videos...", late);
-        await DoAsync("wait", $"#VideoListBox >> row:{late}", "--timeout", "30");
+        await SearchLibraryAsync(late);
         await DoAsync("menu", $"#VideoListBox >> row:{late}", "Refresh metadata");
         await DoAsync("wait", "#LibraryActionResult >> button:Cancel");
         await LookAsync();

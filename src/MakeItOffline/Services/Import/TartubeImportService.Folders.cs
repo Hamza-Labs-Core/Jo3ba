@@ -46,7 +46,7 @@ public partial class TartubeImportService
                 }
 
                 var name = node.Name.Length > 200 ? node.Name[..200] : node.Name;
-                var lower = name.ToLower();
+                var lower = name.ToLowerInvariant();
                 var existing = await _dbContext.Folders
                     .FirstOrDefaultAsync(f => f.ParentFolderId == parentId && f.Name.ToLower() == lower);
                 if (existing != null)

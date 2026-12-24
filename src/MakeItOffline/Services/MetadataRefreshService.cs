@@ -351,7 +351,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
             if (errorType is YtDlpErrorType.VideoUnavailable or YtDlpErrorType.AuthRequired)
             {
                 // The file and its status stay: it is all that is left of the video
-                var note = $"No longer available on the site (checked {_now():yyyy-MM-dd})";
+                var note = FormattableString.Invariant($"No longer available on the site (checked {_now():yyyy-MM-dd})");
                 await _videos.UpdateMetadataAsync(video.Id, new VideoMetadataUpdate { Note = note });
                 _logger.LogWarning("Video no longer available: VideoId={VideoId}, Url={Url}, ErrorType={ErrorType}", video.Id, video.Url, errorType);
                 return (Outcome.Unavailable, Loc.F("Library.NoLongerAvailableTitle", video.Title));

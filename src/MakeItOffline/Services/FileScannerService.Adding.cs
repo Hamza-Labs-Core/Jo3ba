@@ -50,7 +50,7 @@ public partial class FileScannerService
     private static readonly Regex NotAWord = new("[0-9_-]|[a-z][A-Z]", RegexOptions.Compiled);
 
     private static readonly Regex UnfinishedEnding =
-        new(@"(\.temp|\.f\d+(-\d+)?|\.[A-Za-z0-9]{2,5})?(\.part|\.ytdl|\.part-Frag\d+(\.part)?)?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        new(@"(\.temp|\.f\d+(-\d+)?|\.[A-Za-z0-9]{2,5})?(\.part|\.ytdl|\.part-Frag\d+(\.part)?)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     /// <summary>What an .info.json says about its video.</summary>
     internal sealed record FileDetails(

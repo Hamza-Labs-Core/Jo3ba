@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.36] - 2026-12-24
+
+### Added
+
+- **Interface language** can follow the computer: **Computer's language** shows Jo3ba in the computer's language when it
+  has it, otherwise in English. New installations start with it. Your current choice is kept.
+
+### Fixed
+
+- A finished download shows in the open Library at once, in its place in the order, without **Refresh**. The page, the
+  scroll position and the chosen video stay, also in the views for videos not downloaded, failed or missing.
+- A download that finishes no longer closes an open menu in the Library.
+- Results of schedules and custom downloads with several parts, such as failures and limits, are shown completely in the
+  interface language, also those saved by older versions. So are the problems of a channel's or playlist's last check.
+- On computers with another calendar, export file names, the backup list and notes use ordinary dates, and a new settings
+  backup is never the one that is removed.
+- On Turkish computers, tags, folders, comments and searches are found whatever the case of I and i.
+- Comment search finds Arabic words with or without vowel marks in every interface language.
+
 ## [1.0.0-beta.35] - 2026-12-24
 
 ### Added

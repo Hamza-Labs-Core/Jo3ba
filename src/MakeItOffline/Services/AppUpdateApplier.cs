@@ -671,7 +671,7 @@ public static class AppUpdateApplier
         {
             try
             {
-                var line = $"{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss.fff}Z {message}{Environment.NewLine}";
+                var line = FormattableString.Invariant($"{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss.fff}Z {message}{Environment.NewLine}");
                 File.AppendAllText(_path, line);
             }
             catch

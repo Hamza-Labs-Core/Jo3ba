@@ -22,7 +22,7 @@ public enum ContainerKind
 /// <summary>One error or warning of a check: whose it is, and what it said.</summary>
 public sealed record ContainerProblem(string Source, string Text)
 {
-    public override string ToString() => $"{Source}: {Loc.Shown(Text)}";
+    public override string ToString() => $"{Source}: {Loc.ShownError(Text)}";
 }
 
 /// <summary>

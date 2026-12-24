@@ -112,9 +112,10 @@ public class FolderRepository : IFolderRepository
     public async Task<Folder?> GetByNameAsync(string name, int? parentFolderId = null)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
+        var lower = name.ToLowerInvariant();
         return await context.Folders
             .AsNoTracking()
-            .Where(f => f.Name.ToLower() == name.ToLower() && f.ParentFolderId == parentFolderId)
+            .Where(f => f.Name.ToLower() == lower && f.ParentFolderId == parentFolderId)
             .FirstOrDefaultAsync();
     }
 
@@ -276,8 +277,9 @@ public class FolderRepository : IFolderRepository
     public async Task<bool> NameExistsAsync(string name, int? parentFolderId = null, int? excludeFolderId = null)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
+        var lower = name.ToLowerInvariant();
         var query = context.Folders
-            .Where(f => f.Name.ToLower() == name.ToLower() && f.ParentFolderId == parentFolderId);
+            .Where(f => f.Name.ToLower() == lower && f.ParentFolderId == parentFolderId);
 
         if (excludeFolderId.HasValue)
         {
@@ -327,7 +329,7 @@ public class FolderRepository : IFolderRepository
             return await GetAllAsync();
 
         await using var context = await _contextFactory.CreateDbContextAsync();
-        var lowerQuery = searchQuery.ToLower();
+        var lowerQuery = searchQuery.ToLowerInvariant();
         return await context.Folders
             .AsNoTracking()
             .Where(f => f.Name.ToLower().Contains(lowerQuery) ||

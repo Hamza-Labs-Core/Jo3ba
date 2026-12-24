@@ -28,7 +28,7 @@ public sealed class TartubeFileFinder
     private const int NewRow = -1;
 
     /// <summary>A piece yt-dlp downloads before joining video and audio: "title.f137.mp4".</summary>
-    private static readonly Regex FormatPiece = new(@"\.f\d+(-\d+)?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex FormatPiece = new(@"\.f\d+(-\d+)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     private static readonly Regex Brackets = new(@"\[([\w-]+)\]", RegexOptions.Compiled);
 

@@ -38,7 +38,7 @@ public partial class SubscriptionsViewModel
         var path = await FilePickers.PickSaveFileAsync(owner, new FilePickerSaveOptions
         {
             Title = Loc.T(opml ? "Subscriptions.ExportAsOpmlTitle" : "Subscriptions.ExportAsUrlListTitle"),
-            SuggestedFileName = $"jo3ba-subscriptions-{DateTime.Now:yyyy-MM-dd}.{(opml ? "opml" : "txt")}",
+            SuggestedFileName = FormattableString.Invariant($"jo3ba-subscriptions-{DateTime.Now:yyyy-MM-dd}.{(opml ? "opml" : "txt")}"),
             DefaultExtension = opml ? "opml" : "txt",
             FileTypeChoices =
             [
@@ -136,7 +136,7 @@ public partial class SubscriptionsViewModel
         return await FilePickers.PickSaveFileAsync(owner, new FilePickerSaveOptions
         {
             Title = Loc.F("SelectionExport.PickerTitle", count),
-            SuggestedFileName = $"jo3ba-selection-{DateTime.Now:yyyy-MM-dd-HHmmss}.json",
+            SuggestedFileName = FormattableString.Invariant($"jo3ba-selection-{DateTime.Now:yyyy-MM-dd-HHmmss}.json"),
             DefaultExtension = "json",
             FileTypeChoices =
             [

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -179,7 +180,7 @@ public class NamingService : INamingService
             switch (value)
             {
                 case DateTime dateTime:
-                    return dateTime.ToString("yyyyMMdd");
+                    return dateTime.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
 
                 case int intValue when tokenName == "playlist_index":
                     // Pad playlist index based on total count
@@ -198,9 +199,9 @@ public class NamingService : INamingService
 
                 case string strValue:
                     // Handle date strings
-                    if (tokenName == "upload_date" && DateTime.TryParse(strValue, out var parsedDate))
+                    if (tokenName == "upload_date" && DateTime.TryParse(strValue, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDate))
                     {
-                        return parsedDate.ToString("yyyyMMdd");
+                        return parsedDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
                     }
 
                     if (string.IsNullOrWhiteSpace(strValue))

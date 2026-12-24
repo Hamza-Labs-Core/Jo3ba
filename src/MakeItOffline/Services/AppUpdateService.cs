@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -906,7 +907,7 @@ public class AppUpdateService : IAppUpdateService
             var body = TryGetString(release, "body");
             DateTime? publishedAt = null;
             if (TryGetString(release, "published_at") is { } pubStr &&
-                DateTime.TryParse(pubStr, out var parsedDate))
+                DateTime.TryParse(pubStr, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDate))
             {
                 publishedAt = parsedDate;
             }

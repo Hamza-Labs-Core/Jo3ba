@@ -280,6 +280,8 @@ public class LocalizationCoverageTests
     /// </summary>
     private static readonly Dictionary<string, string[]> StaysEnglish = new()
     {
+        // German, from an older version: its place takes only a number
+        ["Services/SavedTexts.cs"] = ["{0:N0} ausgelassen, weil „Nicht laden“ an ist."],
         // Logs, and the result of a call that only the log gets
         ["Models/BandwidthSettings.cs"] = [],
         ["Models/DownloadSettings.cs"] = [],
@@ -295,6 +297,7 @@ public class LocalizationCoverageTests
         ["Services/UiFreezeWatch.cs"] = [],
         ["Services/VideoStateService.cs"] = [],
         ["Services/VpnServerRanking.cs"] = [],
+        ["ViewModels/LibraryViewModel.FinishedDownloads.cs"] = ["finished library downloads"],
         ["ViewModels/LibraryViewModel.SourceActions.cs"] = [],
         ["ViewModels/LibraryViewModel.States.cs"] = [],
         ["ViewModels/LibraryViewModel.cs"] = [],
