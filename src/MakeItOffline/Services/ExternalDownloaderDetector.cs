@@ -203,7 +203,7 @@ internal sealed record ExternalDownloader(string Executable, string? Arguments, 
     {
         Directory.CreateDirectory(folder);
         var rawTitle = item.Title?.Trim();
-        if (DownloadItem.IsPlaceholderTitle(rawTitle) ||
+        if (rawTitle == null || DownloadItem.IsPlaceholderTitle(rawTitle) ||
             string.Equals(rawTitle, "Unknown", StringComparison.OrdinalIgnoreCase))
         {
             rawTitle = "Stream";
