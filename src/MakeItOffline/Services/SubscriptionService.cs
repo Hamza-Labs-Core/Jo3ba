@@ -2938,11 +2938,11 @@ public partial class SubscriptionService : ISubscriptionService
 
     /// <summary>
     /// Gives a known video without an upload date the one the check found, so sort by upload date can place it.
-    /// A stored date is never replaced.
+    /// A stored date is only replaced when it is that of the file.
     /// </summary>
     private async Task FillUploadDateAsync(Video video, VideoData entry)
     {
-        if (video.UploadDate != null || entry.UploadDate is not { } date)
+        if (video.KnownUploadDate != null || entry.UploadDate is not { } date)
             return;
 
         if (await _videoRepository.SetUploadDateIfMissingAsync(video.Id, date))

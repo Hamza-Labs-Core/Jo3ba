@@ -121,7 +121,31 @@ public class Video
 
     // Metadata
     public string? Uploader { get; set; }
-    public DateTime? UploadDate { get; set; }
+    private DateTime? _uploadDate;
+
+    /// <summary>When the video came out. Another date ends <see cref="UploadDateFromFile"/>.</summary>
+    public DateTime? UploadDate
+    {
+        get => _uploadDate;
+        set
+        {
+            if (_uploadDate != value)
+                UploadDateFromFile = false;
+            _uploadDate = value;
+        }
+    }
+
+    /// <summary>
+    /// <see cref="UploadDate"/> is only the date of the file a scan found, as Tartube takes it when nothing else says when
+    /// the video came out. A date from the site or an .info.json replaces it, and neither auto-delete nor file names use
+    /// it. Added by SchemaRepair.
+    /// </summary>
+    public bool UploadDateFromFile { get; set; }
+
+    /// <summary><see cref="UploadDate"/> unless it is only the date of the file.</summary>
+    [NotMapped]
+    public DateTime? KnownUploadDate => UploadDateFromFile ? null : UploadDate;
+
     public long? ViewCount { get; set; }
 
     /// <summary>The youngest age the site allows to watch it (yt-dlp's <c>age_limit</c>, 18 for adults only); null when unknown.</summary>

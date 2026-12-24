@@ -183,6 +183,9 @@ public class ExportVideo
     public string? FileHash { get; set; }
     public string? Uploader { get; set; }
     public DateTime? UploadDate { get; set; }
+
+    /// <summary>The upload date is only that of the file (<see cref="Video.UploadDateFromFile"/>).</summary>
+    public bool UploadDateFromFile { get; set; }
     public DateTime? ListedDate { get; set; }
     public long? ListRank { get; set; }
     public long? ViewCount { get; set; }

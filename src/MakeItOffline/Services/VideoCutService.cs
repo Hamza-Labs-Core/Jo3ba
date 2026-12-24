@@ -548,6 +548,7 @@ public sealed class VideoCutService : IVideoCutService
             Quality = video.Quality,
             Uploader = video.Uploader,
             UploadDate = video.UploadDate,
+            UploadDateFromFile = video.UploadDateFromFile,
             Status = Models.Data.DownloadStatus.Complete,
             CreatedAt = now,
             DownloadedAt = now,

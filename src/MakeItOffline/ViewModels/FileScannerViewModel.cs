@@ -80,6 +80,19 @@ public partial class FileScannerViewModel : ObservableObject
     /// <summary>One path a line; the log has the rest of a long list.</summary>
     public string UncertainFilesText => string.Join('\n', UncertainFiles.Take(100)) + (UncertainFiles.Count > 100 ? "\n…" : string.Empty);
 
+    /// <summary>Videos marked as not downloaded because their file is gone.</summary>
+    [ObservableProperty]
+    private int _markedNotDownloaded;
+
+    /// <summary>Folders that could not be read, so that their videos stay as they are.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUnreachedFolders), nameof(UnreachedFoldersText))]
+    private IReadOnlyList<string> _unreachedFolders = [];
+
+    public bool HasUnreachedFolders => UnreachedFolders.Count > 0;
+
+    public string UnreachedFoldersText => string.Join('\n', UnreachedFolders.Take(100)) + (UnreachedFolders.Count > 100 ? "\n…" : string.Empty);
+
     [ObservableProperty]
     private string _duration = string.Empty;
 
@@ -236,7 +249,8 @@ public partial class FileScannerViewModel : ObservableObject
                     using var activity = new LibraryActivity();
                     await using var context = CreateContext();
                     var settings = App.ServiceProvider?.GetService(typeof(Models.AppSettings)) as Models.AppSettings;
-                    var scannerService = new FileScannerService(context, _scannerLogger, Models.FileMatchRule.From(settings));
+                    var scannerService = new FileScannerService(context, _scannerLogger, Models.FileMatchRule.From(settings),
+                        FileScannerService.LengthReader(settings));
                     return await scannerService.ScanAndMatchFilesAsync(
                         DownloadsPath,
                         progress,
@@ -261,6 +275,8 @@ public partial class FileScannerViewModel : ObservableObject
             MatchedVideos = result.MatchedVideos;
             AddedVideos = result.AddedVideos;
             UncertainFiles = result.UncertainFiles;
+            MarkedNotDownloaded = result.MarkedNotDownloaded;
+            UnreachedFolders = result.UnreachedFolders;
             UnmatchedVideos = result.NotFound;
             MatchedById = result.MatchedById;
             MatchedByTitle = result.MatchedByTitle;
@@ -284,8 +300,8 @@ public partial class FileScannerViewModel : ObservableObject
                 ErrorMessage = result.ErrorMessage;
                 StatusMessage = Loc.T("FileScanner.ScanFailed2");
                 _logger?.LogError("Scan failed: {Error}", result.ErrorMessage);
-                // A stopped scan keeps the videos it added
-                if (result.AddedVideos > 0)
+                // A stopped scan keeps what it saved
+                if (result.HasChanges)
                     ScanCompletedSuccessfully?.Invoke(this, EventArgs.Empty);
                 return;
             }
@@ -298,7 +314,7 @@ public partial class FileScannerViewModel : ObservableObject
             StatusMessage = Loc.F("FileScanner.ScanCompleteMatchedFilesAnd", MatchedVideos, VideosWithThumbnailsUpdated, AddedVideos);
 
             // Raise event to notify parent window that scan completed successfully
-            if (result.MatchedVideos > 0 || result.AddedVideos > 0 || result.EntriesTakenOver > 0 || result.ThumbnailsMatched > 0)
+            if (result.HasChanges)
             {
                 ScanCompletedSuccessfully?.Invoke(this, EventArgs.Empty);
             }

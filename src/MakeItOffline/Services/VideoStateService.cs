@@ -189,21 +189,7 @@ public sealed class VideoStateService : IVideoStateService
                 if (video.Status != DownloadStatus.Complete &&
                     (video.Status == DownloadStatus.Downloading || string.IsNullOrEmpty(video.FilePath)))
                     continue;
-                video.Status = DownloadStatus.Queued;
-                video.DownloadedAt = null;
-                // Without a file it is offered for download; the file itself stays on disk, to be linked again
-                var file = video.FileRemovedAt == null ? video.FilePath : null;
-                video.FilePath = null;
-                video.UnlinkedFilePath = file;
-                video.MarkedNotDownloadedAt = now;
-                video.FileRemovedAt = null;
-                // As in Tartube, a video that is not downloaded is not archived, new or missing
-                video.IsArchived = false;
-                video.ArchivedAt = null;
-                VideoMarks.SetNew(video, false, now);
-                video.IsMissing = false;
-                video.MissingDetectedAt = null;
-                video.MissingReason = null;
+                VideoMarks.SetNotDownloaded(video, now);
                 changed++;
             }
         }

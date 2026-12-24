@@ -306,11 +306,8 @@ public partial class TartubeImportService
                 _drives[root] = there = Directory.Exists(root);
             if (!there || File.Exists(full))
                 return false;
-            // Elsewhere than on Windows a drive is a folder, which stays or goes when it is taken off
-            return OperatingSystem.IsWindows() || !MountFolders.Any(f => full.StartsWith(f, StringComparison.Ordinal)) || Directory.Exists(Path.GetDirectoryName(full));
+            return !DiskSpace.IsInMountFolder(full) || Directory.Exists(Path.GetDirectoryName(full));
         }
-
-        private static readonly string[] MountFolders = ["/media/", "/mnt/", "/run/media/", "/Volumes/"];
     }
 
     private const int PathBatchSize = 500;

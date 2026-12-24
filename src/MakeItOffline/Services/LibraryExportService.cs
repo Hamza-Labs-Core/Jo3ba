@@ -1027,6 +1027,7 @@ public class LibraryExportService : ILibraryExportService
             FileHash = video.FileHash,
             Uploader = video.Uploader,
             UploadDate = video.UploadDate,
+            UploadDateFromFile = video.UploadDateFromFile,
             ListedDate = video.ListedDate,
             ListRank = video.ListRank,
             ViewCount = video.ViewCount,
@@ -1275,6 +1276,7 @@ public class LibraryExportService : ILibraryExportService
         video.FileHash = export.FileHash;
         video.Uploader = export.Uploader;
         video.UploadDate = export.UploadDate;
+        video.UploadDateFromFile = export.UploadDateFromFile;
         video.ListedDate = export.ListedDate;
         video.ListRank = export.ListRank;
         video.ViewCount = export.ViewCount;

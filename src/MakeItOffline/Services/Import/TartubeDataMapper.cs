@@ -320,7 +320,7 @@ public class TartubeDataMapper
             existing.Description = mapped.Description;
         if (string.IsNullOrWhiteSpace(existing.Uploader))
             existing.Uploader = mapped.Uploader;
-        existing.UploadDate ??= mapped.UploadDate;
+        existing.UploadDate = existing.KnownUploadDate ?? mapped.UploadDate ?? existing.UploadDate;
         existing.Duration ??= mapped.Duration;
         existing.Timestamps ??= mapped.Timestamps;
         existing.Slices ??= mapped.Slices;

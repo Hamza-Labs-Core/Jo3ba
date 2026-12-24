@@ -146,6 +146,15 @@ public static class DiskSpace
         }
     }
 
+    private static readonly string[] MountFolders = ["/media/", "/mnt/", "/run/media/", "/Volumes/"];
+
+    /// <summary>
+    /// Whether the path is where drives are put elsewhere than on Windows: there a drive is a folder, which can stay,
+    /// empty, when the drive is taken off.
+    /// </summary>
+    public static bool IsInMountFolder(string path) =>
+        !OperatingSystem.IsWindows() && MountFolders.Any(f => path.StartsWith(f, StringComparison.Ordinal));
+
     /// <summary>The folders grouped by drive, each drive read once.</summary>
     public static IReadOnlyList<DriveUsage> Drives(IEnumerable<string?> folders, IDriveInfoProvider provider)
     {
