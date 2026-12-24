@@ -45,6 +45,7 @@ public sealed class GalleryRows : IDisposable
 {
     private readonly ObservableCollection<Video> _source;
     private int _columns = 1;
+    private bool _isChanging;
 
     public GalleryRows(ObservableCollection<Video> source)
     {
@@ -79,8 +80,27 @@ public sealed class GalleryRows : IDisposable
         return Math.Max(1, (int)Math.Floor((width + gap) / (cardWidth + gap)));
     }
 
+    /// <summary>Several changes that cut the rows once, when the result is disposed.</summary>
+    public IDisposable ChangeOnce()
+    {
+        _isChanging = true;
+        return new Change(this);
+    }
+
+    private sealed class Change(GalleryRows rows) : IDisposable
+    {
+        public void Dispose()
+        {
+            rows._isChanging = false;
+            rows.Rebuild();
+        }
+    }
+
     private void OnSourceChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        if (_isChanging)
+            return;
+
         if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems != null &&
             e.NewStartingIndex == _source.Count - e.NewItems.Count)
         {

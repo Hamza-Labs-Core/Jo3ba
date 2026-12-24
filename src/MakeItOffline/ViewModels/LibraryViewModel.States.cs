@@ -248,24 +248,18 @@ public partial class LibraryViewModel
     {
         await RefreshSystemViewCountsAsync();
         var previous = Videos.FirstOrDefault(v => v.Url == url);
-        if (previous == null)
-        {
-            ShowFinishedDownloads();
+        ShowFinishedDownload(url);
+        // A row that may leave this view, or is in use, changes only with the others
+        if (previous == null || !IsShown || IsListInUse() ||
+            CurrentFilter.Downloaded == false || CurrentFilter.Status != null || CurrentFilter.MissingOnly)
             return;
-        }
-
-        if (CurrentFilter.Downloaded == false || CurrentFilter.Status != null || CurrentFilter.MissingOnly)
-        {
-            await RefreshCurrentPageAsync();
-            return;
-        }
 
         try
         {
-            // Keep the scroll position and already loaded chunks when a visible download finishes.
+            // Its file shows at once; it goes to its place in the order with the next gathered change
             var saved = await UiThread.QueryAsync("finished library video", () => _videoRepository.GetByIdAsync(previous.Id), IsOnUiThread);
             var index = Videos.IndexOf(previous);
-            if (index < 0 || saved == null)
+            if (index < 0 || saved == null || IsListInUse())
                 return;
 
             saved.IsWatched = previous.IsWatched;

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
@@ -11,7 +12,7 @@ namespace MakeItOffline.Avalonia.ViewModels;
 /// <summary>
 /// Finished downloads that the open list does not show yet. They are put into it in place: the page, the scroll
 /// position, the selection and the Inspector stay. Downloads that finish together are read together, and nothing is
-/// read while another page is shown.
+/// read while another page is shown or a menu or button of the list is in use.
 /// </summary>
 public partial class LibraryViewModel
 {
@@ -21,12 +22,26 @@ public partial class LibraryViewModel
     private bool _isShown = true;
     private bool _missesDownloads;
     private bool _isAddingDownloads;
-    private TimeSpan _gatherTime = TimeSpan.FromSeconds(1);
+    private bool _isMergingRows;
+    private TimeSpan _pause = TimeSpan.Zero;
+
+    /// <summary>The addresses of finished downloads whose rows still show them as they were.</summary>
+    private readonly HashSet<string> _finishedUrls = [];
+
+    /// <summary>Ends the pause before the next reading.</summary>
+    private readonly SemaphoreSlim _readNow = new(0, 1);
+
+    /// <summary>The shortest pause in which finished downloads are gathered; tests change it.</summary>
+    internal TimeSpan GatherTime { get; set; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>Whether a menu of the list or gallery is open or the pointer is pressed in it. The view answers.</summary>
+    internal Func<bool> IsListInUse { get; set; } = () => false;
 
     /// <summary>Raised before and after finished downloads are put into the list, so the view can keep its place.</summary>
     public event EventHandler? DownloadsAdding;
 
-    public event EventHandler? DownloadsAdded;
+    /// <summary>Tells which videos got a new place or left, so that the view keeps its place by another row.</summary>
+    public event EventHandler<IReadOnlySet<int>>? DownloadsAdded;
 
     /// <summary>Whether the Library is the page the window shows. Opening it adds what was downloaded meanwhile.</summary>
     internal bool IsShown
@@ -38,17 +53,29 @@ public partial class LibraryViewModel
                 return;
 
             _isShown = value;
-            if (value && _missesDownloads)
-                _ = AddFinishedDownloadsAsync(TimeSpan.Zero);
+            if (value)
+                AddWaitingDownloadsNow();
         }
     }
 
-    /// <summary>A finished download is not in the list: it is added soon, or when the Library is opened.</summary>
-    private void ShowFinishedDownloads()
+    /// <summary>The Library was opened, or its menu or button is no longer in use: what waits is added without a pause.</summary>
+    internal void AddWaitingDownloadsNow()
+    {
+        if (!_missesDownloads)
+            return;
+
+        if (!_isAddingDownloads)
+            _ = AddFinishedDownloadsAsync(TimeSpan.Zero);
+        else if (_readNow.CurrentCount == 0)
+            _readNow.Release();
+    }
+
+    /// <summary>A download finished: the list shows it in its place soon, or when the Library is opened.</summary>
+    private void ShowFinishedDownload(string url)
     {
         _missesDownloads = true;
-        if (IsShown)
-            _ = AddFinishedDownloadsAsync(_gatherTime);
+        _finishedUrls.Add(url);
+        _ = AddFinishedDownloadsAsync(_pause > GatherTime ? _pause : GatherTime);
     }
 
     private async Task AddFinishedDownloadsAsync(TimeSpan wait)
@@ -59,20 +86,20 @@ public partial class LibraryViewModel
         _isAddingDownloads = true;
         try
         {
-            while (_missesDownloads && IsShown)
+            while (_missesDownloads && IsShown && !IsListInUse())
             {
-                await Task.Delay(wait);
-                wait = _gatherTime;
+                await _readNow.WaitAsync(wait);
+                wait = GatherTime;
                 // A page that loads, or a typed search that waits, reads everything itself
-                if (!_missesDownloads || !IsShown || IsBusyLoading)
+                if (!_missesDownloads || !IsShown || IsListInUse() || IsBusyLoading)
                     continue;
 
                 var watch = Stopwatch.StartNew();
                 await MergePageAsync();
                 // In a large library the reading takes at most about a tenth of the time
                 var pause = watch.Elapsed * 10;
-                _gatherTime = wait = pause < TimeSpan.FromSeconds(1) ? TimeSpan.FromSeconds(1)
-                    : pause > LongestGatherTime ? LongestGatherTime : pause;
+                _pause = pause > LongestGatherTime ? LongestGatherTime : pause;
+                wait = _pause > GatherTime ? _pause : GatherTime;
             }
         }
         finally
@@ -88,6 +115,7 @@ public partial class LibraryViewModel
     private async Task MergePageAsync()
     {
         _missesDownloads = false;
+        var finished = _finishedUrls.ToHashSet();
         try
         {
             var filter = CurrentFilter;
@@ -95,24 +123,27 @@ public partial class LibraryViewModel
             var (generation, nextChunk, continuous) = (_feedGeneration, _nextChunkOffset, ContinuousScrollMode);
             var (loaded, shownTotal) = (Videos.Count, TotalCount);
             var skip = continuous ? _windowStartOffset : (page - 1) * pageSize;
-            var (count, videos) = await UiThread.QueryAsync("finished library downloads", async () =>
+            var chosenId = SelectedVideo?.Id;
+            var (count, videos, chosen) = await UiThread.QueryAsync("finished library downloads", async () =>
             {
                 var total = await _videoRepository.CountAsync(filter);
                 // Continuous scroll: the rows that were loaded, and room for the added ones
                 var take = continuous
                     ? Math.Min(Math.Max(MaxInMemoryVideos, loaded), Math.Max(pageSize, loaded + Math.Max(0, total - shownTotal)))
                     : pageSize;
-                return (total, await _videoRepository.GetPageAsync(filter, sort, descending, skip, take));
+                var rows = await _videoRepository.GetPageAsync(filter, sort, descending, skip, take);
+                // The chosen video stays although its download took it out of this view
+                return (total, rows, chosenId is { } id && rows.All(v => v.Id != id) ? await _videoRepository.GetByIdAsync(id) : null);
             }, IsOnUiThread);
 
-            if (IsBusyLoading || generation != _feedGeneration || nextChunk != _nextChunkOffset || loaded != Videos.Count)
+            if (IsBusyLoading || !IsShown || IsListInUse() || chosenId != SelectedVideo?.Id || generation != _feedGeneration || nextChunk != _nextChunkOffset || loaded != Videos.Count)
             {
-                // The list changed while it was read
+                // The list changed or was taken in use while it was read
                 _missesDownloads = true;
                 return;
             }
 
-            if (videos.Count == 0 && count > 0 && !continuous)
+            if (videos.Count == 0 && page > 1 && !continuous)
             {
                 // The videos left are on fewer pages than before
                 await LoadPageAsync(Math.Max(1, (int)Math.Ceiling((double)count / pageSize)));
@@ -120,8 +151,9 @@ public partial class LibraryViewModel
             }
 
             DownloadsAdding?.Invoke(this, EventArgs.Empty);
-            MergeRows(videos);
-            DownloadsAdded?.Invoke(this, EventArgs.Empty);
+            var moved = MergeRows(videos, chosen, finished);
+            _finishedUrls.ExceptWith(finished);
+            DownloadsAdded?.Invoke(this, moved);
             TotalCount = count;
             TotalPages = Math.Max(1, (int)Math.Ceiling((double)count / pageSize));
             LoadedCount = Videos.Count;
@@ -145,32 +177,69 @@ public partial class LibraryViewModel
     }
 
     /// <summary>
-    /// Makes the list show <paramref name="videos"/>, keeping the rows it has already. The chosen video stays, as the
-    /// last row, when new ones push it off the page, so that the Inspector keeps showing it.
+    /// Makes the list show <paramref name="videos"/>, keeping the rows it has already, except those of
+    /// <paramref name="finished"/> downloads, which are new and go where the order puts them. The chosen video stays, as
+    /// the last row, when it is not among them, so that the Inspector keeps showing it: <paramref name="chosenNow"/> is it
+    /// as it is saved now. Returns the videos of the finished rows.
     /// </summary>
-    private void MergeRows(IReadOnlyList<Video> videos)
+    private HashSet<int> MergeRows(IReadOnlyList<Video> videos, Video? chosenNow, HashSet<string> finished)
     {
         var chosen = SelectedVideo;
-        var wanted = videos.Select(v => v.Id).ToHashSet();
-        for (var i = Videos.Count - 1; i >= 0; i--)
+        var wanted = videos.ToDictionary(v => v.Id);
+        var moved = new HashSet<int>();
+        _isMergingRows = true;
+        try
         {
-            if (!wanted.Contains(Videos[i].Id) && Videos[i].Id != chosen?.Id)
-                Videos.RemoveAt(i);
+            using var rowsOnce = _galleryRows?.ChangeOnce();
+            for (var i = Videos.Count - 1; i >= 0; i--)
+            {
+                var row = Videos[i];
+                var isFinished = finished.Contains(row.Url);
+                if (isFinished)
+                    moved.Add(row.Id);
+                if (!wanted.ContainsKey(row.Id) && row.Id == chosen?.Id)
+                {
+                    if (isFinished && chosenNow != null)
+                    {
+                        chosenNow.IsWatched = row.IsWatched;
+                        chosenNow.WatchPercent = row.WatchPercent;
+                        Videos[i] = chosen = chosenNow;
+                    }
+                }
+                else if (isFinished || !wanted.ContainsKey(row.Id))
+                {
+                    Videos.RemoveAt(i);
+                }
+            }
+
+            var shown = Videos.ToDictionary(v => v.Id);
+            for (var i = 0; i < videos.Count; i++)
+            {
+                if (i < Videos.Count && Videos[i].Id == videos[i].Id)
+                    continue;
+
+                if (shown.TryGetValue(videos[i].Id, out var row))
+                    Videos.Remove(row);
+                Videos.Insert(i, row ?? videos[i]);
+            }
+
+            for (var i = 0; i < SelectedVideos.Count; i++)
+            {
+                if (finished.Contains(SelectedVideos[i].Url) && wanted.TryGetValue(SelectedVideos[i].Id, out var saved))
+                    SelectedVideos[i] = saved;
+            }
         }
-
-        var shown = Videos.ToDictionary(v => v.Id);
-        for (var i = 0; i < videos.Count; i++)
+        finally
         {
-            if (i < Videos.Count && Videos[i].Id == videos[i].Id)
-                continue;
-
-            if (shown.TryGetValue(videos[i].Id, out var row))
-                Videos.Remove(row);
-            Videos.Insert(i, row ?? videos[i]);
+            _isMergingRows = false;
         }
 
         // The list box clears the choice when its row moves
+        if (chosen != null && finished.Contains(chosen.Url) && wanted.TryGetValue(chosen.Id, out var chosenRow))
+            chosen = chosenRow;
         if (SelectedVideo != chosen)
             SelectedVideo = chosen;
+        NotifyUiRedesignStateChanged();
+        return moved;
     }
 }

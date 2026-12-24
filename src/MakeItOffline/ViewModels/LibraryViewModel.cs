@@ -374,7 +374,11 @@ public partial class LibraryViewModel : ViewModelBase
             UpdateBatchCommandStates();
         };
 
-        Videos.CollectionChanged += (_, _) => NotifyUiRedesignStateChanged();
+        Videos.CollectionChanged += (_, _) =>
+        {
+            if (!_isMergingRows)
+                NotifyUiRedesignStateChanged();
+        };
 
         InitialLoad = InitializeAsync();
     }
@@ -720,6 +724,7 @@ public partial class LibraryViewModel : ViewModelBase
         {
             Videos.Clear();
             _missesDownloads = false;
+            _finishedUrls.Clear();
             var skip = (effectivePage - 1) * PageSize;
 
             var filter = CurrentFilter;

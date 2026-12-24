@@ -238,4 +238,123 @@ public sealed class LibraryFinishedDownloadsTests : IDisposable
         Shown(library).Should().Equal(Down(62, 1));
         library.HasMoreChunks.Should().BeFalse();
     }
+
+    /// <summary>Adds a video that is not downloaded yet, so it has no date and comes last.</summary>
+    private async Task AddWaitingAsync(params int[] numbers)
+    {
+        await using var context = _factory.CreateDbContext();
+        context.Videos.AddRange(numbers.Select(n => new Video { Url = Url(n), Title = $"video {n:000}", Status = DownloadStatus.Queued, CreatedAt = Start }));
+        await context.SaveChangesAsync();
+    }
+
+    private async Task FinishAsync(LibraryViewModel library, int number)
+    {
+        await using (var context = _factory.CreateDbContext())
+        {
+            var video = await context.Videos.SingleAsync(v => v.Url == Url(number));
+            (video.Status, video.FilePath, video.DownloadedAt) = (DownloadStatus.Complete, $"{number}.mp4", Start.AddMinutes(number));
+            await context.SaveChangesAsync();
+        }
+
+        await library.RefreshCompletedDownloadAsync(Url(number));
+    }
+
+    [Fact]
+    public async Task DownloadShownWhileItRan_GoesToItsPlaceWhenItFinishes()
+    {
+        await AddAsync(1, 5);
+        await AddWaitingAsync(90);
+        var library = await OpenAsync();
+        Shown(library).Should().Equal(5, 4, 3, 2, 1, 90);
+        library.SelectedVideo = library.Videos[^1];
+        library.SelectedVideos.Add(library.Videos[^1]);
+
+        await FinishAsync(library, 90);
+        await TestWait.ForIdleAsync(library);
+
+        Shown(library).Should().Equal(90, 5, 4, 3, 2, 1);
+        library.Videos[0].FilePath.Should().Be("90.mp4");
+        library.SelectedVideo.Should().BeSameAs(library.Videos[0]);
+        library.SelectedVideos.Should().ContainSingle().Which.Should().BeSameAs(library.Videos[0]);
+    }
+
+    [Theory]
+    [InlineData(LibraryShow.NotDownloaded)]
+    [InlineData(LibraryShow.Queued)]
+    [InlineData(LibraryShow.Missing)]
+    public async Task ViewADownloadLeaves_DropsItInPlace_AndKeepsTheChosenVideo(LibraryShow show)
+    {
+        await AddWaitingAsync(1, 2, 3, 4);
+        await using (var context = _factory.CreateDbContext())
+            await context.Videos.ExecuteUpdateAsync(s => s.SetProperty(v => v.IsMissing, true));
+        var library = await OpenAsync();
+        library.ChooseShow(show);
+        await TestWait.ForIdleAsync(library);
+        library.Videos.Should().HaveCount(4);
+        var chosen = library.Videos.Single(v => v.Url == Url(4));
+        library.SelectedVideo = chosen;
+        var loads = 0;
+        library.PageLoaded += (_, _) => loads++;
+        var before = _reads.Count;
+
+        await using (var context = _factory.CreateDbContext())
+            await context.Videos.Where(v => v.Url == Url(1) || v.Url == Url(2)).ExecuteUpdateAsync(s => s.SetProperty(v => v.IsMissing, false));
+        await FinishAsync(library, 1);
+        await FinishAsync(library, 2);
+        await TestWait.ForIdleAsync(library);
+
+        Shown(library).Should().BeEquivalentTo([3, 4]);
+        library.TotalCount.Should().Be(2);
+        library.SelectedVideo.Should().BeSameAs(chosen);
+        loads.Should().Be(0, "a loaded page scrolls to the top");
+        (_reads.Count - before).Should().Be(1, "both are read together");
+
+        // The chosen one finishes itself: it stays open, as it is now
+        await using (var context = _factory.CreateDbContext())
+            await context.Videos.Where(v => v.Url == Url(4)).ExecuteUpdateAsync(s => s.SetProperty(v => v.IsMissing, false));
+        await FinishAsync(library, 4);
+        await TestWait.ForIdleAsync(library);
+        library.TotalCount.Should().Be(1);
+        library.SelectedVideo!.FilePath.Should().Be("4.mp4");
+
+        // Nothing is read while another page is shown
+        library.IsShown = false;
+        before = _reads.Count;
+        await FinishAsync(library, 3);
+        await TestWait.ForIdleAsync(library);
+        _reads.Count.Should().Be(before);
+    }
+
+    [Fact]
+    public async Task OpeningTheLibraryDuringThePause_AddsAtOnce()
+    {
+        var library = await OpenAsync();
+        library.GatherTime = TimeSpan.FromMinutes(5);
+        await AddAsync(1, 1);
+        await library.RefreshCompletedDownloadAsync(Url(1));
+        library.Videos.Should().BeEmpty();
+
+        library.IsShown = false;
+        library.IsShown = true;
+
+        await TestWait.UntilAsync(() => library.Videos.Count == 1, "the download is added without the pause");
+    }
+
+    [Fact]
+    public async Task ManyRowsAddedTogether_CutTheGalleryRowsOnce()
+    {
+        await AddAsync(1, 5);
+        var library = await OpenAsync();
+        library.SetGalleryWidth(800);
+        var changes = 0;
+        library.GalleryRows.CollectionChanged += (_, _) => changes++;
+
+        await AddAsync(6, 15);
+        await library.RefreshCompletedDownloadAsync(Url(20));
+        await TestWait.ForIdleAsync(library);
+
+        library.GalleryRows.SelectMany(r => r.Videos).Should().Equal(library.Videos);
+        library.Videos.Should().HaveCount(20);
+        changes.Should().Be(1);
+    }
 }

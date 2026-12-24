@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAssertions;
@@ -124,4 +126,111 @@ public sealed class LibraryFinishedDownloadsScrollTests : IDisposable
             window.Close();
         }
     }
+
+    private async Task WithViewAsync(bool gallery, Func<LibraryViewModel, LibraryView, Window, ItemsControl, Task> check)
+    {
+        await AddAsync(1, 100);
+        var library = new LibraryViewModel(new VideoRepository(_factory), _factory, folderRepository: new FolderRepository(_factory)) { PageSize = 100 };
+        library.GatherTime = TimeSpan.FromMilliseconds(20);
+        if (gallery)
+            library.SetGridViewModeCommand.Execute(null);
+        var view = new LibraryView { DataContext = library };
+        var window = new Window { Width = 1400, Height = 900, Content = view };
+        window.Show();
+        try
+        {
+            await SettleAsync(library);
+            var rows = view.FindControl<ItemsControl>(gallery ? "GalleryRowsControl" : "VideoListBox")!;
+            var scroll = gallery ? view.FindControl<ScrollViewer>("GalleryScrollViewer")! : (ScrollViewer)((ListBox)rows).Scroll!;
+            scroll.Offset = new Vector(0, scroll.Extent.Height / 3);
+            await SettleAsync(library);
+            await check(library, view, window, rows);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static async Task RunAsync(int milliseconds = 300)
+    {
+        for (var i = 0; i < milliseconds / 20; i++)
+        {
+            await Task.Delay(20);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task OpenMenu_StaysOpen_AndTheDownloadIsAddedWhenItCloses(bool gallery) => WithViewAsync(gallery, async (library, _, window, rows) =>
+    {
+        var owner = rows.GetVisualDescendants().OfType<Control>().Where(c => c.ContextMenu != null)
+            .First(c => c.TranslatePoint(default, window) is { } p && p.Y is > 250 and < 600);
+        var menu = owner.ContextMenu!;
+        menu.Open(owner);
+        await RunAsync(100);
+        menu.IsOpen.Should().BeTrue();
+
+        await AddAsync(101, 1);
+        await library.RefreshCompletedDownloadAsync("https://example.com/101");
+        await RunAsync();
+        menu.IsOpen.Should().BeTrue("a finished download does not close the menu");
+        library.Videos.Should().HaveCount(100).And.NotContain(v => v.Title == "video 101");
+
+        menu.Close();
+        await RunAsync();
+        await SettleAsync(library);
+        library.Videos[0].Title.Should().Be("video 101");
+    });
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ButtonHeldDown_KeepsItsClick(bool gallery) => WithViewAsync(gallery, async (library, _, window, rows) =>
+    {
+        // The middle of a visible button that really gets the pointer
+        var (button, at) = rows.GetVisualDescendants().OfType<Button>()
+            .Where(b => b is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true })
+            .Select(b => (b, p: b.TranslatePoint(new Point(b.Bounds.Width / 2, b.Bounds.Height / 2), window)!.Value))
+            .First(x => x.p.Y is > 250 and < 850 && window.InputHitTest(x.p) is Visual hit && x.b.IsVisualAncestorOf(hit));
+        var clicks = 0;
+        button.Command = null;
+        button.Click += (_, e) =>
+        {
+            clicks++;
+            e.Handled = true;
+        };
+
+        window.MouseDown(at, MouseButton.Left);
+        await AddAsync(101, 1);
+        await library.RefreshCompletedDownloadAsync("https://example.com/101");
+        await RunAsync();
+        library.Videos.Should().NotContain(v => v.Title == "video 101");
+        window.MouseUp(at, MouseButton.Left);
+        clicks.Should().Be(1);
+
+        await RunAsync();
+        await SettleAsync(library);
+        library.Videos[0].Title.Should().Be("video 101");
+    });
+
+    [AvaloniaFact]
+    public Task FinishedRowAtTheTopEdge_GoesUp_AndTheRowsUnderItStay() => WithViewAsync(false, async (library, _, _, rows) =>
+    {
+        var scroll = (ScrollViewer)((ListBox)rows).Scroll!;
+        var first = TopRow(rows, scroll).Title;
+        var next = library.Videos[library.Videos.ToList().FindIndex(v => v.Title == first) + 1];
+        double YOf(Video video) => rows.ContainerFromItem(video)!.TranslatePoint(default, scroll)!.Value.Y;
+        var before = YOf(next);
+
+        await using (var context = _factory.CreateDbContext())
+            await context.Videos.Where(v => v.Title == first).ExecuteUpdateAsync(s => s.SetProperty(v => v.DownloadedAt, DateTime.UtcNow));
+        await library.RefreshCompletedDownloadAsync(library.Videos.Single(v => v.Title == first).Url);
+        await SettleAsync(library);
+
+        library.Videos[0].Title.Should().Be(first);
+        YOf(next).Should().BeApproximately(before, 1);
+    });
 }

@@ -3,7 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.ViewModels;
 
@@ -17,6 +20,50 @@ public partial class LibraryView
 {
     /// <summary>The videos on screen before the change, from the top, and how far each is from the top edge.</summary>
     private List<(int VideoId, double Y)> _rowsOnScreen = [];
+
+    private bool _isPressedInList;
+    private ContextMenu? _openVideoMenu;
+
+    private bool IsListInUse => _isPressedInList || _openVideoMenu is { IsOpen: true };
+
+    /// <summary>New rows would close an open menu and lose a click: they wait until neither is under way.</summary>
+    private void WatchListUse()
+    {
+        AddHandler(PointerPressedEvent, (_, e) => _isPressedInList = e.Source is Visual source &&
+            (_listBox?.IsVisualAncestorOf(source) == true || _galleryScrollViewer?.IsVisualAncestorOf(source) == true),
+            RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerReleasedEvent, (_, _) => EndPress(), RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerCaptureLostEvent, (_, _) => EndPress(), RoutingStrategies.Bubble, handledEventsToo: true);
+        // A drag to another app keeps the release for itself
+        AddHandler(PointerMovedEvent, (_, e) =>
+        {
+            var held = e.GetCurrentPoint(this).Properties;
+            if (!held.IsLeftButtonPressed && !held.IsRightButtonPressed && !held.IsMiddleButtonPressed)
+                EndPress();
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+    }
+
+    private void EndPress()
+    {
+        if (!_isPressedInList)
+            return;
+
+        _isPressedInList = false;
+        AfterListUse();
+    }
+
+    private void VideoContextMenu_Closed(object? sender, RoutedEventArgs e)
+    {
+        _openVideoMenu = null;
+        AfterListUse();
+    }
+
+    /// <summary>Only after the click or menu command that ends the use has run.</summary>
+    private void AfterListUse() => Dispatcher.UIThread.Post(() =>
+    {
+        if (!IsListInUse)
+            (DataContext as LibraryViewModel)?.AddWaitingDownloadsNow();
+    });
 
     private (ItemsControl? Rows, ScrollViewer? Scroll) ShownRows() =>
         (DataContext as LibraryViewModel)?.IsGridViewMode == true
@@ -53,9 +100,10 @@ public partial class LibraryView
         _rowsOnScreen.Sort((a, b) => a.Y.CompareTo(b.Y));
     }
 
-    private void OnDownloadsAdded(object? sender, EventArgs e)
+    private void OnDownloadsAdded(object? sender, IReadOnlySet<int> moved)
     {
-        var before = _rowsOnScreen;
+        // A finished download goes elsewhere: the rows around it are the ones that stay
+        var before = _rowsOnScreen.Where(row => !moved.Contains(row.VideoId)).ToList();
         _rowsOnScreen = [];
         if (!ReferenceEquals(sender, DataContext) || ShownRows() is not ({ } rows, { } scroll))
             return;
