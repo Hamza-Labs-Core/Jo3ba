@@ -44,5 +44,5 @@ by hand, by downloading a `Jo3ba-` archive. The fallbacks in `AppUpdateService` 
 ---
 
 **Last Updated**: 2026-12-19
-**Current Version**: 1.0.0-beta.37
+**Current Version**: 1.0.0-beta.38
 **Next Release**: 1.0.0

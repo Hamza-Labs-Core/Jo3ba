@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.38] - 2026-12-24
+
 ### Added
 
 - **Reset to defaults** in the download profile editor puts every option back to a new profile's. The name and the
