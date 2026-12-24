@@ -175,6 +175,9 @@ public sealed class StreamlinkInstallerServiceTests : IDisposable
         var settings = new AppSettings();
         settings.Download.ExternalDownloader = "streamlink";
         settings.Download.StreamlinkPath = result.ExecutablePath;
+        // Installed on Windows only, where a file needs no such mark to be run
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(Program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 
         ExternalDownloaderDetector.FindStreamlink(settings).Should().Be(Program);
     }

@@ -114,6 +114,8 @@ public class MainWindowViewModelTests : IDisposable
     {
         var program = Path.Combine(_tempDir, "streamlink.exe");
         File.WriteAllText(program, "x");
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         var viewModel = CreateViewModel();
         var installing = false;
         viewModel.InstallStreamlinkProgram = () =>

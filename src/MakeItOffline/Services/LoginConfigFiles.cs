@@ -23,9 +23,9 @@ public static class LoginConfigFiles
     /// <summary>The text with every password and code of the logins in use now replaced by ***.</summary>
     internal static string RedactInUse(string text)
     {
-        foreach (var secret in SecretsInUse.Values)
-            text = Redact(text, secret);
-        return text;
+        // All at once: one login's password can be a part of another's, and the longest comes first
+        var secrets = string.Join('\n', SecretsInUse.Values);
+        return secrets.Length == 0 ? text : Redact(text, secrets);
     }
 
     public static string Folder => Path.Combine(AppPaths.LocalDataFolder, "temp", "logins");

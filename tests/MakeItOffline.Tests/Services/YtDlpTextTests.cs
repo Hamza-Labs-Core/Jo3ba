@@ -134,6 +134,21 @@ public sealed class YtDlpTextTests
     }
 
     [Fact]
+    public void Redact_ShouldHideAPasswordThatHoldsThePasswordOfAnotherLogin()
+    {
+        // In both orders: the logins are kept in no order
+        var files = new[] { "blue-harbour", "my-blue-harbour-77", "blue-harbour-77" }.Select(p => LoginConfigFiles.Create("somebody", p)).ToList();
+        try
+        {
+            LoginConfigFiles.RedactInUse("sent my-blue-harbour-77.").Should().Be("sent ***.");
+        }
+        finally
+        {
+            files.ForEach(LoginConfigFiles.Delete);
+        }
+    }
+
+    [Fact]
     public void Log_ShouldHideAPasswordInUseByALogin()
     {
         var file = LoginConfigFiles.Create("somebody", "s3cret-pw");
