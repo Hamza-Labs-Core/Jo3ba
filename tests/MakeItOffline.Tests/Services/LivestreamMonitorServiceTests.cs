@@ -48,9 +48,12 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
     public LivestreamMonitorServiceTests()
     {
         Directory.CreateDirectory(_folder);
-        _connection = new SqliteConnection("DataSource=:memory:");
+        // A connection for each context, as in the app: a check and the watcher use the database at the same time, and
+        // two threads cannot share one. This one keeps the database in memory until the test ends.
+        var database = $"Data Source=livestreams-{Guid.NewGuid():N};Mode=Memory;Cache=Shared";
+        _connection = new SqliteConnection(database);
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(database).Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         var factory = new TestDbContextFactory(options);
