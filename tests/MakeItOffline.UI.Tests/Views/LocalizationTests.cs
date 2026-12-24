@@ -1,13 +1,17 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Data;
+using Avalonia.Data.Converters;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Converters;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.Views;
@@ -29,6 +33,15 @@ public partial class LocalizationTests
     {
         [ObservableProperty]
         private double _amount;
+
+        [ObservableProperty]
+        private string _state = "Cancelled by user";
+
+        [ObservableProperty]
+        private bool _isOn = true;
+
+        [ObservableProperty]
+        private int _count = 3;
     }
 
     [AvaloniaFact]
@@ -147,6 +160,61 @@ public partial class LocalizationTests
             localization.SetLanguage("en");
             Loc.Use(null);
             window.Close();
+        }
+    }
+
+    /// <summary>What a converter words in the interface language follows it, though the value it is given stays the same.</summary>
+    [AvaloniaFact]
+    public void ConvertersAndClosedDropDownsFollowTheLanguage()
+    {
+        using var localization = new LocalizationService(new AppSettings(), new LoggerService());
+        Loc.Use(localization);
+        var resources = Application.Current!.Resources.MergedDictionaries;
+        resources.Add(localization.Resources);
+        TextBlock Shown(string path, IValueConverter converter, object? parameter = null)
+        {
+            var text = new TextBlock { DataContext = new RowModel() };
+            text.Bind(TextBlock.TextProperty, new Binding(path) { Converter = converter, ConverterParameter = parameter });
+            return text;
+        }
+
+        var state = Shown("State", ShownTextConverter.Instance);
+        var isOn = Shown("IsOn", BoolLocConverter.Instance, "Nav.Queue;Nav.Library");
+        var count = Shown("Count", LocFormatConverter.Instance, "DownloadRules.CouldNotSave");
+        var item = new ComboBoxItem();
+        item.Bind(ContentControl.ContentProperty, item.GetResourceObservable("Loc.Nav.Library"));
+        var box = new ComboBox
+        {
+            Items = { item },
+            SelectedIndex = 0,
+            SelectionBoxItemTemplate = (IDataTemplate)Application.Current.FindResource("ChosenComboBoxItem")!
+        };
+        // Its title is the same word in German
+        var page = new SettingsPage { Title = "Downloads", ResetCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(() => { }) };
+        var window = new Window { Content = new StackPanel { Children = { state, isOn, count, box, page } } };
+        try
+        {
+            window.Show();
+            Assert.Equal("Library", box.GetVisualDescendants().OfType<TextBlock>().First(text => text.IsVisible).Text);
+            var reset = page.GetVisualDescendants().OfType<Button>().Single();
+            Assert.Equal("Reset Downloads to defaults", AutomationProperties.GetName(reset));
+
+            localization.SetLanguage("de");
+            window.UpdateLayout();
+
+            Assert.Equal(Loc.Shown("Cancelled by user"), state.Text);
+            Assert.NotEqual("Cancelled by user", state.Text);
+            Assert.Equal(Loc.T("Nav.Queue"), isOn.Text);
+            Assert.Equal(Loc.F("DownloadRules.CouldNotSave", 3), count.Text);
+            Assert.Equal(Loc.F("SettingsStyles.ResetToDefaultsFormat", "Downloads"), AutomationProperties.GetName(reset));
+            Assert.Equal("Mediathek", box.GetVisualDescendants().OfType<TextBlock>().First(text => text.IsVisible).Text);
+        }
+        finally
+        {
+            localization.SetLanguage("en");
+            Loc.Use(null);
+            window.Close();
+            resources.Remove(localization.Resources);
         }
     }
 }

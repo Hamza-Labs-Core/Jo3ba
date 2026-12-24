@@ -13,7 +13,7 @@
                              Keywords="resolution 4k 1080p 720p format default">
             <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Quality.VideoQuality}" Width="200"
                       SelectedValue="{Binding Settings.PreferredQuality}"
-                      SelectedValueBinding="{Binding Tag, DataType=ComboBoxItem}">
+                      SelectedValueBinding="{Binding Tag, DataType=ComboBoxItem}" SelectionBoxItemTemplate="{StaticResource ChosenComboBoxItem}">
                 <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.BestAvailable}" Tag="best"/>
                 <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T2160p4K}" Tag="2160p"/>
                 <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T1440p}" Tag="1440p"/>

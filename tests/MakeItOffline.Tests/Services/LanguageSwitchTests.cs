@@ -346,7 +346,7 @@ public sealed partial class LanguageSwitchTests : IDisposable
         string[] allowed = ["DownloaderPresets", "Containers", "Codes", "Mirrors", "CustomDownloadChoices", "CheckProfiles",
             "UrlReplaceUndo", "MisplacedVideos", "SourceLanguages", "TargetLanguages", "DetectedPlayers", "SubscriptionCheckProfiles",
             "CustomDownloads", "FFmpegOptionSets", "OutputLines", "PreferredLanguages", "AllUrls", "Playlists", "PlaylistVideos",
-            "UncertainFiles", "CsvSeparatorChoices"];
+            "UncertainFiles"];
         var found = new List<string>();
         foreach (var type in typeof(Loc).Assembly.GetTypes().Where(type => typeof(ShownObject).IsAssignableFrom(type)))
         {

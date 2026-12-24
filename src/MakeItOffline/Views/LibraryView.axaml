@@ -921,7 +921,7 @@
                   SelectedValueBinding="{Binding Tag, DataType=ComboBoxItem}"
                   VerticalAlignment="Center"
                   MinHeight="28" Height="28" FontSize="12" Padding="8,2"
-                  MinWidth="148">
+                  MinWidth="148" SelectionBoxItemTemplate="{StaticResource ChosenComboBoxItem}">
           <ComboBoxItem Content="{DynamicResource Loc.Library.DateDownloaded}" Tag="{x:Static repositories:VideoSortBy.DateDownloaded}" />
           <ComboBoxItem Content="{DynamicResource Loc.Library.DateCreated}" Tag="{x:Static repositories:VideoSortBy.DateCreated}" />
           <ComboBoxItem Content="{DynamicResource Loc.Library.UploadDate}" Tag="{x:Static repositories:VideoSortBy.UploadDate}" />
@@ -955,7 +955,7 @@
                 MinHeight="28" Height="28" FontSize="12" Padding="8,2"
                 MinWidth="136"
                 SelectedIndex="0"
-                SelectionChanged="StatusFilterComboBox_SelectionChanged">
+                SelectionChanged="StatusFilterComboBox_SelectionChanged" SelectionBoxItemTemplate="{StaticResource ChosenComboBoxItem}">
         <ComboBoxItem Content="{DynamicResource Loc.Library.All}" Tag="All" />
         <ComboBoxItem Content="{DynamicResource Loc.Library.Favorites}" Tag="Favorites" />
         <ComboBoxItem Content="{DynamicResource Loc.Library.Archived}" Tag="Archived" />

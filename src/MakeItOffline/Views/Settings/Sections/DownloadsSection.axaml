@@ -347,7 +347,7 @@
                                 <TextBlock Text="{DynamicResource Loc.CustomDownloads.Livestreams}" VerticalAlignment="Center"/>
                                 <ComboBox Width="300" SelectedIndex="{Binding LivestreamsIndex}"
                                           ToolTip.Tip="{DynamicResource Loc.CustomDownloads.LivestreamsTip}"
-                                          AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.Livestreams}">
+                                          AutomationProperties.Name="{DynamicResource Loc.CustomDownloads.Livestreams}" SelectionBoxItemTemplate="{StaticResource ChosenComboBoxItem}">
                                     <ComboBoxItem Content="{DynamicResource Loc.CustomDownloads.LivestreamsAll}"/>
                                     <ComboBoxItem Content="{DynamicResource Loc.CustomDownloads.LivestreamsSkip}"/>
                                     <ComboBoxItem Content="{DynamicResource Loc.CustomDownloads.LivestreamsOnly}"/>

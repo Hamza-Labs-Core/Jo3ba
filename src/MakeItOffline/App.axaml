@@ -49,6 +49,12 @@
             <!-- View Mode Converters -->
             <converters:ViewModeToVisibilityConverter x:Key="ViewModeToVisibilityConverter" />
             <converters:ViewModeToIconConverter x:Key="ViewModeToIconConverter" />
+
+            <!-- The chosen entry of a drop-down whose entries are ComboBoxItems. The drop-down itself keeps the words the
+                 entry had when it was chosen; this follows the entry, and so the interface language. -->
+            <DataTemplate x:Key="ChosenComboBoxItem" x:DataType="x:Object">
+                <TextBlock Text="{Binding $parent[ComboBox].((ComboBoxItem)SelectedItem).Content, FallbackValue=''}"/>
+            </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
 

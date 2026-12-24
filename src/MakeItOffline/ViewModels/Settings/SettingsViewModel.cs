@@ -746,7 +746,7 @@ public partial class SettingsViewModel : ViewModelBase
     }
 
     /// <summary>In the order of <see cref="CsvSeparator"/>.</summary>
-    public IReadOnlyList<string> CsvSeparatorChoices { get; } =
+    public IReadOnlyList<ShownLabel> CsvSeparatorChoices { get; } =
         [Loc.T("Settings.Library.CsvSeparatorComma"), Loc.T("Settings.Library.CsvSeparatorBar")];
 
     public int CsvSeparatorIndex

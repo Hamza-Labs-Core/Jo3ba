@@ -68,6 +68,20 @@ public class LocalizationCoverageTests
             "Put these texts in Localization/en.json and use {DynamicResource Loc.<Key>}:\n" + string.Join("\n", found));
     }
 
+    /// <summary>A closed drop-down keeps the words of its chosen entry, unless the template of App.axaml follows them.</summary>
+    [Fact]
+    public void DropDownsWithTranslatedEntriesFollowTheLanguageWhenClosed()
+    {
+        var boxes = new Regex(@"<ComboBox\b(?!\.)([^>]*[^/])>(.*?)</ComboBox>", RegexOptions.Singleline);
+        var wrong = Directory.EnumerateFiles(SourceDir(), "*.axaml", SearchOption.AllDirectories).Where(file => !IsBuildOutput(file))
+            .SelectMany(file => boxes.Matches(File.ReadAllText(file))
+                .Where(box => box.Groups[2].Value.Contains("<ComboBoxItem Content=\"{DynamicResource") && !box.Groups[1].Value.Contains("ChosenComboBoxItem"))
+                .Select(box => $"{Path.GetFileName(file)}: {box.Groups[1].Value.Trim()}"))
+            .ToList();
+
+        Assert.Empty(wrong);
+    }
+
     [Fact]
     public void LiteralScanCatchesPlainTextAndSkipsBindingsAndSymbols()
     {

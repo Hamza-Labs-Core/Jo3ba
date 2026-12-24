@@ -100,11 +100,12 @@ public sealed class AppFixture : IAsyncLifetime
     }
 
     /// <summary>
-    /// Another application with new data of its own.
+    /// Another application with new data of its own, or with a copy of the library of this one.
     /// </summary>
     public async Task<OtherApp> StartOtherAsync(
         Action<AppSettings>? configure = null,
-        IReadOnlyDictionary<string, string?>? environment = null)
+        IReadOnlyDictionary<string, string?>? environment = null,
+        bool copyLibrary = false)
     {
         var root = Path.Combine(Root, $"other-{Guid.NewGuid():N}");
         var settings = ReadSettings();
@@ -115,8 +116,15 @@ public sealed class AppFixture : IAsyncLifetime
         await File.WriteAllTextAsync(file, JsonSerializer.Serialize(settings));
 
         var other = new OtherApp(this, root, environment);
-        string[] start = IsVisible ? ["start"] : ["start", "--headless"];
-        (await other.RunAsync(start)).Should().Contain("Started");
+        if (copyLibrary)
+        {
+            var database = Path.Combine(root, "Local", "Jo3ba", "jo3ba.db");
+            Directory.CreateDirectory(Path.GetDirectoryName(database)!);
+            await using var library = OpenDatabase();
+            await library.Database.ExecuteSqlAsync($"VACUUM INTO {database}");
+        }
+
+        await other.StartAsync();
         return other;
     }
 
@@ -129,6 +137,12 @@ public sealed class AppFixture : IAsyncLifetime
             var path = Path.Combine(root, "Local", "Jo3ba", "jo3ba.db");
             var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite($"Data Source={path}").Options;
             return new MakeItOfflineDbContext(options);
+        }
+
+        public async Task StartAsync()
+        {
+            string[] start = IsVisible ? ["start"] : ["start", "--headless"];
+            (await RunAsync(start)).Should().Contain("Started");
         }
 
         public Task<string> RunAsync(params string[] args) => app.RunWithEnvAsync(environment, ["--data", root, .. args]);

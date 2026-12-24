@@ -33,7 +33,7 @@
                       AutomationProperties.Name="{DynamicResource Loc.Comments.SortBy}"
                       ToolTip.Tip="{DynamicResource Loc.Comments.SortBy}"
                       SelectedIndex="{Binding SortIndex}"
-                      MinWidth="150" Height="30" VerticalAlignment="Center">
+                      MinWidth="150" Height="30" VerticalAlignment="Center" SelectionBoxItemTemplate="{StaticResource ChosenComboBoxItem}">
                 <ComboBoxItem Content="{DynamicResource Loc.Comments.TopComments}" />
                 <ComboBoxItem Content="{DynamicResource Loc.Comments.NewestFirst}" />
             </ComboBox>

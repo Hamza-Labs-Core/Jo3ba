@@ -85,7 +85,7 @@ public partial class SiteLoginsViewModel : ViewModelBase
     public bool HasLogins => Logins.Count > 0;
 
     /// <summary>Shown when passwords are protected by the key file instead of the system's secret store.</summary>
-    public string? ProtectionWarning => _credentials.ProtectionWarning;
+    public string? ProtectionWarning => Loc.Shown(_credentials.ProtectionWarning);
 
     public bool HasProtectionWarning => !string.IsNullOrEmpty(ProtectionWarning);
 
