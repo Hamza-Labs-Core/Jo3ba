@@ -76,6 +76,7 @@ public static class SettingsDefaults
                     download.WriteComments = defaults.Download.WriteComments;
                     download.MaxComments = defaults.Download.MaxComments;
                     download.StoreComments = defaults.Download.StoreComments;
+                    download.CheckComments = defaults.Download.CheckComments;
                     download.DownloadDubs = defaults.Download.DownloadDubs;
                     download.AudioTracks = defaults.Download.AudioTracks;
                     download.AudioLanguages = defaults.Download.AudioLanguages;
@@ -174,6 +175,7 @@ public static class SettingsDefaults
 
             case SettingsSection.Tools:
                 settings.YtDlpPath = defaults.YtDlpPath;
+                settings.FilterYtDlpOptions = defaults.FilterYtDlpOptions;
                 settings.FFmpegPath = defaults.FFmpegPath;
                 settings.JavaScriptRuntime = defaults.JavaScriptRuntime;
                 settings.JavaScriptRuntimePath = defaults.JavaScriptRuntimePath;

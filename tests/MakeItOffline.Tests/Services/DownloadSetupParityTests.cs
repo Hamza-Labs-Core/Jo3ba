@@ -38,7 +38,7 @@ public sealed class DownloadSetupParityTests : IDisposable
             Directory.Delete(_folder, true);
     }
 
-    // ===== DL24: youtube-dl and yt-dlc =====
+    // ===== DL24: youtube-dl, yt-dlc and other forks =====
 
     [Theory]
     [InlineData("youtube-dl")]
@@ -62,11 +62,58 @@ public sealed class DownloadSetupParityTests : IDisposable
     [InlineData("yt-dlp_x86.exe")]
     [InlineData("/home/me/bin/yt-dlp_linux")]
     [InlineData("python -m yt_dlp")]
-    public void DownloaderChoice_ShouldTakeAnythingElseAsYtDlp(string? program)
+    [InlineData("/opt/tools/ytdlp-nightly")]
+    public void DownloaderChoice_ShouldTakeAnyNameWithYtDlpAsYtDlp(string? program)
     {
         DownloaderChoice.IsYoutubeDl(program).Should().BeFalse();
         DownloaderChoice.Name(program).Should().Be("yt-dlp");
         DownloaderChoice.Note(program).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("my-fork", "my-fork")]
+    [InlineData(@"C:\yt-dlp\youtube-dlx.exe", "youtube-dlx")]
+    [InlineData("/opt/hypervideo", "hypervideo")]
+    public void DownloaderChoice_ShouldTakeAnotherForkByItsName_AndFilterItUnlessTurnedOff(string program, string name)
+    {
+        var settings = new AppSettings { YtDlpPath = program };
+
+        DownloaderChoice.Name(program).Should().Be(name);
+        DownloaderChoice.IsFiltered(settings).Should().BeTrue("the filter is on at first, as in Tartube");
+        new SettingsValidator(_ => true, _ => true).Validate(settings).Should().ContainSingle(p => p.Field == SettingsFields.YtDlpPath)
+            .Which.Should().Match<SettingsProblem>(p => !p.IsError && p.Message.StartsWith(name) && p.Message.Contains("Leave out yt-dlp's own options"));
+
+        settings.FilterYtDlpOptions = false;
+        DownloaderChoice.IsFiltered(settings).Should().BeFalse();
+        new SettingsValidator(_ => true, _ => true).Validate(settings).Should().NotContain(p => p.Field == SettingsFields.YtDlpPath);
+
+        SettingsDefaults.Reset(settings, SettingsSection.Tools);
+        settings.FilterYtDlpOptions.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(@"C:\tools\yt-dlp\main.exe", "yt-dlp")]
+    [InlineData("/opt/yt-dlp-nightly/run.sh", "yt-dlp")]
+    [InlineData("/opt/yt-dlp/youtube-dl", "youtube-dl")]
+    [InlineData("/opt/yt-dlp/other/run.sh", "run")]
+    public void DownloaderChoice_ShouldAlsoKnowYtDlpByItsFolder(string program, string name) =>
+        DownloaderChoice.Name(program).Should().Be(name);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Clip_WithAnotherFork_ShouldRunOnlyWhenTheFilterIsOff(bool filter)
+    {
+        var settings = Settings();
+        settings.YtDlpPath = "my-fork";
+        settings.FilterYtDlpOptions = filter;
+        var runner = new FakeYtDlpRunner { DownloadHandler = SucceedWithFiles("Video.webm") };
+        var item = new DownloadItem { Url = "https://www.youtube.com/watch?v=abc", VpnRoute = VpnRoutes.Direct, DownloadSections = "*0:10-0:20" };
+
+        await CreateService(settings, runner).DownloadVideoAsync(item, null);
+
+        runner.DownloadCalls.Count.Should().Be(filter ? 0 : 1);
+        (item.ErrorMessage?.StartsWith("my-fork cannot download a part") == true).Should().Be(filter);
     }
 
     [Theory]

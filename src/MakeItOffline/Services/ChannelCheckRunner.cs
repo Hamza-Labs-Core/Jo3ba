@@ -223,15 +223,18 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
         // Where nothing is downloaded the videos found count towards the run's limit; its time also ends a check under way
         var checkOnly = trigger == CheckTrigger.CheckOnlySchedule;
         Func<string?>? countFound = run is { Limits.MaxVideos: > 0 } && (!run.Downloads || dontDownload || checkOnly) ? run.CountFound : null;
-        using var timeUp = run?.TimeLeft == null ? null : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var timeUp = run?.TimeLeft == null ? null : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (run?.TimeLeft is { } left)
             timeUp!.CancelAfter(left <= TimeSpan.Zero ? TimeSpan.Zero : left < LongestTimer ? left : LongestTimer);
         var checkToken = timeUp?.Token ?? cancellationToken;
+        var finished = false;
         try
         {
             void Write(string line)
             {
-                terminal.Write(line);
+                // Comments are read after the check, when another one may have the terminal
+                if (!finished)
+                    terminal.Write(line);
                 operation.AppendOutput(line);
             }
 
@@ -332,6 +335,12 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
             _history.Complete(operation, OperationStatus.Failed, ex.Message);
             terminal.Finish(false);
             return new ChannelCheckRun(operation, failed);
+        }
+        finally
+        {
+            finished = true;
+            // Only now: what was found is handed over, and nothing waits for them. The run's time limit ends them too
+            _ = _subscriptions.ReadCommentsOfChecksAsync().ContinueWith(_ => timeUp?.Dispose(), TaskScheduler.Default);
         }
     }
 

@@ -37,6 +37,9 @@ public sealed class SubscriptionFileCheck
     /// <summary>The old addresses of the videos this check gave another one, until their ended downloads are gone.</summary>
     internal List<string> ReplacedAddresses { get; } = [];
 
+    /// <summary>The downloaded videos the check read.</summary>
+    internal List<Video> Downloaded { get; } = [];
+
     /// <summary>
     /// The library rows, by <see cref="SubscriptionEntries.KeyOf"/>, whose address is not the usual watch address (other
     /// sites, short links, extra parameters).

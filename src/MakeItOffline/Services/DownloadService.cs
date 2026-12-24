@@ -279,17 +279,7 @@ public partial class DownloadService
             throw new InvalidOperationException($"VPN route unavailable: '{route ?? VpnRoutes.Direct}'. {available.ErrorMessage}");
 
         var fetchOptions = BuildFetchOptions();
-        // Without a VPN route, the proxy list (when on) gives this fetch the next free proxy
-        if (route == null && ListProxies() is { } proxies)
-        {
-            var listProxy = ProxyRotator.Next(proxies)
-                ?? throw new InvalidOperationException(proxies.Count == 0
-                    ? Loc.T("Download.ProxyListNoUsableProxy")
-                    : Loc.T("Download.EveryProxyRestingNoCount"));
-            fetchOptions.Proxy = listProxy;
-            _logger.LogInformation("Fetching video info through a proxy from the list: Url={Url}, Proxy={Proxy}",
-                item.Url, ProxyList.Redact(listProxy));
-        }
+        SettingsProxy.ApplyToFetch(fetchOptions, _settings, ProxyRotator, route, _logger);
         VpnRoutes.Apply(fetchOptions, _settings.VpnGateways, route);
         return fetchOptions;
     }
@@ -541,7 +531,7 @@ public partial class DownloadService
         try
         {
             // youtube-dl cannot download a part of a video: without this the whole one would be saved as the clip
-            if (DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath) && !string.IsNullOrWhiteSpace(item.DownloadSections))
+            if (DownloaderChoice.IsFiltered(_settings) && !string.IsNullOrWhiteSpace(item.DownloadSections))
             {
                 var downloaderProblem = Loc.F("Download.ClipNeedsYtDlp", DownloaderChoice.Name(_settings.YtDlpPath));
                 _logger.LogError("Clip not started: the downloader {Downloader} is not yt-dlp. URL={Url}", _settings.YtDlpPath, item.Url);
@@ -571,7 +561,7 @@ public partial class DownloadService
                 var route = VpnRoutes.IsDirect(item.VpnRoute) ? null : item.VpnRoute;
                 // Without a VPN route, the proxy list (when on) gives this download its proxy. A download on a
                 // VPN route never uses the list: the route replaces every proxy, so there is no proxy over a route.
-                var proxies = route == null ? ListProxies() : null;
+                var proxies = route == null ? SettingsProxy.List(_settings) : null;
                 if (proxies != null)
                     return await DownloadThroughProxyListAsync(item, profile, terminal, proxies, cancellationToken);
                 // A pinned connection is still one job at a time
@@ -1147,7 +1137,7 @@ public partial class DownloadService
                     var expectedFileName = FileNameTemplate.PredictFileName(fileNames, videoData, extension, playlistPlace);
                     var outputFolder = whole is { HasPartFolders: true } ? whole.Folder : Path.GetDirectoryName(whole?.Output ?? organizedOutput)!;
                     var expectedPartialPath = Path.Combine(
-                        (item.IsLiveRecording || whole != null || DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath) ? null : FileTypeNames.TemporaryFolder(fileNames, outputFolder)) ?? outputFolder, $"{expectedFileName}.part");
+                        (item.IsLiveRecording || whole != null || DownloaderChoice.IsFiltered(_settings) ? null : FileTypeNames.TemporaryFolder(fileNames, outputFolder)) ?? outputFolder, $"{expectedFileName}.part");
 
                     videoEntity.PartialFilePath = expectedPartialPath;
                     await SaveVideoAsync(item, videoEntity);
@@ -1229,7 +1219,7 @@ public partial class DownloadService
                 _settings.Download is { AudioTracks: not AudioTrackChoice.Best } audioSettings)
             {
                 // youtube-dl merges one audio track only
-                var tracks = DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath) ? [] : MultiAudio.Apply(options, videoData, audioSettings);
+                var tracks = DownloaderChoice.IsFiltered(_settings) ? [] : MultiAudio.Apply(options, videoData, audioSettings);
                 mergedAudio = tracks.Count;
                 if (tracks.Count > 0)
                 {
@@ -1463,7 +1453,7 @@ public partial class DownloadService
                     routeAttempt.TransferStarted = true;
                     // A recording stays in the video's folder: stopping it finishes the file where it is
                     // A part has its own folder, in the temporary one already
-                    var backToVideoFolder = item.IsLiveRecording || whole != null ? null : UseTemporaryFolder(downloadOptions, fileNames, _settings.YtDlpPath);
+                    var backToVideoFolder = item.IsLiveRecording || whole != null ? null : UseTemporaryFolder(downloadOptions, fileNames, DownloaderChoice.IsFiltered(_settings));
                     try
                     {
                         var run = await RunWatchedAsync(url, downloadOptions);
@@ -1975,7 +1965,8 @@ public partial class DownloadService
                     videoEntity.WarningMessage = NotableWarnings(sideFileNotes, result.ErrorOutput, login?.Secret);
                     await SaveVideoAsync(item, videoEntity);
                     await RememberUnlistedAsync(item);
-                    await StoreCommentsAsync(videoEntity.Id, comments);
+                    if (comments.Count > 0)
+                        await StoreCommentsAsync(videoEntity.Id, comments);
                     await SplitIntoClipsAsync(customDownload, item, videoEntity, videoData, options, sideFileNotes, terminal, cancellationToken);
 
                     stopwatch.Stop();
@@ -2775,16 +2766,6 @@ public partial class DownloadService
     }
 
     /// <summary>
-    /// The proxies of Settings → Network → proxy list when downloads rotate through it, else null. Empty when the
-    /// list is on but has no usable proxy: the download then fails instead of going out without a proxy.
-    /// </summary>
-    private IReadOnlyList<string>? ListProxies()
-    {
-        var proxy = _settings.Proxy;
-        return proxy is { RotatesList: true } ? ProxyList.Parse(proxy.ProxyList) : null;
-    }
-
-    /// <summary>
     /// One download through the proxy list: it takes the next proxy that is not resting. When that proxy is
     /// blocked, rate-limited or cannot connect, the proxy rests (10 minutes, then 30, then 2 hours) and the download
     /// moves to the next proxy and resumes from its part files. Moving does not use up one of the download's
@@ -3263,7 +3244,7 @@ public partial class DownloadService
             options.AudioFormat = ToAudioFormat(profile.AudioFormat);
             if (TryGetBitrate(profile.AudioQuality, out var kbps))
             {
-                options.AddCustomOption("--audio-quality", AudioQuality.For(profile.AudioFormat, kbps, DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath)));
+                options.AddCustomOption("--audio-quality", AudioQuality.For(profile.AudioFormat, kbps, DownloaderChoice.IsFiltered(_settings)));
             }
         }
         else
@@ -4072,51 +4053,8 @@ public partial class DownloadService
             _logger.LogDebug("Applying yt-dlp waits from Settings: {Waits}", string.Join(" ", waits));
     }
 
-    private void ApplyProxyFromSettings(OptionSet options)
-    {
-        var proxyOptions = GetProxyOptionsFromSettings();
-        if (proxyOptions.Count == 2)
-        {
-            options.Proxy = proxyOptions[1];
-            _logger.LogDebug("Applying proxy settings: {ProxyDescription}", _settings.Proxy.GetDescription());
-        }
-    }
-
-    /// <summary>
-    /// Get proxy options from settings
-    /// </summary>
-    private List<string> GetProxyOptionsFromSettings()
-    {
-        if (_settings.Proxy == null || !_settings.Proxy.IsEnabled)
-        {
-            return new List<string>();
-        }
-
-        // In list mode each download takes its own proxy (ApplyListProxy); the one proxy is not used
-        if (_settings.Proxy.UseList)
-        {
-            return new List<string>();
-        }
-
-        // Validate proxy settings before using them
-        var validationResult = _settings.Proxy.Validate();
-        if (!validationResult.IsValid)
-        {
-            _logger.LogWarning("Proxy settings are invalid and will not be applied: {Errors}",
-                string.Join(", ", validationResult.Errors));
-            return new List<string>();
-        }
-
-        var options = _settings.Proxy.ToYtDlpOptions();
-
-        if (options.Count > 0)
-        {
-            _logger.LogInformation("Proxy configured for downloads: {ProxyDescription}",
-                _settings.Proxy.GetDescription());
-        }
-
-        return options;
-    }
+    // In list mode each download takes its own proxy (ApplyListProxy); the one proxy is not used
+    private void ApplyProxyFromSettings(OptionSet options) => SettingsProxy.ApplySingle(options, _settings, _logger);
 
     /// <summary>
     /// Get cookie authentication options from settings
@@ -4529,12 +4467,12 @@ public partial class DownloadService
     /// Has yt-dlp keep the unfinished files in the folder set for them (--paths temp:) and move the finished ones to the
     /// video's folder. --paths only works with a template without a full path, so what --paths can take of it goes in
     /// --paths home: (<see cref="FileTypeNames.SplitForPaths"/>). Returns what
-    /// puts the options back, or null when no folder is set or <paramref name="program"/> is youtube-dl, which has no --paths.
+    /// puts the options back, or null when no folder is set or <paramref name="youtubeDl"/>, as youtube-dl has no --paths.
     /// </summary>
-    internal static Action? UseTemporaryFolder(OptionSet options, FileNameRules fileNames, string? program = null)
+    internal static Action? UseTemporaryFolder(OptionSet options, FileNameRules fileNames, bool youtubeDl = false)
     {
         var output = options.Output;
-        if (DownloaderChoice.IsYoutubeDl(program) || Path.GetDirectoryName(output) is not { Length: > 0 } folder ||
+        if (youtubeDl || Path.GetDirectoryName(output) is not { Length: > 0 } folder ||
             FileTypeNames.TemporaryPath(fileNames, folder) is not { } temporary)
             return null;
         var (home, rest) = FileTypeNames.SplitForPaths(folder);
@@ -4864,8 +4802,6 @@ public partial class DownloadService
     /// <summary>Keeps the comments in the database. A failure is logged: the download itself succeeded.</summary>
     private async Task StoreCommentsAsync(int videoId, IReadOnlyList<VideoComment> comments)
     {
-        if (comments.Count == 0)
-            return;
         try
         {
             await _videoRepository.SaveCommentsAsync(videoId, comments);

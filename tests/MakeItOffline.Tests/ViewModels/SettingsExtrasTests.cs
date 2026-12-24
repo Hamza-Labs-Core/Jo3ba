@@ -70,6 +70,20 @@ public sealed class SettingsExtrasTests
     }
 
     [Fact]
+    public void StoreComments_ShouldShowTheSwitchOfChecksAtOnce()
+    {
+        var screen = Screen();
+        var changed = new System.Collections.Generic.List<string?>();
+        screen.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        screen.StoreComments.Should().BeFalse();
+        screen.StoreComments = true;
+
+        _settings.Download.StoreComments.Should().BeTrue();
+        changed.Should().Contain(nameof(screen.StoreComments));
+    }
+
+    [Fact]
     public void JavaScriptRuntimeIndex_ShouldShowThePathOnlyForAChosenRuntime()
     {
         var screen = Screen();

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -114,9 +115,9 @@ public class UpdateService : IUpdateService
             // Update stored version
             _settings.Update.InstalledYtDlpVersion = installedVersion;
 
-            // yt-dlc is no longer made: its last version is the newest
+            // yt-dlc is no longer made: its last version is the newest. The releases of another fork are not known.
             var downloader = DownloaderChoice.Name(_settings.YtDlpPath);
-            if (downloader.EndsWith("dlc", StringComparison.Ordinal))
+            if (downloader is not ("yt-dlp" or "youtube-dl"))
                 return UpdateCheckResult.NoUpdateAvailable(installedVersion);
 
             // Get latest version from GitHub
@@ -293,7 +294,7 @@ public class UpdateService : IUpdateService
             {
                 if ((output + error).Contains("with pip", StringComparison.OrdinalIgnoreCase))
                 {
-                    return await UpdateWithPipAsync(ytDlpPath, terminal);
+                    return await UpdateWithPipAsync(ytDlpPath, PipPackage(ytDlpPath, output + error), terminal);
                 }
 
                 Log.Error("yt-dlp update failed with exit code {ExitCode}: {Error}", process.ExitCode, error);
@@ -307,6 +308,9 @@ public class UpdateService : IUpdateService
                 (combinedOutput.Contains("with a package manager", StringComparison.OrdinalIgnoreCase) ||
                  combinedOutput.Contains("ERROR:", StringComparison.Ordinal)))
             {
+                if (combinedOutput.Contains("pip", StringComparison.OrdinalIgnoreCase))
+                    return await UpdateWithPipAsync(ytDlpPath, PipPackage(ytDlpPath, combinedOutput), terminal);
+
                 Log.Error("youtube-dl did not update itself: {Output}", combinedOutput);
                 return false;
             }
@@ -356,18 +360,21 @@ public class UpdateService : IUpdateService
             terminal.AppendLine(error.TrimEnd());
     }
 
-    private async Task<bool> UpdateWithPipAsync(string ytDlpPath, TerminalInstance terminal)
-    {
-        var python = FindPython(ytDlpPath);
-        if (python == null)
-        {
-            terminal.AppendLine("Could not find the Python installation that owns yt-dlp.");
-            Log.Error("yt-dlp was installed with pip, but its Python was not found: YtDlpPath={YtDlpPath}", ytDlpPath);
-            return false;
-        }
+    /// <summary>
+    /// What pip upgrades: the fork's own package, as Tartube does. A renamed yt-dlp says itself what it is.
+    /// </summary>
+    internal static string PipPackage(string ytDlpPath, string answer) =>
+        DownloaderChoice.IsYoutubeDl(ytDlpPath) && !answer.Contains("installed yt-dlp", StringComparison.OrdinalIgnoreCase)
+            ? DownloaderChoice.Name(ytDlpPath)
+            : YtDlpPackage;
 
-        Log.Information("Updating yt-dlp with pip: Python={Python}", python);
-        terminal.AppendLine("Trying the update through pip.");
+    private const string YtDlpPackage = "yt-dlp[default]";
+
+    /// <summary>Runs a Python program with arguments. For tests.</summary>
+    internal Func<string, IReadOnlyList<string>, Task<(int ExitCode, string Output, string Error)?>> RunPython { get; set; } = StartPythonAsync;
+
+    private static async Task<(int ExitCode, string Output, string Error)?> StartPythonAsync(string python, IReadOnlyList<string> arguments)
+    {
         var startInfo = new ProcessStartInfo(python)
         {
             RedirectStandardOutput = true,
@@ -375,30 +382,53 @@ public class UpdateService : IUpdateService
             UseShellExecute = false,
             CreateNoWindow = true
         };
-        foreach (var argument in new[] { "-m", "pip", "install", "--upgrade", "--disable-pip-version-check", "yt-dlp[default]" })
-        {
+        foreach (var argument in arguments)
             startInfo.ArgumentList.Add(argument);
-        }
 
         using var process = Process.Start(startInfo);
         if (process == null)
+            return null;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        return (process.ExitCode, await output, await error);
+    }
+
+    private async Task<bool> UpdateWithPipAsync(string ytDlpPath, string package, TerminalInstance terminal)
+    {
+        var python = FindPython(ytDlpPath);
+        if (python == null)
+        {
+            terminal.AppendLine($"Could not find the Python installation that owns {DownloaderChoice.Name(ytDlpPath)}.");
+            Log.Error("The downloader was installed with pip, but its Python was not found: YtDlpPath={YtDlpPath}", ytDlpPath);
+            return false;
+        }
+
+        // A program's name is not always its package's: pip would install a stranger's package of that name
+        if (package != YtDlpPackage && await RunPython(python, ["-m", "pip", "show", "--disable-pip-version-check", package]) is not { ExitCode: 0 })
+        {
+            terminal.AppendLine($"pip has no package {package} installed, so it was not updated.");
+            Log.Error("Not updated: pip has not installed {Package}, Python={Python}", package, python);
+            return false;
+        }
+
+        Log.Information("Updating {Package} with pip: Python={Python}", package, python);
+        terminal.AppendLine("Trying the update through pip.");
+        if (await RunPython(python, ["-m", "pip", "install", "--upgrade", "--disable-pip-version-check", package]) is not { } run)
         {
             terminal.AppendLine("Could not start pip.");
             Log.Error("Failed to start pip: Python={Python}", python);
             return false;
         }
 
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        AppendOutput(terminal, await output, await error);
-        if (process.ExitCode != 0)
+        AppendOutput(terminal, run.Output, run.Error);
+        if (run.ExitCode != 0)
         {
-            Log.Error("pip failed to update yt-dlp with exit code {ExitCode}: {Error}", process.ExitCode, await error);
+            Log.Error("pip failed to update {Package} with exit code {ExitCode}: {Error}", package, run.ExitCode, run.Error);
             return false;
         }
 
-        Log.Information("pip updated yt-dlp: {Output}", await output);
+        Log.Information("pip updated {Package}: {Output}", package, run.Output);
         var version = await GetInstalledYtDlpVersionAsync();
         if (!string.IsNullOrEmpty(version))
         {

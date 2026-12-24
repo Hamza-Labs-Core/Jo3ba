@@ -20,21 +20,32 @@ public class PlaylistInfoService : IPlaylistInfoService
     private readonly ILoggerService _logger;
     private readonly AppSettings? _settings;
     private readonly Func<string?, CancellationToken, Task<string?>> _useRoute;
+    private readonly ProxyRotator _proxies;
 
     public PlaylistInfoService(string ytDlpPath, ILoggerService logger, AppSettings? settings = null, DownloadService? downloads = null)
         : this(new YoutubeDlRunner(settings ?? new AppSettings()) { YoutubeDLPath = ytDlpPath }, logger, settings,
-            downloads == null ? null : downloads.UseRouteAsync)
+            downloads == null ? null : downloads.UseRouteAsync, downloads?.ProxyRotator)
     {
         _logger.LogDebug("PlaylistInfoService initialized with yt-dlp path: {YtDlpPath}", ytDlpPath);
     }
 
     internal PlaylistInfoService(IYtDlpRunner runner, ILoggerService logger, AppSettings? settings,
-        Func<string?, CancellationToken, Task<string?>>? useRoute = null)
+        Func<string?, CancellationToken, Task<string?>>? useRoute = null, ProxyRotator? proxies = null)
     {
+        _proxies = proxies ?? new ProxyRotator();
         _ytdl = runner;
         _logger = logger;
         _settings = settings;
         _useRoute = useRoute ?? ((choice, _) => Task.FromResult(SubscriptionService.CheckRoutes(choice, _settings?.VpnGateways)[0]));
+    }
+
+    /// <summary>The VPN route, else the proxy of Settings → Network, as for downloads.</summary>
+    private async Task ApplyRouteAsync(OptionSet options, string? vpnRoute, CancellationToken cancellationToken)
+    {
+        var route = await _useRoute(vpnRoute, cancellationToken);
+        if (_settings != null)
+            SettingsProxy.ApplyToFetch(options, _settings, _proxies, route, _logger);
+        VpnRoutes.Apply(options, _settings?.VpnGateways, route);
     }
 
     /// <inheritdoc/>
@@ -53,7 +64,7 @@ public class PlaylistInfoService : IPlaylistInfoService
             {
                 FlatPlaylist = true
             };
-            VpnRoutes.Apply(options, _settings?.VpnGateways, await _useRoute(vpnRoute, cancellationToken));
+            await ApplyRouteAsync(options, vpnRoute, cancellationToken);
 
             var result = await _ytdl.RunVideoDataFetchAsync(playlistUrl, ct: cancellationToken, overrideOptions: options);
 
@@ -116,7 +127,7 @@ public class PlaylistInfoService : IPlaylistInfoService
             };
             range.ApplyTo(options);
             PlaylistOrders.ApplyTo(options, order);
-            VpnRoutes.Apply(options, _settings?.VpnGateways, await _useRoute(vpnRoute, cancellationToken));
+            await ApplyRouteAsync(options, vpnRoute, cancellationToken);
 
             var result = await _ytdl.RunVideoDataFetchAsync(playlistUrl, ct: cancellationToken, overrideOptions: options);
 

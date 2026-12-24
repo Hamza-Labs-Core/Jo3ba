@@ -1975,6 +1975,13 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("type", "Extra arguments for the list of subtitles", "--print title");
         await DoAsync("wait", "text:--print cannot be used here");
         await DoAsync("clear", "Extra arguments for the list of subtitles");
+        // Comments with checks: only while the database keeps comments
+        await DoAsync("set", "Keep comments in the database too", "on");
+        await DoAsync("set", "Get comments with checks", "on");
+        await LookAsync();
+        await DoAsync("set", "Get comments with checks", "off");
+        await DoAsync("set", "Keep comments in the database too", "off");
+        await DoAsync("wait", "Get comments with checks", "--gone");
         // Audio tracks: the languages are typed only for chosen languages
         await DoAsync("set", "Audio tracks", "Chosen languages");
         await DoAsync("wait", "Audio languages");
@@ -2185,6 +2192,9 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Check for yt-dlp updates on startup", "on");
         await LookAsync();
         await DoAsync("set", "Check for yt-dlp updates on startup", checksYtDlp.Trim());
+        // Another downloader gets yt-dlp's own options too when this is off
+        await DoAsync("set", "Leave out yt-dlp's own options", "off");
+        await DoAsync("set", "Leave out yt-dlp's own options", "on");
         // A JavaScript runtime other than yt-dlp's choice shows its program
         await DoAsync("set", "JavaScript runtime", "Node.js");
         await DoAsync("wait", "Runtime program");

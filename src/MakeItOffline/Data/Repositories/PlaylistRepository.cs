@@ -275,6 +275,13 @@ public class PlaylistRepository : IPlaylistRepository
             .SetProperty(playlist => playlist.LastCheckWarnings, warnings));
     }
 
+    public async Task AddCheckWarningAsync(int id, string warning)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        await context.Playlists.Where(playlist => playlist.Id == id).ExecuteUpdateAsync(update => update.SetProperty(playlist => playlist.LastCheckWarnings,
+            playlist => string.IsNullOrEmpty(playlist.LastCheckWarnings) ? warning : playlist.LastCheckWarnings + "\n" + warning));
+    }
+
     public async Task SetWholeListReadAsync(int id)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();

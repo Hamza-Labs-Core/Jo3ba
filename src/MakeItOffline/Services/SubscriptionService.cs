@@ -41,6 +41,13 @@ public partial class SubscriptionService : ISubscriptionService
     /// </summary>
     internal Func<string, Task>? RemoveEndedDownload { get; set; }
 
+    /// <summary>Hands out the proxies of the proxy list. The app gives the one of downloads, so that a proxy resting there is not used here.</summary>
+    internal ProxyRotator ProxyRotator
+    {
+        get => _thumbnails.ProxyRotator;
+        set => _thumbnails.ProxyRotator = value;
+    }
+
     /// <summary>The VPN route a check last succeeded on. Only a hint for which route to fetch pictures through.</summary>
     private volatile string? _workingRoute;
 
@@ -91,7 +98,7 @@ public partial class SubscriptionService : ISubscriptionService
         _playlistRepository = playlistRepository;
         _videoRepository = videoRepository;
         _settings = settings;
-        _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        _httpClient = new HttpClient(new SettingsProxyHandler(() => _settings, () => ProxyRotator)) { Timeout = TimeSpan.FromSeconds(30) };
         _avatarService = avatarService ?? new ChannelAvatarService(_httpClient);
 
         _ytdl = ytDlpRunner ?? new YoutubeDlRunner(settings);
@@ -136,18 +143,20 @@ public partial class SubscriptionService : ISubscriptionService
         // Upcoming streams have no formats yet; without this yt-dlp drops them from the list with an error
         options.AddCustomOption("--ignore-no-formats-error", true);
         files?.ApplyTo(options);
-        VpnRoutes.Apply(options, _settings.VpnGateways, vpnRoute);
+        ApplyRoute(options, vpnRoute);
         return options;
     }
 
     /// <summary>
-    /// Shows a check's command above everything else it writes. When the VPN pool picks the route, or the tabs are
-    /// asked for first (<see cref="TabAddressesForRangeAsync"/>), it is not known yet and shows right before it runs.
+    /// Shows a check's command above everything else it writes. When the VPN pool picks the route or the proxy list the
+    /// proxy, or the tabs are asked for first (<see cref="TabAddressesForRangeAsync"/>), it is not known yet and shows
+    /// right before it runs.
     /// </summary>
     private void ShowFirstCommand(string url, string? vpnRoute, PlaylistRange range, PlaylistOrder order, CheckCommandLog command, PlaylistFiles? files)
     {
         var routes = CheckRoutes(vpnRoute, _settings.VpnGateways);
-        if (routes.Count == 1 && !(ReadsPart(range) && ChannelTabs.IsHome(url)))
+        var takesFromList = SettingsProxy.List(_settings) != null && (routes[0] == null || VpnRoutes.IsDirect(routes[0]));
+        if (routes.Count == 1 && !takesFromList && !(ReadsPart(range) && ChannelTabs.IsHome(url)))
             command.Show(url, CreateFetchOptions(routes[0], range, order, files));
     }
 
@@ -158,8 +167,15 @@ public partial class SubscriptionService : ISubscriptionService
     {
         var options = new OptionSet();
         ApplySiteAccess(options);
-        VpnRoutes.Apply(options, _settings.VpnGateways, vpnRoute);
+        ApplyRoute(options, vpnRoute);
         return options;
+    }
+
+    /// <summary>The VPN route, else the proxy of Settings → Network, as for downloads.</summary>
+    private void ApplyRoute(OptionSet options, string? vpnRoute)
+    {
+        SettingsProxy.ApplyToFetch(options, _settings, ProxyRotator, vpnRoute, _logger);
+        VpnRoutes.Apply(options, _settings.VpnGateways, vpnRoute);
     }
 
     /// <summary>The geo-restriction bypass and user agent of Settings → Network, which checks use as downloads do.</summary>
@@ -210,7 +226,18 @@ public partial class SubscriptionService : ISubscriptionService
         var routes = CheckRoutes(vpnRoute, _settings.VpnGateways);
         if (routes[0] == null || VpnRoutes.IsDirect(routes[0]))
         {
-            var direct = createOptions(routes[0]);
+            OptionSet direct;
+            try
+            {
+                direct = createOptions(routes[0]);
+            }
+            catch (InvalidOperationException ex)
+            {
+                // Never without a proxy while the proxy list is on
+                _logger.LogWarning("Not checked: {Problem} URL={Url}", ex.Message, url);
+                return new RunResult<VideoData>(false, [$"ERROR: {ex.Message}"], null!);
+            }
+
             command?.Show(url, direct);
             return await _ytdl.RunVideoDataFetchAsync(url, overrideOptions: direct, ct: cancellationToken);
         }
@@ -284,18 +311,20 @@ public partial class SubscriptionService : ISubscriptionService
     /// <inheritdoc />
     public Task<RunResult<VideoData>> FetchVideoWithCommentsAsync(string url, string? vpnRoute) => FetchVideoAsync(url, vpnRoute, withComments: true);
 
+    private OptionSet CreateVideoOptions(string? vpnRoute, bool withComments)
+    {
+        var options = CreateMetadataOptions(vpnRoute);
+        // An upcoming stream has no formats yet; it must still report its live status and start time
+        options.AddCustomOption("--ignore-no-formats-error", true);
+        if (withComments)
+            VideoComments.AddFetchOptions(options, _settings.Download.MaxComments);
+        return options;
+    }
+
     private async Task<RunResult<VideoData>> FetchVideoAsync(string url, string? vpnRoute, bool withComments)
     {
         _logger.LogInformation("Fetching one video: Url={Url}, Route={Route}, Comments={Comments}", url, vpnRoute ?? "(app default)", withComments);
-        var result = await FetchThroughRouteAsync(url, vpnRoute, route =>
-        {
-            var options = CreateMetadataOptions(route);
-            // An upcoming stream has no formats yet; it must still report its live status and start time
-            options.AddCustomOption("--ignore-no-formats-error", true);
-            if (withComments)
-                VideoComments.AddFetchOptions(options, _settings.Download.MaxComments);
-            return options;
-        });
+        var result = await FetchThroughRouteAsync(url, vpnRoute, route => CreateVideoOptions(route, withComments));
         _logger.LogInformation("Fetched one video: Url={Url}, Success={Success}, LiveStatus={LiveStatus}",
             url, result.Success, result.Data?.LiveStatus.ToString() ?? "(none)");
         return result;
@@ -1490,7 +1519,11 @@ public partial class SubscriptionService : ISubscriptionService
             return (existing, true);
         }
         if (!placeholder && existing?.IsMissing != true)
+        {
+            if (existing?.IsDownloaded == true)
+                files.Downloaded.Add(existing);
             return (existing, false);
+        }
 
         // Preserve membership for a library copy, but never create a row for a placeholder.
         if (existing != null)
@@ -1615,6 +1648,7 @@ public partial class SubscriptionService : ISubscriptionService
                     }
 
                     await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, background: true);
+                    LeaveCommentsToRead(files, pictures, channel, null, cancellationToken: cancellationToken);
                 }
             }
 
@@ -1800,6 +1834,7 @@ public partial class SubscriptionService : ISubscriptionService
             await CompareWithListAsync(channel, nested.Listed, nested.Errors(fetchResult.ErrorOutput), result.ToolOutput.Add);
             result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, log: result.ToolOutput.Add);
+            LeaveCommentsToRead(files, pictures, channel, null);
 
             stopwatch.Stop();
             result.Success = true;
@@ -1997,6 +2032,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, log: Log, cancellationToken: cancellationToken);
+            LeaveCommentsToRead(files, pictures, channel, null, log: output, cancellationToken: cancellationToken);
 
             stopwatch.Stop();
             result.Success = true;
@@ -2170,6 +2206,7 @@ public partial class SubscriptionService : ISubscriptionService
                     }
 
                     await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, background: true);
+                    LeaveCommentsToRead(files, pictures, null, playlist, cancellationToken: cancellationToken);
                 }
             }
 
@@ -2369,6 +2406,7 @@ public partial class SubscriptionService : ISubscriptionService
             await CompareWithListAsync(playlist, nested.Listed, nested.Errors(fetchResult.ErrorOutput), result.ToolOutput.Add);
             result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, log: result.ToolOutput.Add);
+            LeaveCommentsToRead(files, pictures, null, playlist);
 
             stopwatch.Stop();
             result.Success = true;
@@ -2592,6 +2630,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, log: Log, cancellationToken: cancellationToken);
+            LeaveCommentsToRead(files, pictures, null, playlist, log: output, cancellationToken: cancellationToken);
 
             stopwatch.Stop();
             result.Success = true;
@@ -3049,8 +3088,9 @@ public partial class SubscriptionService : ISubscriptionService
     }
 
     /// <summary>
-    /// The picture address to store for a video or playlist. The window loads a stored address directly, so a source
-    /// that uses a VPN route (its own, or the pool of App default) stores none and gets a picture file instead.
+    /// The picture address to store for a video or playlist. The window loads a stored address itself, through the proxy of
+    /// Settings (<see cref="SettingsProxyHandler"/>) or directly, so a source that uses a VPN route (its own, or the pool of
+    /// App default) stores none and gets a picture file instead.
     /// </summary>
     private string? DirectPictureUrl(VideoData entry, string? vpnRoute) =>
         VpnRoutes.UsesVpn(vpnRoute, _settings.VpnGateways) ? null : VideoThumbnailSaver.PictureUrl(entry);

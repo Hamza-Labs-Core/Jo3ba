@@ -231,6 +231,25 @@ public class SettingsServiceTests : IDisposable
         settings.Backup.KeepCount.Should().Be(BackupSettings.DefaultKeepCount);
     }
 
+    [Theory]
+    [InlineData("""{ "YtDlpPath": "C:/tools/ytdl.exe" }""", false)]
+    [InlineData("""{ "YtDlpPath": "/opt/run.sh" }""", false)]
+    [InlineData("""{ "YtDlpPath": "youtube-dl" }""", true)]
+    [InlineData("""{ "YtDlpPath": "yt-dlp" }""", true)]
+    [InlineData("""{ "YtDlpPath": "/opt/run.sh", "FilterYtDlpOptions": true }""", true)]
+    [InlineData("{}", true)]
+    public async Task ADownloaderThatWasTakenForYtDlp_ShouldKeepItsOptionsAfterTheUpdate(string saved, bool filtered)
+    {
+        File.WriteAllText(_testSettingsPath, saved);
+
+        var service = new SettingsService(_testSettingsPath);
+
+        service.Settings.FilterYtDlpOptions.Should().Be(filtered);
+        (await service.LoadSettingsAsync()).FilterYtDlpOptions.Should().Be(filtered);
+        await service.SaveSettingsAsync(service.Settings);
+        new SettingsService(_testSettingsPath).Settings.FilterYtDlpOptions.Should().Be(filtered);
+    }
+
     [Fact]
     public async Task SaveSettings_ShouldKeepTheBackupModeByName()
     {

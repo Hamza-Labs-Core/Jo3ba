@@ -85,6 +85,22 @@ public partial class SettingsViewModel
     /// <summary>The languages are typed only when chosen languages are kept.</summary>
     public bool ChoosesAudioLanguages => Settings.Download?.AudioTracks == AudioTrackChoice.Languages;
 
+    // ===== Comments in the database =====
+
+    /// <summary>Checks can get comments only while the database keeps them, so that switch shows below this one.</summary>
+    public bool StoreComments
+    {
+        get => Settings.Download?.StoreComments == true;
+        set
+        {
+            if (Settings.Download == null || value == Settings.Download.StoreComments)
+                return;
+            Settings.Download.StoreComments = value;
+            _logger.LogInformation("Comments are kept in the database: {Store}", value);
+            OnPropertyChanged();
+        }
+    }
+
     // ===== Keyring of the browser's cookies (Linux) =====
 
     /// <summary>"Automatic", then the keyrings yt-dlp knows (<see cref="DownloadSettings.Keyrings"/>).</summary>
@@ -248,6 +264,7 @@ public partial class SettingsViewModel
         OnPropertyChanged(nameof(IsOneArchive));
         OnPropertyChanged(nameof(AudioTracksIndex));
         OnPropertyChanged(nameof(ChoosesAudioLanguages));
+        OnPropertyChanged(nameof(StoreComments));
         OnPropertyChanged(nameof(CookieKeyringIndex));
         OnPropertyChanged(nameof(JavaScriptRuntimeIndex));
         OnPropertyChanged(nameof(HasChosenJavaScriptRuntime));

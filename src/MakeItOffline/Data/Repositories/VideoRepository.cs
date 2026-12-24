@@ -518,6 +518,8 @@ public partial class VideoRepository : IVideoRepository
         // Only SaveListOrderAsync and SetListedDatesIfMissingAsync change these
         context.Entry(video).Property(v => v.ListedDate).IsModified = false;
         context.Entry(video).Property(v => v.ListRank).IsModified = false;
+        // Only SaveCommentsAsync and clearing the comments change it
+        context.Entry(video).Property(v => v.CommentsReadAt).IsModified = false;
         // Only a scan stores the date of the file: a copy loaded before has none, or one that a real date replaced since
         if (video.KnownUploadDate == null)
         {
