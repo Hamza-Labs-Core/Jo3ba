@@ -66,6 +66,7 @@ public class DownloadItemTests
     }
 
     [Fact]
+    [EnglishNumbers]
     public void ProgressText_WhenDownloading_ShouldShowProgressAndSpeed()
     {
         // Arrange

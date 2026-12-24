@@ -703,6 +703,7 @@ public class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
+    [EnglishNumbers]
     public void Settings_ShouldBeObservableAndUpdateDisplayProperties()
     {
         // Arrange

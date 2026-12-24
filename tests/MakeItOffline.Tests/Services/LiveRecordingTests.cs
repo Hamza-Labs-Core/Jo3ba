@@ -202,6 +202,7 @@ public sealed class LiveRecordingTests : IDisposable
     }
 
     [Fact]
+    [EnglishNumbers]
     public void RecordingRow_ShouldShowTimeAndSizeInsteadOfAPercentage()
     {
         var item = Recording();

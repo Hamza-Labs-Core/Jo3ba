@@ -70,6 +70,7 @@ public class QueueViewModelTests
     }
 
     [Fact]
+    [EnglishNumbers]
     public void TotalSpeed_ShouldBeTheSumOfTheSpeedsShownOnTheDownloads()
     {
         var first = new DownloadItem { Url = "a", Status = DownloadStatus.Downloading };

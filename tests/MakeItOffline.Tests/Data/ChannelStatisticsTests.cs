@@ -45,6 +45,7 @@ public class ChannelStatisticsTests : IDisposable
     }
 
     [Fact]
+    [EnglishNumbers]
     public async Task GetChannelStatisticsAsync_WhenChannelHasMixedVideos_ShouldComputeAccurateCountsSizeAndDuration()
     {
         var lastChecked = new DateTime(2026, 12, 10, 15, 30, 0, DateTimeKind.Utc);
@@ -186,6 +187,7 @@ public class ChannelStatisticsTests : IDisposable
     [InlineData(2048, "2 KB")]
     [InlineData(10 * 1024 * 1024, "10 MB")]
     [InlineData(2_684_354_560, "2.5 GB")]
+    [EnglishNumbers]
     public void ChannelStatistics_FormatSize_ShouldFormatHumanReadable(long bytes, string expected)
     {
         var stats = new ChannelStatistics { TotalSizeBytes = bytes };
@@ -209,6 +211,7 @@ public class ChannelStatisticsTests : IDisposable
     [InlineData(850L, "850")]
     [InlineData(12_500L, "12.5K")]
     [InlineData(2_340_000L, "2.34M")]
+    [EnglishNumbers]
     public void ChannelStatistics_FormatSubscribers_ShouldFormatHumanReadable(long? count, string expected)
     {
         var stats = new ChannelStatistics { SubscriberCount = count };

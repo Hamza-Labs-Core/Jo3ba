@@ -100,7 +100,7 @@ public sealed class SavedTextsTests : IDisposable
         {
             var sentence = string.Format(CultureInfo.InvariantCulture, text.Value, 11, 12, 13, 14, 15, 16);
             return SavedTexts.Find(sentence, everyLanguage: false) is not { } found
-                   || Loc.F(found.Key, found.Values) != sentence;
+                   || Loc.F(found.Key, found.Values) != string.Format(_language.DisplayCulture, text.Value, 11, 12, 13, 14, 15, 16);
         }).Select(text => text.Key).ToList();
 
         Assert.Empty(lost);

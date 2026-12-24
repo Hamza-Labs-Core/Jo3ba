@@ -50,6 +50,7 @@ public class BackgroundJobServiceTests
     }
 
     [Fact]
+    [EnglishNumbers]
     public void TotalSpeed_ShouldBeTheSumOfTheSpeedsOfTheDownloads()
     {
         var first = AddRunning();
