@@ -73,6 +73,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     private readonly IYtDlpRunner _runner;
     private readonly Action<OptionSet> _siteAccess;
     private readonly Func<string?, CancellationToken, Task<string?>> _useRoute;
+    private readonly ProxyRotator _proxies;
     private readonly Func<string, IOperationLog> _operationLog;
     private readonly Func<string, string, Task<bool>> _saveThumbnail;
     private readonly Func<DateTime> _now;
@@ -80,7 +81,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
     private readonly ILoggerService _logger;
 
     public MetadataRefreshService(IVideoRepository videos, ISubscriptionService subscriptions, DownloadService downloads, AppSettings settings)
-        : this(videos, subscriptions, settings, null, downloads.ApplySiteAccessOptions, null, null, null, useRoute: downloads.UseRouteAsync)
+        : this(videos, subscriptions, settings, null, downloads.ApplySiteAccessOptions, null, null, null, useRoute: downloads.UseRouteAsync, proxies: downloads.ProxyRotator)
     {
     }
 
@@ -94,8 +95,10 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         Func<string, string, Task<bool>>? saveThumbnail,
         Func<DateTime>? now,
         Func<string, CancellationToken, Task<TimeSpan?>>? probeDuration = null,
-        Func<string?, CancellationToken, Task<string?>>? useRoute = null)
+        Func<string?, CancellationToken, Task<string?>>? useRoute = null,
+        ProxyRotator? proxies = null)
     {
+        _proxies = proxies ?? new ProxyRotator();
         _videos = videos;
         _subscriptions = subscriptions;
         _settings = settings;
@@ -414,6 +417,7 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         try
         {
             route = await _useRoute(route, cancellationToken);
+            SettingsProxy.ApplyToFetch(options, _settings, _proxies, route, _logger);
         }
         catch (InvalidOperationException ex)
         {

@@ -41,6 +41,9 @@ public partial class SubscriptionService : ISubscriptionService
     /// </summary>
     internal Func<string, Task>? RemoveEndedDownload { get; set; }
 
+    /// <summary>Hands out the proxies of the proxy list. The app gives the one of downloads, so that a proxy resting there is not used here.</summary>
+    internal ProxyRotator ProxyRotator { get; set; } = new();
+
     /// <summary>The VPN route a check last succeeded on. Only a hint for which route to fetch pictures through.</summary>
     private volatile string? _workingRoute;
 
@@ -136,18 +139,20 @@ public partial class SubscriptionService : ISubscriptionService
         // Upcoming streams have no formats yet; without this yt-dlp drops them from the list with an error
         options.AddCustomOption("--ignore-no-formats-error", true);
         files?.ApplyTo(options);
-        VpnRoutes.Apply(options, _settings.VpnGateways, vpnRoute);
+        ApplyRoute(options, vpnRoute);
         return options;
     }
 
     /// <summary>
-    /// Shows a check's command above everything else it writes. When the VPN pool picks the route, or the tabs are
-    /// asked for first (<see cref="TabAddressesForRangeAsync"/>), it is not known yet and shows right before it runs.
+    /// Shows a check's command above everything else it writes. When the VPN pool picks the route or the proxy list the
+    /// proxy, or the tabs are asked for first (<see cref="TabAddressesForRangeAsync"/>), it is not known yet and shows
+    /// right before it runs.
     /// </summary>
     private void ShowFirstCommand(string url, string? vpnRoute, PlaylistRange range, PlaylistOrder order, CheckCommandLog command, PlaylistFiles? files)
     {
         var routes = CheckRoutes(vpnRoute, _settings.VpnGateways);
-        if (routes.Count == 1 && !(ReadsPart(range) && ChannelTabs.IsHome(url)))
+        var takesFromList = SettingsProxy.List(_settings) != null && (routes[0] == null || VpnRoutes.IsDirect(routes[0]));
+        if (routes.Count == 1 && !takesFromList && !(ReadsPart(range) && ChannelTabs.IsHome(url)))
             command.Show(url, CreateFetchOptions(routes[0], range, order, files));
     }
 
@@ -158,8 +163,15 @@ public partial class SubscriptionService : ISubscriptionService
     {
         var options = new OptionSet();
         ApplySiteAccess(options);
-        VpnRoutes.Apply(options, _settings.VpnGateways, vpnRoute);
+        ApplyRoute(options, vpnRoute);
         return options;
+    }
+
+    /// <summary>The VPN route, else the proxy of Settings → Network, as for downloads.</summary>
+    private void ApplyRoute(OptionSet options, string? vpnRoute)
+    {
+        SettingsProxy.ApplyToFetch(options, _settings, ProxyRotator, vpnRoute, _logger);
+        VpnRoutes.Apply(options, _settings.VpnGateways, vpnRoute);
     }
 
     /// <summary>The geo-restriction bypass and user agent of Settings → Network, which checks use as downloads do.</summary>
@@ -210,7 +222,18 @@ public partial class SubscriptionService : ISubscriptionService
         var routes = CheckRoutes(vpnRoute, _settings.VpnGateways);
         if (routes[0] == null || VpnRoutes.IsDirect(routes[0]))
         {
-            var direct = createOptions(routes[0]);
+            OptionSet direct;
+            try
+            {
+                direct = createOptions(routes[0]);
+            }
+            catch (InvalidOperationException ex)
+            {
+                // Never without a proxy while the proxy list is on
+                _logger.LogWarning("Not checked: {Problem} URL={Url}", ex.Message, url);
+                return new RunResult<VideoData>(false, [$"ERROR: {ex.Message}"], null!);
+            }
+
             command?.Show(url, direct);
             return await _ytdl.RunVideoDataFetchAsync(url, overrideOptions: direct, ct: cancellationToken);
         }

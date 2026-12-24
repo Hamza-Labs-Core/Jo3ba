@@ -424,19 +424,21 @@ public sealed class VideoCommentsService : IVideoCommentsService
     private readonly IYtDlpRunner _runner;
     private readonly Action<OptionSet> _siteAccess;
     private readonly Func<string?, CancellationToken, Task<string?>> _useRoute;
+    private readonly ProxyRotator _proxies;
     private readonly ILoggerService _logger = LoggerService.ForContext<VideoCommentsService>();
 
     /// <summary>Keeps the text of comments read here for "Search in comments" (SE4); none in tests.</summary>
     public CommentSearchIndex? SearchIndex { get; set; }
 
     public VideoCommentsService(Data.Repositories.IVideoRepository videos, DownloadService downloads, Models.AppSettings settings)
-        : this(videos, settings, null, downloads.ApplySiteAccessOptions, downloads.UseRouteAsync)
+        : this(videos, settings, null, downloads.ApplySiteAccessOptions, downloads.UseRouteAsync, downloads.ProxyRotator)
     {
     }
 
     internal VideoCommentsService(Data.Repositories.IVideoRepository videos, Models.AppSettings settings, IYtDlpRunner? runner, Action<OptionSet>? siteAccess,
-        Func<string?, CancellationToken, Task<string?>>? useRoute = null)
+        Func<string?, CancellationToken, Task<string?>>? useRoute = null, ProxyRotator? proxies = null)
     {
+        _proxies = proxies ?? new ProxyRotator();
         _videos = videos;
         _settings = settings;
         _runner = runner ?? new YoutubeDlRunner(settings);
@@ -482,10 +484,12 @@ public sealed class VideoCommentsService : IVideoCommentsService
         }
 
         var maxComments = Math.Max(0, _settings.Download?.MaxComments ?? 500);
+        var options = VideoComments.BuildFetchOptions(video.FilePath, maxComments);
         string? route;
         try
         {
             route = await _useRoute(video.Channel?.VpnRoute, cancellationToken).ConfigureAwait(false);
+            SettingsProxy.ApplyToFetch(options, _settings, _proxies, route, _logger);
         }
         catch (InvalidOperationException ex)
         {
@@ -493,7 +497,6 @@ public sealed class VideoCommentsService : IVideoCommentsService
             return new CommentFetchResult(false, [], ex.Message);
         }
 
-        var options = VideoComments.BuildFetchOptions(video.FilePath, maxComments);
         // An info file with a name or folder of its own is replaced where it is
         var ownInfoFile = Data.SeparateFiles.OnDisk(video).LastOrDefault(f => CompanionFilePlacer.KindOf(f) == CompanionFilePlacer.Kind.InfoJson);
         if (ownInfoFile != null)

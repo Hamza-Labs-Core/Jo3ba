@@ -387,6 +387,7 @@ public partial class App : Application
         services.AddSingleton(sp =>
         {
             var subscriptions = ActivatorUtilities.CreateInstance<SubscriptionService>(sp);
+            subscriptions.ProxyRotator = sp.GetRequiredService<DownloadService>().ProxyRotator;
             subscriptions.RemoveEndedDownload = async url =>
             {
                 var queue = sp.GetRequiredService<DownloadQueueManager>();

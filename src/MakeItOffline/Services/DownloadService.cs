@@ -279,17 +279,7 @@ public partial class DownloadService
             throw new InvalidOperationException($"VPN route unavailable: '{route ?? VpnRoutes.Direct}'. {available.ErrorMessage}");
 
         var fetchOptions = BuildFetchOptions();
-        // Without a VPN route, the proxy list (when on) gives this fetch the next free proxy
-        if (route == null && ListProxies() is { } proxies)
-        {
-            var listProxy = ProxyRotator.Next(proxies)
-                ?? throw new InvalidOperationException(proxies.Count == 0
-                    ? Loc.T("Download.ProxyListNoUsableProxy")
-                    : Loc.T("Download.EveryProxyRestingNoCount"));
-            fetchOptions.Proxy = listProxy;
-            _logger.LogInformation("Fetching video info through a proxy from the list: Url={Url}, Proxy={Proxy}",
-                item.Url, ProxyList.Redact(listProxy));
-        }
+        SettingsProxy.ApplyToFetch(fetchOptions, _settings, ProxyRotator, route, _logger);
         VpnRoutes.Apply(fetchOptions, _settings.VpnGateways, route);
         return fetchOptions;
     }
@@ -571,7 +561,7 @@ public partial class DownloadService
                 var route = VpnRoutes.IsDirect(item.VpnRoute) ? null : item.VpnRoute;
                 // Without a VPN route, the proxy list (when on) gives this download its proxy. A download on a
                 // VPN route never uses the list: the route replaces every proxy, so there is no proxy over a route.
-                var proxies = route == null ? ListProxies() : null;
+                var proxies = route == null ? SettingsProxy.List(_settings) : null;
                 if (proxies != null)
                     return await DownloadThroughProxyListAsync(item, profile, terminal, proxies, cancellationToken);
                 // A pinned connection is still one job at a time
@@ -2775,16 +2765,6 @@ public partial class DownloadService
     }
 
     /// <summary>
-    /// The proxies of Settings → Network → proxy list when downloads rotate through it, else null. Empty when the
-    /// list is on but has no usable proxy: the download then fails instead of going out without a proxy.
-    /// </summary>
-    private IReadOnlyList<string>? ListProxies()
-    {
-        var proxy = _settings.Proxy;
-        return proxy is { RotatesList: true } ? ProxyList.Parse(proxy.ProxyList) : null;
-    }
-
-    /// <summary>
     /// One download through the proxy list: it takes the next proxy that is not resting. When that proxy is
     /// blocked, rate-limited or cannot connect, the proxy rests (10 minutes, then 30, then 2 hours) and the download
     /// moves to the next proxy and resumes from its part files. Moving does not use up one of the download's
@@ -4072,51 +4052,8 @@ public partial class DownloadService
             _logger.LogDebug("Applying yt-dlp waits from Settings: {Waits}", string.Join(" ", waits));
     }
 
-    private void ApplyProxyFromSettings(OptionSet options)
-    {
-        var proxyOptions = GetProxyOptionsFromSettings();
-        if (proxyOptions.Count == 2)
-        {
-            options.Proxy = proxyOptions[1];
-            _logger.LogDebug("Applying proxy settings: {ProxyDescription}", _settings.Proxy.GetDescription());
-        }
-    }
-
-    /// <summary>
-    /// Get proxy options from settings
-    /// </summary>
-    private List<string> GetProxyOptionsFromSettings()
-    {
-        if (_settings.Proxy == null || !_settings.Proxy.IsEnabled)
-        {
-            return new List<string>();
-        }
-
-        // In list mode each download takes its own proxy (ApplyListProxy); the one proxy is not used
-        if (_settings.Proxy.UseList)
-        {
-            return new List<string>();
-        }
-
-        // Validate proxy settings before using them
-        var validationResult = _settings.Proxy.Validate();
-        if (!validationResult.IsValid)
-        {
-            _logger.LogWarning("Proxy settings are invalid and will not be applied: {Errors}",
-                string.Join(", ", validationResult.Errors));
-            return new List<string>();
-        }
-
-        var options = _settings.Proxy.ToYtDlpOptions();
-
-        if (options.Count > 0)
-        {
-            _logger.LogInformation("Proxy configured for downloads: {ProxyDescription}",
-                _settings.Proxy.GetDescription());
-        }
-
-        return options;
-    }
+    // In list mode each download takes its own proxy (ApplyListProxy); the one proxy is not used
+    private void ApplyProxyFromSettings(OptionSet options) => SettingsProxy.ApplySingle(options, _settings, _logger);
 
     /// <summary>
     /// Get cookie authentication options from settings
