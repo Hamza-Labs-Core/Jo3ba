@@ -74,6 +74,8 @@ internal static class VpnRoutes
         {
             if (IsDirect(name))
                 options.IgnoreConfig = true;
+            if (FFmpegProxy.Ignored(options) != null)
+                KeepFFmpegOffTheNetwork(options);
             return [];
         }
 
@@ -129,13 +131,13 @@ internal static class VpnRoutes
         options.ExtractorRetries = ProxiedExtractorRetries;
     }
 
-    /// <returns>What was left out because of the route, for the download's log.</returns>
+    /// <returns>What was left out because of the route, or of a proxy FFmpeg cannot use, for the download's log.</returns>
     /// <exception cref="Exceptions.DownloadException">An option of the profile would leave the route.</exception>
     public static IReadOnlyList<string> ApplyToDownload(OptionSet options, string? configuration, string? name)
     {
         var notes = Apply(options, configuration, name);
         if (string.IsNullOrWhiteSpace(name) || IsDirect(name))
-            return [];
+            return FFmpegProxy.KeepTo(options);
 
         // The profile's own options come later on the command line and would be used instead of the route's
         var own = VpnRouteArguments.Take(options, name);

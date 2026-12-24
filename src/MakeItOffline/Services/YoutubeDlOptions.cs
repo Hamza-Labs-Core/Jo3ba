@@ -175,6 +175,15 @@ internal sealed partial class YoutubeDlOptions : IDisposable
         var toMp3 = given.Any(a => a.Name is "--extract-audio" or "-x") &&
                     given.LastOrDefault(a => a.Name == "--audio-format")?.Value == "mp3";
 
+        // youtube-dl's FFmpeg cannot be kept off the network, so with a proxy FFmpeg ignores it gets nothing to download
+        if (given.Any(a => a.Value == FFmpegProxy.RtmpByFFmpeg))
+        {
+            var format = given.LastOrDefault(a => a.Name is "--format" or "-f")?.Value ??
+                (DownloadService.ExtractsAudio(options) ? DownloadService.FormatForAudio(options) : DownloadService.BestFormat);
+            given.RemoveAll(a => a.Name is "--format" or "-f" || a.Value == FFmpegProxy.RtmpByFFmpeg);
+            given.Add(new Argument("--format", $"({format}){VpnRoutes.ProxiedProtocols}"));
+        }
+
         foreach (var argument in given)
         {
             if (Known(argument, toMp3) is { } known)

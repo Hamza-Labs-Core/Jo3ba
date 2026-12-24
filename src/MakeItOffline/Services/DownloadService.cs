@@ -1024,10 +1024,12 @@ public partial class DownloadService
             options.AddCustomOption("--continue", true);
 
             var videoOutput = options.Output ?? currentOutput;
-            whole = WholeVideoFor(item, activeRoute, videoOutput, fileNames, terminal);
+            // Streamlink applies neither a site's login nor a time range (see below)
+            var usesStreamlink = external?.IsStreamlink == true && login == null && item.DownloadSections == null;
+            whole = WholeVideoFor(item, options, activeRoute, videoOutput, fileNames, usesStreamlink, terminal);
             string? archiveForPart = null;
             if (whole != null)
-                archiveForPart = ApplyWholeVideo(options, whole, terminal);
+                archiveForPart = ApplyWholeVideo(options, whole, item, terminal);
             else
                 ApplyDownloadSections(options, item.DownloadSections);
 
@@ -1112,7 +1114,7 @@ public partial class DownloadService
                     // Predict the partial file path from the file-name rules, as yt-dlp will name it
                     var extension = videoData.Extension ?? "mp4";
                     var expectedFileName = FileNameTemplate.PredictFileName(fileNames, videoData, extension, playlistPlace);
-                    var outputFolder = Path.GetDirectoryName(whole?.Output ?? organizedOutput)!;
+                    var outputFolder = whole is { HasPartFolders: true } ? whole.Folder : Path.GetDirectoryName(whole?.Output ?? organizedOutput)!;
                     var expectedPartialPath = Path.Combine(
                         (item.IsLiveRecording || whole != null || DownloaderChoice.IsYoutubeDl(_settings.YtDlpPath) ? null : FileTypeNames.TemporaryFolder(fileNames, outputFolder)) ?? outputFolder, $"{expectedFileName}.part");
 
@@ -1429,7 +1431,7 @@ public partial class DownloadService
                     // From here the attempt may write the video's files: an unproven file then keeps it on this route
                     routeAttempt.TransferStarted = true;
                     // A recording stays in the video's folder: stopping it finishes the file where it is
-                    // A whole video for a part has its own folder, in the temporary one already
+                    // A part has its own folder, in the temporary one already
                     var backToVideoFolder = item.IsLiveRecording || whole != null ? null : UseTemporaryFolder(downloadOptions, fileNames, _settings.YtDlpPath);
                     try
                     {
@@ -1554,7 +1556,7 @@ public partial class DownloadService
                         ExpectsAudio = expectsAudio,
                         ExpectedWidth = width,
                         ExpectedHeight = height,
-                        IsClip = whole == null && !string.IsNullOrWhiteSpace(item.DownloadSections),
+                        IsClip = whole is not { IsCut: true } && !string.IsNullOrWhiteSpace(item.DownloadSections),
                         // Only the names: the verifier looks for them on disk with its time limits, off this thread
                         UnfinishedFiles = output.UnfinishedCandidates()
                     }, cancellationToken, files);
@@ -1751,7 +1753,7 @@ public partial class DownloadService
                     mirrorOptions.AddCustomOption("--no-force-overwrites", true);
                     mirrorOptions.AddCustomOption("--continue", true);
                     if (whole != null)
-                        ApplyWholeVideo(mirrorOptions, whole, terminal);
+                        ApplyWholeVideo(mirrorOptions, whole, item, terminal);
                     else
                         ApplyDownloadSections(mirrorOptions, item.DownloadSections);
                 }
@@ -1842,7 +1844,9 @@ public partial class DownloadService
                 if (whole != null && !string.IsNullOrWhiteSpace(outputPath))
                 {
                     wholeFile = outputPath;
-                    (outputPath, sideFiles) = await CutPartsAsync(whole, item, outputPath, sideFiles, options, terminal, cancellationToken);
+                    (outputPath, sideFiles) = whole.IsCut
+                        ? await CutPartsAsync(whole, item, outputPath, sideFiles, options, terminal, cancellationToken)
+                        : MoveParts(whole, item, outputPath, sideFiles, options, terminal);
                     whole = null;
                     // The part is a new file, whatever was checked or there before
                     verifiedPath = null;
@@ -2021,6 +2025,13 @@ public partial class DownloadService
                     : YtDlpDiagnostics.NonWarnings(result.ErrorOutput) is { Count: > 0 } printed
                         ? LoginConfigFiles.Redact(string.Join("\n", printed.TakeLast(3)), login?.Secret)
                         : "Download failed";
+                if (!routed && FFmpegProxy.Ignored(options) is { } ignoredProxy && FFmpegProxy.WasStopped(result.ErrorOutput))
+                {
+                    // Fails the same way every time, with any proxy of this kind
+                    errorType = YtDlpErrorType.FormatUnavailable;
+                    errorMessage = $"{FFmpegProxy.Explain(ignoredProxy, item.IsLiveRecording || videoData?.IsLive == true)}\n{errorMessage}";
+                }
+
                 var isRetryable = IsRetryableError(errorType);
 
                 _logger.LogWarning("Download error classified: DownloadId={DownloadId}, ErrorType={ErrorType}, IsRetryable={IsRetryable}",
@@ -2219,7 +2230,7 @@ public partial class DownloadService
             await ReleaseChosenNameAsync(heldName);
             // Skipped, or already in the library's archive: nothing continues it
             if (whole != null && !item.KeepUnprovenFiles && item.Status is Models.DownloadStatus.Complete or Models.DownloadStatus.Cancelled)
-                DeleteWholeVideo(whole.Folder, terminal);
+                DeleteWholeVideo(whole, terminal);
             // Also after a failure or a cancel; a crash leaves it for RemoveLeftovers at the next start
             LoginConfigFiles.Delete(login?.ConfigFile);
             LoginConfigFiles.Delete(login?.OtherConfigFile);
@@ -3167,7 +3178,7 @@ public partial class DownloadService
     internal static string FormatForAudio(OptionSet options) => KeepsVideo(options) ? BestFormat : BestAudioFormat;
 
     /// <summary>Whether yt-dlp makes an audio file (-x), by a profile's setting or its extra arguments.</summary>
-    private static bool ExtractsAudio(OptionSet options) => options.ExtractAudio ||
+    internal static bool ExtractsAudio(OptionSet options) => options.ExtractAudio ||
         (options.CustomOptions ?? []).SelectMany(o => o.OptionStrings)
             .Any(flag => VpnRouteArguments.Means(flag, "--extract-audio", "--extract-") || VpnRouteArguments.HasShort(flag, 'x'));
 
@@ -3912,7 +3923,8 @@ public partial class DownloadService
         {
             Format = route == null ? format : VpnRouteArguments.Filtered(format, route),
             Output = outputTemplate,
-            Proxy = mainOptions.Proxy,
+            // A proxy in the profile's extra arguments counts for the video, so for its tracks too
+            Proxy = FFmpegProxy.Of(mainOptions),
             IgnoreConfig = mainOptions.IgnoreConfig,
             CookiesFromBrowser = mainOptions.CookiesFromBrowser,
             Cookies = mainOptions.Cookies,
@@ -3921,6 +3933,8 @@ public partial class DownloadService
         ExtractorArguments.Restore(options, ExtractorArguments.Read(mainOptions));
         if (route != null)
             VpnRoutes.KeepFFmpegOffTheNetwork(options);
+        else
+            FFmpegProxy.KeepTo(options);
         options.AddCustomOption("--encoding", "utf-8");
         options.AddCustomOption("--no-playlist", true);
         options.AddCustomOption("--no-quiet", true);

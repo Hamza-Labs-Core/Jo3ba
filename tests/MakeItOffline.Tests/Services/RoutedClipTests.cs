@@ -103,6 +103,199 @@ public sealed class RoutedClipTests : IAsyncLifetime
 
         Last(_harness.Downloads.Single(), "--download-sections").Should().Be("*0:10-0:20");
         _cuts.Should().BeEmpty();
+        Files().Should().Equal("Video.mp4");
+    }
+
+    /// <summary>yt-dlp without a route: one file for each range, and a file that is there already is taken as it is.</summary>
+    private RunResult<string> FetchParts(OptionSet options, IProgress<string>? output, params (string Start, string End)[] ranges)
+    {
+        var last = string.Empty;
+        foreach (var (start, end) in ranges)
+        {
+            last = PathOf(options, "mp4").Replace("%(section_start)s", start, StringComparison.Ordinal).Replace("%(section_end)s", end, StringComparison.Ordinal);
+            Directory.CreateDirectory(Path.GetDirectoryName(last)!);
+            if (File.Exists(last))
+            {
+                output!.Report($"[download] {last} has already been downloaded");
+                continue;
+            }
+
+            File.WriteAllText(last, $"part {start}");
+            File.WriteAllText(Path.ChangeExtension(last, ".en.vtt"), $"words {start}");
+            output!.Report($"[download] Destination: {last}");
+        }
+
+        return new RunResult<string>(true, [], last);
+    }
+
+    [Fact]
+    public async Task WithoutARoute_AnotherPart_ShouldGetItsOwnFile()
+    {
+        _harness.Settings.Download.UseDownloadArchive = true;
+        _harness.Settings.Download.ArchivePlace = ArchivePlace.BesideVideos;
+        _harness.Details.ExtractorKey = "Youtube";
+        _harness.Download = (_, options, output) => FetchParts(options, output, ("10", "20"));
+        (await RunClipAsync(route: null)).FilePath.Should().EndWith("Video.mp4");
+        _harness.Download = (_, options, output) => FetchParts(options, output, ("30", "40"));
+
+        var item = await RunClipAsync("*0:30-0:40", route: null);
+
+        item.Status.Should().Be(DownloadStatus.Complete, item.ErrorMessage);
+        item.FilePath.Should().Be(Path.Combine(_harness.Folder, "Video (2).mp4"));
+        File.ReadAllText(item.FilePath!).Should().Be("part 30");
+        File.ReadAllText(Path.Combine(_harness.Folder, "Video.mp4")).Should().Be("part 10");
+        Files().Should().Equal("Video (2).en.vtt", "Video (2).mp4", "Video.en.vtt", "Video.mp4", DownloadArchive.FileName);
+        (await VideoAsync()).FilePath.Should().Be(item.FilePath);
+        _harness.Downloads.Should().OnlyContain(run => !run.Contains("--download-archive"));
+        File.ReadAllText(Path.Combine(_harness.Folder, DownloadArchive.FileName)).Should().Be("youtube aaaaaaaaaaa\n");
+    }
+
+    [Fact]
+    public async Task WithoutARoute_APartOfAVideoThatIsThere_ShouldNotBeTheWholeVideo()
+    {
+        File.WriteAllText(Path.Combine(_harness.Folder, "Video.mp4"), "whole");
+        _harness.Download = (_, options, output) => FetchParts(options, output, ("10", "20"));
+
+        var item = await RunClipAsync(route: null);
+
+        File.ReadAllText(item.FilePath!).Should().Be("part 10");
+        File.ReadAllText(Path.Combine(_harness.Folder, "Video.mp4")).Should().Be("whole");
+    }
+
+    [Theory]
+    [InlineData("*0:10-0:20,0:30-0:40", null)]
+    [InlineData("*0:10-0:20", "--download-sections *0:30-0:40")]
+    public async Task WithoutARoute_SeveralParts_ShouldEachBecomeAFile(string sections, string? arguments)
+    {
+        _harness.Download = (_, options, output) => FetchParts(options, output, ("10", "20"), ("30", "40"));
+
+        var item = await RunClipAsync(sections, new DownloadProfile { Name = "Own", CustomArguments = arguments }, route: null);
+
+        item.Status.Should().Be(DownloadStatus.Complete, item.ErrorMessage);
+        item.FilePath.Should().Be(Path.Combine(_harness.Folder, "Video.mp4"));
+        Files().Should().Equal("Video (2).en.vtt", "Video (2).mp4", "Video.en.vtt", "Video.mp4");
+        File.ReadAllText(Path.Combine(_harness.Folder, "Video.mp4")).Should().Be("part 10");
+        File.ReadAllText(Path.Combine(_harness.Folder, "Video (2).mp4")).Should().Be("part 30");
+    }
+
+    [Fact]
+    public async Task WithoutARoute_ChaptersAndNoFFmpegInSettings_ShouldStillBeLeftToYtDlp()
+    {
+        _cutter.Setup(c => c.IsFFmpegAvailable()).Returns(false);
+        _harness.Download = (_, options, output) => FetchParts(options, output, ("5", "9"));
+
+        var item = await RunClipAsync("intro", route: null);
+
+        item.Status.Should().Be(DownloadStatus.Complete, item.ErrorMessage);
+        Last(_harness.Downloads.Single(), "--download-sections").Should().Be("intro");
+        Files().Should().Equal("Video.en.vtt", "Video.mp4");
+    }
+
+    [Fact]
+    public async Task WithoutARoute_AFailedPart_ShouldLeaveNothing()
+    {
+        _harness.Download = (_, options, _) =>
+        {
+            var part = PathOf(options, "mp4") + ".part";
+            Directory.CreateDirectory(Path.GetDirectoryName(part)!);
+            File.WriteAllText(part, "half");
+            return new RunResult<string>(false, ["ERROR: This video is private"], null!);
+        };
+        _harness.Settings.KeepPartialDownloads = false;
+
+        (await RunClipAsync(route: null)).Status.Should().Be(DownloadStatus.Failed);
+
+        Files().Should().BeEmpty();
+    }
+
+    private void UseSocksProxy() =>
+        _harness.Settings.Proxy = new ProxySettings { IsEnabled = true, ProxyType = ProxyType.Socks5, Host = "proxy.invalid", Port = 1080, Username = "me", Password = "secret" };
+
+    [Fact]
+    public async Task ThroughAProxyFFmpegCannotUse_TheWholeVideoShouldBeDownloaded_AndCut()
+    {
+        UseSocksProxy();
+
+        var item = await RunClipAsync(route: null);
+
+        item.Status.Should().Be(DownloadStatus.Complete, item.ErrorMessage);
+        var run = _harness.Downloads.Should().ContainSingle().Subject;
+        run.Should().NotContain("--download-sections");
+        Last(run, "--proxy").Should().Be("socks5://me:secret@proxy.invalid:1080");
+        _cuts.Should().ContainSingle().Which.Start.Should().Be(10);
+        Files().Should().Equal("Video.mp4");
+        _harness.Terminal.Output.Should().Contain("whole video").And.Contain("socks5://***@proxy.invalid:1080").And.NotContain("secret");
+    }
+
+    [Theory]
+    [InlineData("--proxy socks4://own.invalid:1080", 10d)]
+    [InlineData("--proxy socks4://own.invalid:1080 --download-sections *1:00-2:00", 10d, 60d)]
+    public async Task AProxyOfTheProfile_ShouldBeSeen_AndItsOwnPartsBeCutToo(string arguments, params double[] starts)
+    {
+        await RunClipAsync(profile: new DownloadProfile { Name = "Own", CustomArguments = arguments }, route: null);
+
+        _harness.Downloads.Single().Should().NotContain("--download-sections");
+        _cuts.Select(c => c.Start).Should().Equal(starts);
+    }
+
+    [Fact]
+    public async Task PartsOnlyTheProfileNames_ShouldBeCutTooThroughSuchAProxy()
+    {
+        UseSocksProxy();
+
+        await _harness.RunAsync(new DownloadProfile { Name = "Own", CustomArguments = "--download-s *0:10-0:20 --download-sections *1:00-inf" });
+
+        _harness.Downloads.Single().Should().NotContain(a => a.StartsWith("--download-s", StringComparison.Ordinal));
+        _cuts.Select(c => (c.Start, c.End)).Should().Equal((10d, 20d), (60d, null));
+    }
+
+    [Theory]
+    [InlineData("intro", true)]
+    [InlineData("*0:10-0:20", false)]
+    public async Task ThroughAProxyFFmpegCannotUse_WhatCannotBeCut_ShouldStopTheDownload(string sections, bool ffmpeg)
+    {
+        UseSocksProxy();
+        _cutter.Setup(c => c.IsFFmpegAvailable()).Returns(ffmpeg);
+
+        var item = await RunClipAsync(sections, route: null);
+
+        item.Status.Should().Be(DownloadStatus.Failed);
+        item.ErrorMessage.Should().Contain("socks5://***@proxy.invalid:1080").And.NotContain("secret").And.NotContain("VPN route");
+        DownloadService.IsRetryableError(item.ErrorType).Should().BeFalse();
+        _harness.Downloads.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ThroughAnHttpProxy_YtDlpShouldFetchThePart()
+    {
+        _harness.Settings.Proxy = new ProxySettings { IsEnabled = true, ProxyType = ProxyType.Http, Host = "proxy.invalid", Port = 8080 };
+
+        await RunClipAsync(route: null);
+
+        Last(_harness.Downloads.Single(), "--download-sections").Should().Be("*0:10-0:20");
+        _cuts.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AWholeVideoKeptByAnotherWay_ShouldNotBeTakenForThePart()
+    {
+        // The whole video was downloaded through the proxy but not cut; now the proxy is off
+        UseSocksProxy();
+        _harness.Settings.KeepPartialDownloads = true;
+        _harness.Download = (_, options, output) =>
+        {
+            Whole(options, output);
+            return new RunResult<string>(false, ["ERROR: This video is private"], null!);
+        };
+        await RunClipAsync(route: null);
+        Files().Should().NotBeEmpty();
+        _harness.Settings.Proxy = new ProxySettings();
+        _harness.Download = (_, options, output) => FetchParts(options, output, ("10", "20"));
+
+        var item = await RunClipAsync(route: null);
+
+        File.ReadAllText(item.FilePath!).Should().Be("part 10");
+        Files().Should().Equal("Video.en.vtt", "Video.mp4");
     }
 
     [Fact]
