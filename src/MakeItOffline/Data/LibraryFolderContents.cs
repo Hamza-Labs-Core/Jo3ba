@@ -40,12 +40,19 @@ internal sealed record LibraryFolderContents(int FolderId, IReadOnlyList<int> Su
         LibraryVideoRemover remover, bool deleteFiles, string? downloadFolder)
     {
         var problems = new List<string>();
+        if (deleteFiles)
+            remover = await remover.WithFilesReadOnceAsync();
         foreach (var (isChannel, id) in Playlists.Select(id => (false, id)).Concat(Channels.Select(id => (true, id))))
         {
             if (deleteFiles)
             {
-                if (await removal.PlanSourceAsync(isChannel, id, remover, default, downloadFolder) is { } plan)
-                    problems.AddRange((await removal.RemoveSourceAsync(plan, remover, downloadFolder)).Files.Problems);
+                if (await removal.PlanSourceAsync(isChannel, id, remover, default, downloadFolder) is not { } plan)
+                    continue;
+                var result = await removal.RemoveSourceAsync(plan, remover, downloadFolder);
+                problems.AddRange(result.Files.Problems);
+                // It stays without a file problem when a check added a video meanwhile
+                if (!result.Removed && result.Files.Problems.Count == 0 && await NameOfAsync(factory, isChannel, id) is { } name)
+                    problems.Add($"{name}: {Loc.T("Library.SourceChanged")}");
             }
             else if (isChannel)
             {
@@ -67,5 +74,14 @@ internal sealed record LibraryFolderContents(int FolderId, IReadOnlyList<int> Su
         await context.Folders.Where(f => Subfolders.Contains(f.Id)).ExecuteDeleteAsync();
         await transaction.CommitAsync();
         return problems;
+    }
+
+    /// <summary>The name of the channel or playlist; null when it is gone.</summary>
+    private static async Task<string?> NameOfAsync(IDbContextFactory<MakeItOfflineDbContext> factory, bool isChannel, int id)
+    {
+        await using var context = await factory.CreateDbContextAsync();
+        return isChannel
+            ? await context.Channels.Where(c => c.Id == id).Select(c => c.Name).FirstOrDefaultAsync()
+            : await context.Playlists.Where(p => p.Id == id).Select(p => p.Name).FirstOrDefaultAsync();
     }
 }

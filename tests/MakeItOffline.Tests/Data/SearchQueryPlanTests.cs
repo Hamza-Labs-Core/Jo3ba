@@ -24,14 +24,21 @@ namespace MakeItOffline.Tests.Data;
 /// timing, so that it can run in CI.
 /// </summary>
 [Collection(SqlitePoolCollection.Name)]
-public sealed class SearchQueryPlanTests : IClassFixture<SearchQueryPlanTests.Library>
+public sealed class SearchQueryPlanTests : IClassFixture<SearchQueryPlanTests.Library>, IClassFixture<SearchQueryPlanTests.UsedLibrary>
 {
-    private readonly string _path;
+    private readonly UsedLibrary _usedLibrary;
     private readonly CommandCapture _capture = new();
-    private readonly VideoRepository _repository;
-    private readonly DbContextOptions<MakeItOfflineDbContext> _options;
+    private string _path = null!;
+    private VideoRepository _repository = null!;
+    private DbContextOptions<MakeItOfflineDbContext> _options = null!;
 
-    public SearchQueryPlanTests(Library library)
+    public SearchQueryPlanTests(Library library, UsedLibrary usedLibrary)
+    {
+        _usedLibrary = usedLibrary;
+        Open(library);
+    }
+
+    private void Open(Library library)
     {
         _path = library.Path;
         _options = new DbContextOptionsBuilder<MakeItOfflineDbContext>()
@@ -42,11 +49,11 @@ public sealed class SearchQueryPlanTests : IClassFixture<SearchQueryPlanTests.Li
     }
 
     /// <summary>One library of 20,000 videos for all the tests.</summary>
-    public sealed class Library : IAsyncLifetime
+    public class Library : IAsyncLifetime
     {
         public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"plan-{Guid.NewGuid():N}.db");
 
-        public async Task InitializeAsync()
+        public virtual async Task InitializeAsync()
         {
             await new DatabaseService(Path).InitializeAsync();
             await LargeLibrary.FillAsync(Path, 20_000);
@@ -61,9 +68,20 @@ public sealed class SearchQueryPlanTests : IClassFixture<SearchQueryPlanTests.Li
         }
     }
 
-    private async Task<string> PlanOfLastQueryAsync()
+    /// <summary>The same library after the next start of the app: SQLite then knows the sizes of the tables, which changes its plans.</summary>
+    public sealed class UsedLibrary : Library
     {
-        var (sql, parameters) = _capture.Last ?? throw new InvalidOperationException("No query was run");
+        public override async Task InitializeAsync()
+        {
+            await base.InitializeAsync();
+            await new DatabaseService(Path).InitializeAsync();
+        }
+    }
+
+    /// <param name="with">Of the last query with this text, instead of the very last one.</param>
+    private async Task<string> PlanOfLastQueryAsync(string? with = null)
+    {
+        var (sql, parameters) = (with == null ? _capture.Last : _capture.All.LastOrDefault(q => q.Sql.Contains(with, StringComparison.Ordinal))) ?? throw new InvalidOperationException("No query was run");
         await using var connection = new SqliteConnection($"Data Source={_path}");
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
@@ -110,6 +128,26 @@ public sealed class SearchQueryPlanTests : IClassFixture<SearchQueryPlanTests.Li
         // The last query loads the page; the one before it ranks the ids
         var plan = await PlanOfLastQueryAsync();
         plan.Should().NotMatchRegex(@"SCAN (v|Videos)\b", plan);
+    }
+
+    /// <summary>
+    /// A search box sorts by relevance. One letter is read in the text itself, beside the ids from the index; the ranks must
+    /// not be read again for every video then (over a minute at 50,000 videos).
+    /// </summary>
+    [Theory]
+    [InlineData("a")]
+    [InlineData("py")]
+    [InlineData("a guide")]
+    [InlineData("a OR guide")]
+    [InlineData("guide -z")]
+    public async Task RelevanceOrder_OfShortWords_ShouldReadTheRanksOnce(string text)
+    {
+        Open(_usedLibrary);
+        var page = await _repository.GetPageAsync(new LibraryFilter { SearchText = text }, VideoSortBy.Relevance, true, 0, 25);
+        page.Should().HaveCount(25);
+
+        var plan = await PlanOfLastQueryAsync("bm25");
+        plan.Should().NotMatchRegex(@"SCAN \w+ LEFT-JOIN", $"the ranks are looked up by id:\n{plan}");
     }
 
     /// <summary>
@@ -160,15 +198,17 @@ public sealed class SearchQueryPlanTests : IClassFixture<SearchQueryPlanTests.Li
     /// <summary>Keeps the text and parameters of the last command that read data.</summary>
     private sealed class CommandCapture : DbCommandInterceptor
     {
-        public (string Sql, List<(string Name, object? Value)> Parameters)? Last { get; private set; }
+        public List<(string Sql, List<(string Name, object? Value)> Parameters)> All { get; } = [];
+
+        public (string Sql, List<(string Name, object? Value)> Parameters)? Last => All.Count == 0 ? null : All[^1];
 
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
         {
             if (!command.CommandText.Contains("sqlite_master", StringComparison.Ordinal))
             {
-                Last = (command.CommandText,
-                    command.Parameters.Cast<DbParameter>().Select(p => (p.ParameterName, (object?)p.Value)).ToList());
+                All.Add((command.CommandText,
+                    command.Parameters.Cast<DbParameter>().Select(p => (p.ParameterName, (object?)p.Value)).ToList()));
             }
 
             return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);

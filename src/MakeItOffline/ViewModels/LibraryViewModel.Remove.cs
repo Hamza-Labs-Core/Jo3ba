@@ -286,17 +286,28 @@ public partial class LibraryViewModel
             var remover = VideoRemover;
             var result = await Task.Run(() => remover.RemoveAsync(ids, deleteFiles, progress));
             var removed = result.RemovedIds.ToHashSet();
-            foreach (var video in videos.Where(v => removed.Contains(v.Id)))
-            {
+            var shown = Videos.Where(v => removed.Contains(v.Id)).ToList();
+            foreach (var video in shown)
                 Videos.Remove(video);
+            foreach (var video in SelectedVideos.Where(v => removed.Contains(v.Id)).ToList())
                 SelectedVideos.Remove(video);
-                if (ReferenceEquals(SelectedVideo, video))
-                    SelectedVideo = null;
+            if (SelectedVideo is { } selected && removed.Contains(selected.Id))
+                SelectedVideo = null;
+
+            if (shown.Count == removed.Count)
+            {
+                TotalCount = Math.Max(0, TotalCount - removed.Count);
+                LoadedCount = Videos.Count;
+                RecordDeletedFromContinuousScroll(removed);
+            }
+            else
+            {
+                // A library folder's own videos: some, or all, are not in the list that is open
+                await LoadPageAsync(CurrentPage);
             }
 
-            TotalCount = Math.Max(0, TotalCount - removed.Count);
-            LoadedCount = Videos.Count;
-            RecordDeletedFromContinuousScroll(removed);
+            if (removed.Count > 0)
+                await RefreshFolderTreeAsync();
 
             var files = result.FilesTrashed + result.FilesDeleted;
             if (result.Problems.Count > 0)

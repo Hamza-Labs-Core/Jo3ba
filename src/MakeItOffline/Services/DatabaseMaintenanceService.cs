@@ -209,8 +209,9 @@ public sealed class DatabaseMaintenanceService
     }
 
     /// <summary>
-    /// Repairs every reference PRAGMA foreign_key_check reports, in whatever table: a column that may be empty is
-    /// emptied, else the row goes, as it belongs to something that is gone.
+    /// Repairs every reference PRAGMA foreign_key_check reports, in whatever table: what removing the row it
+    /// points to would have done. The row goes when it belongs to that one (ON DELETE CASCADE) or its column may not be
+    /// empty; else the column is emptied.
     /// </summary>
     private static async Task<int> RepairForeignKeysAsync(DbConnection conn, CancellationToken ct)
     {
@@ -234,7 +235,9 @@ public sealed class DatabaseMaintenanceService
                 $"SELECT \"from\" FROM pragma_foreign_key_list('{group.Key.Table.Replace("'", "''")}') WHERE id = {group.Key.Key};", ct);
             var required = await QueryStringsAsync(conn,
                 $"SELECT name FROM pragma_table_info('{group.Key.Table.Replace("'", "''")}') WHERE \"notnull\" = 1 OR pk > 0;", ct);
-            var repair = columns.Any(c => required.Contains(c, StringComparer.OrdinalIgnoreCase))
+            var rule = await QueryStringsAsync(conn,
+                $"SELECT DISTINCT on_delete FROM pragma_foreign_key_list('{group.Key.Table.Replace("'", "''")}') WHERE id = {group.Key.Key};", ct);
+            var repair = rule.Contains("CASCADE", StringComparer.OrdinalIgnoreCase) || columns.Any(c => required.Contains(c, StringComparer.OrdinalIgnoreCase))
                 ? $"DELETE FROM \"{table}\" WHERE rowid = "
                 : $"UPDATE \"{table}\" SET {string.Join(", ", columns.Select(c => $"\"{c}\" = NULL"))} WHERE rowid = ";
             foreach (var (_, rowId, _) in group)

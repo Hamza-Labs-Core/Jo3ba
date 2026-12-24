@@ -337,6 +337,58 @@ public sealed class LibraryRemovalTests : IDisposable
     }
 
     [Fact]
+    public async Task SourceRemoval_WithoutAsking_ShouldNotAnswerTheQuestionOfAnotherSource()
+    {
+        var asked = Channel("Asked");
+        var file = Write(Folder("Asked"), "Talk.mp4");
+        Video(asked, file);
+        var other = Channel("Other");
+        Video(other, Write(Folder("Other"), "Talk.mp4"));
+        await _context.SaveChangesAsync();
+        var dialog = new SourceRemovalViewModel(() => _factory, new Mock<ILoggerService>().Object, () => _root, (_, _) => Task.CompletedTask, _trash);
+        await dialog.RequestCommand.ExecuteAsync(asked);
+
+        await dialog.RemoveWithoutAskingAsync(other);
+
+        _trash.Trashed.Should().BeEmpty();
+        dialog.IsOpen.Should().BeTrue();
+        dialog.SourceName.Should().Be("Asked");
+        dialog.Ready.Should().BeTrue();
+    }
+
+    /// <summary>A check that adds a video while the channel is removed keeps the channel, and then its subfolder too.</summary>
+    [Fact]
+    public async Task EmptyFolder_WhenAChannelStays_ShouldSaySo_AndKeepItsSubfolder()
+    {
+        var folder = new Folder { Name = "Talks", CreatedAt = DateTime.UtcNow };
+        var subfolder = new Folder { Name = "Old", ParentFolder = folder, CreatedAt = DateTime.UtcNow };
+        _context.Folders.Add(subfolder);
+        await _context.SaveChangesAsync();
+        var channel = Channel("Inside");
+        channel.LibraryFolderId = subfolder.Id;
+        Video(channel, Write(Folder("Inside"), "Talk.mp4"));
+        await _context.SaveChangesAsync();
+        var remover = new LibraryVideoRemover(_factory, _trash, new Mock<ILoggerService>().Object, () => _root, leaveQueue: async _ =>
+        {
+            await using var checking = _factory.CreateDbContext();
+            if (await checking.Videos.AnyAsync(v => v.Title == "Found now"))
+                return;
+            checking.Videos.Add(new Video { Url = "https://youtu.be/now", Title = "Found now", ChannelId = channel.Id, CreatedAt = DateTime.UtcNow });
+            await checking.SaveChangesAsync();
+        });
+        LibraryFolderContents contents;
+        await using (var context = _factory.CreateDbContext())
+            contents = await LibraryFolderContents.ReadAsync(context, folder.Id);
+
+        var problems = await contents.RemoveAsync(_factory, Removal(), remover, deleteFiles: true, _root);
+
+        problems.Should().ContainSingle().Which.Should().Contain("Inside");
+        await using var check = _factory.CreateDbContext();
+        (await check.Folders.CountAsync()).Should().Be(2);
+        (await check.Channels.SingleAsync()).LibraryFolderId.Should().Be(subfolder.Id);
+    }
+
+    [Fact]
     public async Task EmptyFolder_WithFiles_ShouldDeleteThem_AndKeepWhatCouldNotBeDeleted()
     {
         var folder = new Folder { Name = "Talks", CreatedAt = DateTime.UtcNow };
@@ -369,6 +421,32 @@ public sealed class LibraryRemovalTests : IDisposable
             var contents = await LibraryFolderContents.ReadAsync(context, folder.Id);
             return await contents.RemoveAsync(_factory, Removal(), Remover(), deleteFiles: true, _root);
         }
+    }
+
+    [Fact]
+    public async Task EmptyFolder_ShouldDeleteAFileOfTwoOfItsChannels_AndKeepOneThatAVideoOutsideUses()
+    {
+        var folder = new Folder { Name = "Talks", CreatedAt = DateTime.UtcNow };
+        _context.Folders.Add(folder);
+        await _context.SaveChangesAsync();
+        var (first, second) = (Channel("First"), Channel("Second"));
+        first.LibraryFolderId = second.LibraryFolderId = folder.Id;
+        var shared = Write(_root, "Shared.mp4");
+        Video(first, shared);
+        Video(second, shared);
+        var outside = Write(_root, "Outside.mp4");
+        Video(second, outside);
+        Video(Channel("Outside"), outside);
+        await _context.SaveChangesAsync();
+
+        LibraryFolderContents contents;
+        await using (var context = _factory.CreateDbContext())
+            contents = await LibraryFolderContents.ReadAsync(context, folder.Id);
+        (await contents.RemoveAsync(_factory, Removal(), Remover(), deleteFiles: true, _root)).Should().BeEmpty();
+
+        _trash.Trashed.Should().Equal(shared);
+        await using var check = _factory.CreateDbContext();
+        (await check.Channels.Select(c => c.Name).ToListAsync()).Should().Equal("Outside");
     }
 
     [Fact]

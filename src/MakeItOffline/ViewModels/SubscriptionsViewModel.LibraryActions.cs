@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MakeItOffline.Avalonia.Logging;
@@ -61,10 +62,15 @@ public partial class SubscriptionsViewModel
             await DownloadPendingAsync(new FolderRows(Loc.T("TrayIconController.DownloadAll"), Channels.ToList(), Playlists.ToList()));
     }
 
-    /// <summary>Ends the running check, and the queueing of pending videos.</summary>
+    private CancellationTokenSource _rowChecks = new();
+
+    /// <summary>Ends every check: those started here, scheduled ones and the background check; and the queueing of pending videos.</summary>
     internal void StopChecks()
     {
         CancelCheckAll();
+        Interlocked.Exchange(ref _rowChecks, new CancellationTokenSource()).Cancel();
+        _pollingService.StopCheck();
+        Schedules?.StopChecks();
         _downloadPendingCts?.Cancel();
     }
 

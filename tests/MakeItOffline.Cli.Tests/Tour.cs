@@ -184,6 +184,14 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("menu", "#VideoListBox >> row:1", "Descriptions", "Update from saved files");
         await DoAsync("wait", "text:Read 1 video(s)");
         await DoAsync("click", "button:Dismiss");
+        // Clearing asks first: opened and cancelled, then answered for the video
+        await DoAsync("menu", "#VideoListBox >> row:1", "Descriptions", "Clear descriptions");
+        await DoAsync("wait", "#ClearDescriptionsDialog >> button:Clear descriptions");
+        await LookAsync();
+        await DoAsync("click", "#ClearDescriptionsDialog >> button:Cancel");
+        await DoAsync("menu", "#VideoListBox >> row:1", "Descriptions", "Clear descriptions");
+        await DoAsync("click", "#ClearDescriptionsDialog >> button:Clear descriptions");
+        await DoAsync("click", "button:Dismiss");
         await DoAsync("menu", "#VideoListBox >> row:1", "More", "Download outside the library…");
         await DoAsync("wait", "Folder for these downloads");
         await LookAsync();
@@ -289,6 +297,10 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "text:changed to \"Not bookmarked\"");
         await DoAsync("click", "button:Dismiss");
 
+        await DoAsync("menu", "item:Seeded channel", "More", "Descriptions", "Clear descriptions");
+        await DoAsync("wait", "#ClearDescriptionsDialog >> button:Clear descriptions");
+        await LookAsync();
+        await DoAsync("click", "#ClearDescriptionsDialog >> button:Cancel");
         await DoAsync("menu", "item:Seeded channel", "Remove and delete files…");
         await DoAsync("wait", "button:Remove and delete files", "--enabled", "--timeout", "30");
         await LookAsync();
@@ -1421,6 +1433,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("vm", "set", "Subscriptions.EditDownloadFolderError", "Example");
         await LookAsync();
         await DoAsync("click", "button:Cancel");
+        // The question before its videos' descriptions are cleared, cancelled
+        await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "More", "Descriptions", "Clear descriptions");
+        await DoAsync("wait", "#ClearSourceDescriptionsDialog >> button:Clear descriptions");
+        await LookAsync();
+        await DoAsync("click", "#ClearSourceDescriptionsDialog >> button:Cancel");
         // The yt-dlp command its new videos would download with
         await DoAsync("menu", "row:Seeded channel >> More actions for Seeded channel", "More", "Show yt-dlp command…");
         await DoAsync("wait", "#SourceCommandDialog >> text:yt-dlp");

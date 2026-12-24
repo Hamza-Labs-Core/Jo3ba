@@ -172,7 +172,7 @@ public partial class VideoRepository
     {
         var words = new List<string>();
         var inside = new List<string>();
-        var parts = new List<Expression<Func<Video, bool>>>();
+        var found = new List<IQueryable<int>>();
         foreach (var term in terms)
         {
             var fields = search.FieldsOf(term.Field);
@@ -186,43 +186,32 @@ public partial class VideoRepository
                 else if (term.SearchesInside && await PiecesOfAsync(context, term) is { } pieces)
                     inside.AddRange(pieces.Count > 0 ? [search.InsideExpression(term, pieces)!] : []);
                 else if (term.SearchesInside)
-                    parts.Add(Contains(term.Text, fields));
+                    found.Add(context.Videos.Where(Contains(term.Text, fields)).Select(v => v.Id));
             }
 
             if (search.CommentExpression([term]) is { } comment)
             {
                 // Comments have no three-letter index, so their text is read
-                var inComments = CommentsMatching(context, comment);
-                parts.Add(v => inComments.Contains(v.Id));
+                found.Add(CommentsMatching(context, comment));
                 if (term.SearchesInside)
-                {
-                    var containing = CommentsContaining(context, term.Text);
-                    parts.Add(v => containing.Contains(v.Id));
-                }
+                    found.Add(CommentsContaining(context, term.Text));
             }
         }
 
-        // The id lists are made outside the filter, so the database runs them as subqueries
-        if (words.Count > 0 && inside.Count > 0)
-        {
-            var (byWord, anywhere) = (string.Join(" OR ", words), string.Join(" OR ", inside));
-            var found = context.Database.SqlQuery<int>(
-                $"SELECT rowid AS Value FROM videos_fts WHERE videos_fts MATCH {byWord} UNION ALL SELECT rowid FROM videos_trigrams WHERE videos_trigrams MATCH {anywhere}");
-            parts.Insert(0, v => found.Contains(v.Id));
-        }
-        else if (inside.Count > 0)
+        if (words.Count > 0)
+            found.Add(VideosMatching(context, string.Join(" OR ", words)));
+        if (inside.Count > 0)
         {
             var anywhere = string.Join(" OR ", inside);
-            var found = context.Database.SqlQuery<int>($"SELECT rowid AS Value FROM videos_trigrams WHERE videos_trigrams MATCH {anywhere}");
-            parts.Insert(0, v => found.Contains(v.Id));
-        }
-        else if (words.Count > 0)
-        {
-            var found = VideosMatching(context, string.Join(" OR ", words));
-            parts.Insert(0, v => found.Contains(v.Id));
+            found.Add(context.Database.SqlQuery<int>($"SELECT rowid AS Value FROM videos_trigrams WHERE videos_trigrams MATCH {anywhere}"));
         }
 
-        return parts.Count == 0 ? v => false : parts.Aggregate(Or);
+        if (found.Count == 0)
+            return v => false;
+
+        // One list of ids, made once. With an OR in the filter instead, the ranks would be read again for every video
+        var ids = found.Aggregate((a, b) => a.Concat(b));
+        return v => ids.Contains(v.Id);
     }
 
     /// <summary>The most pieces of the three-letter index one short text is looked up with; more are slower than reading.</summary>

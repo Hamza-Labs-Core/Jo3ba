@@ -1692,7 +1692,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public Task DownloadAllSubscriptionsAsync() => _subscriptionsViewModel.DownloadAllAsync();
 
-    public void StopSubscriptionChecks() => _subscriptionsViewModel.StopChecks();
+    /// <summary>Ends every check that runs, and a custom download that checks or queues.</summary>
+    public void StopSubscriptionChecks()
+    {
+        _subscriptionsViewModel.StopChecks();
+        RunCustomDownloadCommand.Cancel();
+    }
 
     internal Task RefreshLibraryAfterPlaybackAsync() => _libraryViewModel.RefreshCurrentPageAsync();
 

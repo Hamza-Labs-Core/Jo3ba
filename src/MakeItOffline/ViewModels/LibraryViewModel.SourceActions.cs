@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Logging;
+using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 
@@ -40,10 +41,14 @@ public partial class LibraryViewModel
             ShowResult(result.Message, result.IsError);
     }
 
+    /// <summary>The videos the menu of a row acts on, and the row's name; null for a row that holds no videos.</summary>
+    private (LibraryFilter Scope, string Name)? VideosOf(object? source, bool onlyFolderVideos = false) =>
+        VideoRows.Of(source, CurrentFilter, RecentSince(), onlyFolderVideos);
+
     /// <summary>Marks all videos of the row, loads the page again, and says what happened; null when there is nothing to mark.</summary>
     internal async Task<(string Message, bool IsError)?> MarkAllOfAsync(VideoMarkRequest? request)
     {
-        if (request?.Target(RecentSince()) is not { } target)
+        if (request == null || VideosOf(request.Source, request.OnlyFolderVideos) is not { } target)
             return null;
 
         var (mark, on, textKey) = request.Choice;
@@ -84,12 +89,9 @@ public partial class LibraryViewModel
             await subscriptions.ReloadAsync();
             _ = subscriptions.ShowCheckStatusAsync(result.Message, 6000);
         },
-        descriptions: async request =>
-        {
-            if (request != null && await DescriptionsOfAsync(request) is { } result)
-                _ = subscriptions.ShowCheckStatusAsync(result.Message, 6000);
-        },
-        videoCommand: VideoCommand);
+        descriptions: request => RunDescriptionsAsync(request, (message, isError) => _ = subscriptions.ShowCheckStatusAsync(message, 6000)),
+        videoCommand: VideoCommand,
+        clearDescriptions: ClearDescriptions);
 
     /// <summary>Check for new videos, or download the pending ones, of everything in a library folder.</summary>
     private async Task RunLibraryFolderAsync(FolderViewModel folder, bool download)

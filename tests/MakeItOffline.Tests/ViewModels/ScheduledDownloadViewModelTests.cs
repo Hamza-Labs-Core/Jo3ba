@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Data;
@@ -371,7 +372,7 @@ public sealed class ScheduledDownloadViewModelTests : IDisposable
         var operation = new OperationHistoryEntry { VpnRoute = null };
         var video = new Video { Url = "https://www.youtube.com/watch?v=new", Title = "New" };
         operation.AddFoundVideos([video]);
-        _runner.Setup(r => r.CheckChannelAsync(_channel.Id, CheckTrigger.Schedule))
+        _runner.Setup(r => r.CheckChannelAsync(_channel.Id, CheckTrigger.Schedule, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ChannelCheckRun(operation, new ChannelCheckResult { Success = true, NewVideos = [video] }));
         await _viewModel.EnsureLoadedAsync();
 

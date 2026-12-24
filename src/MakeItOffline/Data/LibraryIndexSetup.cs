@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -273,6 +274,22 @@ public sealed partial class LibraryIndexSetup
         return created;
     }
 
+    /// <summary>One lock for each database file: a second build of its index would fail with "database is locked".</summary>
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> Builds = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Waits until no other build of this database's search index runs; the next one may start when the result is disposed.</summary>
+    private async Task<IDisposable> WaitForTurnAsync(CancellationToken cancellationToken = default)
+    {
+        var builds = Builds.GetOrAdd(_context.Database.GetDbConnection().DataSource, _ => new SemaphoreSlim(1, 1));
+        await builds.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return new Turn(builds);
+    }
+
+    private sealed class Turn(SemaphoreSlim builds) : IDisposable
+    {
+        public void Dispose() => builds.Release();
+    }
+
     /// <summary>
     /// Builds what is missing of the search indexes, for use in the background: the word index in one transaction, the
     /// three-letter index in batches. Searches use them only once they are complete; a build that was interrupted goes
@@ -280,6 +297,7 @@ public sealed partial class LibraryIndexSetup
     /// </summary>
     public async Task<SearchIndexResult> BuildSearchIndexAsync(CancellationToken cancellationToken = default)
     {
+        using var turn = await WaitForTurnAsync(cancellationToken).ConfigureAwait(false);
         await _context.Database.OpenConnectionAsync().ConfigureAwait(false);
         try
         {
@@ -328,6 +346,7 @@ public sealed partial class LibraryIndexSetup
     /// </summary>
     public async Task<SearchIndexResult> RebuildSearchIndexAsync()
     {
+        using var turn = await WaitForTurnAsync().ConfigureAwait(false);
         _logger.LogInformation("Rebuilding the search index");
         await _context.Database.OpenConnectionAsync().ConfigureAwait(false);
         try

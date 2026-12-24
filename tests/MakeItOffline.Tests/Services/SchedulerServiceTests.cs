@@ -71,7 +71,7 @@ public class SchedulerServiceTests : IDisposable
 
     private void GivenCheckFinds(int channelId, string? route, params string[] ids)
     {
-        _mockCheckRunner.Setup(r => r.CheckChannelAsync(channelId, CheckTrigger.Schedule)).ReturnsAsync(() =>
+        _mockCheckRunner.Setup(r => r.CheckChannelAsync(channelId, CheckTrigger.Schedule, It.IsAny<CancellationToken>())).ReturnsAsync(() =>
         {
             var videos = ids.Select(id => new Video { Url = $"https://www.youtube.com/watch?v={id}", Title = id }).ToList();
             var operation = new OperationHistoryEntry { Title = "Check Test Channel (scheduled)", VpnRoute = videos.Count > 0 ? route : null };
@@ -490,7 +490,7 @@ public class SchedulerServiceTests : IDisposable
         var result = await _service.ExecuteScheduleAsync(schedule.Id);
 
         result.Should().Be("Queued 2 of 2 videos");
-        _mockCheckRunner.Verify(r => r.CheckChannelAsync(channel.Id, CheckTrigger.Schedule), Times.Once);
+        _mockCheckRunner.Verify(r => r.CheckChannelAsync(channel.Id, CheckTrigger.Schedule, It.IsAny<CancellationToken>()), Times.Once);
         _mockQueueManager.Verify(m => m.AddToQueueAsync("https://www.youtube.com/watch?v=new1", DownloadPriority.Normal, "Channel gateway"), Times.Once);
         _mockQueueManager.Verify(m => m.AddToQueueAsync("https://www.youtube.com/watch?v=new2", DownloadPriority.Normal, "Channel gateway"), Times.Once);
         _mockQueueManager.Verify(m => m.AddToQueueAsync(channel.Url, It.IsAny<DownloadPriority>()), Times.Never);
@@ -529,7 +529,7 @@ public class SchedulerServiceTests : IDisposable
         folder.DontDownload = true;
         await _context.SaveChangesAsync();
         (await _service.ExecuteScheduleAsync(schedule.Id)).Should().Be("Queued 0 of 1 videos");
-        _mockCheckRunner.Verify(r => r.CheckChannelAsync(channel.Id, CheckTrigger.Schedule), Times.Once);
+        _mockCheckRunner.Verify(r => r.CheckChannelAsync(channel.Id, CheckTrigger.Schedule, It.IsAny<CancellationToken>()), Times.Once);
         _mockQueueManager.VerifyNoOtherCalls();
     }
 
@@ -551,7 +551,7 @@ public class SchedulerServiceTests : IDisposable
 
         (await _service.ExecuteScheduleAsync(schedule.Id)).Should().Be("Nothing to check: Don't check is on for all of them");
 
-        _mockCheckRunner.Verify(r => r.CheckChannelAsync(It.IsAny<int>(), It.IsAny<CheckTrigger>()), Times.Never);
+        _mockCheckRunner.Verify(r => r.CheckChannelAsync(It.IsAny<int>(), It.IsAny<CheckTrigger>(), It.IsAny<CancellationToken>()), Times.Never);
         _mockQueueManager.VerifyNoOtherCalls();
     }
 
@@ -573,7 +573,7 @@ public class SchedulerServiceTests : IDisposable
 
         (await _service.ExecuteScheduleAsync(schedule.Id)).Should().Be("Queued 0 of 2 videos");
 
-        _mockCheckRunner.Verify(r => r.CheckChannelAsync(channel.Id, CheckTrigger.Schedule), Times.Once);
+        _mockCheckRunner.Verify(r => r.CheckChannelAsync(channel.Id, CheckTrigger.Schedule, It.IsAny<CancellationToken>()), Times.Once);
         _mockQueueManager.VerifyNoOtherCalls();
     }
 
@@ -600,7 +600,7 @@ public class SchedulerServiceTests : IDisposable
     public async Task ExecuteScheduleAsync_FailedCheck_ShouldSaySoAndRunAgainNextTime()
     {
         var channel = await AddChannelAsync();
-        _mockCheckRunner.Setup(r => r.CheckChannelAsync(channel.Id, CheckTrigger.Schedule)).ReturnsAsync(
+        _mockCheckRunner.Setup(r => r.CheckChannelAsync(channel.Id, CheckTrigger.Schedule, It.IsAny<CancellationToken>())).ReturnsAsync(
             new ChannelCheckRun(new OperationHistoryEntry(), new ChannelCheckResult { Success = false, ErrorMessage = "Channel unavailable" }));
         var schedule = await _scheduledDownloadRepository.AddAsync(new ScheduledDownload
         {
@@ -617,6 +617,46 @@ public class SchedulerServiceTests : IDisposable
         updated!.IsEnabled.Should().BeTrue();
         updated.NextRunTime.Should().BeAfter(_now);
         _mockQueueManager.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task StopChecks_ShouldEndTheRunningCheck_AndTheSchedulesWaitingForIt_UntilTheirNextTime()
+    {
+        var channel = await AddChannelAsync();
+        var checks = 0;
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _mockCheckRunner.Setup(r => r.CheckChannelAsync(channel.Id, CheckTrigger.Schedule, It.IsAny<CancellationToken>())).Returns(async (int _, CheckTrigger _, CancellationToken stop) =>
+        {
+            checks++;
+            entered.TrySetResult();
+            await Task.Delay(Timeout.Infinite, stop).ContinueWith(_ => { }, TaskScheduler.Default);
+            return new ChannelCheckRun(new OperationHistoryEntry(), new ChannelCheckResult { Success = false, ErrorMessage = "Cancelled by user" });
+        });
+        foreach (var name in new[] { "First", "Second" })
+        {
+            await _scheduledDownloadRepository.AddAsync(new ScheduledDownload
+            {
+                Name = name,
+                ChannelId = channel.Id,
+                ScheduleType = ScheduleType.Daily,
+                IsEnabled = true,
+                NextRunTime = _now.AddMinutes(-1),
+                CreatedAt = DateTime.UtcNow
+            });
+        }
+
+        var processing = _service.ProcessSchedulesAsync();
+        await entered.Task;
+        _service.StopChecks();
+        await processing.WaitAsync(TimeSpan.FromSeconds(20));
+
+        checks.Should().Be(1, "the second schedule does not begin");
+        var schedules = await _scheduledDownloadRepository.GetAllAsync();
+        schedules.Should().HaveCount(2).And.OnlyContain(s => s.LastResult == "Stopped after 0 of 1 checks" && s.NextRunTime > _now && s.IsEnabled);
+
+        // Only what ran then is stopped
+        GivenCheckFinds(channel.Id, null, "new1");
+        (await _service.ExecuteScheduleAsync(schedules.First().Id)).Should().Be("Queued 1 of 1 videos");
     }
 
     [Fact]
@@ -665,7 +705,7 @@ public class SchedulerServiceTests : IDisposable
             _now = _now.AddMinutes(1);
         }
 
-        _mockCheckRunner.Verify(r => r.CheckChannelAsync(channel.Id, CheckTrigger.Schedule), Times.Once);
+        _mockCheckRunner.Verify(r => r.CheckChannelAsync(channel.Id, CheckTrigger.Schedule, It.IsAny<CancellationToken>()), Times.Once);
         var schedule = (await _scheduledDownloadRepository.GetAllAsync()).Single();
         schedule.NextRunTime.Should().BeAfter(_now).And.BeBefore(_now.AddDays(1));
     }
@@ -687,12 +727,12 @@ public class SchedulerServiceTests : IDisposable
 
         _updatingYtDlp = true;
         await _service.ProcessSchedulesAsync();
-        _mockCheckRunner.Verify(r => r.CheckChannelAsync(It.IsAny<int>(), It.IsAny<CheckTrigger>()), Times.Never);
+        _mockCheckRunner.Verify(r => r.CheckChannelAsync(It.IsAny<int>(), It.IsAny<CheckTrigger>(), It.IsAny<CancellationToken>()), Times.Never);
         (await _scheduledDownloadRepository.GetAllAsync()).Single().NextRunTime.Should().Be(due);
 
         _updatingYtDlp = false;
         await _service.ProcessSchedulesAsync();
-        _mockCheckRunner.Verify(r => r.CheckChannelAsync(channel.Id, CheckTrigger.Schedule), Times.Once);
+        _mockCheckRunner.Verify(r => r.CheckChannelAsync(channel.Id, CheckTrigger.Schedule, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

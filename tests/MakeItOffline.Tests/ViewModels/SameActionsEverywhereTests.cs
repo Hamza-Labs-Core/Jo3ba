@@ -174,6 +174,74 @@ public sealed class SameActionsEverywhereTests : IDisposable
         (await MarkedAsync(VideoMark.Bookmarked)).Should().Equal("Elsewhere");
     }
 
+    /// <summary>The number beside a view follows the selected channel and the search, so its menu acts on those videos too.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SystemViewMenu_ShouldChangeOnlyTheVideosItCounts(bool channel)
+    {
+        await SeedAsync();
+        var library = await LibraryAsync();
+        if (channel)
+            library.SelectedChannel = library.Channels.Single(c => c.Name == "Channel");
+        else
+            library.SearchQuery = "channel";
+        await TestWait.ForIdleAsync(library);
+        await library.RefreshSystemViewCountsAsync();
+        var view = library.SystemViews.Single(v => v.Show == LibraryShow.NotDownloaded);
+        view.Count.Should().Be(1);
+
+        await library.MarkAllCommand.ExecuteAsync(Request(view, VideoMark.Bookmarked, true));
+        (await MarkedAsync(VideoMark.Bookmarked)).Should().Equal("In channel 2");
+
+        await library.ShowSystemViewDetailsCommand.ExecuteAsync(view);
+        library.FolderDetails.Details!.Statistics!.TotalVideos.Should().Be(1);
+    }
+
+    /// <summary>These marks take videos out of the view while they are applied; still every video of the view gets them whole.</summary>
+    [Theory]
+    [InlineData(LibraryShow.New)]
+    [InlineData(LibraryShow.WatchLater)]
+    [InlineData(LibraryShow.Unwatched)]
+    [InlineData(LibraryShow.ContinueWatching)]
+    public async Task MarkAll_OfAView_ShouldReachEveryVideoInIt_WhenTheMarkTakesThemOutOfIt(LibraryShow show)
+    {
+        await SeedAsync();
+        await using (var context = _factory.CreateDbContext())
+        {
+            await context.Videos.ExecuteUpdateAsync(s => s.SetProperty(v => v.IsNew, true).SetProperty(v => v.IsWatchLater, true));
+            // Half of them were started, so some have a watch history and some do not
+            foreach (var id in await context.Videos.Where(v => v.ChannelId != null || show == LibraryShow.ContinueWatching).Select(v => v.Id).ToListAsync())
+                context.WatchHistories.Add(new WatchHistory { VideoId = id, PercentComplete = 40, LastPositionSeconds = 60, LastWatchedAt = DateTime.UtcNow, CreatedAt = DateTime.UtcNow });
+            await context.SaveChangesAsync();
+        }
+
+        var library = await LibraryAsync();
+        await library.RefreshSystemViewCountsAsync();
+        var view = library.SystemViews.Single(v => v.Show == show);
+        view.Count.Should().Be(4);
+
+        await library.MarkAllCommand.ExecuteAsync(Request(view, VideoMark.Watched, true));
+
+        (await MarkedAsync(VideoMark.Watched)).Should().HaveCount(4);
+        (await MarkedAsync(VideoMark.New)).Should().BeEmpty("watching ends new");
+        (await MarkedAsync(VideoMark.WatchLater)).Should().BeEmpty("and watch later");
+    }
+
+    [Fact]
+    public async Task MarkAll_OfTheNewView_AsNotNew_ShouldReachEveryVideoInIt()
+    {
+        await SeedAsync();
+        await using (var context = _factory.CreateDbContext())
+            await context.Videos.ExecuteUpdateAsync(s => s.SetProperty(v => v.IsNew, true).SetProperty(v => v.NewSince, DateTime.UtcNow));
+        var library = await LibraryAsync();
+
+        await library.MarkAllCommand.ExecuteAsync(Request(library.SystemViews.Single(v => v.Show == LibraryShow.New), VideoMark.New, false));
+
+        await using var check = _factory.CreateDbContext();
+        (await check.Videos.CountAsync(v => !v.IsNew && v.NewSince == null)).Should().Be(4);
+    }
+
     [Fact]
     public async Task Descriptions_ShouldBeClearedForAVideoTheSelectionAChannelAndAView()
     {
@@ -183,17 +251,53 @@ public sealed class SameActionsEverywhereTests : IDisposable
         var library = await LibraryAsync();
         var subscriptions = Attach(library);
 
-        await library.DescriptionsCommand.ExecuteAsync(new DescriptionsRequest(library.Videos.Single(v => v.Title == "In channel 1"), Clear: true));
+        await ClearAsync(library.DescriptionsCommand, library.Videos.Single(v => v.Title == "In channel 1"), 1);
         (await DescribedAsync()).Should().BeEquivalentTo(["In channel 2", "In playlist", "Elsewhere"]);
-        await subscriptions.LibraryActions!.DescriptionsCommand.ExecuteAsync(new DescriptionsRequest(new Channel { Id = channelId, Name = "Channel", Url = "channel" }, Clear: true));
+        await ClearAsync(subscriptions.LibraryActions!.DescriptionsCommand, new Channel { Id = channelId, Name = "Channel", Url = "channel" }, 2);
         (await DescribedAsync()).Should().BeEquivalentTo(["In playlist", "Elsewhere"]);
         subscriptions.CheckStatusMessage.Should().Be(Loc.F("Descriptions.Cleared", 1));
-        await library.DescriptionsCommand.ExecuteAsync(new DescriptionsRequest(library.SystemViews.Single(v => v.Show == LibraryShow.Favorites), Clear: true));
+        await ClearAsync(library.DescriptionsCommand, library.SystemViews.Single(v => v.Show == LibraryShow.Favorites), 1);
         (await DescribedAsync()).Should().Equal("In playlist");
         await library.ClearSelectedDescriptionsCommand.ExecuteAsync(null);
-        (await DescribedAsync()).Should().Equal(["In playlist"], "nothing is selected");
-        await library.DescriptionsCommand.ExecuteAsync(new DescriptionsRequest(library.FolderTreeViewModel!.FindFolder(folderId), Clear: true));
+        library.ClearDescriptions.IsOpen.Should().BeFalse("nothing is selected");
+        await ClearAsync(library.DescriptionsCommand, library.FolderTreeViewModel!.FindFolder(folderId), 3);
         (await DescribedAsync()).Should().BeEmpty();
+
+        // Every one of them asks first, with the number of videos, and changes nothing until it is confirmed
+        async Task ClearAsync(System.Windows.Input.ICommand command, object? source, int videos)
+        {
+            var before = await DescribedAsync();
+            await ((CommunityToolkit.Mvvm.Input.IAsyncRelayCommand)command).ExecuteAsync(new DescriptionsRequest(source, Clear: true));
+            library.ClearDescriptions.IsOpen.Should().BeTrue();
+            library.ClearDescriptions.Question.Should().Be(Loc.F("Descriptions.AskClear", videos));
+            (await DescribedAsync()).Should().Equal(before);
+            await library.ClearDescriptions.ConfirmCommand.ExecuteAsync(null);
+            library.ClearDescriptions.IsOpen.Should().BeFalse();
+        }
+    }
+
+    [Fact]
+    public async Task ClearDescriptions_OfAView_ShouldClearTheVideosAskedAbout_OrNoneWhenCancelled()
+    {
+        await SeedAsync();
+        await using (var context = _factory.CreateDbContext())
+            await context.Videos.ExecuteUpdateAsync(s => s.SetProperty(v => v.Description, "text"));
+        var library = await LibraryAsync();
+        library.SelectedChannel = library.Channels.Single(c => c.Name == "Channel");
+        await TestWait.ForIdleAsync(library);
+        var request = new DescriptionsRequest(library.SystemViews.Single(v => v.Show == LibraryShow.All), Clear: true);
+
+        await library.DescriptionsCommand.ExecuteAsync(request);
+        library.ClearDescriptions.CancelCommand.Execute(null);
+        await library.ClearDescriptions.ConfirmCommand.ExecuteAsync(null);
+        (await DescribedAsync()).Should().HaveCount(4);
+
+        // Another channel, or all of them, opened behind the question changes nothing about it
+        await library.DescriptionsCommand.ExecuteAsync(request);
+        library.SelectedChannel = null;
+        await TestWait.ForIdleAsync(library);
+        await library.ClearDescriptions.ConfirmCommand.ExecuteAsync(null);
+        (await DescribedAsync()).Should().BeEquivalentTo(["In playlist", "Elsewhere"]);
     }
 
     [Fact]
@@ -258,6 +362,27 @@ public sealed class SameActionsEverywhereTests : IDisposable
     }
 
     [Fact]
+    public async Task RemoveTheFoldersOwnVideos_WithAnotherChannelOpen_ShouldKeepItsCount_AndCountTheFolderAgain()
+    {
+        var (_, _, folderId) = await SeedAsync();
+        await PutInFolderAsync("Elsewhere", folderId);
+        var library = await LibraryAsync();
+        library.SelectedChannel = library.Channels.Single(c => c.Name == "Channel");
+        await TestWait.ForIdleAsync(library);
+        library.TotalCount.Should().Be(2);
+        var folder = library.FolderTreeViewModel!.FindFolder(folderId)!;
+        var before = folder.VideoCount;
+
+        await library.RemoveFolderVideosAsync(folder);
+        await library.ConfirmDeleteVideoCommand.ExecuteAsync(null);
+
+        (await CountsAsync()).Videos.Should().Be(3);
+        library.TotalCount.Should().Be(2);
+        library.Videos.Should().HaveCount(2);
+        library.FolderTreeViewModel!.FindFolder(folderId)!.VideoCount.Should().Be(before - 1);
+    }
+
+    [Fact]
     public async Task MarkAll_FromSubscriptions_ShouldMarkAndSayIt()
     {
         var (_, playlistId, _) = await SeedAsync();
@@ -277,7 +402,7 @@ public sealed class SameActionsEverywhereTests : IDisposable
         VideoMarkChoice.All.Select(c => (c.Mark, c.On)).Should().BeEquivalentTo(
             Enum.GetValues<VideoMark>().SelectMany(m => new[] { (m, true), (m, false) }));
         VideoMarkChoice.All.Should().OnlyContain(c => Loc.T(c.TextKey) != c.TextKey);
-        new VideoMarkRequest("something else", VideoMarkChoice.All[0]).Target().Should().BeNull();
+        VideoRows.Of("something else", new LibraryFilter()).Should().BeNull();
     }
 
     // ===== Library folders =====

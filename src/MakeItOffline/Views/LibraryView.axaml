@@ -3309,6 +3309,7 @@
     </Panel>
     <controls:VideoCommandPanel x:Name="VideoCommandDialog" Grid.ColumnSpan="3" DataContext="{Binding VideoCommand}" />
     <controls:SourceRemovalPanel Grid.ColumnSpan="3" DataContext="{Binding SourceRemoval}" />
+    <controls:ClearDescriptionsPanel x:Name="ClearDescriptionsDialog" Grid.ColumnSpan="3" DataContext="{Binding ClearDescriptions}" />
     <Border Grid.Column="0" Grid.ColumnSpan="3"
             Background="{DynamicResource OverlayBackgroundBrush}"
             IsVisible="{Binding IsRemoveChannelConfirmOpen}">

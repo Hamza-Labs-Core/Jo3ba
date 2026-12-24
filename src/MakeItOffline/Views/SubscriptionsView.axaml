@@ -1865,6 +1865,7 @@
         <!-- Channel Details Dialog -->
         <controls:SourceRemovalPanel Grid.RowSpan="6" DataContext="{Binding SourceRemoval}" />
         <controls:VideoCommandPanel x:Name="SourceCommandDialog" Grid.RowSpan="6" DataContext="{Binding LibraryActions.VideoCommand}" />
+        <controls:ClearDescriptionsPanel x:Name="ClearSourceDescriptionsDialog" Grid.RowSpan="6" DataContext="{Binding LibraryActions.ClearDescriptions}" />
         <!-- Remove From Library Confirmation -->
         <Panel Grid.RowSpan="6" IsVisible="{Binding IsRemoveConfirmOpen}"
                Background="{DynamicResource OverlayBackgroundBrush}">

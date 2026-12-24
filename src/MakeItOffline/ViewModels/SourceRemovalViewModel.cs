@@ -96,6 +96,9 @@ public partial class SourceRemovalViewModel(
     /// <summary>Removes the source and its files at once; the panel shows the progress, and what could not be deleted.</summary>
     internal async Task RemoveWithoutAskingAsync(object source)
     {
+        // The question that is open is about another source, and stays unanswered
+        if (IsOpen)
+            return;
         await RequestAsync(source);
         if (Ready)
             await ConfirmAsync();

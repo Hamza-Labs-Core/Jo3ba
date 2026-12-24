@@ -6,6 +6,7 @@ using FluentAssertions;
 using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -315,6 +316,54 @@ public sealed class SearchIndexSetupTests : IDisposable
         (await InsideAsync("randne")).Should().Equal(added);
         (await InsideAsync("ename")).Should().HaveCount(1);
         (await InsideAsync("deo 1150")).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task RebuildDuringTheBackgroundBuild_ShouldWaitForIt()
+    {
+        await MakeOldDatabaseAsync(3000);
+        await using (var context = Open())
+            await new LibraryIndexSetup(context) { InlineSearchIndexLimit = 10 }.RunAsync();
+        await using var building = Open();
+        await using var rebuilding = Open();
+
+        var build = Task.Run(() => new LibraryIndexSetup(building).BuildSearchIndexAsync());
+        while (!build.IsCompleted && !(await NamesAsync("table")).Contains(LibraryIndexSetup.TrigramTable))
+            await Task.Delay(5);
+        build.IsCompleted.Should().BeFalse();
+        var rebuild = Task.Run(() => new LibraryIndexSetup(rebuilding).RebuildSearchIndexAsync());
+
+        (await build).Videos.Should().Be(3000);
+        (await rebuild).Videos.Should().Be(3000);
+        (await InsideAsync("ld vide")).Should().HaveCount(3000);
+    }
+
+    [Fact]
+    public async Task BackgroundBuild_ShouldStopWhenAsked_AndGoOnLater()
+    {
+        await MakeOldDatabaseAsync(3000);
+        await using (var context = Open())
+            await new LibraryIndexSetup(context) { InlineSearchIndexLimit = 10 }.RunAsync();
+        var jobs = new BackgroundJobService();
+        var factory = new TestDbContextFactory(new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite($"Data Source={_path}").Options);
+        var build = new SearchIndexBuild(factory, jobs) { Delay = TimeSpan.Zero };
+        (await build.StopAsync()).Should().BeFalse("nothing runs");
+
+        build.Start();
+        while (!(await NamesAsync("table")).Contains(LibraryIndexSetup.TrigramTable))
+            await Task.Delay(5);
+        (await build.StopAsync()).Should().BeTrue();
+
+        build.Running.IsCompleted.Should().BeTrue();
+        jobs.StatusBarViewModel.ActiveJobs.Concat(jobs.StatusBarViewModel.CompletedJobs).Single().Status.Should().Be(MakeItOffline.Avalonia.Models.BackgroundJobStatus.Cancelled);
+        await using (var context = Open())
+            (await LibraryIndexSetup.IsSearchIndexReadyAsync(context)).Should().BeFalse();
+
+        build.Start();
+        await build.Running;
+        await using (var context = Open())
+            (await LibraryIndexSetup.IsSearchIndexReadyAsync(context)).Should().BeTrue();
+        (await InsideAsync("ld vide")).Should().HaveCount(3000);
     }
 
     [Fact]

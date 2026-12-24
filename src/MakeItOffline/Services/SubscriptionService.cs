@@ -1494,7 +1494,7 @@ public partial class SubscriptionService : ISubscriptionService
     public async Task<IEnumerable<Video>> CheckChannelForNewVideosAsync(int channelId) => await CheckChannelForNewVideosAsync(channelId, null);
 
     /// <param name="countFound">Counts each video added to the library; gives the limit when the check is to stop there.</param>
-    private async Task<IEnumerable<Video>> CheckChannelForNewVideosAsync(int channelId, Func<string?>? countFound)
+    private async Task<IEnumerable<Video>> CheckChannelForNewVideosAsync(int channelId, Func<string?>? countFound, CancellationToken cancellationToken = default)
     {
         using var checkActivity = new LibraryActivity();
         var stopwatch = Stopwatch.StartNew();
@@ -1508,7 +1508,7 @@ public partial class SubscriptionService : ISubscriptionService
         }
 
         if (await AddsNoVideosAsync(channel, null))
-            return (await ListUnlistedAsync(channel, null, null, default, countFound: countFound)).NewVideos;
+            return (await ListUnlistedAsync(channel, null, null, cancellationToken, countFound: countFound)).NewVideos;
 
         _logger.LogInformation("Checking channel for new videos: Name={Name}, ChannelId={ChannelId}, URL={Url}",
             channel.Name, channelId, channel.Url);
@@ -1518,10 +1518,11 @@ public partial class SubscriptionService : ISubscriptionService
 
         string? error = null;
         string? warnings = null;
+        var stopped = false;
         try
         {
             // Fetch latest videos from channel using yt-dlp data fetch
-            var (result, starts) = await FetchChannelForCheckAsync(channel);
+            var (result, starts) = await FetchChannelForCheckAsync(channel, cancellationToken);
             _logger.LogDebug("yt-dlp fetch completed for channel: ChannelId={ChannelId}, Success={Success}",
                 channelId, result.Success);
 
@@ -1548,9 +1549,10 @@ public partial class SubscriptionService : ISubscriptionService
                     var files = await StartFileCheckAsync(channel);
                     var pictures = new List<(Video Video, VideoData Entry)>();
                     var nested = new NestedLists(this, entries, starts, limit, channel.VpnRoute,
-                        () => ReachedMaxNew(PlaylistRange.For(channel), newVideos.Count, channel.Name), null, default);
+                        () => ReachedMaxNew(PlaylistRange.For(channel), newVideos.Count, channel.Name), null, cancellationToken);
                     await foreach (var entry in nested.ReadAsync(MaxEntries(channel, starts)))
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         index++;
                         if (!limit.ShouldRead(index) || string.IsNullOrEmpty(entry.ID))
                             continue;
@@ -1595,7 +1597,7 @@ public partial class SubscriptionService : ISubscriptionService
                     }
 
                     await SaveListOrderAsync(listOrder, channel);
-                    await AddStreamsFromFeedAsync(channel, null, newVideos, pictures, files, null, default);
+                    await AddStreamsFromFeedAsync(channel, null, newVideos, pictures, files, null, cancellationToken);
                     await FinishOlderVideosAsync(older, _channelRepository.SetWholeListReadAsync, channel.Id, channel.Name,
                         older.ReadEverything(limit.StoppedEarly || stoppedBy != null, newVideos.Count, nested.Errors(result.ErrorOutput)));
                     if (stoppedBy == null)
@@ -1622,6 +1624,12 @@ public partial class SubscriptionService : ISubscriptionService
             _logger.LogInformation("Checked channel {ChannelName} - found {Count} videos to download ({AddedCount} added to library) in {Duration}s",
                 channel.Name, newVideos.Count, addedCount, stopwatch.Elapsed.TotalSeconds);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            stopped = true;
+            _logger.LogInformation("Channel check cancelled: {ChannelName} (ID: {ChannelId})", channel.Name, channelId);
+            throw;
+        }
         catch (Exception ex)
         {
             error = ex.Message;
@@ -1631,7 +1639,8 @@ public partial class SubscriptionService : ISubscriptionService
         }
         finally
         {
-            await RecordCheckAsync(_channelRepository.RecordCheckAsync, channel.Id, error, warnings);
+            if (!stopped)
+                await RecordCheckAsync(_channelRepository.RecordCheckAsync, channel.Id, error, warnings);
         }
 
         return newVideos;
@@ -2023,7 +2032,7 @@ public partial class SubscriptionService : ISubscriptionService
 
     public async Task<IEnumerable<Video>> CheckPlaylistForNewVideosAsync(int playlistId) => await CheckPlaylistForNewVideosAsync(playlistId, null);
 
-    private async Task<IEnumerable<Video>> CheckPlaylistForNewVideosAsync(int playlistId, Func<string?>? countFound)
+    private async Task<IEnumerable<Video>> CheckPlaylistForNewVideosAsync(int playlistId, Func<string?>? countFound, CancellationToken cancellationToken = default)
     {
         using var checkActivity = new LibraryActivity();
         var playlist = await _playlistRepository.GetByIdAsync(playlistId);
@@ -2033,18 +2042,21 @@ public partial class SubscriptionService : ISubscriptionService
         }
 
         if (await AddsNoVideosAsync(null, playlist))
-            return (await ListUnlistedAsync(null, playlist, null, default, countFound: countFound)).NewVideos;
+            return (await ListUnlistedAsync(null, playlist, null, cancellationToken, countFound: countFound)).NewVideos;
 
         var newVideos = new List<Video>();
         var playlistVideoIds = new List<int>();
 
         string? error = null;
         string? warnings = null;
+        var pictures = new List<(Video Video, VideoData Entry)>();
+        var linked = false;
+        var stopped = false;
         try
         {
             // Fetch latest videos from playlist using yt-dlp data fetch
             var listFiles = PlaylistFilesOf(playlist);
-            var result = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), listFiles));
+            var result = await FetchThroughRouteAsync(playlist.Url, playlist.VpnRoute, route => CreateFetchOptions(route, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), listFiles), cancellationToken);
 
             error = result.Success && result.Data != null ? null : VpnRoutes.DescribeError(playlist.VpnRoute, GetCheckError(result.ErrorOutput));
             warnings = GetCheckWarnings(result.ErrorOutput);
@@ -2062,15 +2074,15 @@ public partial class SubscriptionService : ISubscriptionService
                 {
                     // Process each video entry from the playlist
                     var files = await StartFileCheckAsync(playlist: playlist);
-                    var pictures = new List<(Video Video, VideoData Entry)>();
                     var limit = await StartLimitAsync(playlist);
                     var older = new OlderVideoHold(playlist.WholeListRead, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), [0], entries.Length);
                     var index = -1;
                     string? stoppedBy = null;
                     var nested = new NestedLists(this, entries, [0], limit, playlist.VpnRoute,
-                        () => ReachedMaxNew(PlaylistRange.For(playlist), newVideos.Count, playlist.Name), null, default);
+                        () => ReachedMaxNew(PlaylistRange.For(playlist), newVideos.Count, playlist.Name), null, cancellationToken);
                     await foreach (var entry in nested.ReadAsync(MaxEntries(playlist)))
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         index++;
                         if (string.IsNullOrEmpty(entry.ID))
                             continue;
@@ -2139,7 +2151,8 @@ public partial class SubscriptionService : ISubscriptionService
                     }
 
                     await SavePlaylistVideosAsync(playlist, playlistVideoIds, pictures);
-                    await AddStreamsFromFeedAsync(null, playlist, newVideos, pictures, files, null, default);
+                    linked = true;
+                    await AddStreamsFromFeedAsync(null, playlist, newVideos, pictures, files, null, cancellationToken);
                     await FinishOlderVideosAsync(older, _playlistRepository.SetWholeListReadAsync, playlist.Id, playlist.Name,
                         older.ReadEverything(limit.StoppedEarly || stoppedBy != null, newVideos.Count, nested.Errors(result.ErrorOutput)));
                     if (stoppedBy == null)
@@ -2154,6 +2167,15 @@ public partial class SubscriptionService : ISubscriptionService
 
             _logger.LogInformation("Checked playlist {PlaylistName} - found {Count} new videos", playlist.Name, newVideos.Count);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            stopped = true;
+            // Videos added before it was stopped are in the library already and belong to the playlist
+            if (!linked && playlistVideoIds.Count > 0)
+                await SavePlaylistVideosAsync(playlist, playlistVideoIds, pictures);
+            _logger.LogInformation("Playlist check cancelled: {PlaylistName} (ID: {PlaylistId})", playlist.Name, playlistId);
+            throw;
+        }
         catch (Exception ex)
         {
             error = ex.Message;
@@ -2161,7 +2183,8 @@ public partial class SubscriptionService : ISubscriptionService
         }
         finally
         {
-            await RecordCheckAsync(_playlistRepository.RecordCheckAsync, playlist.Id, error, warnings);
+            if (!stopped)
+                await RecordCheckAsync(_playlistRepository.RecordCheckAsync, playlist.Id, error, warnings);
         }
 
         return newVideos;
@@ -2633,7 +2656,7 @@ public partial class SubscriptionService : ISubscriptionService
         return string.IsNullOrWhiteSpace(message) ? "yt-dlp returned no data" : message;
     }
 
-    public async Task<IEnumerable<Video>> CheckAllSubscriptionsForNewVideosAsync()
+    public async Task<IEnumerable<Video>> CheckAllSubscriptionsForNewVideosAsync(CancellationToken cancellationToken = default)
     {
         using var checkActivity = new LibraryActivity();
         var stopwatch = Stopwatch.StartNew();
@@ -2659,6 +2682,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             foreach (var channel in channels)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (await LeavesOutUnlistedAsync(switches, channel, null))
                     continue;
                 if (run.Reached != null)
@@ -2668,7 +2692,7 @@ public partial class SubscriptionService : ISubscriptionService
                 }
 
                 var newVideos = await CheckChannelForNewVideosAsync(channel.Id,
-                    CountFound(channel.AutoDownload, channel.DontDownload, channel.LibraryFolderId, switches));
+                    CountFound(channel.AutoDownload, channel.DontDownload, channel.LibraryFolderId, switches), cancellationToken);
                 allNewVideos.AddRange(newVideos);
             }
 
@@ -2679,6 +2703,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             foreach (var playlist in playlists)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (await LeavesOutUnlistedAsync(switches, null, playlist))
                     continue;
                 if (run.Reached != null)
@@ -2688,7 +2713,7 @@ public partial class SubscriptionService : ISubscriptionService
                 }
 
                 var newVideos = await CheckPlaylistForNewVideosAsync(playlist.Id,
-                    CountFound(playlist.AutoDownload, playlist.DontDownload, playlist.LibraryFolderId, switches));
+                    CountFound(playlist.AutoDownload, playlist.DontDownload, playlist.LibraryFolderId, switches), cancellationToken);
                 allNewVideos.AddRange(newVideos);
             }
 
@@ -2708,6 +2733,12 @@ public partial class SubscriptionService : ISubscriptionService
 
             DetailsLoaded?.Invoke(this, EventArgs.Empty);
             return allNewVideos;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogInformation("Check of all subscriptions stopped after {Duration}s", stopwatch.Elapsed.TotalSeconds);
+            DetailsLoaded?.Invoke(this, EventArgs.Empty);
+            throw;
         }
         catch (Exception ex)
         {

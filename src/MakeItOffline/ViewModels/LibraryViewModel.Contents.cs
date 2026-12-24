@@ -28,11 +28,7 @@ public partial class LibraryViewModel
 
     /// <summary>The Descriptions menu of a video, the selected videos, or a row that holds videos.</summary>
     [RelayCommand]
-    private async Task DescriptionsAsync(DescriptionsRequest? request)
-    {
-        if (request != null && await DescriptionsOfAsync(request) is { } result)
-            ShowResult(result.Message, result.IsError);
-    }
+    private Task DescriptionsAsync(DescriptionsRequest? request) => RunDescriptionsAsync(request, ShowResult);
 
     /// <summary>Update from saved files, for the selected videos.</summary>
     [RelayCommand]
@@ -42,9 +38,15 @@ public partial class LibraryViewModel
     [RelayCommand]
     private Task ClearSelectedDescriptionsAsync() => DescriptionsAsync(new DescriptionsRequest(null, Clear: true));
 
-    /// <summary>Reads or clears the descriptions, loads the page again, and says what happened; null when there are no videos.</summary>
-    internal async Task<(string Message, bool IsError)?> DescriptionsOfAsync(DescriptionsRequest request)
+    /// <summary>The question before descriptions are cleared, shown over the Library and over Subscriptions.</summary>
+    public ClearDescriptionsViewModel ClearDescriptions { get; } = new();
+
+    /// <summary>Reads the descriptions again, or asks and then clears them; <paramref name="show"/> says what happened.</summary>
+    internal async Task RunDescriptionsAsync(DescriptionsRequest? request, Action<string, bool> show)
     {
+        if (request == null)
+            return;
+
         LibraryFilter? scope = null;
         List<int>? ids = null;
         switch (request.Source)
@@ -56,23 +58,41 @@ public partial class LibraryViewModel
                 ids = SelectedVideos.Select(v => v.Id).ToList();
                 break;
             default:
-                scope = VideoRows.Of(request.Source, RecentSince())?.Scope;
+                scope = VideosOf(request.Source)?.Scope;
                 break;
         }
 
         if (scope == null && ids is not { Count: > 0 })
-            return null;
+            return;
 
+        if (!request.Clear)
+        {
+            await ChangeDescriptionsAsync(clear: false, scope, ids, show);
+            return;
+        }
+
+        // The videos asked about are the ones cleared, whatever the Library shows by then
+        ids ??= await UiThread.QueryAsync("videos to clear the descriptions of", async () =>
+        {
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            return await (await VideoRepository.QueryAsync(context, scope!)).Select(v => v.Id).ToListAsync();
+        }, IsOnUiThread);
+        ClearDescriptions.Ask(ids.Count, () => ChangeDescriptionsAsync(clear: true, null, ids, show));
+    }
+
+    /// <summary>Reads or clears the descriptions, loads the page again, and says what happened.</summary>
+    private async Task ChangeDescriptionsAsync(bool clear, LibraryFilter? scope, IReadOnlyCollection<int>? ids, Action<string, bool> show)
+    {
         _logger.LogInformation("Event: {Event}, Data: {@Data}", Logging.LogEvents.UserClick,
-            new { Action = request.Clear ? "ClearDescriptions" : "UpdateDescriptions", Videos = ids?.Count, scope?.ChannelId, scope?.PlaylistId, scope?.LibraryFolderId });
-        (string, bool) result;
+            new { Action = clear ? "ClearDescriptions" : "UpdateDescriptions", Videos = ids?.Count, scope?.ChannelId, scope?.PlaylistId, scope?.LibraryFolderId });
+        (string Message, bool IsError) result;
         try
         {
             var details = new SavedDetailsMaintenance(_contextFactory);
-            var done = await Task.Run(() => request.Clear
+            var done = await Task.Run(() => clear
                 ? details.ClearDescriptionsAsync(scope, ids)
                 : details.UpdateDescriptionsAsync(scope, ids));
-            result = (request.Clear ? Loc.F("Descriptions.Cleared", done.Videos) : Loc.F("Descriptions.Updated", done.Videos, done.Found), false);
+            result = (clear ? Loc.F("Descriptions.Cleared", done.Videos) : Loc.F("Descriptions.Updated", done.Videos, done.Found), false);
         }
         catch (Exception ex)
         {
@@ -81,7 +101,7 @@ public partial class LibraryViewModel
         }
 
         await LoadPageAsync(CurrentPage);
-        return result;
+        show(result.Message, result.IsError);
     }
 
     // ===== The contents of a library folder =====
@@ -104,12 +124,12 @@ public partial class LibraryViewModel
     /// <summary>Remove its videos…: asks about the videos put in the folder itself.</summary>
     internal async Task RemoveFolderVideosAsync(FolderViewModel folder)
     {
-        List<Video> videos;
-        await using (var context = await _contextFactory.CreateDbContextAsync())
+        var videos = await UiThread.QueryAsync("the videos of a library folder itself", async () =>
         {
+            await using var context = await _contextFactory.CreateDbContextAsync();
             var query = await VideoRepository.QueryAsync(context, new LibraryFilter { LibraryFolderId = folder.Id, OnlyFolderVideos = true });
-            videos = await query.AsNoTracking().OrderBy(v => v.Title).ToListAsync();
-        }
+            return await query.AsNoTracking().OrderBy(v => v.Title).ToListAsync();
+        }, IsOnUiThread);
 
         if (videos.Count == 0)
         {
@@ -118,7 +138,6 @@ public partial class LibraryViewModel
         }
 
         await RemoveOrAskAsync(videos);
-        await RefreshFolderTreeAsync();
     }
 
     /// <summary>Empty folder…: asks what to do with everything in the folder.</summary>
@@ -201,7 +220,7 @@ public partial class LibraryViewModel
     [RelayCommand]
     private async Task ShowSystemViewDetailsAsync(SystemViewItem? view)
     {
-        if (view != null && VideoRows.Of(view, RecentSince()) is { } row)
+        if (view != null && VideosOf(view) is { } row)
             await FolderDetails.OpenViewAsync(row.Name, row.Scope);
     }
 
@@ -230,7 +249,7 @@ public partial class LibraryViewModel
 
     internal async Task ExportSystemViewToAsync(ILibraryExportService export, SystemViewItem view, string path)
     {
-        if (VideoRows.Of(view, RecentSince()) is not { } row)
+        if (VideosOf(view) is not { } row)
             return;
 
         ShowResult(Loc.F("LibraryFolderExport.Exporting", view.Name));

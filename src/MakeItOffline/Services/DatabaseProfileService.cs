@@ -103,6 +103,9 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
 
     /// <summary>Finishes the search index of the open database in the background, after a switch to one without it.</summary>
     internal Action? BuildSearchIndex { get; set; }
+
+    /// <summary>Stops that work before another database is opened. Returns whether it was running.</summary>
+    internal Func<Task<bool>>? StopSearchIndexBuild { get; set; }
     public event EventHandler? DatabaseSwitched;
 
     public DatabaseProfileService(
@@ -336,11 +339,14 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
     public async Task SwitchProfileAsync(string id)
     {
         Enter();
+        var goOnWithSearchIndex = false;
         try
         {
             if (id == _registry.ActiveId) return;
             var profile = Find(id);
             EnsureIdle();
+            // The index of a large library takes a minute or more; it is no reason to refuse, and goes on the next time
+            goOnWithSearchIndex = StopSearchIndexBuild != null && await StopSearchIndexBuild();
             var searchIndexPending = await Task.Run(() => InitializeAsync(profile.DatabasePath, true));
             EnsureIdle();
             profile = profile with { LastUsedAtUtc = DateTime.UtcNow };
@@ -364,6 +370,7 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
                 else Queue.SwitchDatabase(Activate, deferReload: hasSubscribers);
                 UseFolder();
             });
+            goOnWithSearchIndex = false;
             await ApplyDownloadFolderAsync();
 
             if (Queue != null && hasSubscribers)
@@ -375,7 +382,12 @@ public sealed class DatabaseProfileService : IDatabaseProfileService, IDbContext
             DatabaseSwitched?.Invoke(this, EventArgs.Empty);
             if (searchIndexPending) BuildSearchIndex?.Invoke();
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            // The switch failed, so the database that was open stays open
+            if (goOnWithSearchIndex) BuildSearchIndex?.Invoke();
+            _gate.Release();
+        }
     }
 
     public string DownloadFolderOf(DatabaseProfile profile) =>

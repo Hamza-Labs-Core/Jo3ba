@@ -1775,7 +1775,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         CheckingChannelId = channel.Id;
         try
         {
-            await RunChannelCheckAsync(channel);
+            await RunChannelCheckAsync(channel, _rowChecks.Token);
             await LoadSubscriptionsAsync();
             await LoadStatsAsync();
         }
@@ -1854,7 +1854,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         CheckingPlaylistId = playlist.Id;
         try
         {
-            await RunPlaylistCheckAsync(playlist);
+            await RunPlaylistCheckAsync(playlist, _rowChecks.Token);
             await LoadSubscriptionsAsync();
             await LoadStatsAsync();
         }

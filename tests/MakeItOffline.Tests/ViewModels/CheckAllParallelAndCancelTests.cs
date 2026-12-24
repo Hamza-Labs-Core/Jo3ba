@@ -141,6 +141,33 @@ public class CheckAllParallelAndCancelTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task StopChecks_ShouldEndTheCheckOfOneRow(bool playlist)
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runner = new ParallelTrackingRunner(async (id, ct) =>
+        {
+            entered.TrySetResult();
+            await Task.Delay(Timeout.Infinite, ct).ContinueWith(_ => { }, TaskScheduler.Default);
+            return new ChannelCheckRun(new OperationHistoryEntry { OperationType = OperationType.Check, Title = $"Check {id}" },
+                new ChannelCheckResult { Success = false });
+        });
+        var channel = new Channel { Id = 1, Name = "Channel", Url = "https://youtube.com/@c" };
+        var vm = CreateViewModel([channel], runner);
+
+        var check = playlist
+            ? vm.CheckPlaylistForVideosCommand.ExecuteAsync(new Playlist { Id = 2, Name = "Playlist", Url = "https://youtube.com/playlist?list=p" })
+            : vm.CheckChannelForVideosCommand.ExecuteAsync(channel);
+        await entered.Task;
+        vm.StopChecks();
+
+        await check.WaitAsync(TimeSpan.FromSeconds(20));
+        vm.IsCheckingChannel.Should().BeFalse();
+        vm.IsCheckingPlaylist.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task DownloadAll_ShouldCheckEverything_ThenLookForWhatIsPending_UnlessStopped(bool stop)
     {
         var channels = Enumerable.Range(1, 2).Select(i => new Channel { Id = i, Name = $"Channel {i}", Url = $"https://youtube.com/@c{i}" }).ToList();

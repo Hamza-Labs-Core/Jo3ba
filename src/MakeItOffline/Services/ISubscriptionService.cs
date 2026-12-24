@@ -243,7 +243,7 @@ public interface ISubscriptionService
     /// </summary>
     Task<ChannelCheckResult> CheckPlaylistForNewVideosStreamingAsync(int playlistId, Action<string> outputCallback, Func<string?>? countFound, CancellationToken cancellationToken)
         => CheckPlaylistForNewVideosStreamingAsync(playlistId, outputCallback, cancellationToken);
-    Task<IEnumerable<Video>> CheckAllSubscriptionsForNewVideosAsync();
+    Task<IEnumerable<Video>> CheckAllSubscriptionsForNewVideosAsync(CancellationToken cancellationToken = default);
 
     // Statistics
     Task<SubscriptionStats> GetSubscriptionStatsAsync();

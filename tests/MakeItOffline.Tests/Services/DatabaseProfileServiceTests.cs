@@ -79,6 +79,32 @@ public sealed class DatabaseProfileServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SwitchStopsTheSearchIndexBuildAndGoesOnWithItWhenTheSwitchFails()
+    {
+        using (var database = new DatabaseService(DefaultPath)) await database.InitializeAsync();
+        var service = Open();
+        var gone = await service.CreateProfileAsync("Gone");
+        var other = await service.CreateProfileAsync("Other");
+        SqliteConnection.ClearAllPools();
+        File.Delete(gone.DatabasePath);
+        var running = true;
+        service.StopSearchIndexBuild = () =>
+        {
+            var stopped = running;
+            running = false;
+            return Task.FromResult(stopped);
+        };
+        service.BuildSearchIndex = () => running = true;
+
+        await Assert.ThrowsAsync<FileNotFoundException>(() => service.SwitchProfileAsync(gone.Id));
+        Assert.True(running);
+
+        await service.SwitchProfileAsync(other.Id);
+        Assert.False(running, "the index of the database that was closed goes on when it is opened again");
+        Assert.Equal(other.Id, service.GetActiveProfile().Id);
+    }
+
+    [Fact]
     public async Task RenameRemoveAndReattachPreserveFile()
     {
         var service = Open();
