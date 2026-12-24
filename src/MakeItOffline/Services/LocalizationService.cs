@@ -237,12 +237,28 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
             ? systemCulture
             : CultureInfo.GetCultureInfo(code);
 
+    /// <summary>
+    /// The fonts of the windows for a language whose characters are drawn differently from country to country, or null for
+    /// the theme's own. The system picks one of them without knowing the language: Simplified Chinese came out in a
+    /// Traditional font, with its commas in the middle of the line. A font the computer lacks is passed over.
+    /// </summary>
+    internal static string? FontsFor(string code) => code switch
+    {
+        "zh-Hans" => "fonts:Inter#Inter, Microsoft YaHei UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, Noto Sans SC, Source Han Sans SC, WenQuanYi Micro Hei",
+        "zh-Hant" => "fonts:Inter#Inter, Microsoft JhengHei UI, Microsoft JhengHei, PingFang TC, Noto Sans CJK TC, Noto Sans TC, Source Han Sans TC",
+        "ja" => "fonts:Inter#Inter, Yu Gothic UI, Meiryo UI, Hiragino Sans, Noto Sans CJK JP, Noto Sans JP, Source Han Sans JP",
+        "ko" => "fonts:Inter#Inter, Malgun Gothic, Apple SD Gothic Neo, Noto Sans CJK KR, Noto Sans KR, Source Han Sans KR",
+        _ => null
+    };
+
     private void ApplyResources()
     {
         DisplayCulture = DisplayCultureFor(CurrentLanguage, _systemCulture, _systemLanguage);
 
         // Build off-tree so one switch doesn't invalidate the entire UI once per key.
         var catalog = new ResourceDictionary { ["Loc.FlowDirection"] = CurrentFlowDirection };
+        if (FontsFor(CurrentLanguage) is { } fonts)
+            catalog["ContentControlThemeFontFamily"] = new FontFamily(fonts);
         foreach (var key in English.Keys)
             catalog["Loc." + key] = this[key];
 

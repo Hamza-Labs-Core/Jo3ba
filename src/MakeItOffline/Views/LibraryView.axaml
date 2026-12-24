@@ -2976,6 +2976,8 @@
                   HorizontalAlignment="Center"/>
         <TextBlock Text="{DynamicResource Loc.Library.PickAVideoToInspect}"
                    FontSize="13"
+                   TextWrapping="Wrap"
+                   TextAlignment="Center"
                    FontWeight="SemiBold"
                    Foreground="{DynamicResource TextPrimaryBrush}"
                    HorizontalAlignment="Center"/>

@@ -112,6 +112,22 @@ public class LocalizationServiceTests
         }
     }
 
+    /// <summary>The same Chinese character is drawn in several ways, so the font follows the language, and leaves with it.</summary>
+    [Fact]
+    public void ChineseJapaneseAndKoreanBringTheirFonts()
+    {
+        var service = Create();
+        foreach (var (code, font) in new[] { ("zh-Hans", "Microsoft YaHei UI"), ("zh-Hant", "Microsoft JhengHei UI"), ("ja", "Yu Gothic UI"), ("ko", "Malgun Gothic") })
+        {
+            service.SetLanguage(code);
+            Assert.True(service.Resources.TryGetResource("ContentControlThemeFontFamily", null, out var family));
+            Assert.Contains(font, Assert.IsType<FontFamily>(family).FamilyNames);
+        }
+
+        service.SetLanguage("ru");
+        Assert.False(service.Resources.TryGetResource("ContentControlThemeFontFamily", null, out _));
+    }
+
     /// <summary>Jo3ba speaks the computer's language when it has it, and the settings keep the choice, not the language.</summary>
     [Theory]
     [InlineData("de-AT", "de")]
