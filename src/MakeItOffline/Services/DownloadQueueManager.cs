@@ -707,16 +707,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     /// <summary>
     /// Stop yt-dlp without waiting for it. Ending a process can take long, and the window must not freeze meanwhile.
     /// </summary>
-    private Task StopProcess(DownloadItem item)
-    {
-        _ = item.CancellationTokenSource?.CancelAsync();
-
-        return Task.Run(() =>
-        {
-            var killed = ChildProcesses.Kill(_settings.YtDlpPath, item.Url);
-            _logger.LogDebug("Ended {Count} processes: QueueId={QueueId}", killed, item.QueueId);
-        });
-    }
+    private static Task StopProcess(DownloadItem item) => item.CancellationTokenSource?.CancelAsync() ?? Task.CompletedTask;
 
     public async Task ClearAllAsync()
     {

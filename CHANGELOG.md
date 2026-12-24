@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Jo3ba could close unexpectedly when a download or check was stopped at the very moment yt-dlp ended by itself.
+- A check whose yt-dlp also writes other lines, such as those of a plugin, reads the details and no longer fails on them.
+
 ## [1.0.0-beta.37] - 2026-12-24
 
 ### Added
