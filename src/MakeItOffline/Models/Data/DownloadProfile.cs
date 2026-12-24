@@ -390,11 +390,9 @@ public class DownloadProfile
             // Audio-only options
             options.Add("-x"); // Extract audio
 
-            if (!string.IsNullOrWhiteSpace(FormatString))
-            {
-                options.Add("-f");
-                options.Add(FormatString.Trim());
-            }
+            options.Add("-f");
+            options.Add(!string.IsNullOrWhiteSpace(FormatString) ? FormatString.Trim() :
+                KeepVideo ? Services.DownloadService.BestFormat : Services.DownloadService.BestAudioFormat);
 
             if (!string.IsNullOrEmpty(AudioFormat))
             {

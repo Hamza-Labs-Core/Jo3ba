@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Data.Repositories;
@@ -75,6 +76,12 @@ internal sealed class DownloadHarness : IAsyncDisposable
     /// <summary>What a run of yt-dlp does: its number from 1, its options and where it prints.</summary>
     public Func<int, OptionSet, IProgress<string>?, RunResult<string>> Download { get; set; }
 
+    /// <summary>Cuts videos; none in most tests.</summary>
+    public IVideoCutService? CutService { get; set; }
+
+    /// <summary>Sees each download before it starts.</summary>
+    public Action<DownloadItem>? Started { get; set; }
+
     public static async Task<DownloadHarness> CreateAsync()
     {
         var folder = Path.Combine(Path.GetTempPath(), "MakeItOfflineTests", "Harness", Guid.NewGuid().ToString("N"));
@@ -88,10 +95,12 @@ internal sealed class DownloadHarness : IAsyncDisposable
     public DownloadService Service() => new(Settings, Videos, Logger, null, Runner, null)
     {
         OldCopies = new RedownloadKeeper(Factory, Videos, Logger, () => Folder),
-        TartubeLibraryFolder = () => null
+        TartubeLibraryFolder = () => null,
+        CutService = CutService
     };
 
-    public async Task<DownloadItem> RunAsync(DownloadProfile? profile = null, string? route = null, string url = Url, string? fileName = null)
+    public async Task<DownloadItem> RunAsync(DownloadProfile? profile = null, string? route = null, string url = Url, string? fileName = null,
+        string? sections = null, CancellationToken token = default)
     {
         if (profile is { Id: 0 })
         {
@@ -100,8 +109,9 @@ internal sealed class DownloadHarness : IAsyncDisposable
             await context.SaveChangesAsync();
         }
 
-        var item = new DownloadItem { Url = url, VpnRoute = route ?? VpnRoutes.Direct, FileName = fileName };
-        await Service().DownloadVideoAsync(item, profile, Terminal);
+        var item = new DownloadItem { Url = url, VpnRoute = route ?? VpnRoutes.Direct, FileName = fileName, DownloadSections = sections };
+        Started?.Invoke(item);
+        await Service().DownloadVideoAsync(item, profile, Terminal, token);
         return item;
     }
 

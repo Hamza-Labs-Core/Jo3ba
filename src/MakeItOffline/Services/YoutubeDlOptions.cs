@@ -179,7 +179,7 @@ internal sealed partial class YoutubeDlOptions : IDisposable
         {
             if (Known(argument, toMp3) is { } known)
                 kept.AddRange(known);
-            else if (!NotMissed.Contains(argument.Name) && argument is not { Name: "--downloader" or "--external-downloader" })
+            else if (!NotMissed.Contains(argument.Name) && argument.Value != VpnRoutes.FFmpegReadsOnlyFiles && argument is not { Name: "--downloader" or "--external-downloader" })
                 missing.Add(argument.Name);
         }
 
@@ -228,6 +228,9 @@ internal sealed partial class YoutubeDlOptions : IDisposable
                 return null;
             // "native" and "m3u8:native" choose yt-dlp's own downloader, which youtube-dl uses anyway
             case "--external-downloader" when argument.Value.EndsWith("native", StringComparison.Ordinal):
+                return null;
+            // Only yt-dlp has arguments for one program; a route's format filter leaves youtube-dl's FFmpeg nothing to do
+            case "--external-downloader-args" when argument.Value == VpnRoutes.FFmpegReadsOnlyFiles:
                 return null;
             // yt-dlp's "aria2c:-x 8" names the program the arguments are for
             case "--external-downloader-args":

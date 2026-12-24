@@ -57,6 +57,19 @@ internal static class DownloadArchive
         return string.Join('\'', parts);
     }
 
+    /// <summary>Takes the archive out of a download's options. Returns its file, or null when there is none.</summary>
+    public static string? TakeOut(OptionSet options)
+    {
+        var value = options.CustomOptions.LastOrDefault(o => o.OptionStrings.Contains(Option, StringComparer.Ordinal)) is Option<string> { Value: { } path } ? path : null;
+        options.DeleteCustomOption(Option);
+        if (value == null || !OperatingSystem.IsWindows())
+            return value;
+        var parts = value.Split('\'');
+        for (var i = 0; i < parts.Length; i += 2)
+            parts[i] = parts[i].Replace("$$$$", "$$", StringComparison.Ordinal).Replace("%%%%", "%%", StringComparison.Ordinal);
+        return string.Join('\'', parts);
+    }
+
     /// <summary>The archive beside the videos of an output template: in its last folder with a fixed name.</summary>
     public static string? PathBeside(string? output)
     {
