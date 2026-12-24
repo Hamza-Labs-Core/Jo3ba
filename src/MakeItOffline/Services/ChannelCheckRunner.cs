@@ -301,6 +301,8 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
         }
         catch (OperationCanceledException)
         {
+            if (!cancellationToken.IsCancellationRequested && timeUp?.IsCancellationRequested == true)
+                run?.EndTime();
             var note = !cancellationToken.IsCancellationRequested && run?.Reached is { } reached
                 ? Loc.F("Subscriptions.StoppedAfterLimit", reached)
                 : Loc.T("Subscriptions.CancelledByUser");

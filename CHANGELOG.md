@@ -108,6 +108,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A video marked as not downloaded can be downloaded again even when yt-dlp's archive lists it. No other video takes its
   file, and tidying leaves the files saved with it alone.
 - A check that is cancelled or reaches a limit keeps the videos it found.
+- A check stopped by a time limit no longer sometimes says that you cancelled it.
 - **Scan** gave an old file found on disk its old date as the download date, so auto-delete could delete it soon after.
   The days now count from the scan.
 - **Scan** could take a file for a video of another site with the same ID.

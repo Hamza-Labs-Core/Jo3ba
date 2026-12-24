@@ -352,6 +352,28 @@ public class ChannelCheckRunnerTests
     }
 
     [Fact]
+    public async Task TimerAheadOfTheClock_ShouldStillSayTheLimitEndedTheCheck()
+    {
+        _subscriptions.Setup(s => s.GetChannelByIdAsync(7)).ReturnsAsync(new Channel { Id = 7, Name = "Slow", Url = "u" });
+        _subscriptions.Setup(s => s.CheckChannelForNewVideosStreamingAsync(7, It.IsAny<Action<string>>(), It.IsAny<CancellationToken>()))
+            .Returns(async (int _, Action<string> _, CancellationToken token) =>
+            {
+                await Task.Delay(Timeout.Infinite, token);
+                return new ChannelCheckResult { Success = true };
+            });
+        // By this clock 20 ms are left, also when the timer has run out
+        var start = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+        var calls = 0;
+        var run = new LimitedRun(new BatchLimits(MaxMinutes: 1), downloads: true,
+            () => Interlocked.Increment(ref calls) == 1 ? start : start.AddMinutes(1).AddMilliseconds(-20));
+
+        var check = await _runner.CheckChannelAsync(7, CheckTrigger.User, run, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(20));
+
+        check.Operation.Description.Should().Be("Stopped after 1 minutes (limit)");
+        run.Reached.Should().Be("1 minutes", "the run checks nothing more");
+    }
+
+    [Fact]
     public async Task ATimeLimitLongerThanATimerCanRun_ShouldNotFailTheCheck()
     {
         GivenChannel(7, "Seeded channel", null, new ChannelCheckResult { Success = true });
