@@ -98,6 +98,10 @@ needs a video's files calls `MisplacedVideoMover.CompanionFiles(Video)`, not the
   proxy, so settings saved before the list existed keep working. The list (`ProxySettings.ProxyList`, checked by
   `Models/ProxyList.cs`) is used per download by `DownloadService`, with `Services/ProxyRotator.cs` handing out the
   next proxy and keeping blocked ones resting. A download on a VPN route never uses the list.
+- **Proxies FFmpeg cannot use.** FFmpeg takes only `http://` proxies and connects directly with any other (SOCKS,
+  `https://`). `Services/FFmpegProxy.cs` then keeps it off the network: yt-dlp downloads HLS itself, a part of a video is
+  cut out of the whole one (`WholeVideoForParts`), and what only FFmpeg can fetch, such as an HLS livestream, fails with
+  the reason.
 - **Passwords.** Proxy addresses are never logged with their user name and password: `ProxyList.Redact`, and
   `LoginConfigFiles.Redact` for the download output and error messages.
 

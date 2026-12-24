@@ -47,4 +47,8 @@ For subscriptions, a named route is used for subscription checks and jobs queued
 
 A routed download never goes through a proxy as well: the route replaces the proxy of **Settings → Network**, and the proxy list is used only by downloads without a route (Direct, or App default when no route is set up). The route's short timeout and retries replace the ones in **Advanced: timeouts, retries and IP**, and that section's source address and IP version are left out, because they could not reach the route's gateway on this computer.
 
+A clip or time range on a route downloads the whole video through the route, and cuts the part out of it on this computer, because FFmpeg would fetch only the part outside the route. This needs FFmpeg and room for the whole video, which is deleted afterwards. Removing SponsorBlock parts and removing or splitting chapters are left out for such a clip.
+
+The **Audio tracks** setting has no effect on a routed download. A proxy in Streamlink's own config file is not known to Jo3ba and could take a recording off the route.
+
 Routed downloads use yt-dlp's native HTTP and DASH support. Live streams and media that require a separate network downloader are outside this mode. [WireProxy documentation](https://github.com/windtf/wireproxy)

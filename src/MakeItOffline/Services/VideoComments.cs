@@ -391,22 +391,25 @@ public sealed class VideoCommentsService : IVideoCommentsService
     private readonly Models.AppSettings _settings;
     private readonly IYtDlpRunner _runner;
     private readonly Action<OptionSet> _siteAccess;
+    private readonly Func<string?, CancellationToken, Task<string?>> _useRoute;
     private readonly ILoggerService _logger = LoggerService.ForContext<VideoCommentsService>();
 
     /// <summary>Keeps the text of comments read here for "Search in comments" (SE4); none in tests.</summary>
     public CommentSearchIndex? SearchIndex { get; set; }
 
     public VideoCommentsService(Data.Repositories.IVideoRepository videos, DownloadService downloads, Models.AppSettings settings)
-        : this(videos, settings, null, downloads.ApplySiteAccessOptions)
+        : this(videos, settings, null, downloads.ApplySiteAccessOptions, downloads.UseRouteAsync)
     {
     }
 
-    internal VideoCommentsService(Data.Repositories.IVideoRepository videos, Models.AppSettings settings, IYtDlpRunner? runner, Action<OptionSet>? siteAccess)
+    internal VideoCommentsService(Data.Repositories.IVideoRepository videos, Models.AppSettings settings, IYtDlpRunner? runner, Action<OptionSet>? siteAccess,
+        Func<string?, CancellationToken, Task<string?>>? useRoute = null)
     {
         _videos = videos;
         _settings = settings;
         _runner = runner ?? new YoutubeDlRunner(settings);
         _siteAccess = siteAccess ?? (_ => { });
+        _useRoute = useRoute ?? ((choice, _) => Task.FromResult(SubscriptionService.CheckRoutes(choice, _settings.VpnGateways)[0]));
     }
 
     public async Task<IReadOnlyList<VideoComment>?> LoadAsync(Video video, CancellationToken cancellationToken = default)
@@ -444,7 +447,17 @@ public sealed class VideoCommentsService : IVideoCommentsService
         }
 
         var maxComments = Math.Max(0, _settings.Download?.MaxComments ?? 500);
-        var route = video.Channel?.VpnRoute;
+        string? route;
+        try
+        {
+            route = await _useRoute(video.Channel?.VpnRoute, cancellationToken).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException ex)
+        {
+            _logger.LogWarning("Get comments: {Problem} VideoId={VideoId}, Url={Url}", ex.Message, video.Id, video.Url);
+            return new CommentFetchResult(false, [], ex.Message);
+        }
+
         var options = VideoComments.BuildFetchOptions(video.FilePath, maxComments);
         // An info file with a name or folder of its own is replaced where it is
         var ownInfoFile = Data.SeparateFiles.OnDisk(video).LastOrDefault(f => CompanionFilePlacer.KindOf(f) == CompanionFilePlacer.Kind.InfoJson);
@@ -456,7 +469,7 @@ public sealed class VideoCommentsService : IVideoCommentsService
         _runner.FFmpegPath = _settings.FFmpegPath;
 
         _logger.LogInformation("Get comments started: VideoId={VideoId}, Url={Url}, Max={Max}, Route={Route}, Output={Output}",
-            video.Id, video.Url, maxComments, route ?? "(app default)", options.Output);
+            video.Id, video.Url, maxComments, route ?? VpnRoutes.Direct, options.Output);
         var result = await _runner.RunVideoDownloadAsync(video.Url, ct: cancellationToken, overrideOptions: options).ConfigureAwait(false);
         if (!result.Success)
         {

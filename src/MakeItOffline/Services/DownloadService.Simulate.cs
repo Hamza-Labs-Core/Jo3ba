@@ -143,7 +143,7 @@ public partial class DownloadService
 
     private async Task SaveCheckedDetailsAsync(DownloadItem item, SimulatedDownload simulated, VideoData data, string? activeRoute)
     {
-        await _videoRepository.UpdateMetadataAsync(simulated.VideoId, MetadataRefreshService.UpdateFrom(data, activeRoute));
+        await _videoRepository.UpdateMetadataAsync(simulated.VideoId, MetadataRefreshService.UpdateFrom(data, activeRoute == null));
         if (!string.IsNullOrWhiteSpace(data.Title))
             item.Title = data.Title;
         item.ErrorMessage = string.Empty;
