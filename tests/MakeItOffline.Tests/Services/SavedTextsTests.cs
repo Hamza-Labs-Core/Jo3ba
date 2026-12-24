@@ -351,6 +351,27 @@ public sealed class SavedTextsTests : IDisposable
         Assert.Equal(saved.Replace("1.5 GB", Loc.Text($"{1.5:0.0} GB")), Loc.Shown(saved));
     }
 
+    /// <summary>In the text of yt-dlp only what is clearly a sentence of ours is translated.</summary>
+    [Theory]
+    [InlineData("ERROR: a: Stopped")]
+    [InlineData("ERROR: [youtube] abc: gone\nFailed")]
+    [InlineData("ERROR: gone. Failed")]
+    [InlineData("WARNING: 10 videos; Paused")]
+    public void TheTextOfYtDlpStaysAsItIs(string error)
+    {
+        _language.SetLanguage("de");
+
+        Assert.Equal($"Prüfung fehlgeschlagen: {error}", Loc.Shown($"Check failed: {error}"));
+        Assert.Equal($"3 von 4 geprüft: keine neuen Videos; 1 fehlgeschlagen ({error})", Loc.Shown($"Checked 3 of 4: no new videos; 1 failed ({error})"));
+        Assert.Equal($"Der Proxy aus der Liste ist fehlgeschlagen, und kein anderer Proxy ist frei.\nLetzter Fehler: {error}",
+            Loc.Shown($"The proxy from the list failed and no other proxy is free.\nLast error: {error}"));
+        Assert.Equal(error, new MakeItOffline.Avalonia.Models.Data.Channel { Name = "C", Url = "u", LastCheckError = error }.CheckProblemsText);
+        Assert.Equal(error, new MakeItOffline.Avalonia.Models.Data.Playlist { Name = "P", Url = "u", LastCheckWarnings = error }.CheckProblemsText);
+        Assert.Equal($"P: {error}", new ContainerProblem("P", error).ToString());
+        // What is clearly ours still is translated there
+        Assert.NotEqual("Cancelled by user", new ContainerProblem("P", "Cancelled by user").ToString()["P: ".Length..]);
+    }
+
     /// <summary>The same words can be a title, which stays as it is inside another text.</summary>
     [Theory]
     [InlineData("The Movie; the end (20 videos)")]

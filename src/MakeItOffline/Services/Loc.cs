@@ -100,6 +100,11 @@ public static class Loc
         return Again(text) ?? SavedTexts.Translate(text) ?? text;
     }
 
+    /// <summary>What a window shows for an error that is mostly the text of yt-dlp: only a whole sentence of ours in it is translated.</summary>
+    [return: NotNullIfNotNull(nameof(text))]
+    public static string? ShownError(string? text) =>
+        string.IsNullOrWhiteSpace(text) ? text : Again(text) ?? SavedTexts.Translate(text, SavedTexts.Inside.Error) ?? text;
+
     /// <summary>
     /// <paramref name="args"/> with the sentences of a service among them in the interface language, so that
     /// "Could not save: {0}" reads the same language to its end. What a title could be, like "Paused" or "10 videos", is
@@ -108,7 +113,7 @@ public static class Loc
     private static object?[] Translated(object?[] args) => _service is null or { CurrentLanguage: "en" }
         ? args
         : Array.ConvertAll(args, arg => arg is string text && text.Contains(' ') && !Recipes.TryGetValue(text, out _)
-            ? SavedTexts.Translate(text, reasonsOnly: true) ?? text
+            ? SavedTexts.Translate(text, SavedTexts.Inside.Text) ?? text
             : arg);
 
     /// <summary><paramref name="parts"/> one after the other, following the interface language.</summary>

@@ -85,8 +85,8 @@ public partial class SubtitleLanguageListViewModel : ViewModelBase
     private static bool IsMatch(SubtitleLanguage language, string search) =>
         search.Length == 0
         || language.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
-        || language.ShownName.Contains(search, StringComparison.InvariantCultureIgnoreCase)
-        || language.NativeName?.Contains(search, StringComparison.OrdinalIgnoreCase) == true
+        || ArabicMarks.Without(language.ShownName).Contains(ArabicMarks.Without(search), StringComparison.InvariantCultureIgnoreCase)
+        || (language.NativeName is { } native && ArabicMarks.Without(native).Contains(ArabicMarks.Without(search), StringComparison.OrdinalIgnoreCase))
         || language.Code.Equals(search, StringComparison.OrdinalIgnoreCase);
 
     private bool CanAddLanguage() =>

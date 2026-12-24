@@ -2156,7 +2156,7 @@ public class LibraryExportService : ILibraryExportService
             return same.Id;
 
         var named = string.IsNullOrWhiteSpace(schedule.CustomDownloadName) ? []
-            : (_settings.CustomDownloads ?? []).Where(c => string.Equals(c.Name, schedule.CustomDownloadName, StringComparison.InvariantCultureIgnoreCase)).ToList();
+            : (_settings.CustomDownloads ?? []).Where(c => string.Equals(ArabicMarks.Without(c.Name), ArabicMarks.Without(schedule.CustomDownloadName), StringComparison.InvariantCultureIgnoreCase)).ToList();
         if (named.Count == 1)
             return named[0].Id;
 

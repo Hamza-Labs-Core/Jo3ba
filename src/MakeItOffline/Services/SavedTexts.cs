@@ -64,17 +64,24 @@ internal static class SavedTexts
     };
 
     /// <summary>
-    /// The places that never hold a title but a result, a reason or an error of ours: they are read like a text of their
+    /// The places that hold a result or a reason of ours, never a title or an error: they are read like a text of their
     /// own. An older version can have saved the words around it in the interface language.
     /// </summary>
-    private static readonly Dictionary<string, int[]> Parts = new()
+    private static readonly Dictionary<string, int[]> Results = new()
     {
         ["Saved.StoppedAtLimit"] = [0],
-        ["Download.LastError"] = [0, 1],
-        ["Saved.Failed2"] = [0, 2],
+        ["Download.LastError"] = [0],
+        ["Saved.Failed2"] = [0],
         ["Schedule.CustomDownloadRemoved"] = [0],
         ["Schedule.CustomDownloadNotRun"] = [1],
         ["Saved.CheckedOf"] = [2],
+    };
+
+    /// <summary>The places that hold an error, which is mostly the text of yt-dlp (<see cref="Inside.Error"/>).</summary>
+    private static readonly Dictionary<string, int[]> Errors = new()
+    {
+        ["Download.LastError"] = [1],
+        ["Saved.Failed2"] = [2],
         ["Saved.CheckFailed"] = [0],
         ["Saved.LastError"] = [0],
         ["Saved.CompletedWithWarnings"] = [0],
@@ -87,6 +94,19 @@ internal static class SavedTexts
     /// first, because the result in front also fits a text that ends with a place: "Checked 38 of 40: …".
     /// </summary>
     private static readonly string[] BehindAResult = ["Saved.StoppedAtLimit", "Download.LastError", "Saved.Failed2"];
+
+    /// <summary>Where a text stands, which decides what in it counts as one of ours.</summary>
+    internal enum Inside
+    {
+        /// <summary>On its own, or where only our own text goes: every text of ours, in every language.</summary>
+        Nothing,
+
+        /// <summary>In an error, mostly the text of yt-dlp: only what is clearly ours, in every language.</summary>
+        Error,
+
+        /// <summary>In a text of the window, where it can be a title: only what is clearly ours, in English, as the services write it.</summary>
+        Text
+    }
 
     // Longer than any of ours, e.g. the output of a tool; only its lines are looked at
     private const int LongestText = 2000;
@@ -101,6 +121,8 @@ internal static class SavedTexts
     private sealed record Texts(Dictionary<string, List<Pattern>> ByFirstWord, List<Pattern> BehindAResult);
 
     private static readonly Lazy<Texts> English = new(() => Read("en"));
+    private static readonly Lazy<HashSet<string>> EnglishReasons =
+        new(() => English.Value.ByFirstWord.Values.SelectMany(texts => texts).Where(text => text.IsReason).Select(text => text.Key).ToHashSet());
     private static readonly Lazy<Texts[]> Others =
         new(() => LocalizationService.Codes.Where(code => code != "en").Select(Read).ToArray());
 
@@ -108,6 +130,8 @@ internal static class SavedTexts
     private sealed class Pattern
     {
         private readonly string _text;
+        // What the English text is, for the other languages: some say with one word what takes three in English
+        private readonly Func<string, bool>? _isReason;
         // The longest part between the places
         private readonly string _words;
         private readonly List<(int Index, string Format)> _places = [];
@@ -115,9 +139,10 @@ internal static class SavedTexts
         // depend on its number.
         private readonly Lazy<(Regex Regex, List<(int Index, string Format, int Form)> Groups)> _expression;
 
-        public Pattern(string key, string text)
+        public Pattern(string key, string text, Func<string, bool>? isReason)
         {
             Key = key;
+            _isReason = isReason;
             text = WithoutMarks(text);
             _text = text;
             _expression = new(ToRegex);
@@ -129,8 +154,9 @@ internal static class SavedTexts
         public string Key { get; }
 
         /// <summary>More words than a title of a video is likely to share: "Paused" and "{0} videos" are not a reason.</summary>
-        public bool IsReason => Place.Replace(_text, " ").Split(' ', StringSplitOptions.RemoveEmptyEntries).Count(word => word.Any(char.IsLetter)) >= 3
-                                || (_text.Contains(": {", StringComparison.Ordinal) && Place.Replace(_text, " ").Trim().Contains(' '));
+        public bool IsReason => _isReason?.Invoke(Key) ?? (
+                                Place.Replace(_text, " ").Split(' ', StringSplitOptions.RemoveEmptyEntries).Count(word => word.Any(char.IsLetter)) >= 3
+                                || (_text.Contains(": {", StringComparison.Ordinal) && Place.Replace(_text, " ").Trim().Contains(' ')));
 
         public bool HasPlaces => _places.Count > 0;
 
@@ -247,7 +273,7 @@ internal static class SavedTexts
     /// <paramref name="text"/> in the interface language, or null when nothing in it is one of ours. Several of our
     /// sentences can stand in one text: on lines of their own, one after the other, or behind the title they are about.
     /// </summary>
-    public static string? Translate(string text, bool reasonsOnly = false)
+    public static string? Translate(string text, Inside inside = Inside.Nothing)
     {
         var isLong = text.Length > LongestText;
         if (text.Length > LongestList || (isLong && !text.Contains('\n')) || string.IsNullOrWhiteSpace(text))
@@ -255,11 +281,12 @@ internal static class SavedTexts
         text = WithoutMarks(text);
         if (!isLong)
         {
-            if (FindBehindAResult(text, reasonsOnly) is { } result)
+            if (FindBehindAResult(text, inside) is { } result)
                 return Loc.F(result.Key, result.Values);
-            var whole = Find(text, reasonsOnly);
+            var whole = Find(text, inside);
             // "It cannot use the proxy {0}." also fits that sentence and all that follow it
-            if ((whole == null || whole.Value.Values.OfType<string>().Any(value => value.Contains(". "))) && Sentences(text, reasonsOnly) is { } all)
+            var behind = inside == Inside.Nothing && whole != null && Errors.ContainsKey(whole.Value.Key) ? Inside.Error : inside;
+            if ((whole == null || whole.Value.Values.OfType<string>().Any(value => value.Contains(". "))) && Sentences(text, inside, behind) is { } all)
                 return all;
             if (whole is { } found)
                 return Loc.F(found.Key, found.Values);
@@ -278,7 +305,7 @@ internal static class SavedTexts
             {
                 var end = i == sentences.Length - 1 ? string.Empty : stop == "." ? stop : string.Empty;
                 var sentence = sentences[i].TrimEnd('\r') + end;
-                shown[i] = Translate(sentence, reasonsOnly) is { } translated ? translated : sentence;
+                shown[i] = Translate(sentence, inside) is { } translated ? translated : sentence;
                 known |= !ReferenceEquals(shown[i], sentence);
             }
 
@@ -290,7 +317,7 @@ internal static class SavedTexts
 
         for (var at = text.IndexOf(": ", StringComparison.Ordinal); at > 0; at = text.IndexOf(": ", at + 2, StringComparison.Ordinal))
         {
-            if (Find(text[(at + 2)..], reasonsOnly) is { } reason)
+            if (Find(text[(at + 2)..], inside) is { } reason)
                 return Loc.Together(text[..(at + 2)], Loc.F(reason.Key, reason.Values));
         }
 
@@ -302,7 +329,8 @@ internal static class SavedTexts
     /// itself, so a sentence ends at the first full stop that leaves only sentences of ours behind it. Null when the text
     /// is one sentence.
     /// </summary>
-    private static string? Sentences(string text, bool reasonsOnly)
+    /// <param name="behind">Where the sentences after the first stand: maybe in the error the first one ends with.</param>
+    private static string? Sentences(string text, Inside inside, Inside behind)
     {
         var ends = new List<int>();
         for (var at = text.IndexOf(". ", StringComparison.Ordinal); at >= 0; at = text.IndexOf(". ", at + 2, StringComparison.Ordinal))
@@ -323,7 +351,7 @@ internal static class SavedTexts
             {
                 if (start == 0 && end == text.Length)
                     break;
-                if (Find(text[start..end], reasonsOnly) is not { } found)
+                if (Find(text[start..end], start == 0 ? inside : behind) is not { } found)
                     continue;
                 var rest = end == text.Length ? [] : From(end + 1);
                 if (rest != null)
@@ -339,65 +367,66 @@ internal static class SavedTexts
         Size.Of(limit) is Size size ? Loc.Text($"{size}") : Translate(limit) ?? limit));
 
     /// <summary>The key and the values of its places for <paramref name="sentence"/>, or null when it is not one of ours.</summary>
-    /// <param name="reasonsOnly">
-    /// The sentence stands inside another text, where it can also be the title of a video: only what is clearly ours
-    /// counts, and only in English, as the services write it.
-    /// </param>
-    public static (string Key, object?[] Values)? Find(string sentence, bool reasonsOnly = false) =>
-        InLanguages(texts => Find(texts, sentence, reasonsOnly), reasonsOnly);
+    public static (string Key, object?[] Values)? Find(string sentence, Inside inside = Inside.Nothing) =>
+        InLanguages(texts => Find(texts, sentence, inside), inside);
 
-    private static (string Key, object?[] Values)? InLanguages(Func<Texts, (string Key, object?[] Values)?> find, bool reasonsOnly) =>
-        find(English.Value) ?? (reasonsOnly ? null : Others.Value.Select(find).FirstOrDefault(found => found != null));
+    private static (string Key, object?[] Values)? InLanguages(Func<Texts, (string Key, object?[] Values)?> find, Inside inside) =>
+        find(English.Value) ?? (inside == Inside.Text ? null : Others.Value.Select(find).FirstOrDefault(found => found != null));
 
     /// <summary>One of <see cref="BehindAResult"/>, with a text of ours in front.</summary>
-    private static (string Key, object?[] Values)? FindBehindAResult(string text, bool reasonsOnly) => InLanguages(texts =>
+    private static (string Key, object?[] Values)? FindBehindAResult(string text, Inside inside) => InLanguages(texts =>
     {
         foreach (var pattern in texts.BehindAResult)
         {
-            if (pattern.Match(text) is { } values && values[0] is string result && Translate(result, reasonsOnly) is { } shown)
+            if (pattern.Match(text) is { } values && values[0] is string result && Translate(result, inside) is { } shown)
             {
                 values[0] = shown;
-                return (pattern.Key, WithParts(pattern.Key, values, reasonsOnly));
+                return (pattern.Key, WithParts(pattern.Key, values, inside));
             }
         }
 
         return null;
-    }, reasonsOnly);
+    }, inside);
 
-    private static (string Key, object?[] Values)? Find(Texts texts, string sentence, bool reasonsOnly)
+    private static (string Key, object?[] Values)? Find(Texts texts, string sentence, Inside inside)
     {
         sentence = WithoutMarks(sentence);
         foreach (var start in new[] { FirstWord(sentence), string.Empty })
         {
             foreach (var pattern in texts.ByFirstWord.GetValueOrDefault(start) ?? [])
             {
-                if ((!reasonsOnly || pattern.IsReason) && pattern.Match(sentence) is { } values)
-                    return (pattern.Key, WithParts(pattern.Key, values, reasonsOnly));
+                if ((inside == Inside.Nothing || pattern.IsReason) && pattern.Match(sentence) is { } values)
+                    return (pattern.Key, WithParts(pattern.Key, values, inside));
             }
         }
 
         return null;
     }
 
-    /// <summary><paramref name="values"/> with those that are a text of ours (<see cref="Parts"/>) in the interface language.</summary>
-    private static object?[] WithParts(string key, object?[] values, bool reasonsOnly)
+    /// <summary><paramref name="values"/> with those that are a text of ours (<see cref="Results"/>, <see cref="Errors"/>) in the interface language.</summary>
+    private static object?[] WithParts(string key, object?[] values, Inside inside)
     {
-        foreach (var part in Parts.GetValueOrDefault(key) ?? [])
-        {
-            if (values[part] is string text)
-                values[part] = Loc.Again(text) ?? Translate(text, reasonsOnly) ?? text;
-        }
+        foreach (var part in Results.GetValueOrDefault(key) ?? [])
+            Show(part, inside);
+        foreach (var part in Errors.GetValueOrDefault(key) ?? [])
+            Show(part, inside == Inside.Nothing ? Inside.Error : inside);
 
         if (key == "Saved.StoppedAtLimit" && values[1]?.ToString() is { } limits)
             values[1] = Limits(limits);
         return values;
+
+        void Show(int part, Inside where)
+        {
+            if (values[part] is string text)
+                values[part] = Loc.Again(text) ?? Translate(text, where) ?? text;
+        }
     }
 
     private static Texts Read(string code)
     {
         var texts = LocalizationService.ReadCatalog(code, key => Prefixes.Any(prefix => key.StartsWith(prefix, StringComparison.Ordinal)))
             .Concat(OlderWordings.GetValueOrDefault(code) ?? [])
-            .Select(text => (Value: WithoutMarks(text.Text), Pattern: new Pattern(text.Key, text.Text)))
+            .Select(text => (Value: WithoutMarks(text.Text), Pattern: new Pattern(text.Key, text.Text, code == "en" ? null : EnglishReasons.Value.Contains)))
             // The text that says the most comes first: "Failed: {0}" also fits "Failed: no space on {0}"
             .OrderByDescending(text => text.Pattern.FixedLength)
             .ToList();

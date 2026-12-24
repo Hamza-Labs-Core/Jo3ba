@@ -101,7 +101,7 @@ public sealed class LibraryExportFormatTests : IDisposable
     [Fact]
     public async Task RoundTrip_ShouldFindTheCustomDownloadOfASchedule_ByIdThenByName_AndWarnWhenThereIsNone()
     {
-        var set = new CustomDownload { Name = "Slow" };
+        var set = new CustomDownload { Name = "Slow محمد" };
         var settings = new AppSettings();
         settings.CustomDownloads.Add(set);
         using var source = new Library(settings);
@@ -134,16 +134,16 @@ public sealed class LibraryExportFormatTests : IDisposable
             return (schedule.CustomDownloadId, result);
         }
 
-        var renamed = await ImportWithAsync(new CustomDownload { Name = "slow" }, new CustomDownload { Id = set.Id, Name = "Renamed" });
+        var renamed = await ImportWithAsync(new CustomDownload { Name = "slow محمد" }, new CustomDownload { Id = set.Id, Name = "Renamed" });
         renamed.Id.Should().Be(set.Id, "the id wins over the name");
         renamed.Result.Warnings.Should().BeEmpty();
 
-        var sameName = new CustomDownload { Name = "slow" };
+        var sameName = new CustomDownload { Name = "slow مُحَمَّد" };
         var byName = await ImportWithAsync(new CustomDownload { Name = "Other" }, sameName);
         byName.Id.Should().Be(sameName.Id);
         byName.Result.Warnings.Should().BeEmpty();
 
-        var twice = await ImportWithAsync(new CustomDownload { Name = "Slow" }, new CustomDownload { Name = "Slow" });
+        var twice = await ImportWithAsync(new CustomDownload { Name = "Slow محمد" }, new CustomDownload { Name = "Slow محمد" });
         twice.Id.Should().Be(set.Id, "a name used twice does not say which one is meant");
         twice.Result.Warnings.Should().ContainSingle().Which.Should().Contain("Custom").And.Contain("Slow");
 

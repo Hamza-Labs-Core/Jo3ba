@@ -93,6 +93,32 @@ public sealed class ComputerCultureTests : IDisposable
         Assert.NotNull(matcher.FindSameName(new SubscriptionCandidate(SubscriptionKind.Channel, "https://example.com/b", Title: "MINI FILMS")));
     }
 
+    /// <summary>Arabic is found with and without its vowel marks, whatever the computer is; é is still not e.</summary>
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("ar-SA")]
+    [InlineData("de-DE")]
+    public void ArabicIsFoundWithAndWithoutItsVowelMarks(string computer)
+    {
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(computer);
+        const string bare = "محمد", marked = "مُحَمَّد", stretched = "محـــمد";
+        foreach (var written in new[] { bare, marked, stretched })
+        {
+            var matcher = new SubscriptionMatcher([new Channel { Name = written, Url = "https://example.com/a" }], []);
+            foreach (var typed in new[] { bare, marked, stretched })
+            {
+                Assert.True(new CommentFilter(typed).ToPredicate()!(Comment($"قال {written} نعم")), $"{typed} in {written}");
+                Assert.NotNull(matcher.FindSameName(new SubscriptionCandidate(SubscriptionKind.Channel, "https://example.com/b", Title: typed)));
+            }
+        }
+
+        Assert.False(new CommentFilter("\u064e").ToPredicate()!(Comment(bare)));
+        Assert.False(new CommentFilter("cafe").ToPredicate()!(Comment("café")));
+        Assert.True(new CommentFilter("CAFÉ").ToPredicate()!(Comment("café")));
+
+        static VideoComment Comment(string text) => new("1", null, "A", text, null, null, false, false, false);
+    }
+
     /// <summary>
     /// Whether two names are the same does not depend on the computer; only the order of a list does. The columns of a
     /// query (<c>t.Name.ToLower()</c>) are lowered by the database.
