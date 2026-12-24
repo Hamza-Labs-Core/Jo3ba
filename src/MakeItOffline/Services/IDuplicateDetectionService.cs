@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models;
@@ -16,6 +17,12 @@ public interface IDuplicateDetectionService
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>Duplicate check result with all matches found</returns>
     Task<DuplicateCheckResult> CheckForDuplicatesAsync(string url, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The addresses of <paramref name="urls"/> that <see cref="CheckForDuplicatesAsync"/> finds something for, in the
+    /// library or the queue, looked up all at once and never on the window's thread.
+    /// </summary>
+    Task<HashSet<string>> FindPresentAsync(IReadOnlyCollection<string> urls);
 
     /// <summary>
     /// Check if a video file is a duplicate based on its hash

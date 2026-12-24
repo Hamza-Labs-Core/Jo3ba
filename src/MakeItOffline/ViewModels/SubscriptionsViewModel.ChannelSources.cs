@@ -38,13 +38,13 @@ public partial class SubscriptionsViewModel
     [NotifyPropertyChangedFor(nameof(CanAddSubscription))]
     private bool _isAddingChannelSources;
 
-    /// <summary>The tab checkboxes show for one YouTube channel address.</summary>
+    /// <summary>The tab checkboxes show for one YouTube channel address that has no line saying what it is added as.</summary>
     public bool ShowNewChannelSourceChoices
     {
         get
         {
             var urls = Channel.ParseUrls(NewSubscriptionUrl);
-            return urls.Count == 1 && !SubscriptionUrls.IsPlaylistUrl(urls[0]) && ChannelTabs.IsSupported(urls[0]);
+            return !HasNewSubscriptionLines && urls.Count == 1 && !SubscriptionUrls.IsPlaylistUrl(urls[0]) && ChannelTabs.IsSupported(urls[0]);
         }
     }
 

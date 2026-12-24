@@ -231,7 +231,10 @@ public partial class MainWindowViewModel : ViewModelBase
             _listedUrl = url;
             OnPropertyChanged(nameof(HasAvailableFormats));
             OnPropertyChanged(nameof(HasAvailableSubtitles));
-            FormatListStatus = error ?? Loc.F("Download.FoundFormatsAndSubtitles", choices.Formats.Count, choices.Subtitles.Count);
+            var found = Loc.F("Download.FoundFormatsAndSubtitles", choices.Formats.Count, choices.Subtitles.Count);
+            // Formats and subtitles can be listed apart, and one of the two may fail
+            FormatListStatus = error == null ? found
+                : choices.Formats.Count + choices.Subtitles.Count == 0 ? error : $"{found} {error.Trim()}";
         }
         finally
         {

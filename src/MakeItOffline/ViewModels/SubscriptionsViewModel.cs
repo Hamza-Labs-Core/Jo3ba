@@ -392,11 +392,9 @@ public partial class SubscriptionsViewModel : ViewModelBase
     {
         FilteredChannels.Clear();
         FilteredPlaylists.Clear();
-        FilteredLibraryFolderRows.Clear();
+        FilterFolderRows();
 
         var query = SearchQuery?.Trim() ?? string.Empty;
-        foreach (var folder in LibraryFolderRows.Where(f => f.Name.Contains(query, StringComparison.OrdinalIgnoreCase)))
-            FilteredLibraryFolderRows.Add(folder);
 
         if (string.IsNullOrWhiteSpace(query))
         {
@@ -506,7 +504,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         var urls = Channel.ParseUrls(NewSubscriptionUrl);
         if (urls.Count == 0 || !CanAddSubscription)
             return;
-        if (urls.Count > 1)
+        if (HasNewSubscriptionLines)
         {
             await AddManySubscriptionsAsync(NewSubscriptionLines.ToList());
             return;

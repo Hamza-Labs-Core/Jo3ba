@@ -46,6 +46,11 @@ public class SubscriptionFolderTicksTests
             new Folder { Id = 12, Name = "Empty" },
             new Folder { Id = 10, Name = "Music" }
         ]);
+        _folders.Setup(f => f.GetSourcesAsync()).ReturnsAsync(() =>
+        [
+            new(LibraryFolderSourceKind.Channel, 1, "One", 11), new(LibraryFolderSourceKind.Channel, 2, "Two", 10),
+            new(LibraryFolderSourceKind.Playlist, 1, "Mix", 11)
+        ]);
         var run = new ChannelCheckRun(new OperationHistoryEntry(), new ChannelCheckResult());
         _runner.Setup(r => r.CheckChannelAsync(It.IsAny<int>(), CheckTrigger.User, It.IsAny<CancellationToken>()))
             .Callback((int id, CheckTrigger _, CancellationToken _) => { lock (_checked) _checked.Add($"c{id}"); }).ReturnsAsync(run);
@@ -99,6 +104,24 @@ public class SubscriptionFolderTicksTests
         vm.SelectedTabIndex = SubscriptionsViewModel.FoldersTab;
 
         vm.LibraryFolderRows.Should().ContainSingle().Which.Name.Should().Be("New");
+    }
+
+    [Fact]
+    public async Task WithATickedFolder_ChangingTabs_ShouldReadOnlyTheFoldersAndWhatIsInThem()
+    {
+        var vm = Create();
+        Row(vm, "Music").IsCheckedForRun = true;
+        _service.Invocations.Clear();
+        _folders.Setup(f => f.GetSourcesAsync()).ReturnsAsync(() => [new(LibraryFolderSourceKind.Channel, 3, "Three", 10)]);
+
+        vm.SelectedTabIndex = SubscriptionsViewModel.PlaylistsTab;
+
+        _service.Verify(s => s.GetAllChannelSubscriptionsAsync(), Times.Never);
+        _service.Verify(s => s.GetAllPlaylistSubscriptionsAsync(), Times.Never);
+        (Row(vm, "Music").ChannelCount, Row(vm, "Music").PlaylistCount).Should().Be((1, 0));
+        vm.SelectedCheckCount.Should().Be(1, "the folder stays ticked");
+        await vm.CheckSelectedCommand.ExecuteAsync(null);
+        _checked.Should().Equal("c3");
     }
 
     [Fact]
@@ -228,6 +251,37 @@ public class SubscriptionFolderTicksTests
             (SubscriptionKind.Channel, "https://www.youtube.com/@a", "My A", 10),
             (SubscriptionKind.Playlist, "https://www.youtube.com/playlist?list=PLb", null, 11),
             (SubscriptionKind.Playlist, "https://example.com/c", null, 10));
+    }
+
+    [Fact]
+    public async Task LeavingOutLinesUntilOneIsLeft_ShouldKeepItsTypeNameAndFolder()
+    {
+        IReadOnlyList<SubscriptionCandidate>? added = null;
+        _service.Setup(s => s.AddManyAsync(It.IsAny<IReadOnlyList<SubscriptionCandidate>>(), It.IsAny<bool>(), It.IsAny<string?>(),
+                It.IsAny<IProgress<int>?>(), It.IsAny<CancellationToken>()))
+            .Callback((IReadOnlyList<SubscriptionCandidate> c, bool _, string? _, IProgress<int>? _, CancellationToken _) => added = c)
+            .ReturnsAsync(new AddManyResult([], false));
+        var vm = Create();
+        vm.ShowAddSubscriptionDialogCommand.Execute(null);
+        await vm.FolderChoicesLoaded;
+        vm.NewSubscriptionUrl = "https://www.youtube.com/@a\nhttps://www.youtube.com/@b";
+        vm.NewSubscriptionLines[0].KindIndex = (int)SubscriptionKind.Playlist;
+        vm.NewSubscriptionLines[0].Name = "My A";
+        vm.NewSubscriptionLines[0].Folder = vm.NewSubscriptionFolderChoices[3];
+
+        vm.RemoveNewSubscriptionLineCommand.Execute(vm.NewSubscriptionLines[1]);
+
+        vm.HasNewSubscriptionLines.Should().BeTrue();
+        vm.ShowNewChannelSourceChoices.Should().BeFalse("the line says what is added");
+        await vm.AddSubscriptionCommand.ExecuteAsync(null);
+        added.Should().ContainSingle().Which.Should().BeEquivalentTo(
+            new { Kind = SubscriptionKind.Playlist, Url = "https://www.youtube.com/@a", CustomName = "My A", LibraryFolderId = (int?)11 });
+
+        // The next address typed alone starts without a list
+        vm.ShowAddSubscriptionDialogCommand.Execute(null);
+        vm.NewSubscriptionUrl = "https://www.youtube.com/@a";
+        vm.HasNewSubscriptionLines.Should().BeFalse();
+        vm.ShowNewChannelSourceChoices.Should().BeTrue();
     }
 
     [Fact]

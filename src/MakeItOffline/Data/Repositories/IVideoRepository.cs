@@ -180,6 +180,9 @@ public interface IVideoRepository
     Task<int> AddBatchAsync(IEnumerable<Video> videos);
     Task<int> UpdateBatchAsync(IEnumerable<Video> videos);
     Task<HashSet<string>> GetExistingUrlsAsync();
+
+    /// <summary>The address of every video, as it is stored.</summary>
+    Task<string[]> GetUrlsAsync();
     Task<Video> UpdateAsync(Video video);
     Task DeleteAsync(int id);
     Task<bool> ExistsAsync(string url);

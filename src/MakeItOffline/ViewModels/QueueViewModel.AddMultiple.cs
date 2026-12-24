@@ -224,15 +224,10 @@ public partial class QueueViewModel
     private async Task<IReadOnlyList<string>> AddToFolderAsync(List<string> urls, string? route)
     {
         var choices = new DownloadChoices(CheckOnly: MultipleAddOnly) { LibraryFolderId = MultipleFolder?.Id };
-        var present = new List<string>();
-        foreach (var url in urls.ToList())
+        var there = MultipleAddOnly && _duplicateDetectionService != null ? await _duplicateDetectionService.FindPresentAsync(urls) : [];
+        var present = urls.Where(there.Contains).ToList();
+        foreach (var url in urls.Except(present).ToList())
         {
-            if (MultipleAddOnly && await DescribeDuplicateOfAsync(url) != null)
-            {
-                present.Add(url);
-                continue;
-            }
-
             await _queueManager.RemoveEndedAsync(url);
             await _queueManager.AddToQueueAsync(url, DownloadPriority.Normal, route, null, null, false, null, choices);
             urls.Remove(url);

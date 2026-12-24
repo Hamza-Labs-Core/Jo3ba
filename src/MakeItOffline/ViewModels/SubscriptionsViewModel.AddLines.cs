@@ -74,7 +74,7 @@ public sealed partial class NewSubscriptionLine : ObservableObject
 /// </summary>
 public partial class SubscriptionsViewModel
 {
-    /// <summary>The addresses typed, when there are several; one address needs no list.</summary>
+    /// <summary>The addresses typed, when there are several, or the one left of them; one address typed alone needs no list.</summary>
     public ObservableCollection<NewSubscriptionLine> NewSubscriptionLines { get; } = [];
 
     public bool HasNewSubscriptionLines => NewSubscriptionLines.Count > 0;
@@ -100,7 +100,8 @@ public partial class SubscriptionsViewModel
     {
         var urls = Channel.ParseUrls(NewSubscriptionUrl);
         var known = NewSubscriptionLines.ToDictionary(l => l.Url, StringComparer.OrdinalIgnoreCase);
-        var lines = urls.Count < 2
+        // One address typed alone needs no list, but the last line of a list keeps what was chosen for it
+        var lines = urls.Count == 0 || (urls.Count == 1 && !known.ContainsKey(urls[0]))
             ? []
             : urls.Select(url => known.GetValueOrDefault(url) ?? new NewSubscriptionLine(url) { Folder = NewSubscriptionFolder ?? LibraryFolderChoice.None }).ToList();
         if (lines.SequenceEqual(NewSubscriptionLines))
@@ -110,6 +111,7 @@ public partial class SubscriptionsViewModel
         foreach (var line in lines)
             NewSubscriptionLines.Add(line);
         OnPropertyChanged(nameof(HasNewSubscriptionLines));
+        OnPropertyChanged(nameof(ShowNewChannelSourceChoices));
     }
 
     /// <summary>Takes one address out, of the list and of the box it was typed in.</summary>

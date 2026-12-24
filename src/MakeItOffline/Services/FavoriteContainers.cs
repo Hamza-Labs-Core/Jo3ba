@@ -27,6 +27,9 @@ public sealed class FavoriteContainers
     private readonly IDbContextFactory<MakeItOfflineDbContext> _contextFactory;
     private readonly ILoggerService _logger;
 
+    /// <summary>Whether the caller is the window's thread, which must not wait for the database; replaced in tests.</summary>
+    internal Func<bool> IsOnUiThread { get; set; } = () => UiThread.IsCurrent;
+
     public FavoriteContainers(IDbContextFactory<MakeItOfflineDbContext> contextFactory)
     {
         _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
@@ -38,7 +41,10 @@ public sealed class FavoriteContainers
         App.ServiceProvider?.GetService<IDbContextFactory<MakeItOfflineDbContext>>() ?? new SimpleDbContextFactory());
 
     /// <returns>Whether it was found and saved.</returns>
-    public async Task<bool> SetAsync(FavoriteContainerKind kind, int id, bool favorite)
+    public Task<bool> SetAsync(FavoriteContainerKind kind, int id, bool favorite) =>
+        UiThread.QueryAsync("favourite", () => SaveAsync(kind, id, favorite), IsOnUiThread);
+
+    private async Task<bool> SaveAsync(FavoriteContainerKind kind, int id, bool favorite)
     {
         try
         {

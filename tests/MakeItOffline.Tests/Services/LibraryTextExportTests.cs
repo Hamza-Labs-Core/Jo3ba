@@ -215,6 +215,8 @@ public sealed class LibraryTextExportTests : IDisposable
         var export = CreateSampleExport();
         export.Videos[0].Title = "Two\nlines";
         export.Videos[0].ChannelUrl = "https://example.com/@creator";
+        export.Channels.ForEach(c => c.IsSubscribed = true);
+        export.Playlists.ForEach(p => p.IsSubscribed = true);
 
         var list = MakeItOffline.Avalonia.Services.Import.SubscriptionListParser.Parse(LibraryTextExportFormatter.FormatCsv(export, separator), "library.csv");
 
@@ -222,6 +224,19 @@ public sealed class LibraryTextExportTests : IDisposable
         list.Candidates.Select(s => (s.Kind, s.Url, s.Title)).Should().Equal(
             (MakeItOffline.Avalonia.Models.Import.SubscriptionKind.Channel, "https://example.com/@creator", "Creator"),
             (MakeItOffline.Avalonia.Models.Import.SubscriptionKind.Playlist, "https://example.com/playlist?list=PL1", "Series"));
+    }
+
+    [Fact]
+    public void ALibraryCsv_InSubscriptions_ShouldOfferOnlyWhatIsSubscribed()
+    {
+        var export = CreateSampleExport();
+        export.Channels = [new ExportChannel { Url = "https://example.com/@creator", Name = "Creator", IsSubscribed = true }, new ExportChannel { Url = "https://example.com/@other", Name = "Only its videos" }];
+        export.Playlists = [new ExportPlaylist { Url = "https://example.com/playlist?list=PL1", Name = "Series", IsSubscribed = true }, new ExportPlaylist { Url = "https://example.com/playlist?list=PL2", Name = "Old" }];
+
+        var list = MakeItOffline.Avalonia.Services.Import.SubscriptionListParser.Parse(LibraryTextExportFormatter.FormatCsv(export), "library.csv");
+
+        list.Unreadable.Should().BeEmpty();
+        list.Candidates.Select(c => c.Title).Should().Equal("Creator", "Series");
     }
 
     [Fact]

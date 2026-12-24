@@ -387,6 +387,35 @@ public sealed class AlwaysSimulateTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AFolderChosenForAWaitingAddress_ShouldBePutOnIt_AndSurviveARestart(bool only)
+    {
+        var folder = new Folder { Name = "Jazz" };
+        _context.Add(folder);
+        await _context.SaveChangesAsync();
+        var settings = Settings();
+        var logger = new TestLoggerService();
+        DownloadQueueManager Queue() => new(new DownloadQueueRepository(_factory), Service(), logger, new DownloadThrottleService(settings, logger), settings);
+        var first = Queue();
+        await TestWait.ForAsync(first.QueueLoaded);
+        await first.PauseAllAsync();
+        Task AddAsync(int? folderId) => first.AddToQueueAsync(Url, Avalonia.Models.DownloadPriority.Normal, VpnRoutes.Direct, null, null, false, null,
+            new DownloadChoices(CheckOnly: only) { LibraryFolderId = folderId });
+        await AddAsync(null);
+
+        await AddAsync(folder.Id);
+        first.QueueItems.Should().ContainSingle().Which.LibraryFolderId.Should().Be(folder.Id);
+        await AddAsync(null);
+        first.QueueItems.Single().LibraryFolderId.Should().Be(folder.Id, "adding it again without a folder changes nothing");
+
+        var restarted = Queue();
+        await TestWait.ForAsync(restarted.QueueLoaded);
+        restarted.QueueItems.Single().LibraryFolderId.Should().Be(folder.Id);
+        await restarted.ClearAllAsync();
+    }
+
+    [Theory]
     [InlineData("download")]
     [InlineData("batch")]
     [InlineData("disk")]

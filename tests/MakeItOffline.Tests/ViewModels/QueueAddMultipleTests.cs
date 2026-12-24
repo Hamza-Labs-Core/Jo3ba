@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using FluentAssertions;
+using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels;
@@ -34,6 +35,7 @@ public sealed class QueueAddMultipleTests
         _queue.SetupProperty(q => q.MaxConcurrentDownloads, 3);
         _queue.Setup(q => q.GetStatisticsAsync()).ReturnsAsync(new DownloadQueueStatistics());
         _duplicates.Setup(d => d.CheckForDuplicatesAsync(It.IsAny<string>(), It.IsAny<System.Threading.CancellationToken>())).ReturnsAsync((string url, System.Threading.CancellationToken _) => new DuplicateCheckResult { CheckedUrl = url });
+        _duplicates.Setup(d => d.FindPresentAsync(It.IsAny<IReadOnlyCollection<string>>())).ReturnsAsync([]);
         _viewModel = Create();
     }
 
@@ -85,11 +87,7 @@ public sealed class QueueAddMultipleTests
     [Fact]
     public async Task OnlyAdding_ShouldLeaveOutWhatIsAlreadyThere_AndSayHowMany()
     {
-        _duplicates.Setup(d => d.CheckForDuplicatesAsync(One, It.IsAny<System.Threading.CancellationToken>())).ReturnsAsync(new DuplicateCheckResult
-        {
-            CheckedUrl = One,
-            Matches = [new DuplicateMatch { VideoTitle = "One", VideoUrl = One, MatchType = MakeItOffline.Avalonia.Models.MatchType.UrlExact }]
-        });
+        _duplicates.Setup(d => d.FindPresentAsync(It.IsAny<IReadOnlyCollection<string>>())).ReturnsAsync([One]);
         _viewModel.OpenAddMultiple([One, Two], skipLibrary: false);
         _viewModel.MultipleAddOnly = true;
 
@@ -101,6 +99,29 @@ public sealed class QueueAddMultipleTests
         _viewModel.IsAddMultipleDialogOpen.Should().BeTrue();
         _viewModel.MultipleUrls.Should().Be(One);
         _viewModel.AddMultipleError.Should().Be(Loc.F("Queue.AlreadyThereStay", 1));
+    }
+
+    [Fact]
+    public async Task OnlyAdding_ShouldLookTheWholeListUpAtOnce()
+    {
+        var videos = new Mock<IVideoRepository>();
+        videos.Setup(v => v.GetUrlsAsync()).ReturnsAsync(["https://youtu.be/aaaaaaaaaaa", One, "https://example.com/Case"]);
+        var viewModel = new QueueViewModel(_queue.Object, new Mock<ILoggerService>().Object, _files.Object,
+            duplicateDetectionService: new DuplicateDetectionService(videos.Object, Mock.Of<IHashService>(), Mock.Of<ILoggerService>(), _queue.Object),
+            settings: _settings).WithoutTimers();
+        viewModel.ReadLibraryFolders = () => Task.FromResult<IReadOnlyCollection<Folder>>([]);
+        const string SameVideo = "https://www.youtube.com/watch?v=aaaaaaaaaaa", OtherCase = "https://example.com/case";
+        viewModel.OpenAddMultiple([SameVideo, One, Two, OtherCase, .. Enumerable.Range(10, 40).Select(i => $"https://example.com/{i}")], skipLibrary: false);
+        viewModel.MultipleAddOnly = true;
+
+        await viewModel.AddMultipleCommand.ExecuteAsync(null);
+
+        viewModel.MultipleUrls.Split(Environment.NewLine).Should().Equal(SameVideo, One);
+        VerifyInFolder(Two, new DownloadChoices(CheckOnly: true), Times.Once());
+        VerifyInFolder(OtherCase, new DownloadChoices(CheckOnly: true), Times.Once());
+        videos.Verify(v => v.GetUrlsAsync(), Times.Once);
+        videos.Verify(v => v.FindByVideoIdAsync(It.IsAny<string>()), Times.Never);
+        videos.Verify(v => v.GetByUrlAsync(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]

@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 
@@ -27,11 +29,44 @@ public partial class SubscriptionsViewModel
     partial void OnSelectedTabIndexChanged(int value) => _ = RefreshFoldersInUseAsync();
 
     /// <summary>
-    /// Reads the rows again when library folders are on the screen or ticked: folders are made, and channels put into
-    /// them, in the Library.
+    /// Reads the folders again when they are on the screen or ticked: folders are made, and channels put into them, in
+    /// the Library. The channels and playlists themselves are not read, which takes long in a large library.
     /// </summary>
-    internal Task RefreshFoldersInUseAsync() =>
-        SelectedTabIndex == FoldersTab || LibraryFolderRows.Any(f => f.IsCheckedForRun) ? LoadSubscriptionsAsync() : Task.CompletedTask;
+    internal async Task RefreshFoldersInUseAsync()
+    {
+        if (_folderRepository == null || (SelectedTabIndex != FoldersTab && !LibraryFolderRows.Any(f => f.IsCheckedForRun)))
+            return;
+        try
+        {
+            var version = Volatile.Read(ref _rowsVersion);
+            var (folders, sources) = await UiThread.QueryAsync("library folders of Subscriptions",
+                async () => (await ReadLibraryFoldersAsync(), await _folderRepository.GetSourcesAsync()), IsOnUiThread);
+            // Rows loaded meanwhile have their folders
+            if (version != Volatile.Read(ref _rowsVersion))
+                return;
+
+            var folderOf = sources.ToDictionary(s => (s.Kind, s.Id), s => (int?)s.FolderId);
+            foreach (var channel in Channels)
+                channel.LibraryFolderId = folderOf.GetValueOrDefault((LibraryFolderSourceKind.Channel, channel.Id));
+            foreach (var playlist in Playlists)
+                playlist.LibraryFolderId = folderOf.GetValueOrDefault((LibraryFolderSourceKind.Playlist, playlist.Id));
+            ReplaceFolderRows(folders);
+            CountTicks();
+            FilterFolderRows();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not read the library folders again");
+        }
+    }
+
+    private void FilterFolderRows()
+    {
+        FilteredLibraryFolderRows.Clear();
+        var query = SearchQuery?.Trim() ?? string.Empty;
+        foreach (var folder in LibraryFolderRows.Where(f => f.Name.Contains(query, StringComparison.OrdinalIgnoreCase)))
+            FilteredLibraryFolderRows.Add(folder);
+    }
 
     /// <summary>Shows the library folders, and what is in each now; a ticked one stays ticked.</summary>
     private void ReplaceFolderRows(IReadOnlyList<Folder> folders)

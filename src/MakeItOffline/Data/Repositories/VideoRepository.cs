@@ -480,6 +480,12 @@ public partial class VideoRepository : IVideoRepository
         return new HashSet<string>(urls, StringComparer.OrdinalIgnoreCase);
     }
 
+    public async Task<string[]> GetUrlsAsync()
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        return await context.Videos.Select(v => v.Url).ToArrayAsync();
+    }
+
     public async Task<Video> UpdateAsync(Video video)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
