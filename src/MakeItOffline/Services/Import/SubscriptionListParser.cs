@@ -29,7 +29,13 @@ public static class SubscriptionListParser
                      || fileName?.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) == true;
         var candidates = new List<SubscriptionCandidate>();
         var unreadable = new List<UnreadableLine>();
-        if (isOpml)
+        if (!isOpml && LibraryListFormat.TryReadCsv(text) is { } own)
+        {
+            // Jo3ba's own spreadsheet: its videos and folders are no subscriptions, nor are channels that only have videos in it
+            candidates.AddRange(own.Channels.Where(c => c.IsSubscribed).Select(c => FromAddress(c.Url, 0, c.Name) with { Kind = SubscriptionKind.Channel }));
+            candidates.AddRange(own.Playlists.Where(p => p.IsSubscribed).Select(p => new SubscriptionCandidate(SubscriptionKind.Playlist, p.Url, null, p.Name)));
+        }
+        else if (isOpml)
             ReadOpml(text, candidates, unreadable);
         else
             ReadLines(text, candidates, unreadable);
@@ -48,6 +54,16 @@ public static class SubscriptionListParser
     /// </summary>
     public static IReadOnlyList<SubscriptionCandidate> FromUrls(IEnumerable<string> urls) =>
         Deduplicate(urls.Select(url => FromAddress(url.Trim(), 0)).ToList());
+
+    /// <summary>A candidate for one address typed by the user, who says what it is, its name and its library folder.</summary>
+    public static SubscriptionCandidate FromLine(string url, SubscriptionKind kind, string? name, int? libraryFolderId)
+    {
+        var address = url.Trim();
+        var candidate = kind == SubscriptionKind.Playlist
+            ? new SubscriptionCandidate(SubscriptionKind.Playlist, address)
+            : new SubscriptionCandidate(SubscriptionKind.Channel, SubscriptionUrls.NormalizeChannelUrl(address), SubscriptionUrls.ChannelIdOf(address));
+        return candidate with { CustomName = name, LibraryFolderId = libraryFolderId };
+    }
 
     /// <summary>A candidate for one address: a playlist or a channel, with the channel ID when the address has it.</summary>
     private static SubscriptionCandidate FromAddress(string url, int line, string? title = null)
@@ -171,7 +187,7 @@ public static class SubscriptionListParser
     }
 
     /// <summary>Keeps the first of each channel (by its ID, else its address) and each playlist (by its address).</summary>
-    private static IReadOnlyList<SubscriptionCandidate> Deduplicate(IReadOnlyList<SubscriptionCandidate> candidates)
+    public static IReadOnlyList<SubscriptionCandidate> Deduplicate(IReadOnlyList<SubscriptionCandidate> candidates)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var kept = new List<SubscriptionCandidate>();

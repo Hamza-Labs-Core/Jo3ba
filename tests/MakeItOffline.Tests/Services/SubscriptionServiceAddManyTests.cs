@@ -12,6 +12,7 @@ using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Models.Import;
 using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Avalonia.Services.Import;
 using MakeItOffline.Tests.Fixtures;
 using MakeItOffline.Tests.Helpers;
 using Microsoft.EntityFrameworkCore;
@@ -111,6 +112,36 @@ public sealed class SubscriptionServiceAddManyTests : IDisposable
         result.Added.Should().Be(1);
         result.AddedChannelIds.Should().Equal(channel.Id);
         result.Lines.Single().Outcome.Should().Be(AddOutcome.Added);
+    }
+
+    [Fact]
+    public async Task EachLine_ShouldGetItsOwnTypeNameAndLibraryFolder()
+    {
+        var folder = new Folder { Name = "Music" };
+        _context.Folders.Add(folder);
+        await _context.SaveChangesAsync();
+        await SeedChannelAsync("https://www.youtube.com/@back", "Back", subscribed: false);
+
+        var result = await _service.AddManyAsync(
+        [
+            SubscriptionListParser.FromLine("https://www.youtube.com/@a", SubscriptionKind.Channel, "My A", folder.Id),
+            SubscriptionListParser.FromLine("https://example.com/list-of-b", SubscriptionKind.Playlist, "My B", folder.Id),
+            SubscriptionListParser.FromLine("https://www.youtube.com/@plain", SubscriptionKind.Channel, null, null),
+            SubscriptionListParser.FromLine("https://www.youtube.com/@back", SubscriptionKind.Channel, "Mine again", folder.Id)
+        ], false, null);
+        await result.MetadataFetch;
+
+        result.Added.Should().Be(3);
+        result.Details.Should().Contain("Added channel My A").And.Contain("Added playlist My B");
+        var channels = await _context.Channels.AsNoTracking().ToDictionaryAsync(c => c.Url);
+        channels["https://www.youtube.com/@a"].DisplayName.Should().Be("My A", "the name of the line is shown, also after the site's is fetched");
+        channels["https://www.youtube.com/@a"].LibraryFolderId.Should().Be(folder.Id);
+        channels["https://www.youtube.com/@plain"].CustomName.Should().BeNull();
+        channels["https://www.youtube.com/@plain"].LibraryFolderId.Should().BeNull();
+        channels["https://www.youtube.com/@back"].DisplayName.Should().Be("Mine again");
+        channels["https://www.youtube.com/@back"].LibraryFolderId.Should().Be(folder.Id);
+        var playlist = await _context.Playlists.AsNoTracking().SingleAsync();
+        (playlist.Url, playlist.DisplayName, playlist.LibraryFolderId).Should().Be(("https://example.com/list-of-b", "My B", folder.Id));
     }
 
     [Fact]

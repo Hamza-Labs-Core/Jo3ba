@@ -1181,11 +1181,17 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", "Clear entire queue");
         await LookAsync();
         await DoAsync("click", "button:Cancel");
+        await app.SeedLibraryFolderVideoAsync(null, "Tour list folder");
         await DoAsync("click", "Add multiple URLs");
         await DoAsync("check", "Classic mode (don't add to library)");
         await DoAsync("vm", "set", "Queue.AddMultipleError", "Example");
         await LookAsync();
-        await DoAsync("click", "button:Cancel");
+        await DoAsync("uncheck", "Classic mode (don't add to library)");
+        await DoAsync("set", "Library folder for these videos", "Tour list folder");
+        await DoAsync("check", "checkbox:Add to the library without downloading");
+        await DoAsync("type", "textbox:URLs", "https://www.youtube.com/watch?v=intofolder1");
+        await LookAsync();
+        await DoAsync("click", "button:Add All");
         await DuplicateWarningAsync();
         await DoAsync("click", "#AddUrlButton");
         await LookAsync();
@@ -1540,6 +1546,16 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "text:Exported", "--timeout", "30");
         await LookAsync();
         await DoAsync("click", "button:Clear Ticks");
+        // Library folders: ticked for a run too, and saved in a check profile
+        await app.SeedLibraryFolderVideoAsync(null, "Tour ticked folder");
+        await DoAsync("open", "library");
+        await DoAsync("open", "subscriptions");
+        await DoAsync("click", "tab:Folders");
+        await DoAsync("wait", "Select Tour ticked folder for check");
+        await DoAsync("set", "Select Tour ticked folder for check", "on");
+        await LookAsync();
+        await DoAsync("click", "button:Clear Ticks");
+        await DoAsync("click", "tab:Channels");
     }
 
     /// <summary>The download profile dialog of a channel or playlist, opened and closed without saving.</summary>
@@ -1555,17 +1571,26 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "Profile for downloads", "--gone");
     }
 
-    /// <summary>Several URLs pasted into + Add: what happened to each, and the result's buttons.</summary>
+    /// <summary>Several URLs pasted into + Add: what each is, what happened to each, and the result's buttons.</summary>
     private async Task AddManyAsync()
     {
         await DoAsync("click", "+ Add");
-        await DoAsync("type", "textbox:URL", "https://www.youtube.com/@tourmany\nhttps://www.youtube.com/@seeded");
+        await DoAsync("type", "textbox:URL", "https://www.youtube.com/@tourmany\nhttps://www.youtube.com/@seeded\nhttps://www.youtube.com/@tourleftout");
+        // Each address has its own type, name and library folder; one is left out again
+        await DoAsync("wait", "button:Leave out https://www.youtube.com/@tourleftout");
+        await DoAsync("set", "Library folder for all", "No library folder");
+        await DoAsync("set", "Type of https://www.youtube.com/@tourmany", "Playlist");
+        await DoAsync("set", "Type of https://www.youtube.com/@tourmany", "Channel");
+        await DoAsync("type", "Name of https://www.youtube.com/@tourmany", "Tour own name");
+        await DoAsync("set", "Library folder of https://www.youtube.com/@tourmany", "No library folder");
+        await LookAsync();
+        await DoAsync("click", "button:Leave out https://www.youtube.com/@tourleftout");
         await DoAsync("click", "button:Add Subscription");
         await DoAsync("wait", "text:1 added, 1 already subscribed", "--timeout", "30");
         await DoAsync("click", "expander:What happened to each URL");
         await LookAsync();
         await DoAsync("click", "button:Close");
-        await DoAsync("wait", "row:Fake tourmany", "--timeout", "30");
+        await DoAsync("wait", "row:Tour own name", "--timeout", "30");
         await app.ForgetChannelsAtAsync("@tourmany");
     }
 
@@ -1863,10 +1888,13 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "expander:Advanced: failed downloads", "on");
         await DoAsync("set", "expander:Advanced: waits yt-dlp makes", "on");
         await DoAsync("set", "expander:Advanced: listing formats and subtitles", "on");
-        await DoAsync("type", "Extra arguments for the list", "--no-simulate");
+        await DoAsync("type", "Extra arguments for the list of formats", "--no-simulate");
         await DoAsync("wait", "text:--no-simulate cannot be used here");
         await LookAsync();
-        await DoAsync("clear", "Extra arguments for the list");
+        await DoAsync("clear", "Extra arguments for the list of formats");
+        await DoAsync("type", "Extra arguments for the list of subtitles", "--print title");
+        await DoAsync("wait", "text:--print cannot be used here");
+        await DoAsync("clear", "Extra arguments for the list of subtitles");
         // Audio tracks: the languages are typed only for chosen languages
         await DoAsync("set", "Audio tracks", "Chosen languages");
         await DoAsync("wait", "Audio languages");
@@ -2233,6 +2261,11 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("wait", "text:Write a post-processor argument as Name:arguments");
         await LookAsync();
         await DoAsync("type", "Profile post-processor arguments", "Merger:-v quiet");
+        await DoAsync("set", "Profile thumbnail place", "In a sub-folder");
+        await DoAsync("set", "Profile description place", "Deleted after the download");
+        await DoAsync("set", "Profile video details place", "In a sub-folder");
+        await DoAsync("set", "Profile subtitles place", "Next to the video");
+        await LookAsync();
         await DoAsync("set", "Profile connection timeout", "30");
         await DoAsync("set", "Profile retries", "3");
         await DoAsync("set", "Profile page retries", "2");

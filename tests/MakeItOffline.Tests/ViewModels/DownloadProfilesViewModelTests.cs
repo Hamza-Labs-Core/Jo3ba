@@ -384,6 +384,11 @@ public sealed class DownloadProfilesViewModelTests : IAsyncLifetime
         editor.SkipPlaylistAfterErrors = 3;
         editor.BreakOnExisting = editor.BreakOnReject = editor.WritePlaylistMetafiles = editor.VideoMultistreams = editor.PreferFreeFormats =
             editor.AllowUnplayableFormats = editor.KeepFullInfoJson = editor.HlsSplitDiscontinuity = editor.ForceWriteArchive = true;
+        editor.SelectedThumbnailPlacement!.Value.Should().BeNull("a new profile does as Settings say");
+        editor.SelectedThumbnailPlacement = editor.PlacementChoices.Single(c => c.Value == MakeItOffline.Avalonia.Models.CompanionPlacement.SubFolder);
+        editor.SelectedDescriptionPlacement = editor.PlacementChoices.Single(c => c.Value == MakeItOffline.Avalonia.Models.CompanionPlacement.DeleteAfterDownload);
+        editor.SelectedInfoJsonPlacement = editor.PlacementChoices.Single(c => c.Value == MakeItOffline.Avalonia.Models.CompanionPlacement.NextToVideo);
+        editor.SelectedSubtitlePlacement = editor.PlacementChoices.Single(c => c.Value == MakeItOffline.Avalonia.Models.CompanionPlacement.SubFolder);
         editor.CanSave.Should().BeTrue();
         await editor.SaveCommand.ExecuteAsync(null);
 

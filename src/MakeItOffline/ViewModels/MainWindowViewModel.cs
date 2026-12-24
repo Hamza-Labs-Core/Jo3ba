@@ -231,7 +231,10 @@ public partial class MainWindowViewModel : ViewModelBase
             _listedUrl = url;
             OnPropertyChanged(nameof(HasAvailableFormats));
             OnPropertyChanged(nameof(HasAvailableSubtitles));
-            FormatListStatus = error ?? Loc.F("Download.FoundFormatsAndSubtitles", choices.Formats.Count, choices.Subtitles.Count);
+            var found = Loc.F("Download.FoundFormatsAndSubtitles", choices.Formats.Count, choices.Subtitles.Count);
+            // Formats and subtitles can be listed apart, and one of the two may fail
+            FormatListStatus = error == null ? found
+                : choices.Formats.Count + choices.Subtitles.Count == 0 ? error : Loc.Text($"{found} {error.Trim()}");
         }
         finally
         {
@@ -888,6 +891,7 @@ public partial class MainWindowViewModel : ViewModelBase
             mirrorService: _mirrorService);
         _subscriptionsViewModel.LibraryFolderChanged += (_, _) => _ = _libraryViewModel.ReloadLibraryFoldersAsync();
         _subscriptionsViewModel.LibraryItemRenamed += (_, _) => _ = _libraryViewModel.ReloadAfterRenameAsync();
+        _subscriptionsViewModel.VideosMarked += (_, _) => _ = _libraryViewModel.RefreshCurrentPageAsync();
         HookAutoDelete();
 
         // Wire up navigation events
@@ -1051,6 +1055,7 @@ public partial class MainWindowViewModel : ViewModelBase
             folderRepository: App.ServiceProvider?.GetService<IFolderRepository>());
         _subscriptionsViewModel.LibraryFolderChanged += (_, _) => _ = _libraryViewModel.ReloadLibraryFoldersAsync();
         _subscriptionsViewModel.LibraryItemRenamed += (_, _) => _ = _libraryViewModel.ReloadAfterRenameAsync();
+        _subscriptionsViewModel.VideosMarked += (_, _) => _ = _libraryViewModel.RefreshCurrentPageAsync();
 
         // Wire up navigation events from subscriptions to library
         _subscriptionsViewModel.NavigateToChannelVideos += OnNavigateToChannelVideos;
@@ -1749,6 +1754,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         CurrentView = "Subscriptions";
         CurrentContentViewModel = _subscriptionsViewModel;
+        _ = _subscriptionsViewModel.RefreshFoldersInUseAsync();
     }
 
     /// <summary>Playlists live in Subscriptions, on their own tab.</summary>

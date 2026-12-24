@@ -778,28 +778,29 @@ public partial class QueueViewModel : ViewModelBase
 
             _logger.LogInformation("Selected file for import: {FilePath}", filePath);
 
-            var urls = await _batchImportService.ParseUrlFileAsync(filePath);
-
-            if (urls.Count == 0)
-            {
-                _logger.LogWarning("No valid URLs found in file: {FilePath}", filePath);
-                return;
-            }
-
-            var beforeCount = QueueItems.Count;
-            await _queueManager.AddBatchToQueueAsync(urls);
-            var afterCount = QueueItems.Count;
-            var addedCount = afterCount - beforeCount;
-
-            _logger.LogInformation(
-                "Import completed: {ImportedCount} URLs imported from file, {AddedCount} URLs added to queue (duplicates skipped)",
-                urls.Count,
-                addedCount);
+            await ImportUrlFileAsync(filePath);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to import URLs from file");
         }
+    }
+
+    /// <summary>
+    /// Opens Add multiple URLs with the addresses of a file, where they are downloaded or only added to the library, and
+    /// into which library folder.
+    /// </summary>
+    internal async Task ImportUrlFileAsync(string filePath)
+    {
+        var urls = await _batchImportService.ParseUrlFileAsync(filePath);
+        if (urls.Count == 0)
+        {
+            _logger.LogWarning("No valid URLs found in file: {FilePath}", filePath);
+            return;
+        }
+
+        OpenAddMultiple(urls, skipLibrary: false);
+        _logger.LogInformation("Read {ImportedCount} URLs from file into Add multiple URLs", urls.Count);
     }
 
     #endregion

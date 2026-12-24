@@ -61,13 +61,14 @@ public partial class SubscriptionsViewModel : ViewModelBase
     [ObservableProperty]
     private string _activeTab = "Channels";
 
-    /// <summary>The tab shown: Channels, Playlists or Schedules.</summary>
+    /// <summary>The tab shown: Channels, Playlists, Folders, Schedules or Rules.</summary>
     [ObservableProperty]
     private int _selectedTabIndex;
 
     public const int ChannelsTab = 0;
     public const int PlaylistsTab = 1;
-    public const int SchedulesTab = 2;
+    public const int FoldersTab = 2;
+    public const int SchedulesTab = 3;
 
     /// <summary>The Schedules tab; null where the app's services are not available (designer).</summary>
     public ScheduledDownloadViewModel? Schedules { get; }
@@ -364,13 +365,15 @@ public partial class SubscriptionsViewModel : ViewModelBase
         {
             var version = Interlocked.Increment(ref _rowsVersion);
             // Counting pending videos reads the whole videos table; only the rows are swapped in on the UI thread
-            var (channels, playlists) = await UiThread.QueryAsync("subscription rows", async () => (
+            var (channels, playlists, folders) = await UiThread.QueryAsync("subscription rows", async () => (
                 (await _subscriptionService.GetAllChannelSubscriptionsAsync()).ToList(),
-                (await _subscriptionService.GetAllPlaylistSubscriptionsAsync()).ToList()), IsOnUiThread);
+                (await _subscriptionService.GetAllPlaylistSubscriptionsAsync()).ToList(),
+                await ReadLibraryFoldersAsync()), IsOnUiThread);
             if (version != Volatile.Read(ref _rowsVersion))
                 return;
             SyncCheckProfilesFromSettings();
-            ReplaceRows(channels, playlists);
+            ReplaceRows(channels, playlists, folders);
+            RestoreLastCheckProfile();
 
             ApplySearchFilter();
         }
@@ -389,6 +392,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
     {
         FilteredChannels.Clear();
         FilteredPlaylists.Clear();
+        FilterFolderRows();
 
         var query = SearchQuery?.Trim() ?? string.Empty;
 
@@ -443,6 +447,8 @@ public partial class SubscriptionsViewModel : ViewModelBase
         NewSubscriptionAutoDownload = false;
         NewSubscriptionProfile = ProfileChoice.UseSettings;
         ClearNewChannelSourceChoices();
+        NewSubscriptionFolder = null;
+        FolderChoicesLoaded = LoadFolderChoicesAsync();
         ProfileChoicesLoaded = LoadProfileChoicesAsync();
         AddResultSummary = string.Empty;
         AddResultDetails = string.Empty;
@@ -498,9 +504,9 @@ public partial class SubscriptionsViewModel : ViewModelBase
         var urls = Channel.ParseUrls(NewSubscriptionUrl);
         if (urls.Count == 0 || !CanAddSubscription)
             return;
-        if (urls.Count > 1)
+        if (HasNewSubscriptionLines)
         {
-            await AddManySubscriptionsAsync(urls);
+            await AddManySubscriptionsAsync(NewSubscriptionLines.ToList());
             return;
         }
 
@@ -556,19 +562,19 @@ public partial class SubscriptionsViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Adds every pasted address at once: new ones are added, ones already in the library are merged or left
+    /// Adds every pasted address at once, each as the type and with the name and library folder of its line: new ones are added, ones already in the library are merged or left
     /// alone, and the dialog shows what happened to each.
     /// </summary>
-    private async Task AddManySubscriptionsAsync(IReadOnlyList<string> urls)
+    private async Task AddManySubscriptionsAsync(IReadOnlyList<NewSubscriptionLine> lines)
     {
         _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
-            new { Action = "AddSubscriptions", Count = urls.Count, AutoDownload = NewSubscriptionAutoDownload });
+            new { Action = "AddSubscriptions", Count = lines.Count, AutoDownload = NewSubscriptionAutoDownload });
         IsAddingMany = true;
         AddManyDone = 0;
-        AddManyTotal = urls.Count;
+        AddManyTotal = lines.Count;
         try
         {
-            var candidates = Services.Import.SubscriptionListParser.FromUrls(urls);
+            var candidates = Services.Import.SubscriptionListParser.Deduplicate(lines.Select(l => l.ToCandidate()).ToList());
             var result = await _subscriptionService.AddManyAsync(candidates, NewSubscriptionAutoDownload,
                 _settings == null ? null : SelectedVpnRoute, new Progress<int>(done => AddManyDone = done));
             foreach (var line in result.Lines.Where(l => l.Outcome is Models.Import.AddOutcome.Added or Models.Import.AddOutcome.Resubscribed))
@@ -579,7 +585,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
                 new
                 {
                     Type = "Many",
-                    Count = urls.Count,
+                    Count = lines.Count,
                     result.Added,
                     result.Merged,
                     result.Resubscribed,
@@ -593,7 +599,7 @@ public partial class SubscriptionsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Event: {Event}, Data: {@Data}", LogEvents.SubscriptionAdded,
-                new { Type = "Many", Count = urls.Count, Success = false, Error = ex.Message });
+                new { Type = "Many", Count = lines.Count, Success = false, Error = ex.Message });
             AddResultDetails = string.Empty;
             AddResultSummary = Loc.F("Subscriptions.AddingStoppedWhatWasAdded", ex.Message);
         }
@@ -1646,32 +1652,6 @@ public partial class SubscriptionsViewModel : ViewModelBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error updating channel settings: {ChannelId}", channel.Id);
-        }
-    }
-
-    [RelayCommand]
-    private async Task ToggleChannelFavoriteAsync(Channel? channel)
-    {
-        if (channel == null)
-            return;
-
-        var next = !channel.IsFavorite;
-        try
-        {
-            var factory = App.ServiceProvider?.GetService<Microsoft.EntityFrameworkCore.IDbContextFactory<MakeItOfflineDbContext>>()
-                          ?? new SimpleDbContextFactory();
-            await using var context = await factory.CreateDbContextAsync();
-            await context.Channels
-                .Where(c => c.Id == channel.Id)
-                .ExecuteUpdateAsync(u => u.SetProperty(c => c.IsFavorite, next));
-
-            channel.IsFavorite = next;
-            _logger.LogInformation("Channel favourite toggled: ChannelId={ChannelId}, Name={Name}, IsFavorite={IsFavorite}",
-                channel.Id, channel.Name, next);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to update favourite state for channel {ChannelId}", channel.Id);
         }
     }
 

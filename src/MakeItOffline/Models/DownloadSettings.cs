@@ -177,10 +177,17 @@ public class DownloadSettings
     public bool IgnoredMessagesAreRegex { get; set; }
 
     /// <summary>
-    /// Extra yt-dlp options used only to list a video's formats and subtitles before a download. Empty adds none.
+    /// Extra yt-dlp options used only to list a video's formats before a download (Tartube's
+    /// <c>fetch_formats_cmd_string</c>). Empty adds none.
     /// See <see cref="Services.FormatListingService.ValidateArguments"/>.
     /// </summary>
     public string? FormatListingArguments { get; set; }
+
+    /// <summary>
+    /// The same for listing its subtitles (Tartube's <c>fetch_subtitles_cmd_string</c>). Null in settings saved when one
+    /// box was used for both lists: loading them copies <see cref="FormatListingArguments"/>.
+    /// </summary>
+    public string? SubtitleListingArguments { get; set; }
 
     /// <summary>
     /// Keep the addresses typed in Add multiple URLs that were not added yet, also when Jo3ba closes (Tartube's
@@ -421,6 +428,7 @@ public class DownloadSettings
             IgnoredMessages = IgnoredMessages,
             IgnoredMessagesAreRegex = IgnoredMessagesAreRegex,
             FormatListingArguments = FormatListingArguments,
+            SubtitleListingArguments = SubtitleListingArguments,
             RememberPendingUrls = RememberPendingUrls,
             PendingUrls = PendingUrls,
             NoOverwrites = NoOverwrites,

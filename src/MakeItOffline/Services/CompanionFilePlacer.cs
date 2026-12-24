@@ -68,18 +68,18 @@ public static class CompanionFilePlacer
         _ => DataFolder
     };
 
-    /// <summary>What Settings say to do with a kind of file.</summary>
-    public static CompanionPlacement PlacementFor(Kind kind, DownloadSettings? settings) => kind switch
+    /// <summary>What the video's download profile says to do with a kind of file, or Settings where it says nothing.</summary>
+    public static CompanionPlacement PlacementFor(Kind kind, DownloadSettings? settings, DownloadProfile? profile = null) => kind switch
     {
-        Kind.Thumbnail => settings?.ThumbnailPlacement ?? CompanionPlacement.NextToVideo,
-        Kind.Description => settings?.DescriptionPlacement ?? CompanionPlacement.NextToVideo,
-        Kind.InfoJson => settings?.InfoJsonPlacement ?? CompanionPlacement.NextToVideo,
-        _ => settings?.SubtitlePlacement ?? CompanionPlacement.NextToVideo
+        Kind.Thumbnail => profile?.ThumbnailPlacement ?? settings?.ThumbnailPlacement ?? CompanionPlacement.NextToVideo,
+        Kind.Description => profile?.DescriptionPlacement ?? settings?.DescriptionPlacement ?? CompanionPlacement.NextToVideo,
+        Kind.InfoJson => profile?.InfoJsonPlacement ?? settings?.InfoJsonPlacement ?? CompanionPlacement.NextToVideo,
+        _ => profile?.SubtitlePlacement ?? settings?.SubtitlePlacement ?? CompanionPlacement.NextToVideo
     };
 
     /// <summary>Whether every kind stays next to the video, so there is nothing to do.</summary>
-    public static bool AllNextToVideo(DownloadSettings? settings) =>
-        Enum.GetValues<Kind>().All(kind => PlacementFor(kind, settings) == CompanionPlacement.NextToVideo);
+    public static bool AllNextToVideo(DownloadSettings? settings, DownloadProfile? profile = null) =>
+        Enum.GetValues<Kind>().All(kind => PlacementFor(kind, settings, profile) == CompanionPlacement.NextToVideo);
 
     /// <summary>
     /// The .info.json of a video file: next to it, else in its <c>.data</c> sub-folder. Null when there is none.
@@ -100,16 +100,16 @@ public static class CompanionFilePlacer
 
     /// <summary>
     /// Moves or deletes the files next to <paramref name="videoPath"/> (<paramref name="companions"/>) as
-    /// <paramref name="settings"/> say, and records the result in <paramref name="video"/>: a moved file's new path,
+    /// <paramref name="profile"/> or else <paramref name="settings"/> say, and records the result in <paramref name="video"/>: a moved file's new path,
     /// no path for a deleted one. Files already in a sub-folder, or in the folder the user gave their type, stay where they
     /// are; "delete after the download" holds for the latter too. A file that cannot be moved or
     /// deleted stays next to the video, with a warning.
     /// </summary>
     public static IReadOnlyList<Placed> Arrange(Video video, string videoPath, IEnumerable<string> companions,
-        DownloadSettings? settings, ILoggerService logger)
+        DownloadSettings? settings, ILoggerService logger, DownloadProfile? profile = null)
     {
         var done = new List<Placed>();
-        if (AllNextToVideo(settings))
+        if (AllNextToVideo(settings, profile))
             return done;
 
         var videoFolder = Path.GetDirectoryName(videoPath);
@@ -121,7 +121,7 @@ public static class CompanionFilePlacer
             if (KindOf(file) is not { } kind)
                 continue;
 
-            var placement = PlacementFor(kind, settings);
+            var placement = PlacementFor(kind, settings, profile);
             if (!string.Equals(Path.GetDirectoryName(file), videoFolder, StringComparison.OrdinalIgnoreCase) &&
                 !(placement == CompanionPlacement.DeleteAfterDownload && Data.SeparateFiles.Contains(video, file)))
                 continue;
@@ -136,14 +136,14 @@ public static class CompanionFilePlacer
                     File.Move(file, target, overwrite: true);
                     Record(video, file, target, kind);
                     done.Add(new Placed(file, target, kind));
-                    logger.LogInformation("Moved {Kind} {From} to {To} (Settings: in a sub-folder)", kind, file, target);
+                    logger.LogInformation("Moved {Kind} {From} to {To} (in a sub-folder)", kind, file, target);
                 }
                 else if (placement == CompanionPlacement.DeleteAfterDownload)
                 {
                     File.Delete(file);
                     Record(video, file, null, kind);
                     done.Add(new Placed(file, null, kind));
-                    logger.LogInformation("Deleted {Kind} {File} after the download (Settings)", kind, file);
+                    logger.LogInformation("Deleted {Kind} {File} after the download", kind, file);
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

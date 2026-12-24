@@ -47,7 +47,10 @@ public class BatchImportService : IBatchImportService
             List<string> urls;
             if (extension == ".csv")
             {
-                urls = ParseCsvLines(lines);
+                // The videos of Jo3ba's own spreadsheet; its rows for channels and playlists are no videos
+                urls = Import.LibraryListFormat.TryReadCsv(string.Join('\n', lines)) is { } library
+                    ? library.Videos.Select(v => v.Url).Where(url => url.Length > 0).ToList()
+                    : ParseCsvLines(lines);
             }
             else
             {

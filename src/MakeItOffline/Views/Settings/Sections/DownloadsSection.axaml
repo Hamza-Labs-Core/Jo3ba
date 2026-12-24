@@ -507,11 +507,19 @@
             <StackPanel>
                 <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Settings.Downloads.FormatListingArguments}"
                                      Description="{DynamicResource Loc.Settings.Downloads.FormatListingArgumentsDescription}"
-                                     Keywords="list formats subtitles arguments options yt-dlp extra"
+                                     Keywords="list formats arguments options yt-dlp extra"
                                      Problem="{Binding SettingsScreen.Problems.FormatListingArguments}">
                     <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.FormatListingArguments}" FlowDirection="LeftToRight"
                              MaxLength="1000" Watermark="{DynamicResource Loc.Settings.Downloads.FormatListingArgumentsExample}"
                              Text="{Binding Settings.Download.FormatListingArguments}"/>
+                </settings:SettingRow>
+                <settings:SettingRow Classes="Stacked" Title="{DynamicResource Loc.Settings.Downloads.SubtitleListingArguments}"
+                                     Description="{DynamicResource Loc.Settings.Downloads.SubtitleListingArgumentsDescription}"
+                                     Keywords="list subtitles arguments options yt-dlp extra"
+                                     Problem="{Binding SettingsScreen.Problems.SubtitleListingArguments}">
+                    <TextBox AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.SubtitleListingArguments}" FlowDirection="LeftToRight"
+                             MaxLength="1000" Watermark="{DynamicResource Loc.Settings.Downloads.FormatListingArgumentsExample}"
+                             Text="{Binding Settings.Download.SubtitleListingArguments}"/>
                 </settings:SettingRow>
             </StackPanel>
         </Expander>

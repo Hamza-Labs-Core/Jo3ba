@@ -93,14 +93,14 @@ public partial class SubscriptionsViewModel
     internal Task ExportSourceToAsync(bool isChannel, int id, string name, string path) =>
         SourceExportFlow.RunToAsync(isChannel, id, name, path, ShowSourceExportResult, write: ExportSourceOverride);
 
-    /// <summary>Writes the ticked channels and playlists; replaced in tests.</summary>
-    internal Func<IReadOnlyCollection<int>, IReadOnlyCollection<int>, string, Task<(bool Success, string Message)>>? ExportSelectionOverride { get; set; }
+    /// <summary>Writes the ticked library folders, channels and playlists; replaced in tests.</summary>
+    internal Func<IReadOnlyCollection<int>, IReadOnlyCollection<int>, IReadOnlyCollection<int>, string, Task<(bool Success, string Message)>>? ExportSelectionOverride { get; set; }
 
     /// <summary>The file the next Export ticked… writes to, instead of asking; for tests and the command line.</summary>
     internal string? ExportSelectionPath { get; set; }
 
     /// <summary>
-    /// Export ticked…: the ticked channels and playlists together in one file (Tartube exports the items chosen in its
+    /// Export ticked…: the ticked channels, playlists and library folders together in one file (Tartube exports the items chosen in its
     /// Video Index), each with its videos, which Import Data reads; or as a spreadsheet or a list of addresses.
     /// </summary>
     [RelayCommand]
@@ -108,20 +108,22 @@ public partial class SubscriptionsViewModel
     {
         var channelIds = Channels.Where(c => c.IsCheckedForRun).Select(c => c.Id).ToList();
         var playlistIds = Playlists.Where(p => p.IsCheckedForRun).Select(p => p.Id).ToList();
+        var folderIds = TickedFolderIds();
+        var count = channelIds.Count + playlistIds.Count + folderIds.Count;
         LogSelection("ExportSelected");
-        if (channelIds.Count + playlistIds.Count == 0)
+        if (count == 0)
             return;
 
-        var path = ExportSelectionPath ?? await PickSelectionExportFileAsync(channelIds.Count + playlistIds.Count);
+        var path = ExportSelectionPath ?? await PickSelectionExportFileAsync(count);
         ExportSelectionPath = null;
         if (string.IsNullOrEmpty(path))
             return;
 
         _ = ShowCheckStatusAsync(Loc.T("SelectionExport.Exporting"), 30000);
         var (success, message) = ExportSelectionOverride != null
-            ? await ExportSelectionOverride(channelIds, playlistIds, path)
+            ? await ExportSelectionOverride(folderIds, channelIds, playlistIds, path)
             : App.ServiceProvider?.GetService(typeof(ILibraryExportService)) is ILibraryExportService export
-                ? await DataTransferViewModel.ExportSelectionAsync(export, [], channelIds, playlistIds, path)
+                ? await DataTransferViewModel.ExportSelectionAsync(export, folderIds, channelIds, playlistIds, path)
                 : (false, Loc.F("DataTransfer.CouldNotExportTo", path, "no export service"));
         ShowSourceExportResult(message, !success);
     }

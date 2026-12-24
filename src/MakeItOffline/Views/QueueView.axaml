@@ -1093,7 +1093,7 @@
                IsVisible="{Binding IsAddMultipleDialogOpen}">
             <Border Classes="Dialog"
                    Width="540"
-                   Height="470">
+                   Height="560">
                 <Grid RowDefinitions="Auto,*,Auto">
                     <!-- Dialog Header -->
                     <StackPanel Grid.Row="0" Margin="0,0,0,12">
@@ -1122,6 +1122,14 @@
                         <TextBlock Text="{DynamicResource Loc.Download.Route}" Classes="SectionHeader"/>
                         <ComboBox AutomationProperties.Name="{DynamicResource Loc.Download.Route}"
                                   ItemsSource="{Binding AvailableVpnRoutes}" SelectedValue="{Binding SelectedVpnRoute}" SelectedValueBinding="{Binding Value}"/>
+                        <StackPanel Spacing="4" IsEnabled="{Binding !MultipleSkipLibrary}">
+                            <TextBlock Text="{DynamicResource Loc.Queue.LibraryFolderForURLs}" Classes="SectionHeader"/>
+                            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Queue.LibraryFolderForURLs}"
+                                      ToolTip.Tip="{DynamicResource Loc.Queue.LibraryFolderForURLsTip}" HorizontalAlignment="Stretch"
+                                      ItemsSource="{Binding MultipleFolderChoices}" SelectedItem="{Binding MultipleFolder}"/>
+                            <CheckBox Content="{DynamicResource Loc.Download.AddWithoutDownloading}" IsChecked="{Binding MultipleAddOnly}"
+                                      ToolTip.Tip="{DynamicResource Loc.Queue.AddURLsWithoutDownloadingTip}"/>
+                        </StackPanel>
                         <CheckBox Content="{DynamicResource Loc.Main.ClassicModeDonTAdd}" IsChecked="{Binding MultipleSkipLibrary}"/>
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding MultipleSkipLibrary}">
                             <TextBox Text="{Binding MultipleSaveFolder}" FlowDirection="LeftToRight" FontSize="12"

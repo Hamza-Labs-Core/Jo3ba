@@ -321,6 +321,20 @@ public partial class ProfileEditorViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
     private ProfileChoice<IpVersion?>? _selectedIpVersion;
 
+    /// <summary>As in Settings, next to the video, in a sub-folder, or deleted after the download.</summary>
+    public IReadOnlyList<ProfileChoice<CompanionPlacement?>> PlacementChoices { get; } =
+    [
+        new(null, Loc.T("Settings.ProfileEditor.UseSettings")),
+        new(CompanionPlacement.NextToVideo, Loc.T("Settings.Downloads.PlacementNextToVideo")),
+        new(CompanionPlacement.SubFolder, Loc.T("Settings.Downloads.PlacementSubFolder")),
+        new(CompanionPlacement.DeleteAfterDownload, Loc.T("Settings.Downloads.PlacementDelete"))
+    ];
+
+    [ObservableProperty] private ProfileChoice<CompanionPlacement?>? _selectedThumbnailPlacement;
+    [ObservableProperty] private ProfileChoice<CompanionPlacement?>? _selectedDescriptionPlacement;
+    [ObservableProperty] private ProfileChoice<CompanionPlacement?>? _selectedInfoJsonPlacement;
+    [ObservableProperty] private ProfileChoice<CompanionPlacement?>? _selectedSubtitlePlacement;
+
     /// <summary>Stop a check of a channel or playlist with this profile at the first video that is already downloaded (<c>--break-on-existing</c>).</summary>
     [ObservableProperty] private bool _breakOnExisting;
 
@@ -509,6 +523,10 @@ public partial class ProfileEditorViewModel : ViewModelBase
         ExtractorRetries = profile.ExtractorRetries;
         SourceAddress = profile.SourceAddress;
         SelectedIpVersion = IpVersionChoices.FirstOrDefault(c => c.Value == profile.IpVersion) ?? IpVersionChoices[0];
+        SelectedThumbnailPlacement = PlacementChoices.First(c => c.Value == profile.ThumbnailPlacement);
+        SelectedDescriptionPlacement = PlacementChoices.First(c => c.Value == profile.DescriptionPlacement);
+        SelectedInfoJsonPlacement = PlacementChoices.First(c => c.Value == profile.InfoJsonPlacement);
+        SelectedSubtitlePlacement = PlacementChoices.First(c => c.Value == profile.SubtitlePlacement);
         BreakOnExisting = profile.BreakOnExisting;
         BreakOnReject = profile.BreakOnReject;
         SkipPlaylistAfterErrors = profile.SkipPlaylistAfterErrors;
@@ -610,6 +628,10 @@ public partial class ProfileEditorViewModel : ViewModelBase
             profile.ExtractorRetries = ExtractorRetries;
             profile.SourceAddress = string.IsNullOrWhiteSpace(SourceAddress) ? null : SourceAddress.Trim();
             profile.IpVersion = SelectedIpVersion?.Value;
+            profile.ThumbnailPlacement = SelectedThumbnailPlacement?.Value;
+            profile.DescriptionPlacement = SelectedDescriptionPlacement?.Value;
+            profile.InfoJsonPlacement = SelectedInfoJsonPlacement?.Value;
+            profile.SubtitlePlacement = SelectedSubtitlePlacement?.Value;
             _logger.LogDebug("Profile options: KeepVideo={KeepVideo}, Fixup={Fixup}, PostProcessorLines={PostProcessorLines}, Timeout={Timeout}, Retries={Retries}, PageRetries={PageRetries}, OwnSourceAddress={OwnSourceAddress}, IpVersion={IpVersion}",
                 profile.KeepVideo, profile.FixupPolicy ?? "(default)", postProcessorLines.Count, profile.SocketTimeoutSeconds, profile.Retries,
                 profile.ExtractorRetries, profile.SourceAddress != null, profile.IpVersion?.ToString() ?? "(settings)");

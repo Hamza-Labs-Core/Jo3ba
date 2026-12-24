@@ -14,6 +14,17 @@ internal static class LibraryListFormat
     public static LibraryExport? TryRead(string text)
     {
         var start = text.TrimStart();
+        if (TryReadCsv(start) is { } csv)
+            return csv;
+
+        return start.StartsWith("# Channels", StringComparison.Ordinal) || start.StartsWith("# Playlists", StringComparison.Ordinal)
+               || start.StartsWith("# Videos", StringComparison.Ordinal) ? ReadAddresses(start) : null;
+    }
+
+    /// <summary>The CSV spreadsheet of Jo3ba, or null when it is something else.</summary>
+    public static LibraryExport? TryReadCsv(string text)
+    {
+        var start = text.TrimStart();
         // The two separators of its export
         foreach (var separator in ",|")
         {
@@ -21,8 +32,7 @@ internal static class LibraryListFormat
                 return ReadCsv(start, separator);
         }
 
-        return start.StartsWith("# Channels", StringComparison.Ordinal) || start.StartsWith("# Playlists", StringComparison.Ordinal)
-               || start.StartsWith("# Videos", StringComparison.Ordinal) ? ReadAddresses(start) : null;
+        return null;
     }
 
     private static LibraryExport Create(string kind) => new()
@@ -59,19 +69,51 @@ internal static class LibraryListFormat
         var columns = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var (index, name) in rows[0].Index())
             columns.TryAdd(name, index);
+        var places = new List<(string Playlist, int Position, string Video)>();
         foreach (var row in rows.Skip(1))
         {
             string? Cell(string column) => columns.TryGetValue(column, out var i) && i < row.Count && row[i].Length > 0 ? row[i] : null;
             bool Mark(string column) => string.Equals(Cell(column), "true", StringComparison.OrdinalIgnoreCase);
 
             var url = Cell("Url") ?? "";
+            switch (Cell("Type"))
+            {
+                case LibraryTextExportFormatter.FolderType:
+                    if (Cell("FolderPath") is { } path)
+                        export.Folders.Add(new ExportFolder { Path = path, Name = Cell("Title") ?? path, CreatedAt = DateTime.UtcNow });
+                    continue;
+                case LibraryTextExportFormatter.ChannelType:
+                    if (url.Length > 0)
+                        export.Channels.Add(new ExportChannel
+                        {
+                            Url = url,
+                            Name = Cell("Title") ?? url,
+                            IsSubscribed = Cell("Status") == LibraryTextExportFormatter.Subscribed,
+                            LibraryFolderPath = Cell("FolderPath"),
+                            CreatedAt = DateTime.UtcNow
+                        });
+                    continue;
+                case LibraryTextExportFormatter.PlaylistType:
+                    if (url.Length > 0)
+                        export.Playlists.Add(new ExportPlaylist
+                        {
+                            Url = url,
+                            Name = Cell("Title") ?? url,
+                            IsSubscribed = Cell("Status") == LibraryTextExportFormatter.Subscribed,
+                            LibraryFolderPath = Cell("FolderPath"),
+                            ChannelUrl = Cell("ChannelUrl"),
+                            CreatedAt = DateTime.UtcNow
+                        });
+                    continue;
+            }
+
             if (url.Length == 0 && Cell("FilePath") == null)
             {
                 export.VideosWithoutAddress++;
                 continue;
             }
 
-            export.Videos.Add(new ExportVideo
+            var video = new ExportVideo
             {
                 Url = url,
                 Title = Cell("Title") ?? url,
@@ -87,11 +129,20 @@ internal static class LibraryListFormat
                 IsWatchLater = Mark("IsWatchLater"),
                 IsBookmarked = Mark("IsBookmarked"),
                 FolderPath = Cell("FolderPath"),
-                TagNames = Cell("Tags")?.Split("; ", StringSplitOptions.RemoveEmptyEntries).ToList() ?? [],
+                TagNames = Cell("Tags")?.Split(LibraryTextExportFormatter.ListSeparator, StringSplitOptions.RemoveEmptyEntries).ToList() ?? [],
                 FilePath = Cell("FilePath"),
+                ChannelUrl = Cell("ChannelUrl"),
                 CreatedAt = DateTime.UtcNow
-            });
+            };
+            export.Videos.Add(video);
+            var positions = Cell("PlaylistPositions")?.Split(LibraryTextExportFormatter.ListSeparator) ?? [];
+            foreach (var (index, playlist) in (Cell("PlaylistUrls")?.Split(LibraryTextExportFormatter.ListSeparator) ?? []).Index())
+                places.Add((playlist, index < positions.Length && int.TryParse(positions[index], out var position) ? position : int.MaxValue, video.Reference));
         }
+
+        var videosOf = places.ToLookup(p => p.Playlist);
+        foreach (var playlist in export.Playlists)
+            playlist.VideoUrls = videosOf[playlist.Url].OrderBy(p => p.Position).Select(p => p.Video).Distinct().ToList();
 
         export.CountItems();
         return export;

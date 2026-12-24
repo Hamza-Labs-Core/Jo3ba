@@ -206,29 +206,25 @@ public partial class DownloadService
         }
     }
 
-    /// <summary>List choices on the same route as a metadata fetch, including inherited library settings.</summary>
+    /// <summary>
+    /// List choices on the same route as a metadata fetch, including inherited library settings. One yt-dlp run gives
+    /// both lists, unless Settings has other arguments for the subtitles than for the formats: then each has its own.
+    /// </summary>
     internal async Task<(MediaChoices Choices, string? Error)> ListFormatsAsync(DownloadItem item, CancellationToken cancellationToken)
     {
         try
         {
             var (route, connection) = await LeaseFetchRouteAsync(item, cancellationToken);
             using var lease = connection;
-            var fetchOptions = await FetchOptionsAsync(item, route, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            FormatListingService.ApplyArguments(fetchOptions, _settings.Download?.FormatListingArguments);
-            if (route != null && VpnRouteArguments.LeaveOutOfListing(fetchOptions) is { Count: > 0 } leftOut)
-                _logger.LogInformation("VPN route {Route}: left out of the format listing: {Options}", route, string.Join(" ", leftOut));
-            var login = await ApplyAuthenticationOptions(item.Url, fetchOptions);
-            try
-            {
-                var (choices, error) = await FormatListingService.ListAsync(item.Url, _settings, cancellationToken, fetchOptions);
-                return (choices, error == null ? null : LoginConfigFiles.Redact(error, login?.Secret));
-            }
-            finally
-            {
-                LoginConfigFiles.Delete(login?.ConfigFile);
-                LoginConfigFiles.Delete(login?.OtherConfigFile);
-            }
+            var forFormats = _settings.Download?.FormatListingArguments?.Trim() ?? string.Empty;
+            var forSubtitles = _settings.Download?.SubtitleListingArguments?.Trim() ?? string.Empty;
+            var formats = await ListWithAsync(item, route, forFormats, cancellationToken);
+            if (forSubtitles == forFormats)
+                return formats;
+
+            var subtitles = await ListWithAsync(item, route, forSubtitles, cancellationToken);
+            return (new MediaChoices(formats.Choices.Formats, subtitles.Choices.Subtitles, formats.Choices.Title ?? subtitles.Choices.Title),
+                formats.Error ?? subtitles.Error);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -238,6 +234,26 @@ public partial class DownloadService
         {
             _logger.LogError(ex, "Failed to prepare format listing for {Url}", item.Url);
             return (MediaChoices.Empty, Loc.F("Download.CouldNotListFormats", ex.Message));
+        }
+    }
+
+    private async Task<(MediaChoices Choices, string? Error)> ListWithAsync(DownloadItem item, string? route, string arguments, CancellationToken cancellationToken)
+    {
+        var fetchOptions = await FetchOptionsAsync(item, route, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        FormatListingService.ApplyArguments(fetchOptions, arguments);
+        if (route != null && VpnRouteArguments.LeaveOutOfListing(fetchOptions) is { Count: > 0 } leftOut)
+            _logger.LogInformation("VPN route {Route}: left out of the format listing: {Options}", route, string.Join(" ", leftOut));
+        var login = await ApplyAuthenticationOptions(item.Url, fetchOptions);
+        try
+        {
+            var (choices, error) = await FormatListingService.ListAsync(item.Url, _settings, cancellationToken, fetchOptions);
+            return (choices, error == null ? null : LoginConfigFiles.Redact(error, login?.Secret));
+        }
+        finally
+        {
+            LoginConfigFiles.Delete(login?.ConfigFile);
+            LoginConfigFiles.Delete(login?.OtherConfigFile);
         }
     }
 
@@ -396,6 +412,15 @@ public partial class DownloadService
         await FillProfileNameAsync(item);
     }
 
+    /// <summary>The library folder chosen for a video this download adds to the library; null when none was, or it is gone.</summary>
+    private async Task<int?> ChosenFolderAsync(DownloadItem item)
+    {
+        if (item.LibraryFolderId is not int folderId || await _videoRepository.GetFolderDefaultsAsync(folderId) != null)
+            return item.LibraryFolderId;
+        _logger.LogWarning("The library folder {FolderId} chosen for {Url} no longer exists; the video goes in none", folderId, item.Url);
+        return null;
+    }
+
     private async Task LoadLibraryDefaultsAsync(DownloadItem item)
     {
         if (item.SkipLibrary && item.Unlisted == null || item.LibraryDefaults != null)
@@ -403,7 +428,8 @@ public partial class DownloadService
 
         item.LibraryDefaults = item.Unlisted is { } unlisted
             ? (await _videoRepository.GetUnlistedSourceAsync(unlisted))?.Defaults
-            : await _videoRepository.GetDownloadDefaultsAsync(item.Url);
+            : await _videoRepository.GetDownloadDefaultsAsync(item.Url)
+              ?? (item.LibraryFolderId is int folderId ? await _videoRepository.GetFolderDefaultsAsync(folderId) : null);
         if (item.LibraryDefaults?.Source is { } source)
             item.Source = source;
         if (item.ProfileId == null)
@@ -533,6 +559,10 @@ public partial class DownloadService
                 item.Simulated = new SimulatedDownload((await _videoRepository.GetByUrlAsync(item.Url))?.Id ?? 0, null, AddsToLibrary: true);
             else
                 item.Simulated = AlwaysSimulate.AppliesTo(item) ? await _videoRepository.FindAlwaysSimulateAsync(item.Url) : null;
+            if (item is { Simulated: null, LibraryFolderId: int folderId } && AlwaysSimulate.AppliesTo(item) &&
+                (await _videoRepository.GetFolderDefaultsAsync(folderId))?.SimulatingFolder is { } simulating &&
+                await _videoRepository.GetByUrlAsync(item.Url) == null)
+                item.Simulated = new SimulatedDownload(0, simulating, AddsToLibrary: true);
             var automaticRoutes = item.VpnRoute == null
                 ? VpnRoutes.Automatic(_settings.VpnGateways, item.QueueId)
                 : Array.Empty<VpnRouteEndpoint>();
@@ -729,7 +759,8 @@ public partial class DownloadService
                     Status = Models.Data.DownloadStatus.Downloading,
                     DownloadProfileId = profile?.Id,
                     CreatedAt = DateTime.UtcNow,
-                    IsTemporary = item.IsTemporary
+                    IsTemporary = item.IsTemporary,
+                    FolderId = await ChosenFolderAsync(item)
                 };
                 if (!item.SkipLibrary)
                     videoEntity = await _videoRepository.AddAsync(videoEntity);
@@ -1873,7 +1904,7 @@ public partial class DownloadService
                     await DownloadDubsAsync(item.Url, videoData, options, outputPath, routed ? activeRoute : null, terminal, cancellationToken, login);
                 // Before Settings move or delete the .info.json they are in
                 var comments = await ReadCommentsToStoreAsync(item, videoEntity, cancellationToken);
-                ArrangeCompanionFiles(videoEntity, outputPath, terminal);
+                ArrangeCompanionFiles(videoEntity, outputPath, profile, terminal);
                 if (item.IsTemporary)
                 {
                     var temporary = Path.Combine(DownloadFolder, TemporaryVideos.FolderName);
@@ -4795,21 +4826,21 @@ public partial class DownloadService
 
     /// <summary>
     /// Moves the thumbnail, description, video details and subtitles into their sub-folders, or deletes them, as
-    /// Settings → Downloads say (Tartube's "move to sub-folder" and "keep" options). Done after everything that
+    /// the profile or Settings → Downloads say (Tartube's "move to sub-folder" and "keep" options). Done after everything that
     /// reads them during the download (embedding, dubbed tracks).
     /// </summary>
-    private void ArrangeCompanionFiles(Video videoEntity, string outputPath, TerminalInstance terminal)
+    private void ArrangeCompanionFiles(Video videoEntity, string outputPath, DownloadProfile? profile, TerminalInstance terminal)
     {
-        if (string.IsNullOrWhiteSpace(outputPath) || CompanionFilePlacer.AllNextToVideo(_settings.Download))
+        if (string.IsNullOrWhiteSpace(outputPath) || CompanionFilePlacer.AllNextToVideo(_settings.Download, profile))
             return;
         try
         {
             var placed = CompanionFilePlacer.Arrange(videoEntity, outputPath, Data.MisplacedVideoMover.CompanionFiles(videoEntity),
-                _settings.Download, _logger);
+                _settings.Download, _logger, profile);
             foreach (var file in placed)
             {
                 terminal.AppendLine(file.To == null
-                    ? $"Deleted {Path.GetFileName(file.From)} (Settings: delete after the download)"
+                    ? $"Deleted {Path.GetFileName(file.From)} (delete after the download)"
                     : $"Moved {Path.GetFileName(file.From)} to {Path.GetFileName(Path.GetDirectoryName(file.To))}");
             }
         }

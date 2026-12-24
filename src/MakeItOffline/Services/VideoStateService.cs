@@ -74,9 +74,15 @@ public interface IVideoStateService
 /// <inheritdoc />
 public sealed class VideoStateService : IVideoStateService
 {
+    /// <summary>Why a video is missing when the user marked it so.</summary>
+    private const string MarkedMissing = "Marked missing";
+
     private readonly IDbContextFactory<MakeItOfflineDbContext> _contextFactory;
     private readonly Func<string?>? _downloadFolder;
     private readonly ILoggerService _logger;
+
+    /// <summary>Whether the caller is the window's thread, which must not wait for the database; replaced in tests.</summary>
+    internal Func<bool> IsOnUiThread { get; set; } = () => UiThread.IsCurrent;
 
     /// <param name="downloadFolder">Where a stored path that is not a full path is.</param>
     public VideoStateService(IDbContextFactory<MakeItOfflineDbContext> contextFactory, Func<string?>? downloadFolder = null)
@@ -207,45 +213,114 @@ public sealed class VideoStateService : IVideoStateService
         return changed;
     }
 
-    public async Task<int> MarkAllAsync(Models.LibraryFilter scope, VideoMark mark, bool on)
+    public Task<int> MarkAllAsync(Models.LibraryFilter scope, VideoMark mark, bool on) =>
+        UiThread.QueryAsync("marking all videos", async () =>
+        {
+            _logger.LogInformation("Marking all videos of {Scope}: {Mark}={On}", scope, mark, on);
+            await using var context = await _contextFactory.CreateDbContextAsync();
+            var videos = await Data.Repositories.VideoRepository.QueryAsync(context, scope);
+            var changed = await MarkAllAsync(context, videos, mark, on, DateTime.UtcNow);
+            _logger.LogInformation("Marked {Changed} videos: {Mark}={On}", changed, mark, on);
+            return changed;
+        }, IsOnUiThread);
+
+    /// <summary>
+    /// Changes the videos in the database at once, without loading them. What each mark changes is the same as in the
+    /// methods for chosen videos; a test compares them.
+    /// </summary>
+    private static Task<int> MarkAllAsync(MakeItOfflineDbContext context, IQueryable<Video> videos, VideoMark mark, bool on, DateTime now)
     {
-        List<int> ids;
-        await using (var context = await _contextFactory.CreateDbContextAsync())
+        DateTime? since = on ? now : null;
+        return mark switch
         {
-            var query = await Data.Repositories.VideoRepository.QueryAsync(context, scope);
-            if (mark == VideoMark.Downloaded)
-                query = query.Where(v => v.Status != DownloadStatus.Downloading);
-            ids = await query.Select(v => v.Id).ToListAsync();
-        }
+            VideoMark.Downloaded => on ? MarkAllDownloadedAsync(videos, now) : MarkAllNotDownloadedAsync(videos, now),
+            VideoMark.Watched => MarkAllWatchedAsync(context, videos, on, now),
+            VideoMark.New => videos.Where(v => v.IsNew != on).ExecuteUpdateAsync(u => u
+                .SetProperty(v => v.IsNew, on).SetProperty(v => v.NewSince, since)),
+            VideoMark.Favourite => videos.Where(v => v.IsFavorite != on).ExecuteUpdateAsync(u => u
+                .SetProperty(v => v.IsFavorite, on).SetProperty(v => v.FavoriteChangedAt, now)),
+            VideoMark.WatchLater => videos.Where(v => v.IsWatchLater != on).ExecuteUpdateAsync(u => u
+                .SetProperty(v => v.IsWatchLater, on).SetProperty(v => v.WatchLaterSince, since)),
+            VideoMark.Bookmarked => videos.Where(v => v.IsBookmarked != on).ExecuteUpdateAsync(u => u
+                .SetProperty(v => v.IsBookmarked, on).SetProperty(v => v.BookmarkedAt, since)),
+            VideoMark.Archived => videos.Where(v => v.IsArchived != on).ExecuteUpdateAsync(u => u
+                .SetProperty(v => v.IsArchived, on).SetProperty(v => v.ArchivedAt, since)),
+            VideoMark.Missing => on
+                ? videos.Where(v => !v.IsMissing || v.MissingReason != MarkedMissing).ExecuteUpdateAsync(u => u
+                    .SetProperty(v => v.IsMissing, true)
+                    .SetProperty(v => v.MissingDetectedAt, v => v.MissingDetectedAt ?? now)
+                    .SetProperty(v => v.MissingReason, MarkedMissing))
+                : videos.Where(v => v.IsMissing || v.MissingDetectedAt != null || v.MissingReason != null).ExecuteUpdateAsync(u => u
+                    .SetProperty(v => v.IsMissing, false)
+                    .SetProperty(v => v.MissingDetectedAt, (DateTime?)null)
+                    .SetProperty(v => v.MissingReason, (string?)null)),
+            _ => throw new ArgumentOutOfRangeException(nameof(mark), mark, null)
+        };
+    }
 
-        _logger.LogInformation("Marking all {Count} videos of {Scope}: {Mark}={On}", ids.Count, scope, mark, on);
-        var changed = 0;
-        // In parts, so a channel with many thousands of videos does not hold them all in memory
-        foreach (var part in ids.Chunk(500))
+    private static Task<int> MarkAllDownloadedAsync(IQueryable<Video> videos, DateTime now) =>
+        videos.Where(v => v.Status != DownloadStatus.Complete && v.Status != DownloadStatus.Downloading)
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(v => v.Status, DownloadStatus.Complete)
+                .SetProperty(v => v.DownloadedAt, v => v.DownloadedAt ?? now)
+                .SetProperty(v => v.ErrorMessage, (string?)null)
+                // The file it had when it was marked as not downloaded
+                .SetProperty(v => v.FilePath, v => v.FilePath == null || v.FilePath == "" ? v.UnlinkedFilePath : v.FilePath)
+                .SetProperty(v => v.UnlinkedFilePath, v => (v.FilePath == null || v.FilePath == "") && v.TemporaryEntry == TemporaryEntry.None ? null : v.UnlinkedFilePath)
+                .SetProperty(v => v.MarkedNotDownloadedAt, (DateTime?)null));
+
+    private static Task<int> MarkAllNotDownloadedAsync(IQueryable<Video> videos, DateTime now) =>
+        videos.Where(v => v.Status == DownloadStatus.Complete ||
+                          (v.Status != DownloadStatus.Downloading && v.FilePath != null && v.FilePath != ""))
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(v => v.Status, DownloadStatus.Queued)
+                .SetProperty(v => v.DownloadedAt, (DateTime?)null)
+                .SetProperty(v => v.UnlinkedFilePath, v => v.FileRemovedAt == null ? v.FilePath : null)
+                .SetProperty(v => v.FilePath, (string?)null)
+                .SetProperty(v => v.MarkedNotDownloadedAt, now)
+                .SetProperty(v => v.FileRemovedAt, (DateTime?)null)
+                .SetProperty(v => v.IsArchived, false)
+                .SetProperty(v => v.ArchivedAt, (DateTime?)null)
+                .SetProperty(v => v.IsNew, false)
+                .SetProperty(v => v.NewSince, (DateTime?)null)
+                .SetProperty(v => v.IsMissing, false)
+                .SetProperty(v => v.MissingDetectedAt, (DateTime?)null)
+                .SetProperty(v => v.MissingReason, (string?)null));
+
+    private static async Task<int> MarkAllWatchedAsync(MakeItOfflineDbContext context, IQueryable<Video> videos, bool on, DateTime now)
+    {
+        var changed = await context.WatchHistories
+            .Where(w => w.IsWatched != on && videos.Any(v => v.Id == w.VideoId))
+            .ExecuteUpdateAsync(u => u
+                .SetProperty(w => w.IsWatched, on)
+                .SetProperty(w => w.LastWatchedAt, now)
+                .SetProperty(w => w.PercentComplete, w => on ? 100 : w.PercentComplete));
+        if (!on)
+            return changed;
+
+        // A video never played has no history yet
+        var unplayed = await videos.Where(v => !context.WatchHistories.Any(w => w.VideoId == v.Id)).Select(v => v.Id).ToListAsync();
+        foreach (var part in unplayed.Chunk(1000))
         {
-            changed += mark switch
+            context.WatchHistories.AddRange(part.Select(id => new WatchHistory
             {
-                VideoMark.Downloaded => await SetDownloadedAsync(part, on),
-                VideoMark.Watched => await SetWatchedAsync(part, on),
-                VideoMark.New => await SetNewAsync(part, on),
-                VideoMark.Favourite => await SetFavoriteAsync(part, on),
-                VideoMark.WatchLater => await SetWatchLaterAsync(part, on),
-                VideoMark.Bookmarked => await SetBookmarkedAsync(part, on),
-                VideoMark.Archived => await SetMarkAsync(part, on ? "archived" : "not archived", (video, now) =>
-                {
-                    if (video.IsArchived == on)
-                        return false;
-                    video.IsArchived = on;
-                    video.ArchivedAt = on ? now : null;
-                    return true;
-                }),
-                VideoMark.Missing => await SetMissingAsync(part, on),
-                _ => throw new ArgumentOutOfRangeException(nameof(mark), mark, null)
-            };
+                VideoId = id,
+                IsWatched = true,
+                PercentComplete = 100,
+                LastWatchedAt = now,
+                CreatedAt = now
+            }));
+            await context.SaveChangesAsync();
+            context.ChangeTracker.Clear();
         }
 
-        _logger.LogInformation("Marked {Changed} of {Count} videos: {Mark}={On}", changed, ids.Count, mark, on);
-        return changed;
+        // Watching ends "new" and takes the video out of watch later
+        await videos.Where(v => v.IsNew || v.IsWatchLater).ExecuteUpdateAsync(u => u
+            .SetProperty(v => v.IsNew, false)
+            .SetProperty(v => v.NewSince, (DateTime?)null)
+            .SetProperty(v => v.IsWatchLater, false)
+            .SetProperty(v => v.WatchLaterSince, (DateTime?)null));
+        return changed + unplayed.Count;
     }
 
     public Task<int> SetFavoriteAsync(IReadOnlyCollection<int> videoIds, bool favorite) =>
@@ -275,7 +350,7 @@ public sealed class VideoStateService : IVideoStateService
         {
             if (isMissing)
             {
-                var nextReason = string.IsNullOrWhiteSpace(reason) ? "Marked missing" : reason.Trim();
+                var nextReason = string.IsNullOrWhiteSpace(reason) ? MarkedMissing : reason.Trim();
                 if (video.IsMissing && string.Equals(video.MissingReason, nextReason, StringComparison.Ordinal))
                     continue;
                 video.IsMissing = true;

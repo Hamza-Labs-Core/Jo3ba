@@ -52,7 +52,8 @@ public partial class SubscriptionsViewModel
         if (configured.Count == CheckProfiles.Count &&
             configured.Zip(CheckProfiles).All(pair => pair.First.Id == pair.Second.Id && pair.First.Name == pair.Second.Name &&
                 (pair.First.ChannelIds ?? []).SequenceEqual(pair.Second.ChannelIds ?? []) &&
-                (pair.First.PlaylistIds ?? []).SequenceEqual(pair.Second.PlaylistIds ?? [])))
+                (pair.First.PlaylistIds ?? []).SequenceEqual(pair.Second.PlaylistIds ?? []) &&
+                (pair.First.FolderIds ?? []).SequenceEqual(pair.Second.FolderIds ?? [])))
         {
             return;
         }
@@ -65,7 +66,7 @@ public partial class SubscriptionsViewModel
         SelectedCheckProfile = selectedId == null ? null : CheckProfiles.FirstOrDefault(p => p.Id == selectedId);
     }
 
-    private void ReplaceRows(IEnumerable<Channel> channels, IEnumerable<Playlist> playlists)
+    private void ReplaceRows(IEnumerable<Channel> channels, IEnumerable<Playlist> playlists, IReadOnlyList<Folder> folders)
     {
         var channelIds = Channels.Where(c => c.IsCheckedForRun).Select(c => c.Id).ToHashSet();
         var playlistIds = Playlists.Where(p => p.IsCheckedForRun).Select(p => p.Id).ToHashSet();
@@ -78,7 +79,8 @@ public partial class SubscriptionsViewModel
             channel.IsCheckedForRun = channelIds.Contains(channel.Id);
         foreach (var playlist in Playlists)
             playlist.IsCheckedForRun = playlistIds.Contains(playlist.Id);
-        SelectedCheckCount = Channels.Count(c => c.IsCheckedForRun) + Playlists.Count(p => p.IsCheckedForRun);
+        ReplaceFolderRows(folders);
+        CountTicks();
         foreach (var row in Channels.Cast<ObservableObject>().Concat(Playlists))
             row.PropertyChanged += RowChanged;
     }
@@ -87,7 +89,22 @@ public partial class SubscriptionsViewModel
     {
         if (_suppressSelectionEvents || e.PropertyName != nameof(Channel.IsCheckedForRun))
             return;
-        SelectedCheckCount = Channels.Count(c => c.IsCheckedForRun) + Playlists.Count(p => p.IsCheckedForRun);
+        CountTicks();
+    }
+
+    private void CountTicks() => SelectedCheckCount = Channels.Count(c => c.IsCheckedForRun) + Playlists.Count(p => p.IsCheckedForRun)
+        + LibraryFolderRows.Count(f => f.IsCheckedForRun);
+
+    private bool _lastCheckProfileRestored;
+
+    /// <summary>Chooses the check profile chosen last again, once the first rows are there to tick.</summary>
+    private void RestoreLastCheckProfile()
+    {
+        if (_lastCheckProfileRestored)
+            return;
+        _lastCheckProfileRestored = true;
+        if (SelectedCheckProfile == null && _settings?.LastCheckProfileId is { } id)
+            SelectedCheckProfile = CheckProfiles.FirstOrDefault(p => p.Id == id);
     }
 
     [RelayCommand]
@@ -100,6 +117,7 @@ public partial class SubscriptionsViewModel
     {
         var channels = profile != null ? (profile.ChannelIds ?? []).ToHashSet() : null;
         var playlists = profile != null ? (profile.PlaylistIds ?? []).ToHashSet() : null;
+        var folders = (profile?.FolderIds ?? []).ToHashSet();
         _suppressSelectionEvents = true;
         try
         {
@@ -107,20 +125,42 @@ public partial class SubscriptionsViewModel
                 channel.IsCheckedForRun = channels?.Contains(channel.Id) ?? select;
             foreach (var playlist in Playlists)
                 playlist.IsCheckedForRun = playlists?.Contains(playlist.Id) ?? select;
+            // Tick All ticks every channel and playlist, so the folders they are in add nothing to it
+            foreach (var folder in LibraryFolderRows)
+                folder.IsCheckedForRun = folders.Contains(folder.Id);
         }
         finally
         {
             _suppressSelectionEvents = false;
         }
 
-        SelectedCheckCount = Channels.Count(c => c.IsCheckedForRun) + Playlists.Count(p => p.IsCheckedForRun);
+        CountTicks();
         LogSelection(profile != null ? "ApplyCheckProfile" : select ? "SelectAll" : "SelectNone");
     }
 
     partial void OnSelectedCheckProfileChanged(SubscriptionCheckProfile? value)
     {
-        if (value != null)
-            SetSelection(false, value);
+        if (value == null)
+            return;
+        SetSelection(false, value);
+        if (_settings != null && _settings.LastCheckProfileId != value.Id)
+        {
+            _settings.LastCheckProfileId = value.Id;
+            _ = SaveLastCheckProfileAsync();
+        }
+    }
+
+    private async Task SaveLastCheckProfileAsync()
+    {
+        try
+        {
+            if (_settingsService != null)
+                await _settingsService.SaveSettingsAsync(_settings!);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not save which check profile was chosen last");
+        }
     }
 
     [RelayCommand]
@@ -133,12 +173,11 @@ public partial class SubscriptionsViewModel
         }
 
         LogSelection("CheckSelected");
-        return SelectedCheckCount == 0 ? Task.CompletedTask : RunChecksAsync(
-            Channels.Where(c => c.IsCheckedForRun).ToList(), Playlists.Where(p => p.IsCheckedForRun).ToList());
+        return RunTickedAsync(download: false);
     }
 
     /// <summary>
-    /// Checks the ticked channels and playlists and queues what each check finds (Tartube's "Download" of the
+    /// Checks the ticked channels and playlists, and those in the ticked folders, and queues what each check finds (Tartube's "Download" of the
     /// channels marked for downloading). "Don't check" leaves one out; "Don't download" checks it without queueing.
     /// </summary>
     [RelayCommand]
@@ -151,8 +190,7 @@ public partial class SubscriptionsViewModel
         }
 
         LogSelection("DownloadSelected");
-        return SelectedCheckCount == 0 ? Task.CompletedTask : RunChecksAsync(
-            Channels.Where(c => c.IsCheckedForRun).ToList(), Playlists.Where(p => p.IsCheckedForRun).ToList(), download: true);
+        return RunTickedAsync(download: true);
     }
 
     [RelayCommand]
@@ -201,14 +239,15 @@ public partial class SubscriptionsViewModel
         }
         var profile = new SubscriptionCheckProfile(Guid.NewGuid(), name,
             Channels.Where(c => c.IsCheckedForRun).Select(c => c.Id).ToList(),
-            Playlists.Where(p => p.IsCheckedForRun).Select(p => p.Id).ToList());
-        if (await PersistProfilesAsync([.. CheckProfiles, profile]))
+            Playlists.Where(p => p.IsCheckedForRun).Select(p => p.Id).ToList(),
+            TickedFolderIds());
+        if (await PersistProfilesAsync([.. CheckProfiles, profile], profile.Id))
         {
             CheckProfiles.Add(profile);
             SelectedCheckProfile = profile;
             CheckProfileName = string.Empty;
-            _logger.LogInformation("Saved check profile {ProfileId} ('{ProfileName}'): Channels={ChannelCount}, Playlists={PlaylistCount}",
-                profile.Id, profile.Name, profile.ChannelIds.Count, profile.PlaylistIds.Count);
+            _logger.LogInformation("Saved check profile {ProfileId} ('{ProfileName}'): Channels={ChannelCount}, Playlists={PlaylistCount}, Folders={FolderCount}",
+                profile.Id, profile.Name, profile.ChannelIds.Count, profile.PlaylistIds.Count, profile.FolderIds?.Count ?? 0);
         }
     }
 
@@ -218,7 +257,7 @@ public partial class SubscriptionsViewModel
         if (SelectedCheckProfile is not { } profile)
             return;
         LogSelection("DeleteCheckProfile");
-        if (await PersistProfilesAsync(CheckProfiles.Where(p => p.Id != profile.Id).ToList()))
+        if (await PersistProfilesAsync(CheckProfiles.Where(p => p.Id != profile.Id).ToList(), null))
         {
             SelectedCheckProfile = null;
             CheckProfiles.Remove(profile);
@@ -226,17 +265,18 @@ public partial class SubscriptionsViewModel
         }
     }
 
-    private async Task<bool> PersistProfilesAsync(List<SubscriptionCheckProfile> profiles)
+    private async Task<bool> PersistProfilesAsync(List<SubscriptionCheckProfile> profiles, Guid? chosen)
     {
         if (_settings == null)
         {
             _logger.LogWarning("PersistProfilesAsync skipped: AppSettings unavailable.");
             return false;
         }
-        var previous = _settings.SubscriptionCheckProfiles;
+        var (previous, previouslyChosen) = (_settings.SubscriptionCheckProfiles, _settings.LastCheckProfileId);
         try
         {
             _settings.SubscriptionCheckProfiles = profiles;
+            _settings.LastCheckProfileId = chosen;
             if (_settingsService != null)
                 await _settingsService.SaveSettingsAsync(_settings);
             return true;
@@ -244,6 +284,7 @@ public partial class SubscriptionsViewModel
         catch (Exception ex)
         {
             _settings.SubscriptionCheckProfiles = previous;
+            _settings.LastCheckProfileId = previouslyChosen;
             _logger.LogError(ex, "Could not save check profiles");
             _ = ShowCheckStatusAsync(Loc.T("Subscriptions.CouldNotSaveCheckProfiles"));
             return false;

@@ -69,6 +69,9 @@ public partial class SettingsProblems : ShownObject
     private SettingsProblem? _formatListingArguments;
 
     [ObservableProperty]
+    private SettingsProblem? _subtitleListingArguments;
+
+    [ObservableProperty]
     private SettingsProblem? _bandwidthSchedule;
 
     [ObservableProperty]
@@ -110,6 +113,7 @@ public partial class SettingsProblems : ShownObject
         YtDlpWaits = Find(SettingsFields.YtDlpWaits);
         StalledDownloads = Find(SettingsFields.StalledDownloads);
         FormatListingArguments = Find(SettingsFields.FormatListingArguments);
+        SubtitleListingArguments = Find(SettingsFields.SubtitleListingArguments);
         BandwidthSchedule = Find(SettingsFields.BandwidthSchedule);
         Splunk = Find(SettingsFields.Splunk);
         ExternalPlayer = Find(SettingsFields.ExternalPlayer);
