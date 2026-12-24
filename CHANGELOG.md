@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A finished download shows in the open Library at once, in its place in the order, without **Refresh**. The page, the
+  scroll position and the chosen video stay, also in the views for videos not downloaded, failed or missing.
+- A download that finishes no longer closes an open menu in the Library.
+
 ## [1.0.0-beta.35] - 2026-12-24
 
 ### Added
