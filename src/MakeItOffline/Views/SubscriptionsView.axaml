@@ -100,9 +100,10 @@
         <DockPanel Grid.Row="0" Margin="0,0,0,10">
         <Border DockPanel.Dock="Top" Classes="ToolbarBand" Margin="0,0,0,6">
             <Grid ColumnDefinitions="*,Auto">
-                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
+                <!-- The counts go to a second line when the words of a language are long -->
+                <WrapPanel Grid.Column="0" ItemSpacing="16" LineSpacing="4" VerticalAlignment="Center">
                     <TextBlock Text="{DynamicResource Loc.Nav.Subscriptions}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center"
+                    <WrapPanel ItemSpacing="12" LineSpacing="4" VerticalAlignment="Center"
                                 IsVisible="{Binding Stats, Converter={x:Static ObjectConverters.IsNotNull}}">
                         <Border Classes="CountPill">
                             <TextBlock FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}">
@@ -122,8 +123,8 @@
                                 <Run Text="{Binding Stats.NewVideosToday, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Subscriptions.NewToday}" />
                             </TextBlock>
                         </Border>
-                    </StackPanel>
-                </StackPanel>
+                    </WrapPanel>
+                </WrapPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                     <ToggleButton Classes="TwoState" IsChecked="{Binding IsGridView}"
                                   Padding="7,5" MinHeight="28" Height="28"

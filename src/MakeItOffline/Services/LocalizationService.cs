@@ -71,7 +71,16 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
         new("ar", "العربية (Arabic)", true),
         new("es", "Español"),
         new("fr", "Français"),
-        new("de", "Deutsch")
+        new("de", "Deutsch"),
+        new("nl", "Nederlands"),
+        new("ru", "Русский"),
+        new("tr", "Türkçe"),
+        new("vi", "Tiếng Việt"),
+        new("ta", "தமிழ்"),
+        new("ja", "日本語"),
+        new("ko", "한국어"),
+        new("zh-Hans", "简体中文"),
+        new("zh-Hant", "繁體中文")
     ];
 
     public IReadOnlyList<InterfaceLanguage> Choices { get; }
@@ -83,7 +92,7 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
     internal static IReadOnlyDictionary<string, string> English => EnglishTexts.Value;
 
     /// <summary>The codes of <see cref="AvailableLanguages"/>.</summary>
-    internal static readonly string[] Codes = ["en", "ar", "es", "fr", "de"];
+    internal static readonly string[] Codes = ["en", "ar", "es", "fr", "de", "nl", "ru", "tr", "vi", "ta", "ja", "ko", "zh-Hans", "zh-Hant"];
 
     public LocalizationService(AppSettings settings, ILoggerService logger, SettingsService? settingsService = null)
     {
@@ -202,7 +211,19 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
 
     private InterfaceLanguage LanguageOf(InterfaceLanguage choice) => choice.Code != ComputersLanguage
         ? choice
-        : AvailableLanguages.FirstOrDefault(l => l.Code == _systemLanguage.TwoLetterISOLanguageName) ?? AvailableLanguages[0];
+        : AvailableLanguages.FirstOrDefault(l => l.Code == CodeOf(_systemLanguage)) ?? AvailableLanguages[0];
+
+    /// <summary>
+    /// The code a catalog has for the language of <paramref name="culture"/>. Chinese has two, by the script: a computer
+    /// can name it ("zh-Hant-TW") or only the region ("zh-TW"), and Taiwan, Hong Kong and Macao write the traditional one.
+    /// </summary>
+    internal static string CodeOf(CultureInfo culture)
+    {
+        if (culture.TwoLetterISOLanguageName != "zh")
+            return culture.TwoLetterISOLanguageName;
+        var parts = culture.Name.Split('-');
+        return !parts.Contains("Hans") && parts.Any(part => part is "Hant" or "TW" or "HK" or "MO") ? "zh-Hant" : "zh-Hans";
+    }
 
     /// <summary>
     /// The culture for dates, times and numbers in the window for <paramref name="code"/>: the computer's own
@@ -211,10 +232,40 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
     /// </summary>
     internal static CultureInfo DisplayCultureFor(string code, CultureInfo systemCulture, CultureInfo uiCulture) =>
         code == "en"
-        || string.Equals(code, systemCulture.TwoLetterISOLanguageName, StringComparison.OrdinalIgnoreCase)
-        || string.Equals(code, uiCulture.TwoLetterISOLanguageName, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(code, CodeOf(systemCulture), StringComparison.OrdinalIgnoreCase)
+        || string.Equals(code, CodeOf(uiCulture), StringComparison.OrdinalIgnoreCase)
             ? systemCulture
             : CultureInfo.GetCultureInfo(code);
+
+    /// <summary>
+    /// The fonts for a language whose characters are drawn differently from country to country, best first; none for the
+    /// others. Left alone, the system picks one without knowing the language: Simplified Chinese came out in a
+    /// Traditional font, with its commas in the middle of the line.
+    /// </summary>
+    internal static IReadOnlyList<string> FontsFor(string code) => code switch
+    {
+        "zh-Hans" => ["Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "WenQuanYi Micro Hei"],
+        "zh-Hant" => ["Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans CJK TC", "Noto Sans TC", "Source Han Sans TC"],
+        "ja" => ["Yu Gothic UI", "Meiryo UI", "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP", "Source Han Sans JP"],
+        "ko" => ["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", "Source Han Sans KR"],
+        _ => []
+    };
+
+    /// <summary>
+    /// The first of <paramref name="fonts"/> the computer has, or null. It is loaded here on purpose: for a character the
+    /// theme's font lacks, Avalonia looks only in fonts that were loaded before, and passes over one that is only named.
+    /// </summary>
+    private string? LoadFirstFont(IReadOnlyList<string> fonts)
+    {
+        // Without an application (unit tests) there are no fonts
+        if (fonts.Count == 0 || global::Avalonia.Application.Current == null)
+            return null;
+
+        var font = fonts.FirstOrDefault(name =>
+            FontManager.Current.SystemFonts.TryGetGlyphTypeface(name, FontStyle.Normal, FontWeight.Normal, FontStretch.Normal, out _));
+        _logger.LogInformation("Interface font for {Language}: {Font}", CurrentLanguage, font ?? "none of the known ones, the system chooses");
+        return font;
+    }
 
     private void ApplyResources()
     {
@@ -222,6 +273,8 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
 
         // Build off-tree so one switch doesn't invalidate the entire UI once per key.
         var catalog = new ResourceDictionary { ["Loc.FlowDirection"] = CurrentFlowDirection };
+        if (LoadFirstFont(FontsFor(CurrentLanguage)) is { } font)
+            catalog["ContentControlThemeFontFamily"] = new FontFamily("fonts:Inter#Inter, " + font);
         foreach (var key in English.Keys)
             catalog["Loc." + key] = this[key];
 

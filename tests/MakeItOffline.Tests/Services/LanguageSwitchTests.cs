@@ -58,6 +58,44 @@ public sealed partial class LanguageSwitchTests : IDisposable
         partial void OnStatusChanged(string value) => StatusSets++;
     }
 
+    /// <summary>What a queued download does was shown by its name in the code, in English in every language.</summary>
+    [Fact]
+    public void TheDuplicateWarningSaysTheStateOfTheQueuedDownloadInTheInterfaceLanguage()
+    {
+        var result = new DuplicateCheckResult
+        {
+            CheckedUrl = "u",
+            Matches = [new DuplicateMatch { VideoTitle = "Film", VideoUrl = "u", MatchType = MakeItOffline.Avalonia.Models.MatchType.Queued, QueueStatus = DownloadStatus.Paused }]
+        };
+        foreach (var code in new[] { "en", "de", "ja" })
+        {
+            _language.SetLanguage(code);
+            Assert.Contains(LocalizationService.LoadCatalog(code)["DownloadStatus.Paused"], QueueViewModel.DescribeDuplicate(result));
+        }
+    }
+
+    /// <summary>Russian nouns have three forms after a number.</summary>
+    [Theory]
+    [InlineData(0, "каналов")]
+    [InlineData(1, "канал")]
+    [InlineData(2, "канала")]
+    [InlineData(4, "канала")]
+    [InlineData(5, "каналов")]
+    [InlineData(11, "каналов")]
+    [InlineData(12, "каналов")]
+    [InlineData(21, "канал")]
+    [InlineData(22, "канала")]
+    [InlineData(25, "каналов")]
+    [InlineData(111, "каналов")]
+    [InlineData(1001, "канал")]
+    [InlineData(1.5, "канала")]
+    public void RussianWordsFollowTheNumber(double number, string word)
+    {
+        _language.SetLanguage("ru");
+
+        Assert.Contains($" {word},", Loc.F("Subscriptions.FolderContents", number, 1));
+    }
+
     [Fact]
     public void StoredTextsFollowTheLanguageAndTypedOnesStay()
     {

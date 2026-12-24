@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.36.
+This guide covers Jo3ba 1.0.0-beta.37.
 
 ## Contents
 
@@ -1132,10 +1132,13 @@ save by themselves. Each page has **Reset to defaults**.
 | Tools & updates | yt-dlp program and updates (youtube-dl works too, but yt-dlp is recommended: clips, comments, SponsorBlock and several audio tracks need it; you can enter the name of another youtube-dl fork) and **Leave out yt-dlp's own options** for youtube-dl and other forks; the JavaScript runtime yt-dlp uses and its program; FFmpeg program and installer; Streamlink installer (Windows); app version and updates |
 | Advanced | Log detail; SponsorBlock server; Splunk logging; reset all settings |
 
-**Interface language** changes the whole app at once; running downloads and what you are typing are kept. **Computer's
+**Interface language** offers English, Arabic, Chinese (Simplified and Traditional), Dutch, French, German,
+Japanese, Korean, Russian, Spanish, Tamil, Turkish and Vietnamese. It
+changes the whole app at once; running downloads and what you are typing are kept. **Computer's
 language**, which a new installation starts with, uses the language of your computer when Jo3ba has it, and English
 otherwise. Logs, the terminal and messages from yt-dlp stay in English. In number boxes, type decimals with a point or a
-comma, without thousands separators.
+comma, without thousands separators. On Linux, Chinese, Japanese, Korean and Tamil need a font that has their letters, such
+as the Noto fonts of your distribution.
 
 ### Subtitles
 

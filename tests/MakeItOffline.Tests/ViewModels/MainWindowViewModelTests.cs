@@ -101,7 +101,7 @@ public class MainWindowViewModelTests : IDisposable
         using var localization = new LocalizationService(_settingsService.Settings, Mock.Of<ILoggerService>());
         var viewModel = CreateViewModel();
         viewModel.InitializeLocalization(localization);
-        viewModel.AvailableLanguages.Select(language => language.Code).Should().Equal("system", "en", "ar", "es", "fr", "de");
+        viewModel.AvailableLanguages.Select(language => language.Code).Should().Equal("system", "en", "ar", "es", "fr", "de", "nl", "ru", "tr", "vi", "ta", "ja", "ko", "zh-Hans", "zh-Hant");
         viewModel.SelectedLanguage!.Code.Should().Be("system", "it is a new installation");
 
         viewModel.SelectedLanguage = viewModel.AvailableLanguages.Single(language => language.Code == "fr");

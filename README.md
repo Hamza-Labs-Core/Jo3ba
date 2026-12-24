@@ -13,7 +13,7 @@
 [![Build](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/build.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/build.yml)
 [![PR Checks](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/pr.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/pr.yml)
 [![Release](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/release.yml/badge.svg)](https://github.com/Hamza-Labs-Core/Jo3ba/actions/workflows/release.yml)
-[![Version](https://img.shields.io/badge/version-1.0.0--beta.36-blue)](docs/releases/v1.0.0-beta.36.md)
+[![Version](https://img.shields.io/badge/version-1.0.0--beta.37-blue)](docs/releases/v1.0.0-beta.37.md)
 
 Jo3ba (جعبة, a quiver or pouch) is a desktop app for downloading videos and keeping a library of them to watch offline. It uses [yt-dlp](https://github.com/yt-dlp/yt-dlp), so it works with YouTube and the other sites yt-dlp supports. It runs on Windows, Linux and macOS (Apple Silicon).
 
@@ -52,7 +52,9 @@ The app is in beta. Expect rough edges, and back up your library (Settings → L
 - A built-in player (VLC) in its own window: resume position, audio and subtitle tracks, speed, play all and shuffle. Click the video to play or pause, double-click for full screen. Videos can also play in your default app or in another player such as mpv, VLC, MPC-HC or IINA.
 - Tray icon, system notifications, start with the system, keyboard shortcuts (press **F1** to see them) and drag-and-drop of links.
 - On Windows, the app draws its own title bar to match the theme.
-- Seven themes, three layouts, and the interface in English, Arabic, Spanish, French or German.
+- Seven themes, three layouts, and the interface in 14 languages:
+  English, Arabic, Chinese (Simplified and Traditional), Dutch, French, German, Japanese, Korean,
+  Russian, Spanish, Tamil, Turkish and Vietnamese.
 - In-app updates.
 
 ## Download and install

@@ -160,11 +160,10 @@ public class LocalizationCoverageTests
         Assert.Empty(missing);
     }
 
+    public static TheoryData<string> Languages => new(LocalizationService.Codes);
+
     [Theory]
-    [InlineData("ar")]
-    [InlineData("es")]
-    [InlineData("fr")]
-    [InlineData("de")]
+    [MemberData(nameof(Languages))]
     public void TranslationsKeepTheEnglishPlaceholders(string code)
     {
         var english = LocalizationService.LoadCatalog("en");
@@ -179,10 +178,7 @@ public class LocalizationCoverageTests
     }
 
     [Theory]
-    [InlineData("ar")]
-    [InlineData("es")]
-    [InlineData("fr")]
-    [InlineData("de")]
+    [MemberData(nameof(Languages))]
     public void TranslationsFormatWithoutErrors(string code)
     {
         var catalog = LocalizationService.LoadCatalog(code);
@@ -207,11 +203,7 @@ public class LocalizationCoverageTests
 
     /// <summary>A text that sends the user to a settings page calls it by the page's own title.</summary>
     [Theory]
-    [InlineData("en")]
-    [InlineData("ar")]
-    [InlineData("es")]
-    [InlineData("fr")]
-    [InlineData("de")]
+    [MemberData(nameof(Languages))]
     public void SettingsPagesAreCalledByTheirTitle(string code)
     {
         var catalog = LocalizationService.LoadCatalog(code);
@@ -413,6 +405,27 @@ public class LocalizationCoverageTests
         [
             "chosen items",
             "library folder 7",
+        ],
+        // The names of fonts
+        ["Services/LocalizationService.cs"] =
+        [
+            "Noto Sans CJK SC",
+            "Noto Sans SC",
+            "Source Han Sans SC",
+            "WenQuanYi Micro Hei",
+            "Noto Sans CJK TC",
+            "Noto Sans TC",
+            "Source Han Sans TC",
+            "Yu Gothic UI",
+            "Hiragino Sans",
+            "Noto Sans CJK JP",
+            "Noto Sans JP",
+            "Source Han Sans JP",
+            "Malgun Gothic",
+            "Apple SD Gothic Neo",
+            "Noto Sans CJK KR",
+            "Noto Sans KR",
+            "Source Han Sans KR",
         ],
         ["Services/ProfilePortabilityService.cs"] =
         [

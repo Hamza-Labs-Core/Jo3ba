@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.37] - 2026-12-24
+
+### Added
+
+- **Interface language** has nine more languages: Chinese (Simplified and Traditional), Dutch, Japanese, Korean, Russian,
+  Tamil, Turkish and Vietnamese. **Computer's language** uses them too. No native speaker has read the translations yet.
+
+### Fixed
+
+- The warning about a video that is already in the queue says in the interface language whether it is waiting, downloading
+  or paused.
+
 ## [1.0.0-beta.36] - 2026-12-24
 
 ### Added

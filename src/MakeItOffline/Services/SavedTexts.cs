@@ -123,8 +123,13 @@ internal static class SavedTexts
     private static readonly Lazy<Texts> English = new(() => Read("en"));
     private static readonly Lazy<HashSet<string>> EnglishReasons =
         new(() => English.Value.ByFirstWord.Values.SelectMany(texts => texts).Where(text => text.IsReason).Select(text => text.Key).ToHashSet());
-    private static readonly Lazy<Texts[]> Others =
-        new(() => LocalizationService.Codes.Where(code => code != "en").Select(Read).ToArray());
+
+    /// <summary>
+    /// The languages of the versions that saved their texts in the interface language. Those added since were never
+    /// saved, so they are not read back.
+    /// </summary>
+    internal static readonly string[] SavedLanguages = ["ar", "es", "fr", "de"];
+    private static readonly Lazy<Texts[]> Others = new(() => SavedLanguages.Select(Read).ToArray());
 
     /// <summary>A text of the catalog, and how to read its places back out of a finished sentence.</summary>
     private sealed class Pattern

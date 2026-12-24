@@ -162,11 +162,12 @@ public static class Loc
     /// <summary>
     /// Lets a translation word a number's noun: <c>{0:one|two|# few|# many|# hundreds}</c>, where # is the number.
     /// Arabic counts 1, 2, 3-10, 11-99 and 100 each in their own way (the forms of CLDR; 0 reads like 3-10). The
-    /// last form can be left out when it is the same as the one before.
+    /// last form can be left out when it is the same as the one before. Russian has three forms, <c>{0:# one|# few|# many}</c>:
+    /// 1, 21, 31...; 2-4, 22-24... and fractions; and all others.
     /// </summary>
-    private sealed class CountForms(CultureInfo culture) : IFormatProvider, ICustomFormatter
+    private sealed class CountForms(CultureInfo culture, bool isRussian = false) : IFormatProvider, ICustomFormatter
     {
-        public static CountForms Current => new(Culture);
+        public static CountForms Current => new(Culture, _service?.CurrentLanguage == "ru");
 
         public object? GetFormat(Type? type) => type == typeof(ICustomFormatter) ? this : culture.GetFormat(type);
 
@@ -178,8 +179,10 @@ public static class Loc
             var number = arg is IFormattable count ? count.ToString("#,0.##", culture) : arg?.ToString() ?? string.Empty;
             var forms = format.Split('|');
             // A number that was formatted before it came here is read back
-            var known = decimal.TryParse(number, NumberStyles.Number, culture, out var n) && n == decimal.Truncate(n);
-            var form = !known ? 3
+            var isNumber = decimal.TryParse(number, NumberStyles.Number, culture, out var n);
+            var known = isNumber && n == decimal.Truncate(n);
+            var form = isRussian ? RussianForm(isNumber, n)
+                : !known ? 3
                 : n == 1 ? 0
                 : n == 2 ? 1
                 : n == 0 || n % 100 is >= 3 and <= 10 ? 2
@@ -187,6 +190,12 @@ public static class Loc
                 : 4;
             return forms[Math.Min(form, forms.Length - 1)].Replace("#", number);
         }
+
+        private static int RussianForm(bool isNumber, decimal n) =>
+            !isNumber ? 2
+            : n != decimal.Truncate(n) ? 1
+            : n % 100 is >= 11 and <= 14 ? 2
+            : (n % 10) switch { 1 => 0, >= 2 and <= 4 => 1, _ => 2 };
     }
 
     /// <summary>

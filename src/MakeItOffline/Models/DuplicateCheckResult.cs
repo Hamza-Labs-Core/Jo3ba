@@ -71,6 +71,9 @@ public class DuplicateMatch
     /// </summary>
     public string? Details { get; set; }
 
+    /// <summary>What the download does that is already in the queue; null for the other types of match.</summary>
+    public DownloadStatus? QueueStatus { get; set; }
+
     /// <summary>The channel and playlists of the match, as the downloads list shows them ("Channel: X · Playlist: Y").</summary>
     public string? Source { get; set; }
 
