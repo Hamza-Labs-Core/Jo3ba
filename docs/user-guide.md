@@ -568,13 +568,19 @@ creator hearted. Sort by **Top comments** (pinned first, then the most liked) or
 chooses authors, comments or the creator, and **Regular expression** reads the search as a pattern. **Clear comments**
 removes them from the database; if the `.info.json` file holds comments, they show again next time.
 
-Comments are saved in the video's `.info.json` file, next to the video, as Tartube and yt-dlp do. There are two ways
-to get them:
+Comments are saved in the video's `.info.json` file, next to the video, as Tartube and yt-dlp do. These are
+the ways to get them:
 
 - **Settings → Downloads → Video comments** saves them with every download. It is off by default, because it makes
   downloads of popular videos slower.
 - **Get comments**, in a video's menu or in the comments window, fetches them for one downloaded video without
   downloading it again. Fetching again replaces the saved comments with the current ones.
+
+**Settings → Downloads → Get comments with checks** also gets the comments of the videos in checked channels and
+playlists, with one request for each video. It shows while **Keep comments in the database too** is on. The comments are
+read after the check. A video without comments is asked only once. Reading stops after 10 failures in a row, or when the
+site asks to confirm that you are not a bot; the next check goes on. Checks of single videos and **Refresh metadata**
+also get comments when **Video comments** and **Keep comments in the database too** are on.
 
 **Settings → Downloads → Most comments per video** limits how many are fetched (500 by default; 0 fetches all).
 
@@ -1119,7 +1125,7 @@ save by themselves. Each page has **Reset to defaults**.
 | Subscriptions | Check interval; stop limits; livestreams and their alarm sound |
 | Network | Browser cookies (browser, profile, Linux keyring); site logins; other logins (video password, two-factor code, Adobe Pass, .netrc, yt-dlp's config file); speed limit and other limits at set hours; proxy; geo-restriction bypass, user agent, referer and certificate checks; Proton VPN; mirrors |
 | Library & storage | Databases; export and import; data folder; search index; database maintenance; backups; storage, the Temporary folder and auto-delete; download history |
-| Tools & updates | yt-dlp program and updates (youtube-dl works too, but yt-dlp is recommended: clips, comments, SponsorBlock and several audio tracks need it); the JavaScript runtime yt-dlp uses and its program; FFmpeg program and installer; Streamlink installer (Windows); app version and updates |
+| Tools & updates | yt-dlp program and updates (youtube-dl works too, but yt-dlp is recommended: clips, comments, SponsorBlock and several audio tracks need it; you can enter the name of another youtube-dl fork) and **Leave out yt-dlp's own options** for youtube-dl and other forks; the JavaScript runtime yt-dlp uses and its program; FFmpeg program and installer; Streamlink installer (Windows); app version and updates |
 | Advanced | Log detail; SponsorBlock server; Splunk logging; reset all settings |
 
 ### Subtitles
@@ -1231,8 +1237,11 @@ All in **Settings → Network**.
   the log. FFmpeg can use only `http://` proxies. With a SOCKS or HTTPS proxy, as on a VPN route, Jo3ba downloads the whole
   video and cuts out a time range itself, which takes longer and needs more space for a while. Many livestreams cannot be
   recorded through such a proxy: choose Streamlink as the external downloader, use an HTTP proxy, or, on YouTube, record
-  the stream from its start. A download on a VPN route goes through the route only, never through a proxy as well. Subscription
-  checks don't use the proxy.
+  the stream from its start. A download on a VPN route goes through the route only, never through a proxy as well.
+
+  Checks, channel feeds, pictures, comments and metadata use the proxy too. A check takes the next free proxy of the
+  list and does not try another one when it fails. While the list has no usable proxy, nothing is requested. A single
+  proxy that is not valid is ignored, and requests go out without it. **Play online** does not use the proxy.
 - **Advanced: timeouts, retries and IP**: leave a field empty to keep yt-dlp's default.
   - **Connection timeout**: seconds a silent connection is kept (yt-dlp's default is 20).
   - **Retries**: how often a failed request for the video is tried again (default 10).

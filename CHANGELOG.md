@@ -35,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Every operation that ends** can give a system notification. It is off at first.
 - Errors in the queue can be dragged into another app as text.
 - **Analyze** also counts channels, playlists and library folders.
+- **Get comments with checks** reads the comments of the videos in checked channels and playlists. They are read after
+  the check, so new videos and downloads don't wait. It is off at first.
+- Other youtube-dl forks can be used by name, and **Leave out yt-dlp's own options** can be turned off for forks that
+  know them. A renamed yt-dlp keeps all its options after this update.
 - **Scan Files**, **Scan** and **Scan All** read the length of files that have no `.info.json`, and use the file's date
   while the upload date is unknown. That date is only for showing, sorting and searching.
 
@@ -49,6 +53,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The proxy in Settings was used only by downloads. Checks, playlist lists, comments, metadata, channel feeds and
+  pictures now use it too, and so do the web pictures Jo3ba shows. When a proxy list has no usable proxy, nothing is
+  requested. **Play online** still does not use the proxy.
+- The update button updates a youtube-dl fork installed with pip, not yt-dlp.
+- A proxy password with an @ in it was partly visible in logs.
 - A regular expression search that stops after 10 seconds says that videos may be missing.
 - **Download again** did nothing for a video whose file was deleted when yt-dlp's download archive was on.
 - Importing a library with folders that differ only in upper and lower case stopped. Their contents now go into one
