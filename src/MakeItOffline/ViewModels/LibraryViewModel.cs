@@ -374,7 +374,11 @@ public partial class LibraryViewModel : ViewModelBase
             UpdateBatchCommandStates();
         };
 
-        Videos.CollectionChanged += (_, _) => NotifyUiRedesignStateChanged();
+        Videos.CollectionChanged += (_, _) =>
+        {
+            if (!_isMergingRows)
+                NotifyUiRedesignStateChanged();
+        };
 
         InitialLoad = InitializeAsync();
     }
@@ -384,10 +388,10 @@ public partial class LibraryViewModel : ViewModelBase
     private int _busyCount;
 
     /// <summary>
-    /// True while the first load runs, a page loads, or a typed search waits out its pause: what the list shows can
-    /// still change. Tests wait for it to turn false instead of sleeping.
+    /// True while the first load runs, a page loads, a typed search waits out its pause, or finished downloads are about
+    /// to be added: what the list shows can still change. Tests wait for it to turn false instead of sleeping.
     /// </summary>
-    internal bool IsBusy => Volatile.Read(ref _busyCount) > 0 || InitialLoad is { IsCompleted: false };
+    internal bool IsBusy => Volatile.Read(ref _busyCount) > 0 || _isAddingDownloads || InitialLoad is { IsCompleted: false };
 
     internal async Task ReloadDatabaseAsync()
     {
@@ -719,6 +723,8 @@ public partial class LibraryViewModel : ViewModelBase
         try
         {
             Videos.Clear();
+            _missesDownloads = false;
+            _finishedUrls.Clear();
             var skip = (effectivePage - 1) * PageSize;
 
             var filter = CurrentFilter;

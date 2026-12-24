@@ -1,6 +1,8 @@
 using System.Text.RegularExpressions;
 using FluentAssertions;
+using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Services;
+using Microsoft.EntityFrameworkCore;
 
 namespace MakeItOffline.Cli.Tests;
 
@@ -19,7 +21,8 @@ public sealed partial class LanguageTests(AppFixture app)
     [Fact]
     public async Task ChangingTheLanguage_ShouldReadLikeARestart()
     {
-        await using var other = await app.StartOtherAsync(copyLibrary: true);
+        // Without the check at the start, which adds videos while the pages are read
+        await using var other = await app.StartOtherAsync(settings => settings.SubscriptionBackgroundChecks = false, copyLibrary: true, changeLibrary: KeepShortListsAsync);
         // Visited once in English, so that every page has been made before the first change
         var english = await ReadPagesAsync(other, "en");
         var from = "en";
@@ -39,6 +42,20 @@ public sealed partial class LanguageTests(AppFixture app)
             Assert.True(different.Count == 0, string.Join('\n', different));
             changed["settings General"].Except(english["settings General"]).Any().Should().Be(to != "en", $"the page is in {to}");
         }
+    }
+
+    /// <summary>
+    /// A list that scrolls only makes the rows around what it shows, and how many depends on what it showed before. Other tests
+    /// may have added many videos and downloads.
+    /// </summary>
+    private static async Task KeepShortListsAsync(MakeItOfflineDbContext library)
+    {
+        // Few enough to be seen without scrolling
+        var videos = await library.Videos.OrderBy(v => v.Id).Select(v => v.Id).Skip(AppFixture.SeededDownloads - 1).Take(2).ToListAsync();
+        await library.DownloadQueue.Where(d => d.VideoId == null || !videos.Contains(d.VideoId.Value)).ExecuteDeleteAsync();
+        await library.DownloadHistories.Where(d => !videos.Contains(d.VideoId)).ExecuteDeleteAsync();
+        await library.Videos.Where(v => !videos.Contains(v.Id)).ExecuteDeleteAsync();
+        (await library.Videos.CountAsync()).Should().Be(2, "one downloaded and one that is not");
     }
 
     private static async Task ChooseLanguageAsync(AppFixture.OtherApp other, string from, string to)

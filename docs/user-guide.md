@@ -367,6 +367,10 @@ The strip above the list switches views: **All videos**, **Not downloaded**, **N
   view shows the last … days** changes the days; 0 shows only the videos downloaded or found since the latest check or
   download started.
 
+Finished downloads appear in the Library by themselves, where the sort order puts them. If you have scrolled down, the
+rows you are reading stay in place. While a video's menu is open, the list waits until you close it. To see videos that
+a check just found, press `F5`.
+
 Right-click a view for **Mark all videos as**, **Descriptions**, **Export…** and **Details…**. They work on the videos
 the view shows now, with the selected channel, the search and the filters.
 
