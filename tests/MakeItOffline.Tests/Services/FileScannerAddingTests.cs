@@ -9,6 +9,7 @@ using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels;
+using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -21,7 +22,7 @@ namespace MakeItOffline.Tests.Services;
 public sealed class FileScannerAddingTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "MakeItOfflineTests", "FileScannerAdding", Guid.NewGuid().ToString("N"));
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly MakeItOfflineDbContext _context;
 
     public FileScannerAddingTests()
@@ -40,7 +41,7 @@ public sealed class FileScannerAddingTests : IDisposable
     }
 
     private MakeItOfflineDbContext NewContext() =>
-        new(new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options);
+        new(new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options);
 
     private string Write(string name, string text = "media")
     {

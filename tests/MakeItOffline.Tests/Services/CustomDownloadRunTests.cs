@@ -29,7 +29,7 @@ namespace MakeItOffline.Tests.Services;
 /// </summary>
 public sealed class CustomDownloadRunTests : IAsyncLifetime
 {
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "MakeItOfflineTests", "CustomDownloadRuns", Guid.NewGuid().ToString("N"));
     private readonly AppSettings _settings = new();
     private readonly FakeYtDlpRunner _ytDlp = new();
@@ -46,7 +46,7 @@ public sealed class CustomDownloadRunTests : IAsyncLifetime
         Directory.CreateDirectory(_folder);
         _settings.DownloadFolder = _folder;
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         await using (var context = new MakeItOfflineDbContext(options))
             await context.Database.EnsureCreatedAsync();
         _factory = new TestDbContextFactory(options);

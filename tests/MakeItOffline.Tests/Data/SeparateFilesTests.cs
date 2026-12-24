@@ -27,7 +27,7 @@ namespace MakeItOffline.Tests.Data;
 /// </summary>
 public sealed class SeparateFilesTests : IDisposable
 {
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly TestDbContextFactory _factory;
     private readonly string _root = Path.Combine(Path.GetTempPath(), "MakeItOfflineTests", $"separate-{Guid.NewGuid():N}");
     private readonly string _downloads;
@@ -37,7 +37,7 @@ public sealed class SeparateFilesTests : IDisposable
     public SeparateFilesTests()
     {
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(options))
             context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(options);

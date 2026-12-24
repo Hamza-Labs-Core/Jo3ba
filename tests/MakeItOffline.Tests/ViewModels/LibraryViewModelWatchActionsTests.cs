@@ -39,9 +39,9 @@ public sealed class LibraryViewModelWatchActionsTests : IDisposable, IAsyncLifet
     public LibraryViewModelWatchActionsTests()
     {
         SystemShell.IsSuppressed = true;
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         var factory = new TestDbContextFactory(options);

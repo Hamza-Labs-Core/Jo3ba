@@ -79,7 +79,7 @@ public sealed class OtherSiteSubscriptionTests : IDisposable
           {"_type":"url","ie_key":"Youtube","id":"jNQXAC9IVRw","title":"Short","url":"https://www.youtube.com/shorts/jNQXAC9IVRw"}]}
         """;
 
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly TestDbContextFactory _factory;
     private readonly ChannelRepository _channels;
     private readonly PlaylistRepository _playlists;
@@ -95,7 +95,7 @@ public sealed class OtherSiteSubscriptionTests : IDisposable
     public OtherSiteSubscriptionTests()
     {
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(options))
             context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(options);
@@ -439,7 +439,7 @@ public sealed class OtherSiteSubscriptionTests : IDisposable
     public async Task AnAddressWithAnotherAddedPart_ShouldBeFoundWithTheIndex()
     {
         var commands = new List<string>();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection)
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString)
             .LogTo(commands.Add, [Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.CommandExecuted]).Options;
         var videos = new VideoRepository(new TestDbContextFactory(options));
         await _videos.AddAsync(new Video { Url = "https://example.org/v/7" + Smuggle + "1", Title = "Seven", Status = DownloadStatus.Queued });

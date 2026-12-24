@@ -8,6 +8,7 @@ using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -423,9 +424,9 @@ public sealed class DataFolderRenameTests : IDisposable
         var oldResult = Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "translations", "v.ar.srt");
         var videoFile = Path.Combine(_root, "Videos", "Make-It-Offline", "v.mp4");
 
-        using var connection = new SqliteConnection("DataSource=:memory:");
+        using var connection = TestDatabase.InMemory();
         connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(options))
         {
             context.Database.EnsureCreated();
@@ -461,9 +462,9 @@ public sealed class DataFolderRenameTests : IDisposable
         var stored = Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "clips", "v.mp4");
         var current = Path.Combine(AppPaths.LocalRoot, "Jo3ba", "clips", "v.mp4");
 
-        using var connection = new SqliteConnection("DataSource=:memory:");
+        using var connection = TestDatabase.InMemory();
         connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection.ConnectionString).Options;
         using var context = new MakeItOfflineDbContext(options);
         context.Database.EnsureCreated();
         context.Videos.Add(new Video { Url = "https://example.com/v", Title = "v", FilePath = stored });
@@ -603,9 +604,9 @@ public sealed class DataFolderRenameTests : IDisposable
         var oldTools = Path.Combine(AppPaths.LocalRoot, "Make-It-Offline", "tools");
         var newTools = Path.Combine(AppPaths.LocalRoot, "Jo3ba", "tools");
 
-        using var connection = new SqliteConnection("DataSource=:memory:");
+        using var connection = TestDatabase.InMemory();
         connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(options))
         {
             context.Database.EnsureCreated();

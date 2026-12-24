@@ -37,11 +37,11 @@ public class LargeLibraryTests : IDisposable
         _output = output;
 
         // Create in-memory database for testing
-        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection = TestDatabase.InMemory();
         _connection.Open();
 
         var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>()
-            .UseSqlite(_connection)
+            .UseSqlite(_connection.ConnectionString)
             .Options;
 
         _context = new MakeItOfflineDbContext(options);

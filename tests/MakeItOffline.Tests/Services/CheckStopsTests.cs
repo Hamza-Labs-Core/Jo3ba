@@ -29,7 +29,7 @@ namespace MakeItOffline.Tests.Services;
 /// </summary>
 public sealed class CheckStopsTests : IDisposable
 {
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly MakeItOfflineDbContext _context;
     private readonly TestDbContextFactory _factory;
     private readonly ChannelRepository _channels;
@@ -44,7 +44,7 @@ public sealed class CheckStopsTests : IDisposable
     public CheckStopsTests()
     {
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         _context = new MakeItOfflineDbContext(options);
         _context.Database.EnsureCreated();
         _factory = new TestDbContextFactory(options);

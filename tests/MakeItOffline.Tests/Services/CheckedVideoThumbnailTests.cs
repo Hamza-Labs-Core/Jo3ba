@@ -32,7 +32,7 @@ public sealed class CheckedVideoThumbnailTests : IDisposable
     private const string Large = "https://i.example/aaaaaaaaaaa/large.jpg?sqp=2";
     private const string Gateways = "Proton 1=socks5h://127.0.0.1:18120\nProton 2=socks5h://127.0.0.1:18121";
 
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "jo3ba-thumbs-" + Guid.NewGuid().ToString("N"));
     private readonly ChannelRepository _channels;
     private readonly PlaylistRepository _playlists;
@@ -44,7 +44,7 @@ public sealed class CheckedVideoThumbnailTests : IDisposable
     public CheckedVideoThumbnailTests()
     {
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(options))
             context.Database.EnsureCreated();
         var factory = new TestDbContextFactory(options);

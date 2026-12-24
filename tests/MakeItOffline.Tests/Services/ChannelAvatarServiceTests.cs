@@ -339,9 +339,9 @@ public class ChannelAvatarServiceTests : IDisposable
     [Fact]
     public async Task SubscriptionService_FetchChannelMetadataAndCheck_ShouldCacheAvatarAndBannerLocally()
     {
-        await using var connection = new SqliteConnection("DataSource=:memory:");
+        await using var connection = TestDatabase.InMemory();
         await connection.OpenAsync();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection.ConnectionString).Options;
         await using (var initCtx = new MakeItOfflineDbContext(options))
             await initCtx.Database.EnsureCreatedAsync();
 

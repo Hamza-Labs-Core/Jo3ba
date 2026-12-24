@@ -8,6 +8,7 @@ using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
+using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -20,7 +21,7 @@ namespace MakeItOffline.Tests.Services;
 public sealed class ConvertedOriginalsTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("jo3ba-originals-").FullName;
-    private readonly SqliteConnection _connection = new("Data Source=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly Factory _factory;
     private readonly FakeTrash _trash = new();
     private readonly FailingSaves _saving = new();
@@ -30,7 +31,7 @@ public sealed class ConvertedOriginalsTests : IDisposable
     public ConvertedOriginalsTests()
     {
         _connection.Open();
-        _factory = new Factory(new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).AddInterceptors(_saving).Options);
+        _factory = new Factory(new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).AddInterceptors(_saving).Options);
         using var db = _factory.CreateDbContext();
         db.Database.EnsureCreated();
         _video = new Video { Title = "Talk", Url = "https://example.com/talk", FilePath = Make("talk.webm"), ThumbnailFilePath = Make("talk.jpg") };

@@ -37,9 +37,9 @@ public sealed class OutputTemplatePresetsTests
     [Fact]
     public void ProfileEditorViewModel_AppliesPresetAndUpdatesLivePreview()
     {
-        using var connection = new SqliteConnection("DataSource=:memory:");
+        using var connection = TestDatabase.InMemory();
         connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection.ConnectionString).Options;
         using (var ctx = new MakeItOfflineDbContext(options))
             ctx.Database.EnsureCreated();
 

@@ -26,7 +26,7 @@ public sealed class ChannelHomeCheckTests : IDisposable
 {
     private const string Home = "https://www.youtube.com/@several";
     private const string ChannelId = "UCaaaaaaaaaaaaaaaaaaaaaa";
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    private readonly SqliteConnection _connection = TestDatabase.InMemory();
     private readonly ChannelRepository _channels;
     private readonly PlaylistRepository _playlists;
     private readonly VideoRepository _videos;
@@ -37,7 +37,7 @@ public sealed class ChannelHomeCheckTests : IDisposable
     public ChannelHomeCheckTests()
     {
         _connection.Open();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options;
         using (var context = new MakeItOfflineDbContext(options))
             context.Database.EnsureCreated();
         var factory = new TestDbContextFactory(options);

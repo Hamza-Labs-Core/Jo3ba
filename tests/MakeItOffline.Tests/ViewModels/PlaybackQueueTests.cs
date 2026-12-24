@@ -11,6 +11,7 @@ using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels;
+using MakeItOffline.Tests.Fixtures;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -430,9 +431,9 @@ public sealed class PlaybackQueueTests : IDisposable
     [Fact]
     public async Task VideoRepository_PlaylistOrder_PreservesExactPlaylistPositionsForPlaybackQueue()
     {
-        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await using var connection = TestDatabase.InMemory();
         await connection.OpenAsync();
-        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection).Options;
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection.ConnectionString).Options;
         await using (var init = new MakeItOfflineDbContext(options))
         {
             await init.Database.EnsureCreatedAsync();
