@@ -286,7 +286,7 @@ public sealed class LibraryViewModelStatesTests : IDisposable
         await WaitAsync(library);
 
         library.SelectedVideos.Should().BeEmpty();
-        library.ActionResult.Should().Be("Marked 2 videos as not new (1 changed).");
+        library.ActionResult.Should().Be("Marked 2 videos as not new. 1 changed.");
         library.Videos.Should().OnlyContain(v => !v.IsNew);
     }
 

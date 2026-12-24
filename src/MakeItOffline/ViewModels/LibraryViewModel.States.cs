@@ -378,7 +378,7 @@ public partial class LibraryViewModel
                 SelectedVideos.Clear();
             ShowResult(video != null
                 ? done($"\"{video.Title}\"")
-                : $"{done(ids.Count == 1 ? Loc.T("Library.T1Video") : Loc.F("Library.CountVideos", ids.Count)).TrimEnd('.')}{Loc.F("Library.NChanged", changed)}");
+                : Loc.Together(done(ids.Count == 1 ? Loc.T("Library.T1Video") : Loc.F("Library.CountVideos", ids.Count)), Loc.F("Library.NChanged", changed)));
         }
         catch (Exception ex)
         {

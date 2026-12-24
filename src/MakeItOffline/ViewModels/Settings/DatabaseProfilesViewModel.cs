@@ -35,8 +35,8 @@ public partial class DatabaseProfilesViewModel : ViewModelBase
     {
         var active = _profiles.GetActiveProfile();
         var file = new FileInfo(active.DatabasePath);
-        var size = file.Exists ? $"{file.Length / 1048576d:N2} MB" : Loc.T("DatabaseProfiles.FileUnavailable");
-        ActiveName = $"{active.Name}  ·  {size}";
+        var size = file.Exists ? Loc.Text($"{file.Length / 1048576d:N2} MB") : Loc.T("DatabaseProfiles.FileUnavailable");
+        ActiveName = Loc.Text($"{active.Name}  ·  {size}");
         ActivePath = active.DatabasePath;
         Rows = _profiles.GetProfiles().Select(p => new DatabaseRow(this, p, p.Id == active.Id)).ToList();
     }

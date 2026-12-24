@@ -72,6 +72,9 @@ public sealed partial class LanguageTests(AppFixture app)
             // A drop-down shows one of its choices; the others are read too. Once is enough: it takes the longest.
             foreach (var dropDown in language != "de" ? [] : controls.Select(line => DropDown().Match(line)).Where(match => match.Success))
                 lines.AddRange(Lines((await other.TryRunAsync("options", dropDown.Groups[1].Value)).Output));
+            // A tab that keeps the width of the old language cuts its new name off
+            foreach (var found in controls.Select(line => Tab().Match(line)).Where(match => match.Success))
+                lines.Add($"{found.Groups[2].Value} is {Width(await other.RunAsync("get", found.Groups[1].Value, "bounds"))} wide");
             // Which of the two it says depends on what was changed since the start
             lines.RemoveAll(line => line == catalog["Settings.AllChangesSaved"] || line == catalog["Settings.ChangesAreSavedAutomatically"]);
             texts[page] = lines.Select(line => Changing().Replace(line, "0")).ToList();
@@ -82,6 +85,16 @@ public sealed partial class LanguageTests(AppFixture app)
 
     [GeneratedRegex(@"^(e\d+)\s+combobox\b")]
     private static partial Regex DropDown();
+
+    [GeneratedRegex(@"^(e\d+)\s+tab\s+(.*)$")]
+    private static partial Regex Tab();
+
+    /// <summary>From "left top right bottom", in letters, because the digits of a page are not compared.</summary>
+    private static string Width(string bounds)
+    {
+        var sides = bounds.Trim().Split(' ').Select(int.Parse).ToArray();
+        return string.Concat((sides[2] - sides[0]).ToString().Select(digit => (char)('a' + digit - '0')));
+    }
 
     /// <summary>What changes by itself: the references of the controls, and numbers such as times and free space.</summary>
     [GeneratedRegex(@"^e\d+|[\d٠-٩]+([.,:٫][\d٠-٩]+)*")]

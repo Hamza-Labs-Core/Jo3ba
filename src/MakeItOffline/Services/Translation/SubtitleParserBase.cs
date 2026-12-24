@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Threading.Tasks;
@@ -139,16 +140,16 @@ public abstract class SubtitleParserBase : ISubtitleParser
         // Replace comma with period for consistent parsing
         timeString = timeString.Replace(',', '.');
 
-        if (TimeSpan.TryParse(timeString, out var result))
+        if (TimeSpan.TryParse(timeString, CultureInfo.InvariantCulture, out var result))
             return result;
 
         // Try custom parsing for HH:MM:SS.mmm format
         var parts = timeString.Split(':');
         if (parts.Length == 3)
         {
-            if (int.TryParse(parts[0], out var hours) &&
-                int.TryParse(parts[1], out var minutes) &&
-                double.TryParse(parts[2], out var seconds))
+            if (int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var hours) &&
+                int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var minutes) &&
+                double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds))
             {
                 var totalSeconds = seconds;
                 var wholeSeconds = (int)totalSeconds;

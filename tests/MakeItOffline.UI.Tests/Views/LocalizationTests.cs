@@ -6,6 +6,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -151,6 +152,64 @@ public partial class LocalizationTests
             localization.SetLanguage("en");
             Loc.Use(null);
             window.Close();
+        }
+    }
+
+    /// <summary>A number box reads what is typed, whichever sign stands before the decimals and whatever the language is.</summary>
+    [AvaloniaFact]
+    public void NumberBoxesReadEveryDecimalSeparatorInEveryLanguage()
+    {
+        using var localization = new LocalizationService(new AppSettings(), new LoggerService());
+        Loc.Use(localization);
+        NumberBoxFormat.Register();
+        var box = new NumericUpDown { Value = 7m, Increment = 0.25m, FormatString = "0.##" };
+        var whole = new NumericUpDown { Value = 7m, FormatString = "0" };
+        var window = new Window { Content = new StackPanel { Children = { box, whole } } };
+        var wrong = new List<string>();
+        try
+        {
+            window.Show();
+            foreach (var language in LocalizationService.Codes)
+            {
+                localization.SetLanguage(language);
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                foreach (var (typed, number) in new[]
+                         {
+                             ("0.5", 0.5m), ("0,5", 0.5m), ("0\u066b5", 0.5m), ("2.25", 2.25m), ("2,25", 2.25m), ("2\u066b25", 2.25m),
+                             ("12", 12m), ("1.234", 1.234m), ("-1,5", -1.5m)
+                         })
+                {
+                    box.Value = 7m;
+                    Type(box, typed);
+                    if (box.Value != number)
+                        wrong.Add($"{language}: \"{typed}\" is {box.Value}");
+                }
+
+                Type(whole, "1500");
+                if (whole.Value != 1500m)
+                    wrong.Add($"{language}: \"1500\" is {whole.Value}");
+                Type(whole, "1.5.0");
+                if (whole.Value != 1500m)
+                    wrong.Add($"{language}: \"1.5.0\" is {whole.Value}");
+            }
+
+            Assert.True(wrong.Count == 0, string.Join("\n", wrong));
+        }
+        finally
+        {
+            localization.SetLanguage("en");
+            Loc.Use(null);
+            window.Close();
+        }
+
+        void Type(NumericUpDown number, string text)
+        {
+            var input = number.GetVisualDescendants().OfType<TextBox>().Single();
+            input.Focus();
+            input.SelectAll();
+            window.KeyTextInput(text);
+            window.KeyPressQwerty(global::Avalonia.Input.PhysicalKey.Enter, global::Avalonia.Input.RawInputModifiers.None);
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         }
     }
 

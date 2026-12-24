@@ -105,6 +105,31 @@ public sealed class SavedTextsTests : IDisposable
         Assert.EndsWith("Vom Benutzer abgebrochen", Loc.Text($"Film: {"Cancelled by user"}"));
     }
 
+    /// <summary>What an older version saved, in the wording and with the numbers of its time.</summary>
+    [Fact]
+    public void WordingsOfOlderVersionsAreReadBack()
+    {
+        var lost = new System.Collections.Generic.List<string>();
+        foreach (var (from, texts) in SavedTexts.OlderWordings)
+        {
+            foreach (var (key, text) in texts)
+            {
+                var saved = string.Format(CultureInfo.GetCultureInfo(from), text, 12, 34, 9);
+                foreach (var to in Languages)
+                {
+                    _language.SetLanguage(to);
+                    var expected = Loc.F(key, 12, 34, 9);
+                    if (Loc.Shown(saved) != expected)
+                        lost.Add($"{from} to {to}, {key}: {Loc.Shown(saved)}");
+                }
+            }
+        }
+
+        Assert.Empty(lost);
+        _language.SetLanguage("en");
+        Assert.Equal("It is in the library with its details, not downloaded.", Loc.Shown("Es ist mit seinen Angaben in der Bibliothek, nicht heruntergeladen."));
+    }
+
     [Fact]
     public void LongResultsAreReadLineByLineAndToolOutputIsLeftAlone()
     {

@@ -473,7 +473,7 @@ public partial class QueueViewModel : ViewModelBase
     private void ShowTotalSpeed()
     {
         var total = QueueItems.Where(i => i.Status == DownloadStatus.Downloading).Sum(i => i.DownloadSpeedBytesPerSecond);
-        FormattedTotalSpeed = FormatBytes((long)total) + "/s";
+        FormattedTotalSpeed = Loc.Text($"{FormatBytes((long)total)}/s");
     }
 
     private void NotifyQueueActionStates()
@@ -1565,7 +1565,7 @@ public partial class QueueViewModel : ViewModelBase
             order++;
             len /= 1024;
         }
-        return $"{len:0.##} {sizes[order]}";
+        return Loc.Text($"{len:0.##} {sizes[order]}");
     }
 
     /// <summary>

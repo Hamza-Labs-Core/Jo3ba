@@ -73,6 +73,57 @@ public sealed partial class LanguageSwitchTests : IDisposable
         Assert.Equal("Library", page.Status);
     }
 
+    /// <summary>Another thread writes into the page while its text is made again.</summary>
+    private sealed class WritesMeanwhile(Page page) : IFormattable
+    {
+        public bool IsOn { get; set; }
+
+        public string ToString(string? format, IFormatProvider? provider)
+        {
+            if (IsOn)
+                page.Status = "newer";
+            return "x";
+        }
+    }
+
+    [Fact]
+    public void ATextSetDuringTheChangeOfLanguageIsKept()
+    {
+        var page = new Page();
+        var meanwhile = new WritesMeanwhile(page);
+        page.Status = Loc.F("DownloadRules.CouldNotDelete", "x", meanwhile);
+        page.Typed = string.Empty;
+        page.Typed = Loc.T("Nav.Library");
+        meanwhile.IsOn = true;
+        _language.SetLanguage("de");
+
+        Assert.Equal("newer", page.Status);
+        Assert.Equal("Mediathek", page.Typed);
+    }
+
+    /// <summary>Sizes and results that are kept as a finished text.</summary>
+    [Fact]
+    public void SizesFollowTheNumberFormatOfTheLanguage()
+    {
+        var path = System.IO.Path.GetTempFileName();
+        try
+        {
+            System.IO.File.WriteAllBytes(path, new byte[1572864]);
+            var profile = new DatabaseProfile("1", "Films", path, default, default);
+            var profiles = Mock.Of<IDatabaseProfileService>(service => service.GetActiveProfile() == profile && service.GetProfiles() == new[] { profile });
+            var page = new DatabaseProfilesViewModel(profiles, Mock.Of<ILoggerService>());
+            foreach (var code in new[] { "de", "fr", "en" })
+            {
+                _language.SetLanguage(code);
+                Assert.Equal($"Films  ·  {1.5.ToString("N2", Loc.Culture)} MB", page.ActiveName);
+            }
+        }
+        finally
+        {
+            System.IO.File.Delete(path);
+        }
+    }
+
     [Fact]
     public void NoSetterRunsAndOnlyTheWindowsAreTold()
     {

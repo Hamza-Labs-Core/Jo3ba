@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text.Json;
 using Avalonia.Controls;
@@ -208,11 +209,37 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
         strings.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value)
             ? value : english.GetValueOrDefault(key, key);
 
+    /// <summary>
+    /// The texts of a language whose keys fit <paramref name="isWanted"/>. The others are not made, which matters for a
+    /// language that is not shown: a whole catalog is more than a megabyte.
+    /// </summary>
+    internal static List<(string Key, string Text)> ReadCatalog(string code, Func<string, bool> isWanted)
+    {
+        using var stream = OpenCatalog(code);
+        var bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        var reader = new Utf8JsonReader(bytes);
+        var texts = new List<(string, string)>();
+        while (reader.Read())
+        {
+            if (reader.TokenType != JsonTokenType.PropertyName)
+                continue;
+            var key = reader.GetString()!;
+            reader.Read();
+            if (isWanted(key))
+                texts.Add((key, reader.GetString()!));
+        }
+
+        return texts;
+    }
+
+    private static Stream OpenCatalog(string code) =>
+        typeof(LocalizationService).Assembly.GetManifestResourceStream($"MakeItOffline.Avalonia.Localization.{code}.json")
+        ?? throw new InvalidOperationException($"Missing interface language resource '{code}'.");
+
     internal static IReadOnlyDictionary<string, string> LoadCatalog(string code)
     {
-        using var stream = typeof(LocalizationService).Assembly.GetManifestResourceStream(
-            $"MakeItOffline.Avalonia.Localization.{code}.json")
-            ?? throw new InvalidOperationException($"Missing interface language resource '{code}'.");
+        using var stream = OpenCatalog(code);
         return JsonSerializer.Deserialize<Dictionary<string, string>>(stream)
                ?? throw new InvalidOperationException($"Empty interface language resource '{code}'.");
     }

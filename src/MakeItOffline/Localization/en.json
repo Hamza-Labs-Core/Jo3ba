@@ -5352,7 +5352,7 @@
   "Library.RefreshedRenamed": "Refreshed: {0} → {1}",
   "Library.RefreshedTitle": "Refreshed: {0}",
   "Library.VideoMissingFallback": "Video is missing on disk or unavailable online",
-  "Library.NChanged": " ({0} changed).",
+  "Library.NChanged": " {0} changed.",
   "Library.NearDateUploaded": "Uploaded",
   "OptionFile.ProfileFoldersLeftOut": "Folders with a full path were left out of the profile “{0}”."
 }

@@ -4,7 +4,9 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.Services;
@@ -28,6 +30,9 @@ internal static class ShownText
     private static readonly ConditionalWeakTable<object, object?> Shown = new();
     private static readonly ConditionalWeakTable<object, Action> Followers = new();
     private static readonly ConcurrentDictionary<Type, Texts> TypesTexts = new();
+    private static readonly ConcurrentDictionary<FieldInfo, Action<object, string, string>> Swaps = new();
+    private static readonly MethodInfo CompareExchange = typeof(Interlocked).GetMethods()
+        .Single(method => method is { Name: nameof(Interlocked.CompareExchange), IsGenericMethod: true }).MakeGenericMethod(typeof(string));
 
     /// <summary>What of a type follows the language: the fields that store text, and the properties a binding reads.</summary>
     private sealed record Texts(FieldInfo[] Fields, PropertyChangedEventArgs[] Properties);
@@ -55,7 +60,7 @@ internal static class ShownText
             foreach (var field in TextsOf(item).Fields)
             {
                 if (field.GetValue(item) is string text && Loc.Again(text) is { } again && !ReferenceEquals(text, again))
-                    field.SetValue(item, again);
+                    Swaps.GetOrAdd(field, SwapOf)(item, again, text);
             }
         }
 
@@ -67,6 +72,25 @@ internal static class ShownText
 
         foreach (var follower in Followers.Select(pair => pair.Value).ToList())
             follower();
+    }
+
+    /// <summary>
+    /// Writes a field only while it still holds the text that was read: a download or a check can set it on its own
+    /// thread at that moment, and what it wrote is newer.
+    /// </summary>
+    private static Action<object, string, string> SwapOf(FieldInfo field)
+    {
+        var method = new DynamicMethod("Swap", null, [typeof(object), typeof(string), typeof(string)], typeof(ShownText), skipVisibility: true);
+        var code = method.GetILGenerator();
+        code.Emit(OpCodes.Ldarg_0);
+        code.Emit(OpCodes.Castclass, field.DeclaringType!);
+        code.Emit(OpCodes.Ldflda, field);
+        code.Emit(OpCodes.Ldarg_1);
+        code.Emit(OpCodes.Ldarg_2);
+        code.Emit(OpCodes.Call, CompareExchange);
+        code.Emit(OpCodes.Pop);
+        code.Emit(OpCodes.Ret);
+        return method.CreateDelegate<Action<object, string, string>>();
     }
 
     private static Texts TextsOf(object item) => TypesTexts.GetOrAdd(item.GetType(), static type =>

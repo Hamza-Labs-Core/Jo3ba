@@ -32,6 +32,7 @@ public partial class App : Application
         AvaloniaXamlLoader.Load(this);
         Behaviors.CopyMenu.Register();
         Behaviors.NumberBoxFormat.Register();
+        Behaviors.LanguageLayout.Register();
     }
 
     public override void OnFrameworkInitializationCompleted()

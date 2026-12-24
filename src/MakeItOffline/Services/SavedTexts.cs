@@ -28,6 +28,40 @@ internal static class SavedTexts
         "Clips.Splitting", "Clips.NotSplitPartsRemoved", "Clips.SplitProblem", "Clips.NoClipsChosen", "Clips.NoFFmpeg", "Clips.NoFile", "Clips.NoNewFile",
         "Clips.CouldNotMakeFolder", "Clips.ClipIsEmpty", "Clips.StoppedAfter", "Clips.FFmpegExited"];
 
+    /// <summary>Wordings of older versions, which are still in the queue, the videos and the schedules of the user.</summary>
+    internal static readonly Dictionary<string, (string Key, string Text)[]> OlderWordings = new()
+    {
+        ["de"] =
+        [
+            ("Download.ProxyListEmpty", "Die Proxy-Liste hat keinen nutzbaren Proxy, daher wurde nichts heruntergeladen. Fügen Sie einen unter Einstellungen → Netzwerk hinzu oder schalten Sie den Proxy aus."),
+            ("Download.EveryProxyResting", "Alle Proxys der Liste ({0}) pausieren nach einer Sperre oder einer fehlgeschlagenen Verbindung. Versuchen Sie es später erneut."),
+            ("Download.ProxyListNoUsableProxy", "Die Proxy-Liste hat keinen nutzbaren Proxy. Fügen Sie einen unter Einstellungen → Netzwerk hinzu oder schalten Sie den Proxy aus."),
+            ("Download.EveryProxyRestingNoCount", "Alle Proxys der Liste pausieren nach einer Sperre oder einer fehlgeschlagenen Verbindung. Versuchen Sie es später erneut."),
+            ("CustomDownloads.NeedsName", "Geben Sie dem Download einen Namen."),
+            ("CustomDownloads.DontDownloadSkipped", "{0} ausgelassen, weil „Nicht laden“ an ist."),
+            ("Redownload.OldCopyWaiting", "Die alte Kopie dieses Videos konnte noch nicht zurückgelegt werden: {0}. Schließen Sie das Programm, das sie verwendet, und versuchen Sie es erneut."),
+            ("Redownload.OldFileInUse", "Die alte Datei wird gerade verwendet, daher wurde das Video nicht erneut heruntergeladen: {0}. Schließen Sie das Programm, das sie verwendet, und versuchen Sie es erneut."),
+            ("Redownload.OldFileBack", "Die alte Datei des Videos ist wieder in der Bibliothek."),
+            ("Download.ClipNeedsYtDlp", "{0} kann keinen Teil eines Videos herunterladen. Wählen Sie yt-dlp unter Einstellungen → Tools und Updates, oder laden Sie das ganze Video herunter und schneiden Sie den Clip daraus."),
+            ("Download.TemporaryHasFile", "Dieses Video hat bereits eine Datei und wurde deshalb nicht vorübergehend heruntergeladen: {0}. Spielen Sie es in der Bibliothek ab. Wenn die Datei fehlt, laden Sie das Video in der Bibliothek erneut herunter."),
+            ("Queue.CheckedOnlyAdded", "Es ist mit seinen Angaben in der Bibliothek, nicht heruntergeladen."),
+        ],
+        ["fr"] =
+        [
+            ("Clips.StoppedAfter", "Arrêté après {0} clips sur {1}."),
+            ("Clips.Splitting", "Découpage de la vidéo en clips…"),
+            ("Clips.NotSplitPartsRemoved", "Pas de découpage en clips : SponsorBlock ou une règle de chapitres a retiré des parties, les horodatages ne correspondent plus"),
+            ("Clips.SplitProblem", "La vidéo n’a pas été entièrement découpée en clips : {0}"),
+        ],
+        ["ar"] =
+        [
+            ("SettingsValidator.StallMinutesRange", "يُعد التنزيل متوقفًا بعد {0} إلى {1} دقيقة بلا تقدم."),
+            ("CustomDownloads.QueuedVideos", "أُضيف {0} من {1} فيديو إلى قائمة الانتظار بـ \"{2}\"."),
+            ("Clips.StoppedAfter", "توقف بعد {0} من {1} مقاطع."),
+            ("Queue.ListSkippedAfterErrors", "فشل. فشلت {0} من تنزيلات قناته أو قائمة تشغيله، لذلك أُزيلت {1} تنزيلات منتظرة من قائمة الانتظار (ملف التنزيل الشخصي)"),
+        ],
+    };
+
     // Longer than any of ours, e.g. the output of a tool; only its lines are looked at
     private const int LongestText = 2000;
     private const int LongestList = 100_000;
@@ -42,6 +76,8 @@ internal static class SavedTexts
     private sealed class Pattern
     {
         private readonly string _text;
+        // The longest part between the places
+        private readonly string _words;
         private readonly List<(int Index, string Format)> _places = [];
         // Made on first use, by any thread. Which place each group of the expression is: several for a place whose words
         // depend on its number.
@@ -53,6 +89,7 @@ internal static class SavedTexts
             text = WithoutMarks(text);
             _text = text;
             _expression = new(ToRegex);
+            _words = Unescape(Place.Replace(text, "\0").Split('\0').MaxBy(words => words.Length)!);
             foreach (Match place in Place.Matches(text))
                 _places.Add((int.Parse(place.Groups[1].Value, CultureInfo.InvariantCulture), place.Groups[2].Value));
         }
@@ -73,6 +110,9 @@ internal static class SavedTexts
             if (!HasPlaces)
                 return sentence == Unescape(_text) ? [] : null;
 
+            // Without its words it cannot be this text, and an expression for each of the texts would take megabytes
+            if (!sentence.Contains(_words, StringComparison.Ordinal))
+                return null;
             var (regex, groups) = _expression.Value;
             Match match;
             try
@@ -262,9 +302,9 @@ internal static class SavedTexts
     }
 
     private static Dictionary<string, List<Pattern>> Read(string code) =>
-        LocalizationService.LoadCatalog(code)
-            .Where(pair => Prefixes.Any(prefix => pair.Key.StartsWith(prefix, StringComparison.Ordinal)))
-            .Select(pair => (Value: WithoutMarks(pair.Value), Pattern: new Pattern(pair.Key, pair.Value)))
+        LocalizationService.ReadCatalog(code, key => Prefixes.Any(prefix => key.StartsWith(prefix, StringComparison.Ordinal)))
+            .Concat(OlderWordings.GetValueOrDefault(code) ?? [])
+            .Select(text => (Value: WithoutMarks(text.Text), Pattern: new Pattern(text.Key, text.Text)))
             // The text that says the most comes first: "Failed: {0}" also fits "Failed: no space on {0}"
             .OrderByDescending(text => text.Pattern.FixedLength)
             .GroupBy(text => FirstWord(text.Value), text => text.Pattern)

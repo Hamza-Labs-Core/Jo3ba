@@ -5352,7 +5352,7 @@
   "Library.RefreshedRenamed": "Actualizado: {0} → {1}",
   "Library.RefreshedTitle": "Actualizado: {0}",
   "Library.VideoMissingFallback": "El vídeo no está en el disco o no está disponible online",
-  "Library.NChanged": " ({0} cambiados).",
+  "Library.NChanged": " {0} cambiados.",
   "Library.NearDateUploaded": "Subido",
   "OptionFile.ProfileFoldersLeftOut": "Se omitieron del perfil «{0}» las carpetas con ruta completa."
 }
