@@ -134,7 +134,7 @@ public sealed class TartubeContainerFolderTests
     [Fact]
     public void ExternalDir_ShouldTakePrecedenceOverFolderTree_AndWorkWithoutDownloadsPath()
     {
-        var extPath = Path.Combine("E:", "Archive", "CustomChannel");
+        var extPath = Path.Combine(OperatingSystem.IsWindows() ? @"E:\" : "/", "Archive", "CustomChannel");
         var channel = new TartubeMediaObject { Type = "channel", DbId = 10, Name = "Band", ExternalDir = extPath };
         var downloads = Path.Combine("D:", "tartube-data", "downloads");
 
