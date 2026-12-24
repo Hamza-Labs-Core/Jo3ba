@@ -238,18 +238,34 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
             : CultureInfo.GetCultureInfo(code);
 
     /// <summary>
-    /// The fonts of the windows for a language whose characters are drawn differently from country to country, or null for
-    /// the theme's own. The system picks one of them without knowing the language: Simplified Chinese came out in a
-    /// Traditional font, with its commas in the middle of the line. A font the computer lacks is passed over.
+    /// The fonts for a language whose characters are drawn differently from country to country, best first; none for the
+    /// others. Left alone, the system picks one without knowing the language: Simplified Chinese came out in a
+    /// Traditional font, with its commas in the middle of the line.
     /// </summary>
-    internal static string? FontsFor(string code) => code switch
+    internal static IReadOnlyList<string> FontsFor(string code) => code switch
     {
-        "zh-Hans" => "fonts:Inter#Inter, Microsoft YaHei UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, Noto Sans SC, Source Han Sans SC, WenQuanYi Micro Hei",
-        "zh-Hant" => "fonts:Inter#Inter, Microsoft JhengHei UI, Microsoft JhengHei, PingFang TC, Noto Sans CJK TC, Noto Sans TC, Source Han Sans TC",
-        "ja" => "fonts:Inter#Inter, Yu Gothic UI, Meiryo UI, Hiragino Sans, Noto Sans CJK JP, Noto Sans JP, Source Han Sans JP",
-        "ko" => "fonts:Inter#Inter, Malgun Gothic, Apple SD Gothic Neo, Noto Sans CJK KR, Noto Sans KR, Source Han Sans KR",
-        _ => null
+        "zh-Hans" => ["Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "WenQuanYi Micro Hei"],
+        "zh-Hant" => ["Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans CJK TC", "Noto Sans TC", "Source Han Sans TC"],
+        "ja" => ["Yu Gothic UI", "Meiryo UI", "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP", "Source Han Sans JP"],
+        "ko" => ["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", "Source Han Sans KR"],
+        _ => []
     };
+
+    /// <summary>
+    /// The first of <paramref name="fonts"/> the computer has, or null. It is loaded here on purpose: for a character the
+    /// theme's font lacks, Avalonia looks only in fonts that were loaded before, and passes over one that is only named.
+    /// </summary>
+    private string? LoadFirstFont(IReadOnlyList<string> fonts)
+    {
+        // Without an application (unit tests) there are no fonts
+        if (fonts.Count == 0 || global::Avalonia.Application.Current == null)
+            return null;
+
+        var font = fonts.FirstOrDefault(name =>
+            FontManager.Current.SystemFonts.TryGetGlyphTypeface(name, FontStyle.Normal, FontWeight.Normal, FontStretch.Normal, out _));
+        _logger.LogInformation("Interface font for {Language}: {Font}", CurrentLanguage, font ?? "none of the known ones, the system chooses");
+        return font;
+    }
 
     private void ApplyResources()
     {
@@ -257,8 +273,8 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
 
         // Build off-tree so one switch doesn't invalidate the entire UI once per key.
         var catalog = new ResourceDictionary { ["Loc.FlowDirection"] = CurrentFlowDirection };
-        if (FontsFor(CurrentLanguage) is { } fonts)
-            catalog["ContentControlThemeFontFamily"] = new FontFamily(fonts);
+        if (LoadFirstFont(FontsFor(CurrentLanguage)) is { } font)
+            catalog["ContentControlThemeFontFamily"] = new FontFamily("fonts:Inter#Inter, " + font);
         foreach (var key in English.Keys)
             catalog["Loc." + key] = this[key];
 
