@@ -66,6 +66,7 @@ public class ProxyListTests
     [Theory]
     [InlineData("socks5://user:secret@host:1080", "socks5://***@host:1080")]
     [InlineData("http://token@host:8080", "http://***@host:8080")]
+    [InlineData("http://user:p@s3cret@host:8080", "http://***@host:8080")]
     [InlineData("http://host:8080", "http://host:8080")]
     public void Redact_HidesTheUserNameAndPassword(string proxy, string expected)
     {

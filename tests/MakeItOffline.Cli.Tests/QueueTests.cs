@@ -199,8 +199,12 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
         async Task SetCommentsAsync(string value)
         {
             await app.RunAsync("open", "settings", "Downloads");
+            // The switch of checks shows only while comments are kept
+            if (value == "off")
+                await app.RunAsync("set", "Get comments with checks", value);
             await app.RunAsync("set", "Keep comments in the database too", value);
-            await app.RunAsync("set", "Get comments with checks", value);
+            if (value == "on")
+                await app.RunAsync("set", "Get comments with checks", value);
             await app.RunAsync("vm", "run", "MainWindow.SaveSettings");
         }
     }

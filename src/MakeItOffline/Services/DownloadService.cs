@@ -1965,7 +1965,8 @@ public partial class DownloadService
                     videoEntity.WarningMessage = NotableWarnings(sideFileNotes, result.ErrorOutput, login?.Secret);
                     await SaveVideoAsync(item, videoEntity);
                     await RememberUnlistedAsync(item);
-                    await StoreCommentsAsync(videoEntity.Id, comments);
+                    if (comments.Count > 0)
+                        await StoreCommentsAsync(videoEntity.Id, comments);
                     await SplitIntoClipsAsync(customDownload, item, videoEntity, videoData, options, sideFileNotes, terminal, cancellationToken);
 
                     stopwatch.Stop();
@@ -4801,8 +4802,6 @@ public partial class DownloadService
     /// <summary>Keeps the comments in the database. A failure is logged: the download itself succeeded.</summary>
     private async Task StoreCommentsAsync(int videoId, IReadOnlyList<VideoComment> comments)
     {
-        if (comments.Count == 0)
-            return;
         try
         {
             await _videoRepository.SaveCommentsAsync(videoId, comments);

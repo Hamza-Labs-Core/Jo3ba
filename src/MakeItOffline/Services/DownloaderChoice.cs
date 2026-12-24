@@ -16,7 +16,8 @@ public static class DownloaderChoice
 
     /// <summary>
     /// Whether <paramref name="program"/> (a name on the PATH or a path) is youtube-dl or another fork than yt-dlp. Its name
-    /// tells: one with "yt-dlp" in it (yt-dlp_x86, yt-dlp_linux, ytdlp-nightly) is yt-dlp, every other one is a fork.
+    /// tells: one with "yt-dlp" in it (yt-dlp_x86, yt-dlp_linux, ytdlp-nightly) is yt-dlp, and so is one in a folder with such
+    /// a name (yt-dlp\main.exe) unless its own name says youtube-dl. Every other one is a fork.
     /// </summary>
     public static bool IsYoutubeDl(string? program) => ForkName(program) != null;
 
@@ -41,6 +42,12 @@ public static class DownloaderChoice
         var name = Name(program);
         return Loc.F(IsKnown(name) ? "Settings.Tools.YoutubeDlNote" : "Settings.Tools.OtherForkNote", name);
     }
+
+    /// <summary>
+    /// Whether <paramref name="program"/> counts as another fork only since every unknown name does. Up to 1.0.0-beta.34 it
+    /// got yt-dlp's own options, and it may be a renamed yt-dlp (<see cref="SettingsService"/>).
+    /// </summary>
+    public static bool WasYtDlpBefore(string? program) => ForkName(program) is { } name && !IsKnown(name);
 
     private static bool IsKnown(string name) => YoutubeDlNames.Contains(name);
 
@@ -70,7 +77,14 @@ public static class DownloaderChoice
         }
 
         // "yt-dlp", "yt_dlp" and "ytdlp" are written alike
-        var letters = string.Concat(name.Where(char.IsLetterOrDigit));
-        return letters.Length == 0 || letters.Contains("ytdlp", StringComparison.OrdinalIgnoreCase) ? null : name;
+        var letters = Letters(name);
+        var folders = path.Split('/', '\\');
+        if (letters.Length == 0 || letters.Contains("ytdlp", StringComparison.OrdinalIgnoreCase) ||
+            (folders.Length > 1 && Letters(folders[^2]).Contains("ytdlp", StringComparison.OrdinalIgnoreCase) &&
+             !letters.Contains("youtubedl", StringComparison.OrdinalIgnoreCase)))
+            return null;
+        return name;
     }
+
+    private static string Letters(string name) => string.Concat(name.Where(char.IsLetterOrDigit));
 }

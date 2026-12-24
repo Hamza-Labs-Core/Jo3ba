@@ -67,6 +67,32 @@ public class ChannelCheckRunnerTests
             run.Operation.Description.Should().Contain("adds no videos to the library").And.Contain("Download pending videos");
     }
 
+    [Fact]
+    public async Task CheckChannel_ShouldLetCommentsBeReadOnlyWhenEverythingIsHandedOver_AndNotWaitForThem()
+    {
+        GivenChannel(7, "Seeded channel", null, new ChannelCheckResult { Success = true, NewVideos = [Found("a")] });
+        Action<string>? output = null;
+        _subscriptions.Setup(s => s.CheckChannelForNewVideosStreamingAsync(7, It.IsAny<Action<string>>()))
+            .Callback<int, Action<string>>((_, write) => output = write)
+            .ReturnsAsync(new ChannelCheckResult { Success = true, NewVideos = [Found("a")] });
+        var comments = new TaskCompletionSource();
+        bool? finishedBefore = null;
+        _subscriptions.Setup(s => s.ReadCommentsOfChecksAsync()).Returns(() =>
+        {
+            finishedBefore = _terminals.Single().Success;
+            return comments.Task;
+        });
+
+        var run = await _runner.CheckChannelAsync(7, CheckTrigger.User).WaitAsync(TimeSpan.FromSeconds(30));
+
+        finishedBefore.Should().BeTrue();
+        run.Operation.FoundVideos.Should().ContainSingle();
+        output!("  Comments read: a: 3");
+        run.Operation.GetOutput().Should().Contain("Comments read: a: 3");
+        _terminals.Single().Lines.Should().NotContain(line => line.Contains("Comments read"), "another check may have the terminal by now");
+        comments.SetResult();
+    }
+
     [Theory]
     [InlineData(CheckTrigger.User, true, false, true)]
     [InlineData(CheckTrigger.User, false, false, false)]

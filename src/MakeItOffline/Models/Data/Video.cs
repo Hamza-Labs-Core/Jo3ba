@@ -389,6 +389,12 @@ public class Video
     /// </summary>
     public long? ListRank { get; set; }
 
+    /// <summary>
+    /// When the video's comments were last read into the database, also when it had none. Checks do not ask for them
+    /// again (<see cref="Data.Repositories.IVideoRepository.AreCommentsReadAsync"/>). Added by SchemaRepair.
+    /// </summary>
+    public DateTime? CommentsReadAt { get; set; }
+
     // Applies only to this check. Moving the video or changing a parent must not set its own switch.
     [NotMapped] internal bool FolderBlocksDownload { get; set; }
 

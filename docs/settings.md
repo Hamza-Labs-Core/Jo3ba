@@ -98,9 +98,11 @@ needs a video's files calls `MisplacedVideoMover.CompanionFiles(Video)`, not the
   proxy, so settings saved before the list existed keep working. The list (`ProxySettings.ProxyList`, checked by
   `Models/ProxyList.cs`) is used per download by `DownloadService`, with `Services/ProxyRotator.cs` handing out the
   next proxy and keeping blocked ones resting. A download on a VPN route never uses the list.
-- **What uses the proxy.** Every run of yt-dlp that reads from a site, through `Services/SettingsProxy.cs`: downloads,
-  checks, playlist lists, comments and metadata. Checks take the next free proxy of the list and do not try another
-  one when it fails. "Play online" does not use it: the player opens the address it gets without a proxy.
+- **What uses the proxy.** Everything that reads from a site, through `Services/SettingsProxy.cs`: downloads, checks,
+  playlist lists, comments and metadata by yt-dlp, and the app's own requests for feeds and pictures, also the web
+  pictures the windows show (`Services/SettingsProxyHandler.cs`). Checks take the next free proxy of the list and do not
+  try another one when it fails. While the list has no usable proxy nothing is requested. One proxy that is on but not
+  valid is ignored with a warning in the log, and requests go out without it. "Play online" does not use it: the player opens the address it gets without a proxy.
 - **Proxies FFmpeg cannot use.** FFmpeg takes only `http://` proxies and connects directly with any other (SOCKS,
   `https://`). `Services/FFmpegProxy.cs` then keeps it off the network: yt-dlp downloads HLS itself, a part of a video is
   cut out of the whole one (`WholeVideoForParts`), and what only FFmpeg can fetch, such as an HLS livestream, fails with

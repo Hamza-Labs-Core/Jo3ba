@@ -330,6 +330,11 @@ public class BackgroundPollingService : IDisposable
             _logger.LogError(ex, "Background polling failed after {Duration}ms", stopwatch.ElapsedMilliseconds);
             throw;
         }
+        finally
+        {
+            // Only now: the downloads of what was found do not wait for them
+            _ = _subscriptionService.ReadCommentsOfChecksAsync();
+        }
     }
 
     /// <summary>

@@ -175,6 +175,25 @@ public sealed class SettingsProxyTests : IAsyncLifetime
         _harness.Runner.DownloadCalls.Select(call => call.Options!.Proxy).Should().Equal(proxy, proxy);
     }
 
+    [Fact]
+    public async Task ThePictureOfAMetadataRefresh_ShouldUseTheProxy()
+    {
+        using var proxy = new FakeProxyServer();
+        UseList($"http://{FakeProxyServer.Login}@127.0.0.1:{proxy.Port}");
+        var picture = Path.Combine(_harness.Folder, "talk.jpg");
+        await File.WriteAllTextAsync(picture, "old");
+        var video = await _harness.Videos.AddAsync(new Video { Url = Url, Title = "Talk", ThumbnailFilePath = picture, CreatedAt = DateTime.UtcNow });
+        var subscriptions = new Mock<ISubscriptionService>();
+        subscriptions.Setup(s => s.FetchVideoAsync(It.IsAny<string>(), It.IsAny<string?>()))
+            .ReturnsAsync(new RunResult<VideoData>(true, [], new VideoData { Title = "Talk", Thumbnail = "http://pictures.invalid/talk.jpg" }));
+
+        await new MetadataRefreshService(_harness.Videos, subscriptions.Object, _harness.Settings, _harness.Runner, null,
+            _ => Mock.Of<IOperationLog>(), null, null).RefreshAsync([video.Id], "Test");
+
+        proxy.Requests.Should().Equal("http http://pictures.invalid/talk.jpg");
+        (await File.ReadAllTextAsync(picture)).Should().Be(FakeProxyServer.Body);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

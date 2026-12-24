@@ -100,6 +100,7 @@ public static partial class ProxyList
         }
     }
 
-    [GeneratedRegex(@"(?<scheme>[A-Za-z0-9+.-]{1,20})://[^\s/@]+@")]
+    /// <summary>Up to the last @ of the address: a password can hold one too.</summary>
+    [GeneratedRegex(@"(?<scheme>[A-Za-z0-9+.-]{1,20})://[^\s/]+@")]
     private static partial Regex Credentials();
 }

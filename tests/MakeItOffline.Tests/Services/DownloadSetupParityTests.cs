@@ -92,6 +92,14 @@ public sealed class DownloadSetupParityTests : IDisposable
     }
 
     [Theory]
+    [InlineData(@"C:\tools\yt-dlp\main.exe", "yt-dlp")]
+    [InlineData("/opt/yt-dlp-nightly/run.sh", "yt-dlp")]
+    [InlineData("/opt/yt-dlp/youtube-dl", "youtube-dl")]
+    [InlineData("/opt/yt-dlp/other/run.sh", "run")]
+    public void DownloaderChoice_ShouldAlsoKnowYtDlpByItsFolder(string program, string name) =>
+        DownloaderChoice.Name(program).Should().Be(name);
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task Clip_WithAnotherFork_ShouldRunOnlyWhenTheFilterIsOff(bool filter)

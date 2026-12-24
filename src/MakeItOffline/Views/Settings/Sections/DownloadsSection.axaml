@@ -184,9 +184,10 @@
                              Description="{DynamicResource Loc.Settings.Downloads.StoreCommentsDescription}"
                              Keywords="comments database store keep info json">
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.StoreComments}" OnContent="" OffContent=""
-                          IsChecked="{Binding Settings.Download.StoreComments}"/>
+                          IsChecked="{Binding SettingsScreen.StoreComments}"/>
         </settings:SettingRow>
         <settings:SettingRow Classes="Nested" Title="{DynamicResource Loc.Settings.Downloads.CheckComments}"
+                             IsVisible="{Binding SettingsScreen.StoreComments}"
                              Description="{DynamicResource Loc.Settings.Downloads.CheckCommentsDescription}"
                              Keywords="comments check subscription channel playlist write-comments database">
             <ToggleSwitch AutomationProperties.Name="{DynamicResource Loc.Settings.Downloads.CheckComments}" OnContent="" OffContent=""

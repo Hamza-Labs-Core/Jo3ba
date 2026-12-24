@@ -1975,6 +1975,13 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("type", "Extra arguments for the list of subtitles", "--print title");
         await DoAsync("wait", "text:--print cannot be used here");
         await DoAsync("clear", "Extra arguments for the list of subtitles");
+        // Comments with checks: only while the database keeps comments
+        await DoAsync("set", "Keep comments in the database too", "on");
+        await DoAsync("set", "Get comments with checks", "on");
+        await LookAsync();
+        await DoAsync("set", "Get comments with checks", "off");
+        await DoAsync("set", "Keep comments in the database too", "off");
+        await DoAsync("wait", "Get comments with checks", "--gone");
         // Audio tracks: the languages are typed only for chosen languages
         await DoAsync("set", "Audio tracks", "Chosen languages");
         await DoAsync("wait", "Audio languages");

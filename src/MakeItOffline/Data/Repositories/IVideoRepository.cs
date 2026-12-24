@@ -329,12 +329,15 @@ public interface IVideoRepository
     /// <summary>Whether the database keeps a comment thread of the video.</summary>
     Task<bool> HasCommentsAsync(int videoId);
 
+    /// <summary>Whether the video's comments were read, also when it had none: then a check does not ask for them again.</summary>
+    Task<bool> AreCommentsReadAsync(int videoId);
+
     /// <summary>The comment thread the database keeps of the video, or null.</summary>
     Task<IReadOnlyList<VideoComment>?> GetCommentsAsync(int videoId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Keeps the video's comments in the database, in place of its old ones, and for searching. An empty list keeps the
-    /// old ones. Returns whether they were kept.
+    /// old ones, and remembers that they were read (<see cref="Video.CommentsReadAt"/>). Returns whether they were kept.
     /// </summary>
     Task<bool> SaveCommentsAsync(int videoId, IReadOnlyList<VideoComment> comments, CancellationToken cancellationToken = default);
 }

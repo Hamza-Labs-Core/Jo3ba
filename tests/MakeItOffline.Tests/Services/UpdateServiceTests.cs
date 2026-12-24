@@ -297,6 +297,35 @@ public class UpdateServiceTests : IDisposable
         service.LastUpdateTerminal!.Output.Should().Contain(answer);
     }
 
+    [Theory]
+    [InlineData("youtube-dl", "It looks like you installed youtube-dl with a package manager, pip, setup.py or a tarball.", 0, true, "youtube-dl")]
+    [InlineData("my-fork", "ERROR: You installed my-fork with pip", 1, true, "my-fork")]
+    [InlineData("my-fork", "ERROR: You installed my-fork with pip", 1, false, null)]
+    [InlineData("renamed", "ERROR: You installed yt-dlp with pip or using the wheel from PyPi", 1, false, "yt-dlp[default]")]
+    [InlineData("yt-dlp", "ERROR: You installed yt-dlp with pip or using the wheel from PyPi", 1, false, "yt-dlp[default]")]
+    public async Task Update_OfAProgramFromPip_ShouldUpgradeItsOwnPackage(string name, string answer, int exitCode, bool installed, string? upgraded)
+    {
+        var script = CreateMockYtDlpScript("2025.11.12", updateOutput: answer, exitCode: exitCode);
+        var program = Path.Combine(_tempDir, name + Path.GetExtension(script));
+        File.Move(script, program, overwrite: true);
+        File.WriteAllText(Path.Combine(_tempDir, OperatingSystem.IsWindows() ? "python.exe" : "python3"), "not run");
+        var upgrades = new System.Collections.Generic.List<string>();
+        var service = new UpdateService(new AppSettings { YtDlpPath = program })
+        {
+            RunPython = (_, arguments) =>
+            {
+                if (arguments[2] == "show")
+                    return Task.FromResult<(int, string, string)?>((installed ? 0 : 1, "", ""));
+                upgrades.Add(arguments[^1]);
+                return Task.FromResult<(int, string, string)?>((0, "Successfully installed", ""));
+            }
+        };
+
+        (await service.UpdateYtDlpAsync()).Should().Be(upgraded != null);
+
+        upgrades.Should().Equal(upgraded == null ? [] : [upgraded]);
+    }
+
     [Fact]
     public async Task UpdateYtDlpAsync_WhenExitCodeNonZero_ShouldReturnFalse()
     {

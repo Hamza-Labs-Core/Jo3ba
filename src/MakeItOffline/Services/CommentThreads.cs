@@ -19,8 +19,15 @@ namespace MakeItOffline.Avalonia.Services;
 /// </summary>
 internal static class CommentThreads
 {
-    /// <summary>Whether the check of a video fetches its comments too. A check writes no file, so only when the database keeps them.</summary>
-    public static bool WantedByChecks(AppSettings settings) => settings.Download is { StoreComments: true, CheckComments: true };
+    /// <summary>
+    /// Whether the check of a single video and Refresh metadata fetch its comments too: downloads do, or checks do. They
+    /// write no file, so only when the database keeps them.
+    /// </summary>
+    public static bool WantedByChecks(AppSettings settings) =>
+        WantedByListChecks(settings) || settings.Download is { StoreComments: true, WriteComments: true };
+
+    /// <summary>Whether the check of a channel or playlist also gets the comments of its videos, one request each.</summary>
+    public static bool WantedByListChecks(AppSettings settings) => settings.Download is { StoreComments: true, CheckComments: true };
 
     public static byte[] Pack(IReadOnlyList<VideoComment> comments)
     {
