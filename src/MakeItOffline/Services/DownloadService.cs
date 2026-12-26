@@ -576,7 +576,8 @@ public partial class DownloadService
                     if (await TryRouteAsync(item, profile, terminal, route, triedServers, routeAttempt, cancellationToken))
                         return true;
                     // A stopped (paused, cancelled) download ends here: its route is not blamed and no other server is tried
-                    if (cancellationToken.IsCancellationRequested || StopsForUnprovenFile(item, terminal, routeAttempt))
+                    // So does one skipped for an error that Settings ignore
+                    if (cancellationToken.IsCancellationRequested || item.IgnoredError != null || StopsForUnprovenFile(item, terminal, routeAttempt))
                         return false;
                     RememberTriedServer(item, triedServers);
                     await RotateRouteAfterFailureAsync(route, item, cancellationToken);
@@ -629,7 +630,8 @@ public partial class DownloadService
                 if (await TryRouteAsync(item, profile, terminal, route, serversTried, routeAttempt, cancellationToken))
                     return true;
                 // A stopped (paused, cancelled) download ends here: its route is not blamed
-                if (cancellationToken.IsCancellationRequested || StopsForUnprovenFile(item, terminal, routeAttempt))
+                // So does one skipped for an error that Settings ignore
+                if (cancellationToken.IsCancellationRequested || item.IgnoredError != null || StopsForUnprovenFile(item, terminal, routeAttempt))
                     return false;
 
                 RememberTriedServer(item, serversTried);
@@ -2826,7 +2828,8 @@ public partial class DownloadService
                 return true;
             // A stopped (paused, cancelled) download ends here: its proxy is not blamed. A finished file that could
             // not be checked is kept, and no other proxy starts the download again
-            if (cancellationToken.IsCancellationRequested || StopsForUnprovenFile(item, terminal, routeAttempt))
+            // So does one skipped for an error that Settings ignore
+            if (cancellationToken.IsCancellationRequested || item.IgnoredError != null || StopsForUnprovenFile(item, terminal, routeAttempt))
                 return false;
             if (!ShouldRotateProxy(item.ErrorType))
             {

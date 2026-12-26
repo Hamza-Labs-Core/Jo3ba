@@ -54,7 +54,7 @@ public static partial class YtDlpDiagnostics
                      .Select(line => AnsiPattern().Replace(line, string.Empty).Trim())
                      .Where(line => line.Length > 0))
         {
-            if (cleaned.Count > 0 && cleaned[^1] == "ERROR:" && line.StartsWith("[download]", StringComparison.Ordinal))
+            if (cleaned.Count > 0 && cleaned[^1] == "ERROR:" && line.StartsWith("[download] Got error:", StringComparison.Ordinal))
                 cleaned[^1] = $"ERROR: {line}";
             else
                 cleaned.Add(line);

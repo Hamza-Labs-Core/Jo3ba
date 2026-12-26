@@ -444,6 +444,28 @@ public sealed class DownloadRouteFailureTests : IDisposable
         manager.Verify(m => m.RotateRouteAsync("Proton 1", false, nameof(YtDlpErrorType.VpnRouteUnavailable), It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Theory]
+    [InlineData("Proton 1")]
+    [InlineData(null)]
+    public async Task ATimeoutThatSettingsIgnore_ShouldSkipTheDownload_AndNotMoveTheRoute(string? pinned)
+    {
+        _settings.VpnGateways = "Proton 1=socks5h://127.0.0.1:18121\nProton 2=socks5h://127.0.0.1:18122";
+        _settings.Download.IgnoredMessages = "Read timed out";
+        var manager = new Mock<IVpnGatewayManager>();
+        manager.Setup(m => m.EnsureRouteRunningAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>())).ReturnsAsync((true, null));
+        manager.Setup(m => m.LeaseRouteAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<string> routes, CancellationToken _) => new RouteLease(routes[0], () => { }));
+        manager.Setup(m => m.GetRoutes()).Returns([new ManagedVpnRoute { Name = "Proton 1", IsProtonPool = true, Port = 18121 }]);
+        var runner = new FakeYtDlpRunner { DownloadHandler = (_, _, _, _, _) => Task.FromResult(Failed(SocksFailure)) };
+        var item = new DownloadItem { Url = Url, VpnRoute = pinned };
+
+        (await CreateService(runner, manager.Object).DownloadVideoAsync(item)).Should().BeFalse();
+
+        runner.DownloadCalls.Should().ContainSingle();
+        item.IgnoredError.Should().Contain("Read timed out");
+        manager.Verify(m => m.RotateRouteAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     [Fact]
     public async Task APinnedProtonConnection_StopsAtOnce_WhenItsStartFailsOnThisComputer()
     {

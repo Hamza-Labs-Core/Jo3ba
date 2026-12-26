@@ -52,6 +52,15 @@ public class YtDlpDiagnosticsTests
     }
 
     [Fact]
+    public void ADownloadThatGaveUpWithoutARoute_ShouldBeANetworkError_WhenYtDlpBreaksTheLine() =>
+        DownloadService.ParseYtDlpError(["ERROR: \r[download] Got error: HTTPSConnectionPool(host='rr3---sn-a.googlevideo.com', port=443): Read timed out. Giving up after 10 retries"])
+            .Should().Be(YtDlpErrorType.NetworkError);
+
+    [Fact]
+    public void AProgressLineAfterABareError_ShouldNotBecomeTheError() =>
+        YtDlpDiagnostics.FatalLine(["ERROR: ", "[download]  42.0% of 100.00MiB"]).Should().Be("ERROR:");
+
+    [Fact]
     public void TheSameSocksErrors_AreClassifiedTheSameWithOrWithoutWarningsAround()
     {
         var alone = DownloadService.ParseYtDlpError([GaveUpError], Url);
