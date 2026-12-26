@@ -39,6 +39,18 @@ public class YtDlpDiagnosticsTests
         DownloadService.ShouldCycleRoute(Url, YtDlpErrorType.VpnRouteUnavailable).Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData("ERROR: \r[download] Got error: SocksHTTPSConnectionPool(host='rr3---sn-a.googlevideo.com', port=443): Read timed out.. Giving up after 3 retries")]
+    [InlineData("ERROR: ", "[download] Got error: SocksHTTPSConnectionPool(host='rr3---sn-a.googlevideo.com', port=443): Read timed out.. Giving up after 3 retries")]
+    public void ADownloadThatGaveUp_ShouldKeepItsReason_WhenYtDlpBreaksTheLine(params string[] printed)
+    {
+        string[] output = ["WARNING: [youtube] Read timed out. Retrying (1/1)...", .. printed];
+
+        YtDlpDiagnostics.FatalLine(output).Should().StartWith("ERROR: [download] Got error: SocksHTTPSConnectionPool");
+        YtDlpDiagnostics.Warnings(output).Should().ContainSingle().Which.Should().StartWith("WARNING");
+        DownloadService.ParseYtDlpError(output).Should().Be(YtDlpErrorType.VpnRouteUnavailable, "another route resumes the download");
+    }
+
     [Fact]
     public void TheSameSocksErrors_AreClassifiedTheSameWithOrWithoutWarningsAround()
     {

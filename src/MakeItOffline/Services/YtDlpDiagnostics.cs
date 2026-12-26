@@ -41,13 +41,27 @@ public static partial class YtDlpDiagnostics
         });
     }
 
-    /// <summary>The lines without colour codes and surrounding spaces, empty lines dropped.</summary>
-    public static IReadOnlyList<string> Clean(IEnumerable<string>? lines) =>
-        (lines ?? [])
-            .SelectMany(line => (line ?? string.Empty).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
-            .Select(line => AnsiPattern().Replace(line, string.Empty).Trim())
-            .Where(line => line.Length > 0)
-            .ToList();
+    /// <summary>
+    /// The lines without colour codes and surrounding spaces, empty lines dropped. yt-dlp starts the text of a download
+    /// that gave up with a carriage return ("ERROR: \r[download] Got error: ..."), which splits it into a bare
+    /// <c>ERROR:</c> and its reason: the two are put together again.
+    /// </summary>
+    public static IReadOnlyList<string> Clean(IEnumerable<string>? lines)
+    {
+        var cleaned = new List<string>();
+        foreach (var line in (lines ?? [])
+                     .SelectMany(line => (line ?? string.Empty).Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+                     .Select(line => AnsiPattern().Replace(line, string.Empty).Trim())
+                     .Where(line => line.Length > 0))
+        {
+            if (cleaned.Count > 0 && cleaned[^1] == "ERROR:" && line.StartsWith("[download]", StringComparison.Ordinal))
+                cleaned[^1] = $"ERROR: {line}";
+            else
+                cleaned.Add(line);
+        }
+
+        return cleaned;
+    }
 
     /// <summary>The lines yt-dlp marked <c>ERROR:</c>, in order.</summary>
     public static IReadOnlyList<string> FatalErrors(IEnumerable<string>? lines) =>
