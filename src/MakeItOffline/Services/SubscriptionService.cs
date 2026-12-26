@@ -1512,6 +1512,8 @@ public partial class SubscriptionService : ISubscriptionService
         }
 
         files.ReplacedAddresses.Clear();
+        if (existing != null && !placeholder)
+            await GiveSiteTitleAsync(existing, entry);
         if (existing != null && files.SkipCheck(existing))
         {
             playlistVideoIds?.Add(existing.Id);
@@ -1531,6 +1533,23 @@ public partial class SubscriptionService : ISubscriptionService
         log?.Invoke($"  Skipped unavailable video: {entry.ID}");
         return (existing, true);
     }
+
+    /// <summary>
+    /// yt-dlp names a video it got no title for after its ID ("youtube video #abc"), and so does the library entry of
+    /// such a file. The list knows the real title: a check gives it to the entry. The file keeps its name.
+    /// </summary>
+    private async Task GiveSiteTitleAsync(Video video, VideoData entry)
+    {
+        if (!IsTitleOfId(video.OriginalTitle ?? video.Title, entry.ID) || string.IsNullOrWhiteSpace(entry.Title) || IsTitleOfId(entry.Title, entry.ID))
+            return;
+
+        await _videoRepository.UpdateMetadataAsync(video.Id, new VideoMetadataUpdate { Title = entry.Title });
+        _logger.LogInformation("Title of a video without one taken from the list: VideoId={VideoId}, Title={Title}", video.Id, entry.Title);
+        video.SetTitleFromSite(entry.Title);
+    }
+
+    private static bool IsTitleOfId(string title, string id) =>
+        title.Trim() is var text && (text == id || text.EndsWith($" video #{id}", StringComparison.Ordinal));
 
     public async Task<IEnumerable<Video>> CheckChannelForNewVideosAsync(int channelId) => await CheckChannelForNewVideosAsync(channelId, null);
 

@@ -102,6 +102,35 @@ public sealed class RemovedFromListTests : IDisposable
     }
 
     [Theory]
+    [InlineData(Check.Background, false)]
+    [InlineData(Check.Details, false)]
+    [InlineData(Check.Streaming, false)]
+    [InlineData(Check.Background, true)]
+    [InlineData(Check.Details, true)]
+    [InlineData(Check.Streaming, true)]
+    public async Task ACheck_ShouldGiveTheRealTitleToAVideoNamedAfterItsId_AndLeaveOtherTitles(Check check, bool playlist)
+    {
+        var (channelId, playlistId) = await SeedAsync(playlist);
+        await using (var context = _factory.CreateDbContext())
+        {
+            var stored = await context.Videos.OrderBy(v => v.Url).ToListAsync();
+            stored[0].Title = "youtube video #remove00001";
+            stored[1].Title = "Named by me";
+            stored[1].OriginalTitle = "youtube video #remove00002";
+            stored[2].Title = "An older title";
+            await context.SaveChangesAsync();
+        }
+
+        await CheckAsync(check, channelId, playlistId);
+
+        await using var after = _factory.CreateDbContext();
+        var videos = await after.Videos.OrderBy(v => v.Url).ToListAsync();
+        videos.Select(v => v.Title).Should().Equal("Video remove00001", "Named by me", "An older title");
+        videos[1].OriginalTitle.Should().Be("Video remove00002");
+        videos.Should().OnlyContain(v => v.Status == DownloadStatus.Complete && v.FilePath == "/tmp/downloads/a.mp4", "only the title changes");
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task ACheckThatStopsAtTheRunsLimit_ShouldMarkNothingAsMissing(bool playlist)
