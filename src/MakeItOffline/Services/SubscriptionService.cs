@@ -1555,7 +1555,7 @@ public partial class SubscriptionService : ISubscriptionService
             return video;
         try
         {
-            return await _videoRepository.RenameFilesNamedAfterIdAsync(video.Id, _settings, files) ?? video;
+            return await _videoRepository.RenameFilesNamedAfterIdAsync(video, _settings, files) ?? video;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

@@ -85,10 +85,12 @@ public sealed class FileNameRefresh
     /// Gives the files of one video, named after its ID, the name the file-name format gives them now. The library
     /// follows them in the same step, or everything stays as it was. Returns whether they were renamed.
     /// </summary>
-    internal async Task<bool> RenameNamedAfterIdAsync(int videoId, SubscriptionFileCheck files, CancellationToken cancellationToken = default)
+    internal async Task<bool> RenameNamedAfterIdAsync(Video video, SubscriptionFileCheck files, CancellationToken cancellationToken = default)
     {
+        var videoId = video.Id;
         var plan = await PlanAsync(FileScanScope.All, videoId, cancellationToken);
-        if (plan.Items.FirstOrDefault() is not { } item)
+        // Another file may have taken its place since the check read the video
+        if (plan.Items.FirstOrDefault() is not { } item || !AppPaths.SameStoredPath(item.OldPath, video.FilePath))
             return false;
         var problem = item.Problem;
         if (item.State == FileNameRefreshState.Rename)

@@ -183,7 +183,8 @@ public sealed partial class LibraryRename
             return false;
 
         var id = DuplicateDetectionService.ExtractId(video.Url);
-        var like = AppPaths.FileNameLikePattern(Path.GetFileNameWithoutExtension(plannedPath)) + "%";
+        var stem = Path.GetFileNameWithoutExtension(plannedPath);
+        var like = AppPaths.FileNameLikePattern(stem) + "%";
         var others = await context.Videos.AsNoTracking()
             .Where(v => v.Id != videoId && EF.Functions.Like(v.FilePath!, like, AppPaths.LikeEscape))
             .Select(v => new { v.Id, v.FilePath }).ToListAsync(cancellationToken);
@@ -196,10 +197,22 @@ public sealed partial class LibraryRename
             return false;
         }
 
+        var otherFiles = others.Where(o => !copyIds.Contains(o.Id)).Select(o => o.FilePath).OfType<string>().ToList();
+        var otherNames = otherFiles.Select(f => Path.GetFileNameWithoutExtension(f)!).ToList();
+        if (otherFiles.Any(f => string.Equals(Path.GetFileNameWithoutExtension(f), stem, StringComparison.OrdinalIgnoreCase) &&
+                AppPaths.SameStoredPath(Path.GetDirectoryName(f), Path.GetDirectoryName(plannedPath))))
+        {
+            _logger.LogInformation("The files of VideoId={VideoId} keep their name: another entry has a file of the same name beside it", videoId);
+            return false;
+        }
+
+        // What is named after a longer name in the library ("#abc.Part2.jpg" beside "#abc.Part2.mp4") is that video's
+        var named = FilesNamedAfter(plannedPath, id)
+            .Where(file => !otherNames.Any(name => name.Length > stem.Length &&
+                Path.GetFileName(file).StartsWith(name + ".", StringComparison.OrdinalIgnoreCase)))
+            .ToList();
         var shared = await SeparateFiles.SharedAsync(context, video, cancellationToken, copyIds);
-        var moves = PlanFileRenames(video, newStem,
-            [.. shared, .. others.Where(o => !copyIds.Contains(o.Id)).Select(o => o.FilePath).OfType<string>()],
-            named: FilesNamedAfter(plannedPath, id));
+        var moves = PlanFileRenames(video, newStem, [.. shared, .. otherFiles], named: named);
         foreach (var copy in copies)
         {
             moves = moves.ConvertAll(move => move with { Save = to => { move.Save(to); Follow(copy, move.From, to); } });
@@ -218,12 +231,17 @@ public sealed partial class LibraryRename
     {
         var folder = Path.GetDirectoryName(videoPath)!;
         var stem = Path.GetFileNameWithoutExtension(videoPath);
-        // The folders for thumbnails and data can be hidden
-        var options = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = true };
-        return Directory.EnumerateDirectories(folder, "*", options).Prepend(folder)
-            .SelectMany(place => Directory.EnumerateFiles(place, stem + "*", options))
+        // The folders for thumbnails and data can be hidden. A folder that is a link leads to files kept elsewhere.
+        var folders = Directory.EnumerateDirectories(folder, "*", Options(ignoreInaccessible: true))
+            .Where(sub => new DirectoryInfo(sub).LinkTarget == null);
+        // When a folder of the video's own files cannot be read now, nothing is renamed: they would be left behind
+        return folders.Prepend(folder)
+            .SelectMany(place => Directory.EnumerateFiles(place, stem + "*",
+                Options(ignoreInaccessible: place != folder && !CompanionFilePlacer.IsSubFolderName(Path.GetFileName(place)))))
             .Where(file => IsNamedAfter(Path.GetFileName(file)))
             .ToList();
+
+        static EnumerationOptions Options(bool ignoreInaccessible) => new() { AttributesToSkip = 0, IgnoreInaccessible = ignoreInaccessible };
 
         // An ID can go on with a letter, digit, "_" or "-"; YouTube's always have 11 characters
         bool IsNamedAfter(string name) =>
@@ -380,7 +398,9 @@ public sealed partial class LibraryRename
         {
             if (string.IsNullOrEmpty(path) || !File.Exists(path))
                 return;
-            var existing = moves.FirstOrDefault(m => string.Equals(m.From, path, StringComparison.OrdinalIgnoreCase));
+            // "Talk.en.srt" and "Talk.EN.srt" are two files on Linux
+            var sameFile = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+            var existing = moves.FirstOrDefault(m => string.Equals(m.From, path, sameFile));
             if (existing != null)
             {
                 // The same file is recorded twice (e.g. a subtitle also found beside it): both records follow it

@@ -326,7 +326,7 @@ public interface IVideoRepository
     /// follows them in the library in the same step. Returns the video with its new paths, or null when its files keep
     /// their names.
     /// </summary>
-    Task<Video?> RenameFilesNamedAfterIdAsync(int videoId, AppSettings settings, SubscriptionFileCheck files, CancellationToken cancellationToken = default);
+    Task<Video?> RenameFilesNamedAfterIdAsync(Video video, AppSettings settings, SubscriptionFileCheck files, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Archives (keeps) or unarchives videos: sets or clears <see cref="Video.IsArchived"/> and its date. Archived
