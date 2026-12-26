@@ -35,12 +35,21 @@ internal static class LibraryFileMoves
     }
 
     /// <summary>For the files of one video renamed in the background: waits until no scan runs. A scan that starts meanwhile comes after it.</summary>
-    public static async Task<IDisposable> InBackgroundAsync()
+    public static async Task<IDisposable> InBackgroundAsync(CancellationToken cancellationToken = default)
     {
-        await Background.WaitAsync().ConfigureAwait(false);
+        await Background.WaitAsync(cancellationToken).ConfigureAwait(false);
         // The scans that run need nothing more to end
-        while (Volatile.Read(ref _scans) != 0)
-            await Task.Delay(100).ConfigureAwait(false);
+        try
+        {
+            while (Volatile.Read(ref _scans) != 0)
+                await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            Background.Release();
+            throw;
+        }
+
         return new Turn(() => Background.Release());
     }
 

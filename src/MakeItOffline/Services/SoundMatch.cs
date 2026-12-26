@@ -16,17 +16,27 @@ internal static class SoundMatch
 
     internal static bool IsQuiet(ReadOnlySpan<short> samples) => samples.Length == 0 || Deviation(samples) < Quiet;
 
-    /// <summary>
-    /// How alike <paramref name="part"/> is to the most similar place in the longer <paramref name="within"/>: 1 for the
-    /// same, about 0 for something else. The place may differ a little: encoders add a few milliseconds at the start.
-    /// </summary>
-    internal static double Likeness(ReadOnlySpan<short> within, ReadOnlySpan<short> part)
+    /// <summary>How far the place may move during a recording, in samples.</summary>
+    internal const int Drift = 2;
+
+    // The parts of FirstDifference: short, so that a single word is not lost in what is the same around it
+    private const int Moment = Rate / 4;
+
+    // What encoders change is under a twentieth of the sound's energy, and hiss below this level is nothing anybody said
+    private const double LargestDifference = 0.2;
+    private const double Hiss = 60;
+
+    /// <summary>Where a part lies in a longer one, how alike it is there (1: the same, about 0: something else), and how much louder.</summary>
+    internal readonly record struct Place(int Shift, double Likeness, double Gain);
+
+    /// <summary>The most similar place for <paramref name="part"/> in the longer <paramref name="within"/>.</summary>
+    internal static Place Find(ReadOnlySpan<short> within, ReadOnlySpan<short> part)
     {
-        if (part.Length == 0 || within.Length < part.Length)
-            return 0;
+        var best = default(Place);
+        if (part.Length == 0)
+            return best;
         var partMean = Mean(part);
         var partSize = Deviation(part) * Math.Sqrt(part.Length);
-        var best = 0d;
         for (var shift = 0; shift + part.Length <= within.Length; shift++)
         {
             var place = within.Slice(shift, part.Length);
@@ -40,11 +50,49 @@ internal static class SoundMatch
             }
 
             var size = Math.Sqrt(Math.Max(0, squares - (double)sum * sum / part.Length)) * partSize;
-            if (size > 0)
-                best = Math.Max(best, (product - sum * partMean) / size);
+            var common = product - sum * partMean;
+            if (size > 0 && common / size > best.Likeness)
+                best = new Place(shift, common / size, common / (partSize * partSize));
         }
 
         return best;
+    }
+
+    /// <summary>
+    /// The first sample from which <paramref name="part"/> is not what <paramref name="within"/> has at that place, or null
+    /// when all of it is. Sound past the end of <paramref name="within"/> is a difference.
+    /// </summary>
+    internal static int? FirstDifference(ReadOnlySpan<short> within, ReadOnlySpan<short> part, Place place)
+    {
+        for (var start = 0; start < part.Length; start += Moment)
+        {
+            var moment = part[start..Math.Min(part.Length, start + Moment)];
+            // The last few milliseconds depend on the encoder
+            if (moment.Length < Rate / 20)
+                break;
+            var smallest = double.MaxValue;
+            var energy = 0d;
+            for (var shift = place.Shift - Drift; shift <= place.Shift + Drift; shift++)
+            {
+                double difference = 0, own = 0;
+                for (var i = 0; i < moment.Length; i++)
+                {
+                    var at = start + shift + i;
+                    var expected = moment[i] * place.Gain;
+                    var other = at >= 0 && at < within.Length ? within[at] : 0;
+                    difference += (other - expected) * (other - expected);
+                    own += expected * expected;
+                }
+
+                if (difference < smallest)
+                    (smallest, energy) = (difference, own);
+            }
+
+            if (smallest > energy * LargestDifference && smallest > Hiss * Hiss * moment.Length)
+                return start;
+        }
+
+        return null;
     }
 
     private static double Mean(ReadOnlySpan<short> samples)

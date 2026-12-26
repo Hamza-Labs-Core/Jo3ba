@@ -18,7 +18,7 @@ public sealed record LeftoverPiece(string Path, string FinishedPath, long SizeBy
 /// <summary>
 /// The pieces yt-dlp left beside a finished video ("Talk.f251.mp4" next to "Talk.mp4"), for example of a download that was
 /// interrupted and started again with other formats. A name and a length prove nothing (another video can have the same
-/// title), so a piece is deleted after a check only when its sound is heard in the finished video.
+/// title), so a piece is deleted after a check only when all of its sound is heard in the finished video.
 /// </summary>
 public sealed partial class SplitDownloadRepairService
 {
@@ -29,6 +29,9 @@ public sealed partial class SplitDownloadRepairService
     private static readonly TimeSpan ComparedPart = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan ComparedShift = TimeSpan.FromMilliseconds(250);
     private const int ComparedPartsNeeded = 3;
+
+    /// <summary>How much of the sound is read at a time to compare all of it.</summary>
+    private static readonly TimeSpan ComparedChunk = TimeSpan.FromMinutes(2);
 
     /// <summary>A younger piece may be of a download that runs. Tests shorten it.</summary>
     internal TimeSpan LeftoverAge { get; init; } = TimeSpan.FromHours(1);
@@ -79,11 +82,10 @@ public sealed partial class SplitDownloadRepairService
             foreach (var (piece, stem) in found.Pieces)
             {
                 var names = MergedCandidateExtensions.Select(extension => stem + extension).Where(finished.ContainsKey).ToList();
-                // With two finished videos of that name it is not known whose piece it is
-                if (names.Count != 1 || found.Unfinished.Any(name => name.StartsWith(stem + ".", PathComparison)))
+                if (names.Count != 1 || !found.IsSettled(stem))
                     continue;
                 var video = finished[names[0]];
-                if (await DeleteLeftoverAsync(piece, Path.Combine(folder.Key, names[0]), new Owner(video.Id, video.Url), pictureToo: false, cancellationToken)
+                if (await DeleteLeftoverAsync(piece, Path.Combine(folder.Key, names[0]), stem, new Owner(video.Id, video.Url), pictureToo: false, cancellationToken)
                         .ConfigureAwait(false) is { } result)
                     tell(result);
             }
@@ -92,8 +94,19 @@ public sealed partial class SplitDownloadRepairService
 
     private sealed record Owner(int Id, string Url);
 
-    /// <summary>The pieces in a folder with the name of their video, and the names of the unfinished files. Null when there is nothing to see.</summary>
-    private (List<(string File, string Stem)> Pieces, List<string> Unfinished)? PiecesIn(string folder)
+    /// <summary>The pieces in a folder with the name of their video, the names of the unfinished files, and how many finished ones a name has.</summary>
+    private sealed record FolderPieces(List<(string File, string Stem)> Pieces, List<string> Unfinished, IReadOnlyDictionary<string, int> Finished)
+    {
+        /// <summary>
+        /// Whether nothing of that name is unfinished, and there is one finished file: with two, also one the library does
+        /// not know, it is not known whose piece it is.
+        /// </summary>
+        public bool IsSettled(string stem) =>
+            Finished.GetValueOrDefault(stem) == 1 && !Unfinished.Any(name => name.StartsWith(stem + ".", PathComparison));
+    }
+
+    /// <summary>Null when there is no piece in the folder, or it cannot be read.</summary>
+    private FolderPieces? PiecesIn(string folder)
     {
         try
         {
@@ -103,8 +116,16 @@ public sealed partial class SplitDownloadRepairService
             var files = Directory.GetFiles(folder);
             var pieces = files.Select(file => (File: file, Stem: StemOfPiece(file)!)).Where(piece => piece.Stem != null).ToList();
             if (pieces.Count == 0)
+            {
                 _withoutPieces[folder] = changed;
-            return (pieces, files.Select(file => Path.GetFileName(file)).Where(IsTemporaryOrPartial).ToList());
+                return null;
+            }
+
+            var stems = pieces.Select(piece => piece.Stem).ToHashSet(PathComparer);
+            var finished = files.Where(file => VideoExtensions.Contains(Path.GetExtension(file)) || AudioExtensions.Contains(Path.GetExtension(file)))
+                .Select(file => Path.GetFileNameWithoutExtension(file)).Where(stems.Contains).GroupBy(name => name, PathComparer)
+                .ToDictionary(group => group.Key, group => group.Count(), PathComparer);
+            return new FolderPieces(pieces, files.Select(file => Path.GetFileName(file)).Where(IsTemporaryOrPartial).ToList(), finished);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -116,9 +137,9 @@ public sealed partial class SplitDownloadRepairService
     /// <summary>
     /// Deletes a piece when the finished file can take its place. Null when the piece is gone, or may still be needed.
     /// </summary>
-    private async Task<LeftoverPiece?> DeleteLeftoverAsync(string piece, string finished, Owner? owner, bool pictureToo, CancellationToken cancellationToken)
+    private async Task<LeftoverPiece?> DeleteLeftoverAsync(string piece, string finished, string stem, Owner? owner, bool pictureToo, CancellationToken cancellationToken)
     {
-        if (await MayBeNeededAsync(piece, owner, cancellationToken).ConfigureAwait(false))
+        if (await MayBeNeededAsync(piece, finished, owner, cancellationToken).ConfigureAwait(false))
             return null;
         var before = StateOf(piece, finished);
         var size = SafeFileLength(piece);
@@ -128,11 +149,13 @@ public sealed partial class SplitDownloadRepairService
             _compared[piece] = (before + pictureToo, problem);
         if (problem == null)
         {
-            // A scan can give the piece to a video, and a download can start: neither from here on
-            using var turn = await LibraryFileMoves.InBackgroundAsync().ConfigureAwait(false);
+            // Everything is looked at once more: comparing takes a while. No scan gives the piece to a video from here on
+            using var turn = await LibraryFileMoves.InBackgroundAsync(cancellationToken).ConfigureAwait(false);
             // Looking at the files takes time: they have to be the ones that were looked at
-            if (!File.Exists(piece) || StateOf(piece, finished) != before || await MayBeNeededAsync(piece, owner, cancellationToken).ConfigureAwait(false))
+            if (!File.Exists(piece) || PiecesIn(Path.GetDirectoryName(piece)!)?.IsSettled(stem) != true ||
+                await MayBeNeededAsync(piece, finished, owner, cancellationToken).ConfigureAwait(false) || StateOf(piece, finished) != before)
                 return null;
+            cancellationToken.ThrowIfCancellationRequested();
             if (!TryDeleteFile(piece))
                 problem = "The piece could not be deleted; it may be in use.";
         }
@@ -171,8 +194,13 @@ public sealed partial class SplitDownloadRepairService
         if ((length - pieceLength).Duration() > LengthTolerance)
             return ($"The merged file and the piece differ in length ({length:hh\\:mm\\:ss} and {pieceLength:hh\\:mm\\:ss}); the piece was kept.", true);
         if (!part.HasAudio)
-            return (part.Height > (whole.Height ?? 0) ? "The piece has a higher resolution than the merged file; it was kept." : null, true);
-        return await HasSoundOfAsync(finished, piece, length < pieceLength ? length : pieceLength, cancellationToken).ConfigureAwait(false) switch
+        {
+            if (!part.HasVideo || part.Height is not { } pieceHeight || whole.Height is not { } height)
+                return ("The piece cannot be read; it was kept.", false);
+            return (pieceHeight > height ? "The piece has a higher resolution than the merged file; it was kept." : null, true);
+        }
+
+        return await HasSoundOfAsync(finished, piece, length < pieceLength ? length : pieceLength, pieceLength, cancellationToken).ConfigureAwait(false) switch
         {
             true => (null, true),
             false => ("The merged file does not have the sound of the piece; the piece was kept.", true),
@@ -181,31 +209,64 @@ public sealed partial class SplitDownloadRepairService
     }
 
     /// <summary>
-    /// Compares short parts from the beginning to the last seconds. Null when they cannot be read or too few of them have
-    /// any sound.
+    /// Compares the whole sound. Short parts from the beginning to the end only tell how the files lie to each other, and
+    /// are quick to find another sound; two recordings can have the same music there, so then every moment is compared.
+    /// Null when the sound cannot be read or too few parts have any.
     /// </summary>
-    private async Task<bool?> HasSoundOfAsync(string finished, string piece, TimeSpan length, CancellationToken cancellationToken)
+    private async Task<bool?> HasSoundOfAsync(string finished, string piece, TimeSpan length, TimeSpan pieceLength, CancellationToken cancellationToken)
     {
         var last = length - ComparedPart - TimeSpan.FromSeconds(1);
         if (last < ComparedPart * ComparedPartsNeeded)
             return null;
-        var compared = 0;
-        for (var i = 0; i <= 5; i++)
+
+        Task<short[]?> ReadAsync(string file, TimeSpan start, TimeSpan duration) =>
+            InTimeAsync(token => _mediaTool.ReadSoundAsync(file, start, duration, _settings.FFmpegPath, token), cancellationToken);
+
+        // The sound of the finished file from a little before a part to a little after it; before the beginning it is silent
+        async Task<short[]?> ReadAroundAsync(TimeSpan start, TimeSpan duration)
         {
-            var start = ComparedShift + (last - ComparedShift) * (i / 5.0);
-            var part = await InTimeAsync(token => _mediaTool.ReadSoundAsync(piece, start, ComparedPart, _settings.FFmpegPath, token), cancellationToken).ConfigureAwait(false);
-            var within = await InTimeAsync(token => _mediaTool.ReadSoundAsync(finished, start - ComparedShift, ComparedPart + ComparedShift * 2, _settings.FFmpegPath, token),
-                cancellationToken).ConfigureAwait(false);
-            if (part == null || within == null || part.Length < SoundMatch.Rate)
-                return null;
-            if (SoundMatch.IsQuiet(part) && within.Length >= part.Length && SoundMatch.IsQuiet(within))
-                continue;
-            if (SoundMatch.Likeness(within, part) < SoundMatch.Same)
-                return false;
-            compared++;
+            var missing = start < ComparedShift ? ComparedShift - start : TimeSpan.Zero;
+            var read = await ReadAsync(finished, start - ComparedShift + missing, duration + ComparedShift * 2 - missing).ConfigureAwait(false);
+            return read == null || missing == TimeSpan.Zero ? read : [.. new short[(int)Math.Round(missing.TotalSeconds * SoundMatch.Rate)], .. read];
         }
 
-        return compared >= ComparedPartsNeeded ? true : null;
+        var places = new List<SoundMatch.Place>();
+        for (var i = 0; i <= 5; i++)
+        {
+            var start = last * (i / 5.0);
+            if (await ReadAsync(piece, start, ComparedPart).ConfigureAwait(false) is not { Length: >= SoundMatch.Rate } part ||
+                await ReadAroundAsync(start, ComparedPart).ConfigureAwait(false) is not { } within)
+                return null;
+            if (SoundMatch.IsQuiet(part))
+                continue;
+            var place = SoundMatch.Find(within, part);
+            if (place.Likeness < SoundMatch.Same)
+                return false;
+            places.Add(place);
+        }
+
+        if (places.Count < ComparedPartsNeeded)
+            return null;
+        var middle = places.OrderBy(place => place.Shift).ElementAt(places.Count / 2);
+        if (places.Any(place => Math.Abs(place.Shift - middle.Shift) > SoundMatch.Drift || place.Gain < middle.Gain * 0.8 || place.Gain > middle.Gain * 1.25))
+            return false;
+
+        for (var start = TimeSpan.Zero; start < pieceLength; start += ComparedChunk)
+        {
+            var part = await ReadAsync(piece, start, ComparedChunk).ConfigureAwait(false);
+            var within = await ReadAroundAsync(start, ComparedChunk).ConfigureAwait(false);
+            var expected = pieceLength - start < ComparedChunk ? pieceLength - start : ComparedChunk;
+            // Less than there should be is no sound that was compared
+            if (part == null || within == null || part.Length < (expected - TimeSpan.FromMilliseconds(500)).TotalSeconds * SoundMatch.Rate)
+                return null;
+            if (SoundMatch.FirstDifference(within, part, middle) is { } at)
+            {
+                _logger.LogInformation("The sound of {File} differs from the finished video at {Time}", piece, start + TimeSpan.FromSeconds((double)at / SoundMatch.Rate));
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>What a program found, or null when it took too long.</summary>
@@ -226,9 +287,10 @@ public sealed partial class SplitDownloadRepairService
 
     /// <summary>
     /// Whether a piece is new, waits to be converted, is recorded by the library (as a file of a video, also of one marked as
-    /// not downloaded, or for a re-download), or its video waits in the download queue under any of its addresses.
+    /// not downloaded, or for a re-download), or its video is no longer finished or waits in the download queue under any of its
+    /// addresses. Of a video the library does not know the address is not known, so then any waiting download counts.
     /// </summary>
-    private async Task<bool> MayBeNeededAsync(string piece, Owner? owner, CancellationToken cancellationToken)
+    private async Task<bool> MayBeNeededAsync(string piece, string finished, Owner? owner, CancellationToken cancellationToken)
     {
         if (IsNew(piece) || (IsConverted != null && await IsConverted(piece).ConfigureAwait(false)))
             return true;
@@ -247,13 +309,18 @@ public sealed partial class SplitDownloadRepairService
         if (copies.Any(c => c.VideoId == owner?.Id || Same(c.FilePath) || SeparateFiles.Read(c.UnsavedFiles).Any(Same) ||
                             c.SetAside.Any(f => Same(f.From) || Same(f.Aside) || Same(f.BackAt))))
             return true;
-        if (owner == null)
-            return false;
-        var id = DuplicateDetectionService.ExtractId(owner.Url);
+        if (owner != null)
+        {
+            var video = await context.Videos.AsNoTracking().Where(v => v.Id == owner.Id).Select(v => new { v.Status, v.FilePath }).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+            if (video is not { Status: DownloadStatus.Complete } || !AppPaths.SameStoredPath(video.FilePath, finished))
+                return true;
+        }
+
+        var id = DuplicateDetectionService.ExtractId(owner?.Url);
         var queued = await context.DownloadQueue.AsNoTracking()
             .Where(q => q.Status == DownloadStatus.Queued || q.Status == DownloadStatus.Downloading || q.Status == DownloadStatus.Paused)
             .Select(q => q.Url).ToListAsync(cancellationToken).ConfigureAwait(false);
-        return queued.Any(url => url == owner.Url || (id != null && DuplicateDetectionService.ExtractId(url) == id));
+        return queued.Any(url => owner == null || url == owner.Url || (id != null && DuplicateDetectionService.ExtractId(url) == id));
     }
 
     private static async Task<string?> KeepingProfileAsync(MakeItOfflineDbContext context, CancellationToken cancellationToken) =>
@@ -321,8 +388,9 @@ public sealed partial class SplitDownloadRepairService
                 .Where(v => AppPaths.SameStoredPath(v.FilePath, finished)).Select(v => new Owner(v.Id, v.Url)).FirstOrDefault();
         }
 
-        var unfinished = PiecesIn(pair.Folder)?.Unfinished.Any(name => name.StartsWith(pair.BaseStem + ".", PathComparison)) == true;
-        var result = unfinished ? null : await DeleteLeftoverAsync(piece, finished, owner, pictureToo: true, cancellationToken);
+        var result = PiecesIn(pair.Folder)?.IsSettled(pair.BaseStem) == true
+            ? await DeleteLeftoverAsync(piece, finished, pair.BaseStem, owner, pictureToo: true, cancellationToken)
+            : null;
         return result == null
             ? Result("The piece may still be needed by a download, a conversion or the library; it was kept.")
             : Result(result.Problem, result.Problem == null ? result.SizeBytes : 0);

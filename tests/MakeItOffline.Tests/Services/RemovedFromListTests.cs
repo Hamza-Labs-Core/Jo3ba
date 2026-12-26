@@ -664,10 +664,11 @@ public sealed class RemovedFromListTests : IDisposable
             .ReturnsAsync((string path, string? _, CancellationToken _) =>
                 new MediaStreamSummary(path.EndsWith(".mp4"), true, null, null, null, null, TimeSpan.FromMinutes(5)));
         var noise = new Random(1);
-        var sound = Enumerable.Range(0, 44000).Select(_ => (short)noise.Next(-9000, 9000)).ToArray();
+        var sound = Enumerable.Range(0, 300 * SoundMatch.Rate).Select(_ => (short)noise.Next(-9000, 9000)).ToArray();
         tool.Setup(t => t.IsFFmpegAvailable(It.IsAny<string?>())).Returns(true);
         tool.Setup(t => t.ReadSoundAsync(It.IsAny<string>(), It.IsAny<TimeSpan>(), It.IsAny<TimeSpan>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string path, TimeSpan _, TimeSpan _, string? _, CancellationToken _) => path.EndsWith(".mp4") ? sound : sound[2000..42000]);
+            .ReturnsAsync((string _, TimeSpan start, TimeSpan length, string? _, CancellationToken _) =>
+                sound.Skip((int)Math.Round(start.TotalSeconds * SoundMatch.Rate)).Take((int)Math.Round(length.TotalSeconds * SoundMatch.Rate)).ToArray());
         var service = Service();
         service.Leftovers = new SplitDownloadRepairService(_factory, _settings, mediaTool: tool.Object) { LeftoverAge = TimeSpan.Zero };
 

@@ -1044,7 +1044,7 @@ public sealed partial class SplitDownloadRepairService
                     continue;
 
                 MediaStreamSummary? probe = probeStreams
-                    ? await _mediaTool.ProbeAsync(piece.Path, _settings.FFmpegPath, cancellationToken)
+                    ? await InTimeAsync(token => _mediaTool.ProbeAsync(piece.Path, _settings.FFmpegPath, token), cancellationToken)
                     : null;
 
                 var role = ClassifyPiece(piece, probe);

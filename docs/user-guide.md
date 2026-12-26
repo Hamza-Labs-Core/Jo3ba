@@ -749,7 +749,7 @@ The **Tools** menu in the Library header has:
   left beside a finished video, such as `.f251.mp4` next to the `.mp4`.
   After a check of a channel or playlist, Jo3ba deletes such leftover pieces of its downloaded videos by itself. It does
   so only for sound pieces, and only when the finished video has picture and sound, is as long as the piece, and the
-  same sound is heard at several places from the start to the end. A piece without sound stays; you can delete it in
+  same sound is heard in it from the start to the end. A piece without sound stays; you can delete it in
   Repair Split. A piece the library or a conversion uses, one of a video in the queue and one less than an hour old stay too, and
   nothing is deleted while any download profile keeps the downloaded files (`--keep-video`). The Queue shows what was
   deleted and why a piece was kept. The deleted pieces do not go to the Recycle Bin.
