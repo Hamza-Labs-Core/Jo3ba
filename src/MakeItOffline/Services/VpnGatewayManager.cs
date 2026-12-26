@@ -1051,7 +1051,7 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
         }
     }
 
-    private const string RouteRemoved = "The VPN route was removed.";
+    private const string RouteRemoved = "The managed VPN route does not exist.";
 
     private (bool Success, string? ErrorMessage) FailRoute(ManagedVpnRoute route, string message)
     {
