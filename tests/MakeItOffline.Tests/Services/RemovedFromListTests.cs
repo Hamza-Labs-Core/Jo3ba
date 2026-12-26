@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -53,31 +54,31 @@ public sealed class RemovedFromListTests : IDisposable
     private SubscriptionService Service() => new(_channels, _playlists, _videos, _settings, new FakeYtDlpRunner
     {
         FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true, _errors, new VideoData { Title = "List", Entries = _list }))
-    });
+    }, folderRepository: new FolderRepository(_factory));
 
     private static VideoData Entry(string id, int daysAgo = 1) =>
         new() { ID = id, Title = $"Video {id}", Timestamp = DateTime.UtcNow.AddDays(-daysAgo) };
 
-    private async Task CheckAsync(Check check, int? channelId, int? playlistId)
+    /// <summary>Checks the channel or playlist; gives the videos the check found to download.</summary>
+    private async Task<IReadOnlyList<Video>> CheckAsync(Check check, int? channelId, int? playlistId)
     {
         var service = Service();
         if (channelId is { } channel)
         {
-            await (check switch
+            return check switch
             {
-                Check.Background => service.CheckChannelForNewVideosAsync(channel),
-                Check.Details => service.CheckChannelForNewVideosWithDetailsAsync(channel),
-                _ => (Task)service.CheckChannelForNewVideosStreamingAsync(channel, _ => { })
-            });
-            return;
+                Check.Background => (await service.CheckChannelForNewVideosAsync(channel)).ToList(),
+                Check.Details => (await service.CheckChannelForNewVideosWithDetailsAsync(channel)).NewVideos,
+                _ => (await service.CheckChannelForNewVideosStreamingAsync(channel, _ => { })).NewVideos
+            };
         }
 
-        await (check switch
+        return check switch
         {
-            Check.Background => service.CheckPlaylistForNewVideosAsync(playlistId!.Value),
-            Check.Details => service.CheckPlaylistForNewVideosWithDetailsAsync(playlistId!.Value),
-            _ => (Task)service.CheckPlaylistForNewVideosStreamingAsync(playlistId!.Value, _ => { })
-        });
+            Check.Background => (await service.CheckPlaylistForNewVideosAsync(playlistId!.Value)).ToList(),
+            Check.Details => (await service.CheckPlaylistForNewVideosWithDetailsAsync(playlistId!.Value)).NewVideos,
+            _ => (await service.CheckPlaylistForNewVideosStreamingAsync(playlistId!.Value, _ => { })).NewVideos
+        };
     }
 
     /// <summary>A channel or playlist whose three listed videos are downloaded; the third is 100 days old.</summary>
@@ -99,6 +100,513 @@ public sealed class RemovedFromListTests : IDisposable
     {
         await using var context = _factory.CreateDbContext();
         return await context.Videos.Where(v => v.IsMissing).OrderBy(v => v.Url).Select(v => v.Url.Substring(v.Url.Length - 1)).ToArrayAsync();
+    }
+
+    [Theory]
+    [InlineData(Check.Background, false)]
+    [InlineData(Check.Details, false)]
+    [InlineData(Check.Streaming, false)]
+    [InlineData(Check.Background, true)]
+    [InlineData(Check.Details, true)]
+    [InlineData(Check.Streaming, true)]
+    public async Task ACheck_ShouldGiveTheRealTitleToAVideoNamedAfterItsId_AndLeaveOtherTitles(Check check, bool playlist)
+    {
+        var (channelId, playlistId) = await SeedAsync(playlist);
+        await using (var context = _factory.CreateDbContext())
+        {
+            var stored = await context.Videos.OrderBy(v => v.Url).ToListAsync();
+            stored[0].Title = "youtube video #remove00001";
+            stored[1].Title = "Named by me";
+            stored[1].OriginalTitle = "youtube video #remove00002";
+            stored[2].Title = "An older title";
+            await context.SaveChangesAsync();
+        }
+
+        await CheckAsync(check, channelId, playlistId);
+
+        await using var after = _factory.CreateDbContext();
+        var videos = await after.Videos.OrderBy(v => v.Url).ToListAsync();
+        videos.Select(v => v.Title).Should().Equal("Video remove00001", "Named by me", "An older title");
+        videos[1].OriginalTitle.Should().Be("Video remove00002");
+        videos.Should().OnlyContain(v => v.Status == DownloadStatus.Complete && v.FilePath == "/tmp/downloads/a.mp4", "only the title changes");
+    }
+
+    [Theory]
+    [InlineData(Check.Background, false)]
+    [InlineData(Check.Details, false)]
+    [InlineData(Check.Streaming, false)]
+    [InlineData(Check.Background, true)]
+    [InlineData(Check.Details, true)]
+    [InlineData(Check.Streaming, true)]
+    public async Task ACheck_ShouldNameTheFilesAfterTheRealTitle_AndNeverAskForTheVideoAgain(Check check, bool playlist)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "MakeItOfflineTests", $"titles-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var (channelId, playlistId) = await SeedAsync(playlist);
+            string At(string name) => Path.Combine(folder, name);
+            await File.WriteAllTextAsync(At("youtube video #remove00001.mp4"), "video");
+            await File.WriteAllTextAsync(At("youtube video #remove00001.jpg"), "picture");
+            await using (var context = _factory.CreateDbContext())
+            {
+                var stored = await context.Videos.OrderBy(v => v.Url).ToListAsync();
+                stored[0].Title = "youtube video #remove00001";
+                stored[0].FilePath = At("youtube video #remove00001.mp4");
+                stored[0].ThumbnailFilePath = At("youtube video #remove00001.jpg");
+                // Its drive is not there now
+                stored[1].Title = "youtube video #remove00002";
+                stored[1].FilePath = At("gone/youtube video #remove00002.mp4");
+                await context.SaveChangesAsync();
+            }
+
+            // The second check must find everything as the first left it
+            for (var run = 0; run < 2; run++)
+            {
+                (await CheckAsync(check, channelId, playlistId)).Should().BeEmpty("every video is downloaded");
+
+                Directory.GetFiles(folder).Select(Path.GetFileName).Should().BeEquivalentTo("Video remove00001.mp4", "Video remove00001.jpg");
+                await using var after = _factory.CreateDbContext();
+                var videos = await after.Videos.OrderBy(v => v.Url).ToListAsync();
+                videos.Should().HaveCount(3).And.OnlyContain(v => v.IsDownloaded && !v.IsMissing);
+                videos[0].FilePath.Should().Be(At("Video remove00001.mp4"));
+                videos[0].ThumbnailFilePath.Should().Be(At("Video remove00001.jpg"));
+                videos[1].Title.Should().Be("Video remove00002");
+                videos[1].FilePath.Should().Be(At("gone/youtube video #remove00002.mp4"), "a file that is not there now is not renamed");
+                (await Service().GetPendingDownloadsAsync(channelId, playlistId)).Should().BeEmpty();
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>Runs <paramref name="test"/> with a folder of its own, and removes the folder.</summary>
+    private static async Task InFolderAsync(Func<string, Task> test)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "MakeItOfflineTests", $"titles-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            await test(folder);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static string[] FilesIn(string folder) =>
+        Directory.GetFiles(folder, "*", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(folder, f).Replace('\\', '/')).Order(StringComparer.Ordinal).ToArray();
+
+    [Fact]
+    public Task ACheck_ShouldTakeEveryFileNamedAfterTheIdAlong() => InFolderAsync(async folder =>
+    {
+        const string old = "youtube video #remove00001";
+        string[] endings =
+        [
+            ".mp4", ".webp", ".jpg", ".info.json", ".description", ".ar.srt", ".ar.vtt", ".es.m4a", ".f251.mp4", ".f137.mp4.part",
+            ".nfo", "-poster.jpg"
+        ];
+        string[] places = [".thumbs/{0}.jpg", ".data/{0}.info.json", ".subs/{0}.en.vtt", "covers/{0}.png"];
+        string[] Named(string name) =>
+            [.. endings.Select(e => name + e).Concat(places.Select(p => string.Format(p, name))).Append("Another talk.jpg").Order(StringComparer.Ordinal)];
+        var (channelId, _) = await SeedAsync();
+        foreach (var file in Named(old))
+        {
+            var path = Path.Combine(folder, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllTextAsync(path, file.EndsWith(".info.json") ? $$"""{"title":"{{old}}"}""" : "text");
+        }
+        await using (var context = _factory.CreateDbContext())
+        {
+            var stored = await context.Videos.OrderBy(v => v.Url).FirstAsync();
+            stored.Title = old;
+            stored.FilePath = Path.Combine(folder, old + ".mp4");
+            stored.ThumbnailFilePath = Path.Combine(folder, ".thumbs", old + ".jpg");
+            stored.ThumbnailUrl = stored.ThumbnailFilePath;
+            stored.InfoJsonPath = Path.Combine(folder, ".data", old + ".info.json");
+            stored.SubtitleFiles.Add(new SubtitleFile { LanguageCode = "ar", Format = "srt", FilePath = Path.Combine(folder, old + ".ar.srt") });
+            await context.SaveChangesAsync();
+        }
+
+        (await CheckAsync(Check.Background, channelId, null)).Should().BeEmpty();
+
+        FilesIn(folder).Should().Equal(Named("Video remove00001"));
+        await using var after = _factory.CreateDbContext();
+        var video = await after.Videos.Include(v => v.SubtitleFiles).OrderBy(v => v.Url).FirstAsync();
+        video.FilePath.Should().Be(Path.Combine(folder, "Video remove00001.mp4"));
+        video.ThumbnailFilePath.Should().Be(Path.Combine(folder, ".thumbs", "Video remove00001.jpg"));
+        video.ThumbnailUrl.Should().Be(video.ThumbnailFilePath);
+        video.InfoJsonPath.Should().Be(Path.Combine(folder, ".data", "Video remove00001.info.json"));
+        video.SubtitleFiles.Should().ContainSingle().Which.FilePath.Should().Be(Path.Combine(folder, "Video remove00001.ar.srt"));
+    });
+
+    [Theory]
+    [InlineData("remove00001", true)]
+    [InlineData("another0001", false)]
+    public Task AFileOfTwoEntries_ShouldBeRenamedForBoth_OnlyWhenTheyAreTheSameVideo(string otherId, bool renamed) => InFolderAsync(async folder =>
+    {
+        const string old = "youtube video #remove00001";
+        var (channelId, _) = await SeedAsync();
+        await File.WriteAllTextAsync(Path.Combine(folder, old + ".mp4"), "video");
+        await File.WriteAllTextAsync(Path.Combine(folder, old + ".jpg"), "picture");
+        await using (var context = _factory.CreateDbContext())
+        {
+            var stored = await context.Videos.OrderBy(v => v.Url).FirstAsync();
+            stored.Title = old;
+            stored.FilePath = Path.Combine(folder, old + ".mp4");
+            stored.ThumbnailFilePath = Path.Combine(folder, old + ".jpg");
+            context.Videos.Add(new Video
+            {
+                Url = $"https://www.youtube.com/watch?v={otherId}",
+                Title = old,
+                ChannelId = channelId,
+                Status = DownloadStatus.Complete,
+                FilePath = stored.FilePath,
+                ThumbnailFilePath = stored.ThumbnailFilePath,
+                CreatedAt = DateTime.UtcNow
+            });
+            await context.SaveChangesAsync();
+        }
+
+        for (var run = 0; run < 2; run++)
+            (await CheckAsync(Check.Background, channelId, null)).Should().BeEmpty();
+
+        var name = renamed ? "Video remove00001" : old;
+        FilesIn(folder).Should().Equal(name + ".jpg", name + ".mp4");
+        await using var after = _factory.CreateDbContext();
+        var both = await after.Videos.Where(v => v.Url.EndsWith("remove00001") || v.Url.EndsWith(otherId)).ToListAsync();
+        both.Should().HaveCount(2).And.OnlyContain(v => v.IsDownloaded &&
+            v.FilePath == Path.Combine(folder, name + ".mp4") && v.ThumbnailFilePath == Path.Combine(folder, name + ".jpg"));
+        both.Count(v => v.Title == "Video remove00001").Should().Be(renamed ? 2 : 1);
+    });
+
+    [Fact]
+    public Task FilesOfAnotherVideoOrBehindALink_ShouldStay() => InFolderAsync(root => InFolderAsync(async elsewhere =>
+    {
+        const string old = "youtube video #remove00001";
+        var (channelId, _) = await SeedAsync();
+        string[] own = [".mp4", ".jpg", ".Part3.jpg"];
+        // The files of the second video, of the third in "Archive", and of one that has a file in "covers" recorded
+        string[] theirs =
+        [
+            old + ".Part2.mp4", old + ".Part2.jpg", old + ".Part2-poster.jpg", old + ".Part2.en.srt", "covers/" + old + ".Part2.png",
+            "covers/" + old + ".png", "Archive/" + old + ".mp4", "Archive/" + old + ".jpg", "Archive/" + old + ".Part3.mp4",
+            "Archive/Subtitles/" + old + ".Part3.ar.srt"
+        ];
+        foreach (var file in own.Select(e => old + e).Concat(theirs))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(root, file))!);
+            await File.WriteAllTextAsync(Path.Combine(root, file), "text");
+        }
+        await File.WriteAllTextAsync(Path.Combine(elsewhere, old + ".jpg"), "kept elsewhere");
+        // Windows lets only some accounts make a link
+        if (!OperatingSystem.IsWindows())
+        {
+            Directory.CreateSymbolicLink(Path.Combine(root, "backup"), elsewhere);
+            // This one is followed, but the file in it is recorded for another video, by its real path
+            Directory.CreateSymbolicLink(Path.Combine(root, ".thumbs"), elsewhere);
+        }
+        await using (var context = _factory.CreateDbContext())
+        {
+            var stored = await context.Videos.OrderBy(v => v.Url).ToListAsync();
+            stored[0].Title = old;
+            stored[0].FilePath = Path.Combine(root, old + ".mp4");
+            stored[0].SubtitleFiles.Add(new SubtitleFile { LanguageCode = "en", Format = "srt", FilePath = Path.Combine(root, old + ".Part2.en.srt") });
+            stored[0].SubtitleFiles.Add(new SubtitleFile { LanguageCode = "ar", Format = "srt", FilePath = Path.Combine(root, "Archive", "Subtitles", old + ".Part3.ar.srt") });
+            stored[1].FilePath = Path.Combine(root, old + ".Part2.mp4");
+            stored[1].ThumbnailFilePath = Path.Combine(root, old + ".Part2.jpg");
+            stored[1].SeparateFiles = Path.Combine(elsewhere, old + ".jpg");
+            stored[2].FilePath = Path.Combine(root, "Archive", old + ".mp4");
+            context.Videos.Add(new Video
+            {
+                Url = "https://www.youtube.com/watch?v=another0004",
+                Title = "Another talk",
+                Status = DownloadStatus.Complete,
+                FilePath = Path.Combine(root, "Another talk.mp4"),
+                SeparateFiles = Path.Combine(root, "covers", old + ".png"),
+                CreatedAt = DateTime.UtcNow
+            });
+            context.Videos.Add(new Video
+            {
+                Url = "https://www.youtube.com/watch?v=another0003",
+                Title = "Part 3",
+                Status = DownloadStatus.Complete,
+                FilePath = Path.Combine(root, "Archive", old + ".Part3.mp4"),
+                CreatedAt = DateTime.UtcNow
+            });
+            await context.SaveChangesAsync();
+        }
+
+        (await CheckAsync(Check.Background, channelId, null)).Should().BeEmpty();
+
+        await using (var after = _factory.CreateDbContext())
+            (await after.Set<SubtitleFile>().Select(s => s.FilePath).ToListAsync()).Should().HaveCount(2).And.OnlyContain(f => File.Exists(f));
+        var folders = new[] { "", "covers", "Archive", "Archive/Subtitles" };
+        folders.SelectMany(f => Directory.GetFiles(Path.Combine(root, f))).Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
+            .Should().BeEquivalentTo(own.Select(e => "Video remove00001" + e).Concat(theirs));
+        FilesIn(elsewhere).Should().Equal(old + ".jpg");
+    }));
+
+    [Fact]
+    public Task APictureRecordedByTwoPaths_ShouldBeRenamedOnce_AndFoundByBothEntries() => InFolderAsync(root => InFolderAsync(async pictures =>
+    {
+        // Windows lets only some accounts make a link
+        if (OperatingSystem.IsWindows())
+            return;
+        const string old = "youtube video #remove00001";
+        var (channelId, _) = await SeedAsync();
+        await File.WriteAllTextAsync(Path.Combine(root, old + ".mp4"), "video");
+        await File.WriteAllTextAsync(Path.Combine(pictures, old + ".jpg"), "picture");
+        Directory.CreateSymbolicLink(Path.Combine(root, ".thumbs"), pictures);
+        await using (var context = _factory.CreateDbContext())
+        {
+            var stored = await context.Videos.OrderBy(v => v.Url).FirstAsync();
+            stored.Title = old;
+            stored.FilePath = Path.Combine(root, old + ".mp4");
+            stored.ThumbnailFilePath = Path.Combine(pictures, old + ".jpg");
+            context.Videos.Add(new Video
+            {
+                Url = stored.Url,
+                Title = old,
+                ChannelId = channelId,
+                Status = DownloadStatus.Complete,
+                FilePath = stored.FilePath,
+                ThumbnailFilePath = Path.Combine(root, ".thumbs", old + ".jpg"),
+                SeparateFiles = Path.Combine(pictures, old + ".jpg"),
+                CreatedAt = DateTime.UtcNow
+            });
+            await context.SaveChangesAsync();
+        }
+
+        (await CheckAsync(Check.Background, channelId, null)).Should().BeEmpty();
+
+        FilesIn(pictures).Should().Equal("Video remove00001.jpg");
+        await using var after = _factory.CreateDbContext();
+        var both = await after.Videos.Where(v => v.Url.EndsWith("remove00001")).ToListAsync();
+        both.Should().HaveCount(2).And.OnlyContain(v => v.FilePath == Path.Combine(root, "Video remove00001.mp4") && File.Exists(v.ThumbnailFilePath));
+        both.Where(v => v.SeparateFiles != null).Should().ContainSingle().Which.SeparateFiles.Should().EndWith("Video remove00001.jpg");
+    }));
+
+    [Theory]
+    [InlineData("remove00001", true)]
+    [InlineData("another0001", false)]
+    public Task ALibraryFolderReachedThroughALink_ShouldBeKnownAsTheSamePlace(string otherId, bool renamed) => InFolderAsync(async root =>
+    {
+        // Windows lets only some accounts make a link
+        if (OperatingSystem.IsWindows())
+            return;
+        const string old = "youtube video #remove00001";
+        var (channelId, _) = await SeedAsync();
+        var real = Path.Combine(root, "disk", "Talks");
+        var linked = Path.Combine(root, "library", "Talks");
+        Directory.CreateDirectory(real);
+        Directory.CreateSymbolicLink(Path.Combine(root, "library"), Path.Combine(root, "disk"));
+        await File.WriteAllTextAsync(Path.Combine(real, old + ".mp4"), "video");
+        await File.WriteAllTextAsync(Path.Combine(real, old + ".jpg"), "picture");
+        await using (var context = _factory.CreateDbContext())
+        {
+            var stored = await context.Videos.OrderBy(v => v.Url).FirstAsync();
+            stored.Title = old;
+            stored.FilePath = Path.Combine(linked, old + ".mp4");
+            stored.ThumbnailUrl = Path.Combine(linked, old + ".jpg");
+            context.Videos.Add(new Video
+            {
+                Url = $"https://www.youtube.com/watch?v={otherId}",
+                Title = old,
+                ChannelId = channelId,
+                Status = DownloadStatus.Complete,
+                FilePath = Path.Combine(real, old + ".mp4"),
+                ThumbnailFilePath = Path.Combine(real, old + ".jpg"),
+                CreatedAt = DateTime.UtcNow
+            });
+            await context.SaveChangesAsync();
+        }
+
+        (await CheckAsync(Check.Background, channelId, null)).Should().BeEmpty();
+
+        var name = renamed ? "Video remove00001" : old;
+        FilesIn(real).Should().Equal(name + ".jpg", name + ".mp4");
+        await using var after = _factory.CreateDbContext();
+        var both = await after.Videos.Where(v => v.Url.EndsWith("remove00001") || v.Url.EndsWith(otherId)).ToListAsync();
+        both.Should().HaveCount(2).And.OnlyContain(v => v.IsDownloaded && File.Exists(v.FilePath) && File.Exists(v.ThumbnailFilePath ?? v.ThumbnailUrl));
+    });
+
+    [Fact]
+    public Task ARelativeLinkInALinkedLibrary_ShouldStartFromItsRealFolder() => InFolderAsync(async root =>
+    {
+        // Windows lets only some accounts make a link
+        if (OperatingSystem.IsWindows())
+            return;
+        const string old = "youtube video #remove00001";
+        var (channelId, _) = await SeedAsync();
+        var archive = Path.Combine(root, "disk", "archive");
+        Directory.CreateDirectory(archive);
+        Directory.CreateDirectory(Path.Combine(root, "disk", "Talks"));
+        Directory.CreateDirectory(Path.Combine(root, "home"));
+        Directory.CreateSymbolicLink(Path.Combine(root, "home", "library"), Path.Combine(root, "disk", "Talks"));
+        Directory.CreateSymbolicLink(Path.Combine(root, "disk", "Talks", "current"), "../archive");
+        await File.WriteAllTextAsync(Path.Combine(archive, old + ".mp4"), "video");
+        await AddTwoAsync(channelId, old, Path.Combine(root, "home", "library", "current", old + ".mp4"), Path.Combine(archive, old + ".mp4"));
+
+        (await CheckAsync(Check.Background, channelId, null)).Should().BeEmpty();
+
+        FilesIn(archive).Should().Equal(old + ".mp4");
+    });
+
+    [Fact]
+    public Task APictureInALinkedSubFolder_ShouldStayWithTheVideoItIsNamedAfter() => InFolderAsync(async root =>
+    {
+        // Windows lets only some accounts make a link
+        if (OperatingSystem.IsWindows())
+            return;
+        const string old = "youtube video #remove00001";
+        var (channelId, _) = await SeedAsync();
+        var talks = Path.Combine(root, "disk", "Talks");
+        var pictures = Path.Combine(root, "pictures");
+        Directory.CreateDirectory(talks);
+        Directory.CreateDirectory(pictures);
+        Directory.CreateSymbolicLink(Path.Combine(root, "library"), Path.Combine(root, "disk"));
+        Directory.CreateSymbolicLink(Path.Combine(talks, ".thumbs"), pictures);
+        foreach (var file in new[] { Path.Combine(talks, old + ".mp4"), Path.Combine(talks, old + ".Part2.mp4"),
+                     Path.Combine(pictures, old + ".jpg"), Path.Combine(pictures, old + ".Part2.jpg") })
+            await File.WriteAllTextAsync(file, "text");
+        await AddTwoAsync(channelId, old, Path.Combine(root, "library", "Talks", old + ".mp4"), Path.Combine(talks, old + ".Part2.mp4"));
+        // Even when the first video has the other's picture recorded, by its real path
+        await using (var context = _factory.CreateDbContext())
+        {
+            (await context.Videos.SingleAsync(v => v.Title == old)).ThumbnailFilePath = Path.Combine(pictures, old + ".Part2.jpg");
+            await context.SaveChangesAsync();
+        }
+
+        (await CheckAsync(Check.Background, channelId, null)).Should().BeEmpty();
+
+        Directory.GetFiles(talks).Select(Path.GetFileName).Should().BeEquivalentTo("Video remove00001.mp4", old + ".Part2.mp4");
+        FilesIn(pictures).Should().BeEquivalentTo("Video remove00001.jpg", old + ".Part2.jpg");
+    });
+
+    [Fact]
+    public Task AFileRecordedInOtherCasing_ShouldBeKnownAsTheSameFile() => InFolderAsync(async root =>
+    {
+        // On Linux these are two folders
+        if (OperatingSystem.IsLinux())
+            return;
+        const string old = "youtube video #remove00001";
+        var (channelId, _) = await SeedAsync();
+        Directory.CreateDirectory(Path.Combine(root, "Talks"));
+        await File.WriteAllTextAsync(Path.Combine(root, "Talks", old + ".mp4"), "video");
+        await AddTwoAsync(channelId, old, Path.Combine(root, "Talks", old + ".mp4"), Path.Combine(root, "talks", old + ".mp4"));
+
+        (await CheckAsync(Check.Background, channelId, null)).Should().BeEmpty();
+
+        FilesIn(Path.Combine(root, "Talks")).Should().Equal(old + ".mp4");
+    });
+
+    /// <summary>Gives the first video of the list the file <paramref name="own"/>, and adds another video with <paramref name="other"/>.</summary>
+    private async Task AddTwoAsync(int? channelId, string title, string own, string other)
+    {
+        await using var context = _factory.CreateDbContext();
+        var stored = await context.Videos.OrderBy(v => v.Url).FirstAsync();
+        stored.Title = title;
+        stored.FilePath = own;
+        context.Videos.Add(new Video
+        {
+            Url = "https://www.youtube.com/watch?v=another0001",
+            Title = "Another",
+            ChannelId = channelId,
+            Status = DownloadStatus.Complete,
+            FilePath = other,
+            CreatedAt = DateTime.UtcNow
+        });
+        await context.SaveChangesAsync();
+    }
+
+    [Fact]
+    public Task SubtitlesThatDifferOnlyInCase_ShouldBothBeRenamed() => InFolderAsync(async folder =>
+    {
+        // Elsewhere the two names are one file
+        if (!OperatingSystem.IsLinux())
+            return;
+        const string old = "youtube video #remove00001";
+        var (channelId, _) = await SeedAsync();
+        string[] endings = [".EN.srt", ".en.srt", ".mp4"];
+        foreach (var ending in endings)
+            await File.WriteAllTextAsync(Path.Combine(folder, old + ending), "text");
+        await using (var context = _factory.CreateDbContext())
+        {
+            var stored = await context.Videos.OrderBy(v => v.Url).FirstAsync();
+            stored.Title = old;
+            stored.FilePath = Path.Combine(folder, old + ".mp4");
+            foreach (var ending in endings.Take(2))
+                stored.SubtitleFiles.Add(new SubtitleFile { LanguageCode = "en", Format = "srt", FilePath = Path.Combine(folder, old + ending) });
+            await context.SaveChangesAsync();
+        }
+
+        await CheckAsync(Check.Background, channelId, null);
+
+        FilesIn(folder).Should().Equal(endings.Select(e => "Video remove00001" + e));
+        await using var after = _factory.CreateDbContext();
+        var video = await after.Videos.Include(v => v.SubtitleFiles).OrderBy(v => v.Url).FirstAsync();
+        video.SubtitleFiles.Select(s => s.FilePath).Should().BeEquivalentTo(
+            endings.Take(2).Select(e => Path.Combine(folder, "Video remove00001" + e)));
+    });
+
+    [Fact]
+    public Task AFileInAnotherChannelsFolder_ShouldKeepTheIdInItsName_WhenThePlaylistGivesTheVideoItsChannel() => InFolderAsync(async folder =>
+    {
+        const string old = "youtube video #remove00001";
+        var (_, playlistId) = await SeedAsync(playlist: true);
+        var channel = await _channels.AddAsync(new Channel { Url = "https://www.youtube.com/@mine", Name = "Mine", CreatedAt = DateTime.UtcNow });
+        await _channels.AddAsync(new Channel { Url = "https://www.youtube.com/@other", Name = "Other channel", CreatedAt = DateTime.UtcNow });
+        var path = Path.Combine(folder, "Other channel", old + ".mp4");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, "video");
+        await using (var context = _factory.CreateDbContext())
+        {
+            (await context.Playlists.SingleAsync()).ChannelId = channel.Id;
+            var stored = await context.Videos.OrderBy(v => v.Url).FirstAsync();
+            stored.Title = old;
+            stored.FilePath = path;
+            await context.SaveChangesAsync();
+        }
+
+        for (var run = 0; run < 3; run++)
+        {
+            (await CheckAsync(Check.Background, null, playlistId)).Should().BeEmpty();
+            await using var after = _factory.CreateDbContext();
+            var video = await after.Videos.OrderBy(v => v.Url).FirstAsync();
+            video.IsDownloaded.Should().BeTrue();
+            video.FilePath.Should().Be(path);
+            video.ChannelId.Should().Be(channel.Id);
+            video.Title.Should().Be("Video remove00001");
+            File.Exists(path).Should().BeTrue();
+        }
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ACheck_ShouldLeaveTheTitleOfAVideoThatIsNotChecked(bool byFolder)
+    {
+        var (channelId, _) = await SeedAsync();
+        await using (var context = _factory.CreateDbContext())
+        {
+            var stored = await context.Videos.OrderBy(v => v.Url).FirstAsync();
+            stored.Title = "youtube video #remove00001";
+            if (byFolder)
+                stored.Folder = new Folder { Name = "Not checked", DontCheck = true };
+            else
+                stored.DontCheck = true;
+            await context.SaveChangesAsync();
+        }
+
+        await CheckAsync(Check.Background, channelId, null);
+
+        await using var after = _factory.CreateDbContext();
+        (await after.Videos.OrderBy(v => v.Url).FirstAsync()).Title.Should().Be("youtube video #remove00001");
     }
 
     [Theory]

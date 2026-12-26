@@ -1518,6 +1518,8 @@ public partial class SubscriptionService : ISubscriptionService
             log?.Invoke($"  Don't check is on, skipped video: {entry.ID}");
             return (existing, true);
         }
+        if (existing != null && !placeholder)
+            existing = await GiveSiteTitleAsync(existing, entry, files);
         if (!placeholder && existing?.IsMissing != true)
         {
             if (existing?.IsDownloaded == true)
@@ -1530,6 +1532,37 @@ public partial class SubscriptionService : ISubscriptionService
             playlistVideoIds?.Add(existing.Id);
         log?.Invoke($"  Skipped unavailable video: {entry.ID}");
         return (existing, true);
+    }
+
+    /// <summary>
+    /// yt-dlp names a video it got no title for after its ID ("youtube video #abc"), and so does the library entry of
+    /// such a file. The list knows the real title: a check gives it to the entry, and to the files named that way. The
+    /// video stays downloaded: its files and its entry change together or not at all, and a later check tries again.
+    /// </summary>
+    private async Task<Video> GiveSiteTitleAsync(Video video, VideoData entry, SubscriptionFileCheck files)
+    {
+        if (FileNameRefresh.IsTitleOfId(video.OriginalTitle ?? video.Title, entry.ID))
+        {
+            if (string.IsNullOrWhiteSpace(entry.Title) || FileNameRefresh.IsTitleOfId(entry.Title, entry.ID))
+                return video;
+            await _videoRepository.UpdateMetadataAsync(video.Id, new VideoMetadataUpdate { Title = entry.Title });
+            _logger.LogInformation("Title of a video without one taken from the list: VideoId={VideoId}, Title={Title}", video.Id, entry.Title);
+            video.SetTitleFromSite(entry.Title);
+        }
+
+        if (!video.IsDownloaded || string.IsNullOrEmpty(video.FilePath) || files.NameIsProof(video) ||
+            !FileNameRefresh.IsTitleOfId(Path.GetFileNameWithoutExtension(video.FilePath), entry.ID))
+            return video;
+        try
+        {
+            return await _videoRepository.RenameFilesNamedAfterIdAsync(video, _settings, files) ?? video;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // A name is never worth a failed check
+            _logger.LogError(ex, "The files of VideoId={VideoId} keep their name", video.Id);
+            return video;
+        }
     }
 
     public async Task<IEnumerable<Video>> CheckChannelForNewVideosAsync(int channelId) => await CheckChannelForNewVideosAsync(channelId, null);

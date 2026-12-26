@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using AppSettings = MakeItOffline.Avalonia.Models.AppSettings;
 using LibraryFilter = MakeItOffline.Avalonia.Models.LibraryFilter;
 using WatchStateFilter = MakeItOffline.Avalonia.Models.WatchStateFilter;
 using MakeItOffline.Avalonia.Models.Data;
@@ -319,6 +320,13 @@ public interface IVideoRepository
     /// </summary>
     /// <returns>The updated video, or null when it is no longer in the library.</returns>
     Task<Video?> UpdateMetadataAsync(int videoId, VideoMetadataUpdate update);
+
+    /// <summary>
+    /// Gives the downloaded files of a video, named after its ID, the name the file-name format gives them now, and
+    /// follows them in the library in the same step. Returns the video with its new paths, or null when its files keep
+    /// their names.
+    /// </summary>
+    Task<Video?> RenameFilesNamedAfterIdAsync(Video video, AppSettings settings, SubscriptionFileCheck files, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Archives (keeps) or unarchives videos: sets or clears <see cref="Video.IsArchived"/> and its date. Archived

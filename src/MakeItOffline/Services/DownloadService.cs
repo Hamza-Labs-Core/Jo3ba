@@ -525,6 +525,8 @@ public partial class DownloadService
                      ?? TerminalService.Instance.CreateTerminal(initialTitle);
         var run = item.BeginAttempt(terminal);
         terminal.Mirror = run.Append;
+        // A retry of a skipped download uses the same item: what was ignored then says nothing about this attempt
+        item.IgnoredError = null;
         _logger.LogInformation("Event: {Event}, Data: {@Data}", "DownloadAttemptStarted",
             new { item.QueueId, Attempt = run.Number, TerminalId = terminal.Id, run.RunId });
 
@@ -576,7 +578,8 @@ public partial class DownloadService
                     if (await TryRouteAsync(item, profile, terminal, route, triedServers, routeAttempt, cancellationToken))
                         return true;
                     // A stopped (paused, cancelled) download ends here: its route is not blamed and no other server is tried
-                    if (cancellationToken.IsCancellationRequested || StopsForUnprovenFile(item, terminal, routeAttempt))
+                    // So does one skipped for an error that Settings ignore
+                    if (cancellationToken.IsCancellationRequested || item.IgnoredError != null || StopsForUnprovenFile(item, terminal, routeAttempt))
                         return false;
                     RememberTriedServer(item, triedServers);
                     await RotateRouteAfterFailureAsync(route, item, cancellationToken);
@@ -629,7 +632,8 @@ public partial class DownloadService
                 if (await TryRouteAsync(item, profile, terminal, route, serversTried, routeAttempt, cancellationToken))
                     return true;
                 // A stopped (paused, cancelled) download ends here: its route is not blamed
-                if (cancellationToken.IsCancellationRequested || StopsForUnprovenFile(item, terminal, routeAttempt))
+                // So does one skipped for an error that Settings ignore
+                if (cancellationToken.IsCancellationRequested || item.IgnoredError != null || StopsForUnprovenFile(item, terminal, routeAttempt))
                     return false;
 
                 RememberTriedServer(item, serversTried);
@@ -685,7 +689,6 @@ public partial class DownloadService
         var stopwatch = Stopwatch.StartNew();
         var downloadId = Guid.NewGuid();
         var initialTitle = GetInitialTerminalTitle(item);
-        item.IgnoredError = null;
         profile ??= await FindChosenProfileAsync(item);
 
         var attempt = item.LatestAttempt;
@@ -2826,7 +2829,8 @@ public partial class DownloadService
                 return true;
             // A stopped (paused, cancelled) download ends here: its proxy is not blamed. A finished file that could
             // not be checked is kept, and no other proxy starts the download again
-            if (cancellationToken.IsCancellationRequested || StopsForUnprovenFile(item, terminal, routeAttempt))
+            // So does one skipped for an error that Settings ignore
+            if (cancellationToken.IsCancellationRequested || item.IgnoredError != null || StopsForUnprovenFile(item, terminal, routeAttempt))
                 return false;
             if (!ShouldRotateProxy(item.ErrorType))
             {

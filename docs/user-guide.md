@@ -331,6 +331,9 @@ channel or playlist with **Download profile…** → **Its own file names** in i
 - A playlist index in the name is the video's place in that playlist in the library.
 - Files already downloaded keep their names, and the library finds files with any name. To give them the names the
   format gives them now, use **Rename files to the file-name format…** (see [Tools](#tools)).
+- A video the site gave no title for is saved under its ID, such as `youtube video #abc.mp4`. When a check finds its real
+  title in the list, it renames the entry, the video and every file named after it (pictures, subtitles,
+  dubbed tracks, info files, descriptions), also in sub-folders. The video stays downloaded.
 
 ---
 
