@@ -2919,12 +2919,17 @@ public partial class DownloadService
     {
         try
         {
+            var endpoint = VpnRoutes.Endpoint(_settings.VpnGateways, route);
             var available = await EnsureRouteRunningAsync(route, avoidServers, cancellationToken);
             if (!available.Success)
             {
                 SetRouteFailure(item, terminal, route, available.ErrorMessage);
                 return false;
             }
+
+            // Another program had the route's port, so it moved while it started
+            if (VpnRoutes.Endpoint(_settings.VpnGateways, route) != endpoint)
+                AppendRoute(terminal, route, switching: false);
 
             // The server is known before the check, so a failed check moves the route off this server only
             ShowActiveServer(item, terminal, route);

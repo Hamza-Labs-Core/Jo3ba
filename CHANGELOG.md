@@ -16,7 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- VPN connections that an earlier Jo3ba left running, after a crash for example, are stopped at the next start. They kept
+- VPN connections that an earlier Jo3ba left running in the same Windows session, or on Linux or macOS, after a crash for
+  example, are stopped at the next start. They kept
   the ports of the VPN routes, so every route went on using the server it had then: moving to another server had no
   effect, and a route whose old server was gone never answered again.
 - A VPN route whose port another program uses moves to a free port, and no longer takes that program for its connection.
