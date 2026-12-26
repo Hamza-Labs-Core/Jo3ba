@@ -31,7 +31,7 @@ The copied WireGuard files and generated proxy files stay in Jo3ba's local data 
 
 Existing external loopback gateways can still be entered under **Settings → Network → Advanced: manual external gateways**, one per line as `Name=socks5h://127.0.0.1:port`.
 
-Each route uses its own local port. When Jo3ba starts, it stops connections that an earlier Jo3ba left running, for example after a crash, because they would keep those ports and their old servers. If another program uses a route's port, the route says so and does not start.
+Each route uses its own local port. When Jo3ba starts, it stops connections that an earlier Jo3ba left running, for example after a crash, because they would keep those ports and their old servers. If another program uses a route's port, the route moves to a free one.
 
 Jo3ba checks only the routes it runs itself (imported WireGuard servers and Proton pool connections). Before a download, it checks that the route reaches YouTube. A download that makes no progress for a minute checks the route again, and after 3 minutes without progress it moves to another route. Manual gateways are not checked before a download, because Jo3ba does not control them. Their failures still show in yt-dlp's errors, and the 3-minute no-progress limit still applies.
 

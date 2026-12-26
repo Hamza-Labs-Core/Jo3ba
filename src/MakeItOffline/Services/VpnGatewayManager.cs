@@ -51,6 +51,7 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
     private readonly SemaphoreSlim _importGate = new(1, 1);
     private readonly SemaphoreSlim _installGate = new(1, 1);
     private readonly SemaphoreSlim _assignGate = new(1, 1);
+    private readonly SemaphoreSlim _portGate = new(1, 1);
     private readonly IVpnServerRepository? _servers;
     // Servers whose tunnel failed this session, kept out of use for a while. Not a block: outages are usually temporary.
     internal VpnServerCooldown Cooldown { get; set; } = new();
@@ -392,6 +393,27 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
                 return port;
         }
         throw new IOException("No free loopback port is available for the VPN gateway.");
+    }
+
+    /// <summary>Gives the route another local port. Its users look the address up by the route's name once it runs.</summary>
+    private async Task MoveToFreePortAsync(ManagedVpnRoute route, CancellationToken cancellationToken)
+    {
+        // Routes start at the same time: two must not choose the same port
+        await _portGate.WaitAsync(cancellationToken);
+        try
+        {
+            var taken = route.Port;
+            route.Port = NextFreePort();
+            await WriteProxyConfigAsync(route, cancellationToken);
+            SyncVpnGateways();
+            await _settingsService.SaveSettingsAsync(_settings);
+            _logger.LogWarning("Port {TakenPort} of route {Route} is in use by another program; the route moves to port {Port}",
+                taken, route.Name, route.Port);
+        }
+        finally
+        {
+            _portGate.Release();
+        }
     }
 
     private static bool IsPortFree(int port)
@@ -847,7 +869,7 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
             // Another program there would answer in the gateway's place, such as a gateway left by an earlier session
             // with another server: the route would seem to run and to change servers, but never would
             if (!IsPortFree(route.Port))
-                return FailRoute(route, $"Port {route.Port} is in use by another program. Close that program or restart Jo3ba.");
+                await MoveToFreePortAsync(route, cancellationToken);
 
             var startInfo = new ProcessStartInfo
             {

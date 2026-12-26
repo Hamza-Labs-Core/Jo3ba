@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using FluentAssertions;
@@ -18,10 +19,14 @@ public sealed class LeftoverGatewaysTests : IDisposable
         if (OperatingSystem.IsMacOS())
             return;
         var tools = LeftoverGateways.ToolsFolder(Path.Combine(_root, "Jo3ba"));
-        using var leftover = StartGateway(tools);
-        using var foreign = StartGateway(Path.Combine(_root, "elsewhere"));
+        var started = new List<Process>();
         try
         {
+            var leftover = StartGateway(tools);
+            started.Add(leftover);
+            var foreign = StartGateway(Path.Combine(_root, "elsewhere"));
+            started.Add(foreign);
+
             var steps = LeftoverGateways.Stop([tools]);
 
             steps.Should().ContainSingle().Which.Should().Be((false, "Stopped 1 VPN gateway(s) that an earlier session left running"));
@@ -31,12 +36,15 @@ public sealed class LeftoverGatewaysTests : IDisposable
         }
         finally
         {
-            foreach (var process in new[] { leftover, foreign })
+            foreach (var process in started)
             {
-                if (process.HasExited)
-                    continue;
-                process.Kill();
-                process.WaitForExit(5000);
+                using (process)
+                {
+                    if (process.HasExited)
+                        continue;
+                    process.Kill();
+                    process.WaitForExit(5000);
+                }
             }
         }
     }

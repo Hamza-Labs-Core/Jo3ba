@@ -21,7 +21,8 @@ internal static class LeftoverGateways
 
     /// <summary>
     /// Stops every WireProxy that was started from one of these folders. Only call it while no other Jo3ba uses them.
-    /// A WireProxy from anywhere else, such as the user's own, is left alone.
+    /// A WireProxy from anywhere else, such as the user's own, is left alone, and so is one of another Windows session:
+    /// a Jo3ba there may be using it, and is not seen from here.
     /// </summary>
     /// <returns>What was done, for the log.</returns>
     public static IReadOnlyList<(bool Warning, string Text)> Stop(IReadOnlyCollection<string> toolsFolders)
@@ -36,13 +37,14 @@ internal static class LeftoverGateways
             return [(true, $"Could not look for VPN gateways of an earlier session: {ex.Message}")];
         }
 
+        var session = CurrentSession();
         var stopped = 0;
         var steps = new List<(bool Warning, string Text)>();
         foreach (var process in processes)
         {
             using (process)
             {
-                if (!StartedFrom(process, toolsFolders))
+                if (!StartedFrom(process, toolsFolders, session))
                     continue;
                 try
                 {
@@ -68,10 +70,21 @@ internal static class LeftoverGateways
         return steps;
     }
 
-    private static bool StartedFrom(Process process, IReadOnlyCollection<string> toolsFolders)
+    /// <summary>The Windows session of this process, or null elsewhere.</summary>
+    private static int? CurrentSession()
+    {
+        if (!OperatingSystem.IsWindows())
+            return null;
+        using var current = Process.GetCurrentProcess();
+        return current.SessionId;
+    }
+
+    private static bool StartedFrom(Process process, IReadOnlyCollection<string> toolsFolders, int? session)
     {
         try
         {
+            if (session != null && process.SessionId != session)
+                return false;
             var folder = Path.GetDirectoryName(process.MainModule?.FileName);
             return folder != null && toolsFolders.Any(tools => AppPaths.SamePath(tools, folder));
         }

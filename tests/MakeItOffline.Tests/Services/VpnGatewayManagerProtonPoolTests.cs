@@ -333,7 +333,7 @@ public sealed class VpnGatewayManagerProtonPoolTests : IDisposable
     }
 
     [Fact]
-    public async Task StartingARoute_WhoseLocalPortAnotherProgramUses_ShouldFailAndStartNothing()
+    public async Task StartingARoute_WhoseLocalPortAnotherProgramUses_ShouldMoveToAFreePort()
     {
         // A gateway left by an earlier session answers on the port: it must not pass for the new one
         var starts = 0;
@@ -342,18 +342,20 @@ public sealed class VpnGatewayManagerProtonPoolTests : IDisposable
         var route = _settings.ManagedVpnRoutes.Single();
         using var leftover = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
         leftover.Start();
-        route.Port = ((System.Net.IPEndPoint)leftover.LocalEndpoint).Port;
+        var taken = ((System.Net.IPEndPoint)leftover.LocalEndpoint).Port;
+        route.Port = taken;
 
-        var result = await manager.EnsureRouteRunningAsync(route.Name);
-
-        result.Success.Should().BeFalse();
-        result.ErrorMessage.Should().Contain($"Port {route.Port} is in use by another program");
-        route.IsRunning.Should().BeFalse();
-        starts.Should().Be(0);
-
-        leftover.Stop();
         await manager.EnsureRouteRunningAsync(route.Name);
-        starts.Should().Be(1, "a free port lets the gateway start");
+
+        route.Port.Should().NotBe(taken);
+        File.ReadAllText(Path.Combine(_storage, "configs", route.ConfigFileName + ".proxy")).Should().Contain($"127.0.0.1:{route.Port}");
+        _settings.VpnGateways.Should().Contain($"{route.Name}=socks5h://127.0.0.1:{route.Port}");
+        route.IsRunning.Should().BeFalse("the program on the old port must not pass for the gateway");
+        starts.Should().Be(1);
+
+        var moved = route.Port;
+        await manager.EnsureRouteRunningAsync(route.Name);
+        route.Port.Should().Be(moved, "a free port is kept");
     }
 
     private VpnGatewayManager CreateManager(Action? onStart = null) => new(
