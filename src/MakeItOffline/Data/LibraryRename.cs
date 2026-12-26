@@ -198,7 +198,8 @@ public sealed partial class LibraryRename
                 EF.Functions.Like(v.PartialFilePath!, like, AppPaths.LikeEscape) ||
                 EF.Functions.Like(v.SeparateFiles!, like, AppPaths.LikeEscape)))
             .ToListAsync(cancellationToken);
-        var copyIds = others.Where(o => AppPaths.SameStoredPath(o.FilePath, plannedPath)).Select(o => o.Id).ToList();
+        var places = new RealPlaces();
+        var copyIds = others.Where(o => places.Same(o.FilePath, plannedPath)).Select(o => o.Id).ToList();
         var copies = copyIds.Count == 0 ? [] : await context.Videos.Include(v => v.SubtitleFiles)
             .Where(v => copyIds.Contains(v.Id)).ToListAsync(cancellationToken);
         if (copies.Any(c => (c.Url != video.Url && (id == null || DuplicateDetectionService.ExtractId(c.Url) != id)) || nameIsProof(c)))
@@ -209,23 +210,21 @@ public sealed partial class LibraryRename
 
         others.RemoveAll(o => copyIds.Contains(o.Id));
         var otherMedia = others.Select(o => o.FilePath).OfType<string>().Where(f => f.Length > 0).ToList();
-        if (otherMedia.Any(media => GoesWith(plannedPath, media)))
+        bool GoesWithAnother(string file) =>
+            otherMedia.Any(media => GoesWith(file, media) || GoesWith(places.Of(file), places.Of(media)));
+        if (GoesWithAnother(plannedPath))
         {
             _logger.LogInformation("The files of VideoId={VideoId} keep their name: another entry has a file of the same name there", videoId);
             return false;
         }
 
         // Also a file this entry has recorded stays when it is named after another video there: both find it as it is
-        var recorded = others.SelectMany(RecordedFiles).Select(RealPath).ToList();
-        var named = FilesNamedAfter(plannedPath, id).Concat(RecordedFiles(video)).ToLookup(file =>
-        {
-            var real = RealPath(file);
-            return recorded.Any(other => AppPaths.SameStoredPath(other, real)) ||
-                otherMedia.Any(media => GoesWith(file, media) || GoesWith(real, RealPath(media)));
-        });
-        var moves = PlanFileRenames(video, newStem, named[true].ToList(), named: named[false].ToList());
+        var recorded = others.SelectMany(RecordedFiles).ToList();
+        var named = FilesNamedAfter(plannedPath, id).Concat(RecordedFiles(video))
+            .ToLookup(file => recorded.Any(other => places.Same(other, file)) || GoesWithAnother(file));
+        var moves = PlanFileRenames(video, newStem, named[true].ToList(), named: named[false].ToList(), places: places);
         foreach (var entry in copies.Prepend(video))
-            moves = moves.ConvertAll(move => move with { Save = to => { move.Save(to); Follow(entry, move.From, to); } });
+            moves = moves.ConvertAll(move => move with { Save = to => { move.Save(to); Follow(entry, move.From, to, places); } });
         foreach (var copy in copies)
         {
             if (FileNameRefresh.IsTitleOfId(copy.OriginalTitle ?? copy.Title, id))
@@ -283,35 +282,53 @@ public sealed partial class LibraryRename
             .Concat(video.SubtitleFiles.Select(s => s.FilePath)).Concat(SeparateFiles.Read(video.SeparateFiles)).OfType<string>()
             .Where(Path.IsPathFullyQualified);
 
-    private static bool SameFile(string? stored, string path) =>
-        !string.IsNullOrEmpty(stored) && Path.IsPathFullyQualified(stored) && AppPaths.SameStoredPath(RealPath(stored), RealPath(path));
-
-    /// <summary>Where a file is when its folder is a link, so that one file recorded by two paths is known as one.</summary>
-    private static string RealPath(string file)
+    /// <summary>
+    /// Where files are once the links in their folders are followed, so that one file recorded by two paths is known as
+    /// one. Each folder is looked up once.
+    /// </summary>
+    private sealed class RealPlaces
     {
-        var folder = new DirectoryInfo(Path.GetDirectoryName(file) ?? file);
-        return folder.LinkTarget != null && folder.ResolveLinkTarget(returnFinalTarget: true) is { } target
-            ? Path.Combine(target.FullName, Path.GetFileName(file))
-            : file;
+        // More links than this in one path go round in a circle
+        private const int MaxLinks = 40;
+        private readonly Dictionary<string, string> _folders = new(StringComparer.Ordinal);
+
+        public string Of(string file) =>
+            Path.GetDirectoryName(file) is { Length: > 0 } folder ? Path.Combine(Folder(folder, 0), Path.GetFileName(file)) : file;
+
+        public bool Same(string? stored, string path) =>
+            !string.IsNullOrEmpty(stored) && Path.IsPathFullyQualified(stored) &&
+            (AppPaths.SameStoredPath(stored, path) || AppPaths.SameStoredPath(Of(stored), Of(path)));
+
+        private string Folder(string folder, int links)
+        {
+            if (links > MaxLinks || Path.GetDirectoryName(folder) is not { Length: > 0 } parent)
+                return folder;
+            if (_folders.TryGetValue(folder, out var known))
+                return known;
+            var info = new DirectoryInfo(folder);
+            return _folders[folder] = info.LinkTarget != null && info.ResolveLinkTarget(returnFinalTarget: false) is { } target
+                ? Folder(Path.TrimEndingDirectorySeparator(target.FullName), links + 1)
+                : Path.Combine(Folder(parent, links), Path.GetFileName(folder));
+        }
     }
 
     /// <summary>Every record a library entry has of a file follows it.</summary>
-    private static void Follow(Video video, string from, string to)
+    private static void Follow(Video video, string from, string to, RealPlaces places)
     {
-        if (SameFile(video.FilePath, from))
+        if (places.Same(video.FilePath, from))
             video.FilePath = to;
-        if (SameFile(video.ThumbnailFilePath, from))
+        if (places.Same(video.ThumbnailFilePath, from))
             video.ThumbnailFilePath = to;
         // A thumbnail found on disk can be recorded here
-        if (SameFile(video.ThumbnailUrl, from))
+        if (places.Same(video.ThumbnailUrl, from))
             video.ThumbnailUrl = to;
-        if (SameFile(video.InfoJsonPath, from))
+        if (places.Same(video.InfoJsonPath, from))
             video.InfoJsonPath = to;
-        if (SameFile(video.PartialFilePath, from))
+        if (places.Same(video.PartialFilePath, from))
             video.PartialFilePath = to;
-        foreach (var subtitle in video.SubtitleFiles.Where(s => SameFile(s.FilePath, from)))
+        foreach (var subtitle in video.SubtitleFiles.Where(s => places.Same(s.FilePath, from)))
             subtitle.FilePath = to;
-        video.SeparateFiles = SeparateFiles.Map(video.SeparateFiles, path => SameFile(path, from) ? to : path);
+        video.SeparateFiles = SeparateFiles.Map(video.SeparateFiles, path => places.Same(path, from) ? to : path);
     }
 
     /// <summary>
@@ -404,7 +421,7 @@ public sealed partial class LibraryRename
     /// <param name="taken">Gets the files whose new name is taken, which then stay; without it nothing is renamed at all.</param>
     /// <param name="named">The files named after this video, when the caller chose them; otherwise they are looked for.</param>
     private static List<FileRename> PlanFileRenames(Video video, string title, IReadOnlyList<string> shared, List<string>? taken = null,
-        IReadOnlyList<string>? named = null)
+        IReadOnlyList<string>? named = null, RealPlaces? places = null)
     {
         if (string.IsNullOrEmpty(video.FilePath) || !File.Exists(video.FilePath))
             throw new RenameRefusedException(Loc.T("Rename.NoFileToRename"));
@@ -415,7 +432,7 @@ public sealed partial class LibraryRename
 
         var oldStem = Path.GetFileNameWithoutExtension(video.FilePath);
         var moves = new List<FileRename>();
-        var places = new Dictionary<string, string>(StringComparer.Ordinal);
+        places ??= new RealPlaces();
         if (string.Equals(oldStem, newStem, StringComparison.Ordinal))
             return moves;
 
@@ -446,15 +463,13 @@ public sealed partial class LibraryRename
 
         return moves;
 
-        string Real(string path) => places.TryGetValue(path, out var place) ? place : places[path] = RealPath(path);
-
         void Add(string? path, Action<string> save)
         {
             if (string.IsNullOrEmpty(path) || !File.Exists(path))
                 return;
             // "Talk.en.srt" and "Talk.EN.srt" are two files on Linux
             var sameFile = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-            var existing = moves.FirstOrDefault(m => string.Equals(Real(m.From), Real(path), sameFile));
+            var existing = moves.FirstOrDefault(m => string.Equals(places.Of(m.From), places.Of(path), sameFile));
             if (existing != null)
             {
                 // The same file is recorded twice (e.g. a subtitle also found beside it): both records follow it

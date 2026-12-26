@@ -391,6 +391,50 @@ public sealed class RemovedFromListTests : IDisposable
         both.Where(v => v.SeparateFiles != null).Should().ContainSingle().Which.SeparateFiles.Should().EndWith("Video remove00001.jpg");
     }));
 
+    [Theory]
+    [InlineData("remove00001", true)]
+    [InlineData("another0001", false)]
+    public Task ALibraryFolderReachedThroughALink_ShouldBeKnownAsTheSamePlace(string otherId, bool renamed) => InFolderAsync(async root =>
+    {
+        // Windows lets only some accounts make a link
+        if (OperatingSystem.IsWindows())
+            return;
+        const string old = "youtube video #remove00001";
+        var (channelId, _) = await SeedAsync();
+        var real = Path.Combine(root, "disk", "Talks");
+        var linked = Path.Combine(root, "library", "Talks");
+        Directory.CreateDirectory(real);
+        Directory.CreateSymbolicLink(Path.Combine(root, "library"), Path.Combine(root, "disk"));
+        await File.WriteAllTextAsync(Path.Combine(real, old + ".mp4"), "video");
+        await File.WriteAllTextAsync(Path.Combine(real, old + ".jpg"), "picture");
+        await using (var context = _factory.CreateDbContext())
+        {
+            var stored = await context.Videos.OrderBy(v => v.Url).FirstAsync();
+            stored.Title = old;
+            stored.FilePath = Path.Combine(linked, old + ".mp4");
+            stored.ThumbnailUrl = Path.Combine(linked, old + ".jpg");
+            context.Videos.Add(new Video
+            {
+                Url = $"https://www.youtube.com/watch?v={otherId}",
+                Title = old,
+                ChannelId = channelId,
+                Status = DownloadStatus.Complete,
+                FilePath = Path.Combine(real, old + ".mp4"),
+                ThumbnailFilePath = Path.Combine(real, old + ".jpg"),
+                CreatedAt = DateTime.UtcNow
+            });
+            await context.SaveChangesAsync();
+        }
+
+        (await CheckAsync(Check.Background, channelId, null)).Should().BeEmpty();
+
+        var name = renamed ? "Video remove00001" : old;
+        FilesIn(real).Should().Equal(name + ".jpg", name + ".mp4");
+        await using var after = _factory.CreateDbContext();
+        var both = await after.Videos.Where(v => v.Url.EndsWith("remove00001") || v.Url.EndsWith(otherId)).ToListAsync();
+        both.Should().HaveCount(2).And.OnlyContain(v => v.IsDownloaded && File.Exists(v.FilePath) && File.Exists(v.ThumbnailFilePath ?? v.ThumbnailUrl));
+    });
+
     [Fact]
     public Task SubtitlesThatDifferOnlyInCase_ShouldBothBeRenamed() => InFolderAsync(async folder =>
     {
