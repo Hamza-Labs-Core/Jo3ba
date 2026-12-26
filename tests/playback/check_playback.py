@@ -60,6 +60,8 @@ def build_software_opengl(folder: Path) -> str:
 
 
 def main() -> int:
+    # The text of the window has icon characters, which a Windows console's own encoding cannot print
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     application, mio_dll, data = (Path(a).resolve() for a in sys.argv[1:4])
     data.mkdir(parents=True, exist_ok=True)
     roaming = data / "Roaming" / "Jo3ba"
@@ -85,7 +87,8 @@ def main() -> int:
         return -1
 
     def use_play_button(*arguments: str) -> str:
-        for _ in range(4):
+        # A gallery card shows its button only while the pointer is on it, and the runner's real pointer can take it away
+        for _ in range(12):
             mio("leave")
             result = mio(arguments[0], "Play video", *arguments[1:], "--force").strip()
             if result.startswith(("Clicked ", "Chose ")):
