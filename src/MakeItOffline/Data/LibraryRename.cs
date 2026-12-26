@@ -305,6 +305,16 @@ public sealed partial class LibraryRename
         /// <summary>As <see cref="Same(string?, string)"/>, but on macOS other casing can be another file: some disks tell them apart.</summary>
         public bool SameExactly(string? stored, string path) => Same(stored, path, AppPaths.SameStoredPath);
 
+        /// <summary>Whether a record names the file that was just moved: one still there under other casing is another file.</summary>
+        public bool Moved(string? stored, string from) => SameExactly(stored, from) || (Same(stored, from) && !File.Exists(stored));
+
+        /// <summary>Whether two paths of files that are there name one file: two names in one folder that differ in casing are two.</summary>
+        public bool SameOnDisk(string a, string b) =>
+            SameExactly(a, b) || (Same(a, b) && !(IsListed(a) && IsListed(b) && Path.GetFileName(a) != Path.GetFileName(b)));
+
+        private static bool IsListed(string file) =>
+            Directory.EnumerateFiles(Path.GetDirectoryName(file)!).Any(f => Path.GetFileName(f) == Path.GetFileName(file));
+
         private bool Same(string? stored, string path, Func<string?, string?, bool> same) =>
             !string.IsNullOrEmpty(stored) && Path.IsPathFullyQualified(stored) && (same(stored, path) || same(Of(stored), Of(path)));
 
@@ -345,8 +355,7 @@ public sealed partial class LibraryRename
             subtitle.FilePath = to;
         video.SeparateFiles = SeparateFiles.Map(video.SeparateFiles, path => Moved(path) ? to : path);
 
-        // The file has moved by now: one that is still there under other casing is another file
-        bool Moved(string? stored) => places.SameExactly(stored, from) || (places.Same(stored, from) && !File.Exists(stored));
+        bool Moved(string? stored) => places.Moved(stored, from);
     }
 
     /// <summary>
@@ -465,8 +474,16 @@ public sealed partial class LibraryRename
         // A thumbnail found on disk can be recorded here too: the record follows the picture, but does not move it
         if (moves.FindIndex(m => places.Same(video.ThumbnailUrl, m.From)) is >= 0 and var picture)
         {
-            var save = moves[picture].Save;
-            moves[picture] = moves[picture] with { Save = path => { save(path); video.ThumbnailUrl = path; } };
+            var (from, _, save) = moves[picture];
+            moves[picture] = moves[picture] with
+            {
+                Save = path =>
+                {
+                    save(path);
+                    if (places.Moved(video.ThumbnailUrl, from))
+                        video.ThumbnailUrl = path;
+                }
+            };
         }
 
         foreach (var move in moves.ToList())
@@ -489,9 +506,8 @@ public sealed partial class LibraryRename
         {
             if (string.IsNullOrEmpty(path) || !File.Exists(path))
                 return;
-            // "Talk.en.srt" and "Talk.EN.srt" are two files on Linux
-            var sameFile = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-            var existing = moves.FirstOrDefault(m => string.Equals(places.Of(m.From), places.Of(path), sameFile));
+            // "Talk.en.srt" and "Talk.EN.srt" are two files on Linux, and on some disks of a Mac
+            var existing = moves.FirstOrDefault(m => places.SameOnDisk(m.From, path));
             if (existing != null)
             {
                 // The same file is recorded twice (e.g. a subtitle also found beside it): both records follow it
