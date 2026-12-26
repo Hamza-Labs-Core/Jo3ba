@@ -80,6 +80,7 @@ public partial class SubscriptionService
                 NamedAfterIdResult? result;
                 try
                 {
+                    using var turn = await LibraryFileMoves.InBackgroundAsync().ConfigureAwait(false);
                     // The check has finished, so its time limit is not theirs
                     result = await _videoRepository.RenameFilesNamedAfterIdAsync(video, _settings, check.Files).ConfigureAwait(false);
                 }

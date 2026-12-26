@@ -24,7 +24,8 @@ public sealed class LibraryChangesLog(Action<string> write) : ILogEventSink
         "Title of a video without one",
         // Places
         "Moved {From} to {To}", "Moved {Moved}", "Moved {Kind}", "Moved the files of", "Did not move {File}", "Could not move {",
-        "Removed empty folder", "Deleted the empty folder",
+        "Removed empty folder", "Channel {Channel}", "Playlist {Playlist}", "Library folder repair",
+        "Deleted the empty folder",
         // Deletions
         "Removed channel from library", "Removed playlist from library", "Removed from the library", "Removing source with files",
         "Deleted the video file", "Deleted {File}", "Deleted {Kind}", "Could not delete", "Error deleting", "Emptying library folder",

@@ -652,6 +652,26 @@ public sealed class RemovedFromListTests : IDisposable
     });
 
     [Fact]
+    public Task TheFiles_ShouldWaitForAScanThatRuns() => InFolderAsync(async folder =>
+    {
+        var channelId = await SeedNamedAfterIdAsync(folder, (".mp4", "video"), (".jpg", "picture"));
+        var service = Service();
+        await CheckOnlyAsync(service, Check.Background, channelId, null);
+
+        Task renaming;
+        using (await LibraryFileMoves.ScanAsync())
+        {
+            renaming = service.RunAfterChecksAsync();
+            await Task.Delay(300);
+            renaming.IsCompleted.Should().BeFalse();
+            FilesIn(folder).Should().Equal("youtube video #remove00001.jpg", "youtube video #remove00001.mp4");
+        }
+
+        await renaming.WaitAsync(TimeSpan.FromSeconds(60));
+        FilesIn(folder).Should().Equal("Video remove00001.jpg", "Video remove00001.mp4");
+    });
+
+    [Fact]
     public Task AFileThatAlreadyHasTheRightName_ShouldStay_AndStopNothing() => InFolderAsync(async folder =>
     {
         var channelId = await SeedNamedAfterIdAsync(folder, (".mp4", "video"), (".jpg", "same"), (".webp", "older"), (".ar.srt", "words"));
