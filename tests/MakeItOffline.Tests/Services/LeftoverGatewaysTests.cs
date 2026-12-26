@@ -27,6 +27,7 @@ public sealed class LeftoverGatewaysTests : IDisposable
             var foreign = StartGateway(Path.Combine(_root, "elsewhere"));
             started.Add(foreign);
 
+            leftover.HasExited.Should().BeFalse("the stand-in has to run");
             var steps = LeftoverGateways.Stop([tools]);
 
             steps.Should().ContainSingle().Which.Should().Be((false, "Stopped 1 VPN gateway(s) that an earlier session left running"));
@@ -42,7 +43,7 @@ public sealed class LeftoverGatewaysTests : IDisposable
                 {
                     if (process.HasExited)
                         continue;
-                    process.Kill();
+                    process.Kill(entireProcessTree: true);
                     process.WaitForExit(5000);
                 }
             }
@@ -52,11 +53,12 @@ public sealed class LeftoverGatewaysTests : IDisposable
     private static Process StartGateway(string folder)
     {
         Directory.CreateDirectory(folder);
+        // Not sleep itself on Linux: it can be one program for many commands, which goes by its name
         var windows = OperatingSystem.IsWindows();
         var program = Path.Combine(folder, windows ? "wireproxy.exe" : "wireproxy");
-        File.Copy(windows ? Path.Combine(Environment.SystemDirectory, "ping.exe") : "/bin/sleep", program);
+        File.Copy(windows ? Path.Combine(Environment.SystemDirectory, "ping.exe") : "/bin/bash", program);
         var start = new ProcessStartInfo(program) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
-        foreach (var argument in windows ? new[] { "-n", "60", "127.0.0.1" } : ["60"])
+        foreach (var argument in windows ? new[] { "-n", "60", "127.0.0.1" } : ["-c", "sleep 60; true"])
             start.ArgumentList.Add(argument);
         return Process.Start(start)!;
     }
