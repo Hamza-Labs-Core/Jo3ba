@@ -214,6 +214,7 @@ public sealed class LibraryRenameTests : IDisposable
         var other = Write("Old talk 2.mp4");
         var video = AddVideo("Old talk", media);
         video.ThumbnailFilePath = thumbnail;
+        video.ThumbnailUrl = thumbnail;
         video.InfoJsonPath = info;
         video.SubtitleFiles.Add(new SubtitleFile { LanguageCode = "en", Format = "vtt", FilePath = subtitle });
         await _context.SaveChangesAsync();
@@ -235,6 +236,7 @@ public sealed class LibraryRenameTests : IDisposable
         saved.Title.Should().Be("New talk");
         saved.FilePath.Should().Be(Path.Combine(_folder, "New talk.mp4"));
         saved.ThumbnailFilePath.Should().Be(Path.Combine(_folder, ".thumbs", "New talk.jpg"));
+        saved.ThumbnailUrl.Should().Be(saved.ThumbnailFilePath);
         saved.InfoJsonPath.Should().Be(Path.Combine(_folder, "New talk.info.json"));
         saved.SubtitleFiles.Single().FilePath.Should().Be(Path.Combine(_folder, "New talk.en.vtt"));
     }

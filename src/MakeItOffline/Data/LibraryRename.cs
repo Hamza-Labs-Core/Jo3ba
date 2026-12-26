@@ -415,11 +415,14 @@ public sealed partial class LibraryRename
 
         var oldStem = Path.GetFileNameWithoutExtension(video.FilePath);
         var moves = new List<FileRename>();
+        var places = new Dictionary<string, string>(StringComparer.Ordinal);
         if (string.Equals(oldStem, newStem, StringComparison.Ordinal))
             return moves;
 
         Add(video.FilePath, path => video.FilePath = path);
         Add(video.ThumbnailFilePath, path => video.ThumbnailFilePath = path);
+        // A thumbnail found on disk can be recorded here; a web address is no file
+        Add(video.ThumbnailUrl, path => video.ThumbnailUrl = path);
         Add(video.InfoJsonPath, path => video.InfoJsonPath = path);
         Add(video.PartialFilePath, path => video.PartialFilePath = path);
         foreach (var subtitle in video.SubtitleFiles)
@@ -443,13 +446,15 @@ public sealed partial class LibraryRename
 
         return moves;
 
+        string Real(string path) => places.TryGetValue(path, out var place) ? place : places[path] = RealPath(path);
+
         void Add(string? path, Action<string> save)
         {
             if (string.IsNullOrEmpty(path) || !File.Exists(path))
                 return;
             // "Talk.en.srt" and "Talk.EN.srt" are two files on Linux
             var sameFile = OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
-            var existing = moves.FirstOrDefault(m => string.Equals(RealPath(m.From), RealPath(path), sameFile));
+            var existing = moves.FirstOrDefault(m => string.Equals(Real(m.From), Real(path), sameFile));
             if (existing != null)
             {
                 // The same file is recorded twice (e.g. a subtitle also found beside it): both records follow it
