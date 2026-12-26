@@ -54,7 +54,7 @@ public sealed class RemovedFromListTests : IDisposable
     private SubscriptionService Service() => new(_channels, _playlists, _videos, _settings, new FakeYtDlpRunner
     {
         FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true, _errors, new VideoData { Title = "List", Entries = _list }))
-    });
+    }, folderRepository: new FolderRepository(_factory));
 
     private static VideoData Entry(string id, int daysAgo = 1) =>
         new() { ID = id, Title = $"Video {id}", Timestamp = DateTime.UtcNow.AddDays(-daysAgo) };

@@ -1701,7 +1701,7 @@ public class SubscriptionServiceTests : IDisposable
             ? await RunPlaylistCheckAsync(service, check, playlist.Id)
             : await RunCheckAsync(service, check, channel.Id);
 
-        found.Select(v => v.Title).Should().BeEquivalentTo(retry.Title, "How to share a private video");
+        found.Select(v => v.Title).Should().BeEquivalentTo(["Try again", "How to share a private video"], "a title that is only the ID gives way to the list's");
         (await _videoRepository.GetAllAsync()).Should().HaveCount(6);
         (await _videoRepository.GetByIdAsync(removed.Id))!.IsMissing.Should().BeTrue();
         (await _videoRepository.GetByIdAsync(queued.Id))!.IsMissing.Should().BeTrue();
