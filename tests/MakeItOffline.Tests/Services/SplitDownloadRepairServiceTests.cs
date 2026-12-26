@@ -809,7 +809,10 @@ public sealed class SplitDownloadRepairServiceTests : IDisposable
                 case "two finished":
                     context.Add(new Video
                     {
-                        Title = "Talk", Url = "https://www.youtube.com/watch?v=leftover002", Channel = video.Channel, Status = DownloadStatus.Complete,
+                        Title = "Talk",
+                        Url = "https://www.youtube.com/watch?v=leftover002",
+                        Channel = video.Channel,
+                        Status = DownloadStatus.Complete,
                         FilePath = Path.Combine(_tempRoot, "Talks", "Talk.mkv")
                     });
                     break;
