@@ -26,7 +26,7 @@ public class LocalizationServiceTests
         var english = LocalizationService.LoadCatalog("en");
         Assert.NotEmpty(english);
         var languages = Create().AvailableLanguages;
-        Assert.Equal(new[] { "en", "ar", "es", "fr", "de", "nl", "ru", "tr", "vi", "ta", "ja", "ko", "zh-Hans", "zh-Hant" }, languages.Select(l => l.Code));
+        Assert.Equal(new[] { "en", "en-US", "ar", "es", "fr", "de", "nl", "ru", "tr", "vi", "ta", "ja", "ko", "zh-Hans", "zh-Hant" }, languages.Select(l => l.Code));
         Assert.Equal(LocalizationService.Codes, languages.Select(l => l.Code));
         foreach (var language in languages)
         {
@@ -38,6 +38,7 @@ public class LocalizationServiceTests
 
     [Theory]
     [InlineData("en", "Library", false)]
+    [InlineData("en-US", "Library", false)]
     [InlineData("ar", "المكتبة", true)]
     [InlineData("es", "Biblioteca", false)]
     [InlineData("fr", "Bibliothèque", false)]
@@ -77,6 +78,7 @@ public class LocalizationServiceTests
     [Fact]
     public void UnknownLocaleAndMissingTranslationsFallBackSafely()
     {
+        _settings.Language = "en";
         var service = Create();
         Assert.Equal("en", service.CurrentLanguage);
         service.SetLanguage("fr");
@@ -134,6 +136,7 @@ public class LocalizationServiceTests
     [InlineData("de-AT", "de")]
     [InlineData("ar-SA", "ar")]
     [InlineData("en-GB", "en")]
+    [InlineData("en-US", "en-US")]
     [InlineData("ja-JP", "ja")]
     [InlineData("pl-PL", "en")]
     [InlineData("zh-CN", "zh-Hans")]
@@ -261,6 +264,7 @@ public class LocalizationServiceTests
     }
 
     [Theory]
+    [InlineData("en-US")]
     [InlineData("de")]
     [InlineData("es")]
     [InlineData("fr")]

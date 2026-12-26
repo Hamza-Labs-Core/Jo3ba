@@ -1,4 +1,5 @@
 using FluentAssertions;
+using MakeItOffline.Avalonia.Models.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace MakeItOffline.Cli.Tests;
@@ -928,6 +929,114 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
             await using (var context = app.OpenDatabase())
             {
                 await context.Videos.Where(v => v.Title == nickname).ExecuteDeleteAsync();
+            }
+
+            await app.RunAsync("click", "Refresh library");
+        }
+    }
+
+    [Fact]
+    public async Task VideoInfo_ShouldShowAndClearErrorsAndWarnings()
+    {
+        const string title = "Failed video with warning";
+        await using (var context = app.OpenDatabase())
+        {
+            context.Videos.Add(new Video
+            {
+                Url = "https://www.youtube.com/watch?v=errwarn0001",
+                Title = title,
+                Uploader = "Test uploader",
+                Status = DownloadStatus.Failed,
+                ErrorMessage = "Video unavailable",
+                WarningMessage = "Some formats may be missing",
+                CreatedAt = DateTime.UtcNow
+            });
+            await context.SaveChangesAsync();
+        }
+
+        try
+        {
+            await app.RunAsync("click", "Refresh library");
+            await app.RunAsync("type", "Search videos...", title);
+            await AppFixture.EventuallyAsync(
+                async () => (await app.RowsAsync(List)).FirstOrDefault()?.Contains(title) == true,
+                "the failed video is listed");
+
+            await app.RunAsync("click", $"{List} >> row:1 >> Video info");
+            await app.RunAsync("wait", "button:Clear errors and warnings");
+            (await app.RunAsync("text")).Should().Contain("Video unavailable").And.Contain("Some formats may be missing");
+
+            await app.RunAsync("click", "button:Clear errors and warnings");
+            await AppFixture.EventuallyAsync(async () =>
+            {
+                await using var context = app.OpenDatabase();
+                var saved = await context.Videos.AsNoTracking().SingleAsync(v => v.Title == title);
+                return saved.ErrorMessage == null && saved.WarningMessage == null;
+            }, "errors and warnings are cleared in the database");
+
+            await app.RunAsync("click", "button:Close");
+            (await app.RunAsync("windows")).Split('\n').Should().ContainSingle();
+        }
+        finally
+        {
+            if ((await app.RunAsync("windows")).Split('\n').Length > 1)
+                await app.TryRunAsync("click", "button:Close");
+            await app.RunAsync("clear", "Search videos...");
+            await using (var context = app.OpenDatabase())
+            {
+                await context.Videos.Where(v => v.Title == title).ExecuteDeleteAsync();
+            }
+
+            await app.RunAsync("click", "Refresh library");
+        }
+    }
+
+    [Fact]
+    public async Task Playlist_ShouldShowVideosInPlaylistOrder()
+    {
+        const string playlistName = "Ordered parity playlist";
+        await using (var context = app.OpenDatabase())
+        {
+            var playlist = new Playlist
+            {
+                Url = "https://www.youtube.com/playlist?list=PLorderparity01",
+                Name = playlistName,
+                IsSubscribed = true,
+                CreatedAt = DateTime.UtcNow
+            };
+            var first = new Video { Url = "https://www.youtube.com/watch?v=plorder0001", Title = "Zeta first in playlist", Status = DownloadStatus.Complete, DownloadedAt = DateTime.UtcNow.AddDays(-3), CreatedAt = DateTime.UtcNow };
+            var second = new Video { Url = "https://www.youtube.com/watch?v=plorder0002", Title = "Alpha second in playlist", Status = DownloadStatus.Complete, DownloadedAt = DateTime.UtcNow.AddDays(-1), CreatedAt = DateTime.UtcNow };
+            var third = new Video { Url = "https://www.youtube.com/watch?v=plorder0003", Title = "Middle third in playlist", Status = DownloadStatus.Complete, DownloadedAt = DateTime.UtcNow.AddDays(-2), CreatedAt = DateTime.UtcNow };
+            context.Playlists.Add(playlist);
+            context.Videos.AddRange(first, second, third);
+            await context.SaveChangesAsync();
+
+            context.PlaylistVideos.AddRange(
+                new PlaylistVideo { PlaylistId = playlist.Id, Playlist = playlist, VideoId = first.Id, Video = first, Position = 0, AddedAt = DateTime.UtcNow },
+                new PlaylistVideo { PlaylistId = playlist.Id, Playlist = playlist, VideoId = second.Id, Video = second, Position = 1, AddedAt = DateTime.UtcNow },
+                new PlaylistVideo { PlaylistId = playlist.Id, Playlist = playlist, VideoId = third.Id, Video = third, Position = 2, AddedAt = DateTime.UtcNow });
+            await context.SaveChangesAsync();
+        }
+
+        try
+        {
+            await app.RunAsync("click", "Refresh library");
+            await app.RunAsync("wait", $"item:{playlistName}");
+            await app.RunAsync("click", $"item:{playlistName}");
+            await AppFixture.EventuallyAsync(async () => (await app.RowsAsync(List)).Length == 3, "the playlist's three videos are listed");
+
+            var rows = await app.RowsAsync(List);
+            rows[0].Should().Contain("Zeta first in playlist");
+            rows[1].Should().Contain("Alpha second in playlist");
+            rows[2].Should().Contain("Middle third in playlist");
+        }
+        finally
+        {
+            await app.RunAsync("vm", "run", "Library.ClearChannelFilter");
+            await using (var context = app.OpenDatabase())
+            {
+                await context.Playlists.Where(p => p.Name == playlistName).ExecuteDeleteAsync();
+                await context.Videos.Where(v => v.Url.Contains("plorder000")).ExecuteDeleteAsync();
             }
 
             await app.RunAsync("click", "Refresh library");

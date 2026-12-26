@@ -406,9 +406,10 @@ public class LocalizationCoverageTests
             "chosen items",
             "library folder 7",
         ],
-        // The names of fonts
+        // The names of languages and fonts
         ["Services/LocalizationService.cs"] =
         [
+            "English (United States)",
             "Noto Sans CJK SC",
             "Noto Sans SC",
             "Source Han Sans SC",

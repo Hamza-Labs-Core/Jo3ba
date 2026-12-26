@@ -15,9 +15,9 @@ The December 21, 2026 review revisited the 155 existing entries, reopened 35, an
 | [Scheduling and automation](#scheduling-and-automation) | 13 | 13 | 0 | 0 |
 | [Playback](#playback) | 4 | 4 | 0 | 0 |
 | [Import and export](#import-and-export) | 5 | 5 | 0 | 0 |
-| [Settings](#settings) | 12 | 11 | 1 | 0 |
+| [Settings](#settings) | 12 | 12 | 0 | 0 |
 | [System integration](#system-integration) | 7 | 7 | 0 | 0 |
-| **Total** | 161 | 160 | 1 | 0 |
+| **Total** | 161 | 161 | 0 | 0 |
 
 - **Mapped** means a Jo3ba counterpart is documented. Its behavior across every relevant menu, platform and setting still needs verification.
 - **Partial** means there is a counterpart with a specific gap. For example, assigning a saved profile differs from being able to edit it in the same menu.
@@ -36,9 +36,7 @@ Tartube offers [website playback and Download and watch](https://github.com/axco
 
 ### Most important gaps
 
-| Workflow | What still needs work | IDs |
-|---|---|---|
-| Read the interface | Fourteen languages. Tartube also has a separate American English | ST6 |
+None of the 161 listed Tartube entries are currently marked Partial or Missing. Mapped entries still need ongoing verification in the running app across menus, settings and platforms.
 
 ### How this was checked
 
@@ -236,7 +234,7 @@ Paths refer to [Jo3ba source](../src/MakeItOffline). Test names are under [tests
 | ST3 | FFmpeg conversion of downloaded files | Menu **Process with FFmpeg...**; `ffmpeg_tartube.py` • [mainwin.py L8193](https://github.com/axcore/tartube/blob/3c015be925299ba8b8c688b1d7a096243a667b4b/tartube/mainwin.py#L8193) | Mapped | `Services/ConversionService.cs`; **Convert format…**; `tests/.../ConversionServiceTests.cs`; `tests/.../ConvertVideoDialogViewModelTests.cs` | For one or several library videos, and for a finished download in the Queue. |
 | ST4 | File-name templates | `options.py`: `output_format`, `output_template`, `output_format_list` • [config.py L5773](https://github.com/axcore/tartube/blob/3c015be925299ba8b8c688b1d7a096243a667b4b/tartube/config.py#L5773) | Mapped | `Services/OutputTemplatePresets.cs`, `Services/FileNameTemplate.cs`; presets, a sample name and checks in Settings → Downloads, the profile editor and a channel's or playlist's **Download profile…**; `tests/.../FileNameTemplateTests.cs`; `Services/FileTypeNames.cs`, `Data/SeparateFiles.cs`; `tests/.../FileTypeNamesTests.cs`, `tests/.../SeparateFilesTests.cs` | Each of the nine file types has its own name and its own folder, with or without the video's name in front, and unfinished downloads have a folder. Folders cannot contain fields. Livestream recordings and youtube-dl do not use the folder for unfinished downloads. Importing a profile from a file leaves out folders with a full path. |
 | ST5 | Themes | Menu **Change theme...** (`mainwin.ChangeThemeDialogue`, MS Windows) | Mapped | 8 themes in `Themes/`, 3 layouts; `tests/.../ThemeResourceTests.cs` | |
-| ST6 | Interface languages | `mainapp.py`: `override_locale`; `po/` | Partial | `Services/LocalizationService.cs`, `ViewModels/LibraryViewModel.Livestreams.cs` | English, German, Spanish, French, Arabic, Japanese, Korean, Dutch, Russian, Tamil, Turkish, Vietnamese, Simplified and Traditional Chinese, changed while the app runs, or the computer's language (the default of a new installation, as in Tartube). Numbers and dates follow the language; English keeps the computer's region format. Tartube also has a separate American English. |
+| ST6 | Interface languages | `mainapp.py`: `override_locale`; `po/` | Mapped | `Services/LocalizationService.cs`, `ViewModels/LibraryViewModel.Livestreams.cs` | English, American English, German, Spanish, French, Arabic, Japanese, Korean, Dutch, Russian, Tamil, Turkish, Vietnamese, Simplified and Traditional Chinese, changed while the app runs, or the computer's language (the default of a new installation, as in Tartube). Numbers and dates follow the language; English keeps the computer's region format. |
 | ST7 | First-run setup | `wizwin.SetupWizWin` | Mapped | `Views/WelcomeWindow.axaml`, `ViewModels/WelcomeViewModel.Tools.cs`, `Services/YtDlpInstallerService.cs`; `tests/.../WelcomeToolsTests.cs` | Says whether yt-dlp and FFmpeg were found, and installs them or points to a copy. FFmpeg is not installed on macOS (no build is published); choose a copy there. Tartube's wizard also asks for the download folder, backups and Classic Mode; here they are in Settings, one button away. |
 | ST8 | Help | Menus **Show tutorial...**, **About...**; `mainapp.py`: `show_newbie_dialogue_flag` | Mapped | More options → **Help** (the user guide built in, searchable, each section online one click away); F1 shortcut and tips overlay, About; `Services/HelpPages.cs`; `tests/.../HelpPagesTests.cs` | The guide is in English. Tartube opens a window with advice when a download or check finds nothing to do; Jo3ba puts the advice with each error instead. |
 | ST9 | Reset to defaults | Download options **Completely reset all download options** (`config.OptionsEditWin.setup_name_tab`) | Mapped | Reset per page and Reset all; **Reset to defaults** in the profile editor; `tests/.../SettingsLogicTests.cs`, `DownloadProfilesViewModelTests.cs` | A profile keeps its name and is only saved with **Save profile**. |
@@ -268,7 +266,7 @@ The earlier comparison excluded the following rows. They are outside the totals 
 | DL43 | Merge or repair split video and audio downloads | Nothing | Done (Repair Split) |
 | SU5 | Several URLs per channel | One `source` URL per channel | Done |
 | SU7 | Move misplaced videos into their channel folder | Moving a video moves its file | Done |
-| SU13 | Playlist order kept | Videos are sorted by upload time, name, download time or database order | Partial |
+| SU13 | Playlist order kept | Videos are sorted by upload time, name, download time or database order | Done |
 | LI9 | Tags and collections | Folders only | Done |
 | LI22 | Rename a video or its file | Download with a chosen name (DL60) | Done |
 | LI23 | Copy (not move) a video into another folder | A video is in one container | Missing |

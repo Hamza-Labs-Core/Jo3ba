@@ -47,7 +47,7 @@
                     <Grid x:Name="ToolbarLayouts" VerticalAlignment="Stretch">
                         <!-- Direction A: Centered Global Command Search -->
                         <Grid IsVisible="{Binding IsCinemaVaultLayout}"
-                              MaxWidth="440"
+                              MaxWidth="540"
                               HorizontalAlignment="Stretch"
                               VerticalAlignment="Center">
                             <TextBox x:Name="GlobalSearchBox"
