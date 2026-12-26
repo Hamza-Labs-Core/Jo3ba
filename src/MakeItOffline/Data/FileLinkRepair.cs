@@ -51,6 +51,15 @@ public sealed class SubscriptionFileCheck
         video.ChannelId is int channel && !string.IsNullOrEmpty(video.FilePath) &&
         string.IsNullOrEmpty(video.InfoJsonPath) &&
         Folders?.HasConflictingLink(video.FilePath, channel, video.Url) == true;
+
+    /// <summary>
+    /// Whether only the video's ID in the file's name shows that the file is this video's: it is in the folder of
+    /// another channel, or of any channel while the video has none (a check can give it one). It must keep that name,
+    /// or a later check could take the file for another video's and offer this one for download again.
+    /// </summary>
+    internal bool NameIsProof(Video video) =>
+        !string.IsNullOrEmpty(video.FilePath) && string.IsNullOrEmpty(video.InfoJsonPath) &&
+        Folders?.HasConflictingLink(video.FilePath, video.ChannelId ?? 0, video.Url) != false;
 }
 
 internal static class FileLinkRepair
@@ -131,9 +140,11 @@ internal static class FileLinkRepair
     // Also handle links imported after the upgrade. Recheck the candidate under the write lock.
     internal static async Task<Video?> CheckAsync(MakeItOfflineDbContext db, Video? video, SubscriptionFileCheck check)
     {
-        if (video is not { IsDownloaded: true, ChannelId: not null } || string.IsNullOrEmpty(video.FilePath))
+        if (video is not { IsDownloaded: true } || string.IsNullOrEmpty(video.FilePath))
             return video;
         check.Folders ??= await ChannelFileFolders.LoadAsync(db);
+        if (video.ChannelId == null)
+            return video;
         if (!check.IsUnverified(video) || ChannelFileFolders.IdFromFileName(video.FilePath) != null ||
             DuplicateDetectionService.ExtractId(video.Url) is not { } id || !PartialTitle(video.FilePath, video.Title, id))
             return video;

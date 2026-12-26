@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A download whose VPN connection goes silent partway moves to another connection and continues from what it saved. It
   failed as "Unknown" without a reason, and gave up after three tries although each had downloaded more.
 - A check gives videos named after their ID, such as "youtube video #abc", their real title when the list has it, and
-  renames their files to match. They stay downloaded.
+  renames their files to match, with every file that goes with them: pictures, subtitles, dubbed tracks, info files
+  and descriptions, also in sub-folders. They stay downloaded.
 
 ## [1.0.0-beta.39] - 2026-12-25
 

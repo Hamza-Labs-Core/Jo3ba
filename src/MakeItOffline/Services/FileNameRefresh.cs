@@ -82,15 +82,29 @@ public sealed class FileNameRefresh
         PlanAsync(scope, null, cancellationToken);
 
     /// <summary>
-    /// Gives the files of one video the name the file-name format gives them now. The library follows them in the same
-    /// step, or everything stays as it was. Returns whether they were renamed.
+    /// Gives the files of one video, named after its ID, the name the file-name format gives them now. The library
+    /// follows them in the same step, or everything stays as it was. Returns whether they were renamed.
     /// </summary>
-    internal async Task<bool> RenameOneAsync(int videoId, CancellationToken cancellationToken = default)
+    internal async Task<bool> RenameNamedAfterIdAsync(int videoId, SubscriptionFileCheck files, CancellationToken cancellationToken = default)
     {
         var plan = await PlanAsync(FileScanScope.All, videoId, cancellationToken);
-        foreach (var item in plan.Items.Where(i => i.State == FileNameRefreshState.Problem))
-            _logger.LogInformation("The files of VideoId={VideoId} keep their name: {Problem}", videoId, item.Problem ?? string.Empty);
-        return (await ApplyAsync(plan.Items, null, cancellationToken)).Done.Count > 0;
+        if (plan.Items.FirstOrDefault() is not { } item)
+            return false;
+        var problem = item.Problem;
+        if (item.State == FileNameRefreshState.Rename)
+        {
+            try
+            {
+                return await _rename.RenameFilesNamedAfterIdAsync(videoId, item.OldPath, item.NewStem, files.NameIsProof, cancellationToken);
+            }
+            catch (RenameRefusedException ex)
+            {
+                problem = ex.Message;
+            }
+        }
+
+        _logger.LogInformation("The files of VideoId={VideoId} keep their name: {Problem}", videoId, problem ?? string.Empty);
+        return false;
     }
 
     /// <summary>
@@ -312,7 +326,7 @@ public sealed class FileNameRefresh
             var item = chosen[i];
             try
             {
-                await _rename.RenameVideoFilesAsync(item.VideoId, item.NewStem, cancellationToken);
+                await _rename.RenameVideoFilesAsync(item.VideoId, item.NewStem, cancellationToken, item.OldPath);
                 done.Add(new FileNameRefreshDone(item.VideoId, item.Title, Path.GetFileNameWithoutExtension(item.OldPath), item.NewStem));
             }
             catch (RenameRefusedException ex)

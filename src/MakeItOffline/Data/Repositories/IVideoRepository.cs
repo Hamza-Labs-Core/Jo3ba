@@ -322,10 +322,11 @@ public interface IVideoRepository
     Task<Video?> UpdateMetadataAsync(int videoId, VideoMetadataUpdate update);
 
     /// <summary>
-    /// Gives the downloaded files of a video the name the file-name format gives them now, and follows them in the
-    /// library in the same step. Returns the video with its new paths, or null when its files keep their names.
+    /// Gives the downloaded files of a video, named after its ID, the name the file-name format gives them now, and
+    /// follows them in the library in the same step. Returns the video with its new paths, or null when its files keep
+    /// their names.
     /// </summary>
-    Task<Video?> RenameFilesToFormatAsync(int videoId, AppSettings settings, CancellationToken cancellationToken = default);
+    Task<Video?> RenameFilesNamedAfterIdAsync(int videoId, AppSettings settings, SubscriptionFileCheck files, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Archives (keeps) or unarchives videos: sets or clears <see cref="Video.IsArchived"/> and its date. Archived

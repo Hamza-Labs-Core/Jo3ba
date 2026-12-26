@@ -11,7 +11,6 @@ using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Models.Import;
-using Microsoft.EntityFrameworkCore;
 using YoutubeDLSharp;
 using YoutubeDLSharp.Metadata;
 using YoutubeDLSharp.Options;
@@ -1551,16 +1550,16 @@ public partial class SubscriptionService : ISubscriptionService
             video.SetTitleFromSite(entry.Title);
         }
 
-        // The ID in the name is what proves a file in another channel's folder to be this video's: it keeps that name
-        if (!video.IsDownloaded || string.IsNullOrEmpty(video.FilePath) || files.IsUnverified(video) ||
+        if (!video.IsDownloaded || string.IsNullOrEmpty(video.FilePath) || files.NameIsProof(video) ||
             !FileNameRefresh.IsTitleOfId(Path.GetFileNameWithoutExtension(video.FilePath), entry.ID))
             return video;
         try
         {
-            return await _videoRepository.RenameFilesToFormatAsync(video.Id, _settings) ?? video;
+            return await _videoRepository.RenameFilesNamedAfterIdAsync(video.Id, _settings, files) ?? video;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or DbUpdateException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            // A name is never worth a failed check
             _logger.LogError(ex, "The files of VideoId={VideoId} keep their name", video.Id);
             return video;
         }
