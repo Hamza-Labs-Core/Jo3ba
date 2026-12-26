@@ -78,11 +78,34 @@ public sealed class FileNameRefresh
     /// The downloaded videos of <paramref name="scope"/> (a channel, a playlist, or the whole library) whose file name
     /// is not the one the file-name format gives them now. Nothing is changed.
     /// </summary>
-    public async Task<FileNameRefreshPlan> PlanAsync(FileScanScope scope, CancellationToken cancellationToken = default)
+    public Task<FileNameRefreshPlan> PlanAsync(FileScanScope scope, CancellationToken cancellationToken = default) =>
+        PlanAsync(scope, null, cancellationToken);
+
+    /// <summary>
+    /// Gives the files of one video the name the file-name format gives them now. The library follows them in the same
+    /// step, or everything stays as it was. Returns whether they were renamed.
+    /// </summary>
+    internal async Task<bool> RenameOneAsync(int videoId, CancellationToken cancellationToken = default)
+    {
+        var plan = await PlanAsync(FileScanScope.All, videoId, cancellationToken);
+        foreach (var item in plan.Items.Where(i => i.State == FileNameRefreshState.Problem))
+            _logger.LogInformation("The files of VideoId={VideoId} keep their name: {Problem}", videoId, item.Problem ?? string.Empty);
+        return (await ApplyAsync(plan.Items, null, cancellationToken)).Done.Count > 0;
+    }
+
+    /// <summary>
+    /// Whether a title is only what yt-dlp makes of the ID of a video it got no title for ("youtube video #abc").
+    /// </summary>
+    internal static bool IsTitleOfId(string? title, string? id) =>
+        !string.IsNullOrEmpty(id) && title?.Trim() is { } text && (text == id || text.EndsWith($" video #{id}", StringComparison.Ordinal));
+
+    private async Task<FileNameRefreshPlan> PlanAsync(FileScanScope scope, int? onlyVideo, CancellationToken cancellationToken)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
         var query = context.Videos.AsNoTracking().Include(v => v.Channel)
             .Where(v => v.Status == DownloadStatus.Complete && v.FileRemovedAt == null && v.FilePath != null && v.FilePath != "");
+        if (onlyVideo is { } videoId)
+            query = query.Where(v => v.Id == videoId);
         if (scope.ChannelId is { } channelId)
             query = query.Where(v => v.ChannelId == channelId);
         if (scope.PlaylistId is { } playlistId)
@@ -191,7 +214,9 @@ public sealed class FileNameRefresh
                 return place.PlaylistName;
         }
 
-        if (info != null && info.TryGetValue(field, out var value))
+        // An info file without a title has one made of the ID: the library may know the real one
+        if (info != null && info.TryGetValue(field, out var value) &&
+            !(field is "title" or "fulltitle" && IsTitleOfId(value, DuplicateDetectionService.ExtractId(video.Url))))
             return value;
 
         return field switch

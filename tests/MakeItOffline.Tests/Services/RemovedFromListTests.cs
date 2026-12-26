@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -128,6 +129,57 @@ public sealed class RemovedFromListTests : IDisposable
         videos.Select(v => v.Title).Should().Equal("Video remove00001", "Named by me", "An older title");
         videos[1].OriginalTitle.Should().Be("Video remove00002");
         videos.Should().OnlyContain(v => v.Status == DownloadStatus.Complete && v.FilePath == "/tmp/downloads/a.mp4", "only the title changes");
+    }
+
+    [Theory]
+    [InlineData(Check.Background, false)]
+    [InlineData(Check.Details, false)]
+    [InlineData(Check.Streaming, false)]
+    [InlineData(Check.Background, true)]
+    [InlineData(Check.Details, true)]
+    [InlineData(Check.Streaming, true)]
+    public async Task ACheck_ShouldNameTheFilesAfterTheRealTitle_AndNeverAskForTheVideoAgain(Check check, bool playlist)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "MakeItOfflineTests", $"titles-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var (channelId, playlistId) = await SeedAsync(playlist);
+            string At(string name) => Path.Combine(folder, name);
+            await File.WriteAllTextAsync(At("youtube video #remove00001.mp4"), "video");
+            await File.WriteAllTextAsync(At("youtube video #remove00001.jpg"), "picture");
+            await using (var context = _factory.CreateDbContext())
+            {
+                var stored = await context.Videos.OrderBy(v => v.Url).ToListAsync();
+                stored[0].Title = "youtube video #remove00001";
+                stored[0].FilePath = At("youtube video #remove00001.mp4");
+                stored[0].ThumbnailFilePath = At("youtube video #remove00001.jpg");
+                // Its drive is not there now
+                stored[1].Title = "youtube video #remove00002";
+                stored[1].FilePath = At("gone/youtube video #remove00002.mp4");
+                await context.SaveChangesAsync();
+            }
+
+            // The second check must find everything as the first left it
+            for (var run = 0; run < 2; run++)
+            {
+                await CheckAsync(check, channelId, playlistId);
+
+                Directory.GetFiles(folder).Select(Path.GetFileName).Should().BeEquivalentTo("Video remove00001.mp4", "Video remove00001.jpg");
+                await using var after = _factory.CreateDbContext();
+                var videos = await after.Videos.OrderBy(v => v.Url).ToListAsync();
+                videos.Should().HaveCount(3).And.OnlyContain(v => v.IsDownloaded && !v.IsMissing);
+                videos[0].FilePath.Should().Be(At("Video remove00001.mp4"));
+                videos[0].ThumbnailFilePath.Should().Be(At("Video remove00001.jpg"));
+                videos[1].Title.Should().Be("Video remove00002");
+                videos[1].FilePath.Should().Be(At("gone/youtube video #remove00002.mp4"), "a file that is not there now is not renamed");
+                (await Service().GetPendingDownloadsAsync(channelId, playlistId)).Should().BeEmpty();
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Theory]

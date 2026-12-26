@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using AppSettings = MakeItOffline.Avalonia.Models.AppSettings;
 using LibraryFilter = MakeItOffline.Avalonia.Models.LibraryFilter;
 using WatchStateFilter = MakeItOffline.Avalonia.Models.WatchStateFilter;
 using MakeItOffline.Avalonia.Models.Data;
@@ -1362,6 +1363,12 @@ public partial class VideoRepository : IVideoRepository
 
         await context.SaveChangesAsync();
         return video;
+    }
+
+    public async Task<Video?> RenameFilesToFormatAsync(int videoId, AppSettings settings, CancellationToken cancellationToken = default)
+    {
+        var files = new FileNameRefresh(_contextFactory, LoggerService.ForContext<VideoRepository>(), () => settings);
+        return await files.RenameOneAsync(videoId, cancellationToken) ? await GetByIdAsync(videoId) : null;
     }
 
     public async Task<int> SetArchivedAsync(IReadOnlyCollection<int> videoIds, bool archived)
