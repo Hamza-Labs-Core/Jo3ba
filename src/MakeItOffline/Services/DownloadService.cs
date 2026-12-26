@@ -525,6 +525,8 @@ public partial class DownloadService
                      ?? TerminalService.Instance.CreateTerminal(initialTitle);
         var run = item.BeginAttempt(terminal);
         terminal.Mirror = run.Append;
+        // A retry of a skipped download uses the same item: what was ignored then says nothing about this attempt
+        item.IgnoredError = null;
         _logger.LogInformation("Event: {Event}, Data: {@Data}", "DownloadAttemptStarted",
             new { item.QueueId, Attempt = run.Number, TerminalId = terminal.Id, run.RunId });
 
@@ -687,7 +689,6 @@ public partial class DownloadService
         var stopwatch = Stopwatch.StartNew();
         var downloadId = Guid.NewGuid();
         var initialTitle = GetInitialTerminalTitle(item);
-        item.IgnoredError = null;
         profile ??= await FindChosenProfileAsync(item);
 
         var attempt = item.LatestAttempt;

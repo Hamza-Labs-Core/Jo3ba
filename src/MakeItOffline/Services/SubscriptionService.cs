@@ -1512,14 +1512,14 @@ public partial class SubscriptionService : ISubscriptionService
         }
 
         files.ReplacedAddresses.Clear();
-        if (existing != null && !placeholder)
-            await GiveSiteTitleAsync(existing, entry);
         if (existing != null && files.SkipCheck(existing))
         {
             playlistVideoIds?.Add(existing.Id);
             log?.Invoke($"  Don't check is on, skipped video: {entry.ID}");
             return (existing, true);
         }
+        if (existing != null && !placeholder)
+            await GiveSiteTitleAsync(existing, entry);
         if (!placeholder && existing?.IsMissing != true)
         {
             if (existing?.IsDownloaded == true)

@@ -133,6 +133,29 @@ public sealed class RemovedFromListTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task ACheck_ShouldLeaveTheTitleOfAVideoThatIsNotChecked(bool byFolder)
+    {
+        var (channelId, _) = await SeedAsync();
+        await using (var context = _factory.CreateDbContext())
+        {
+            var stored = await context.Videos.OrderBy(v => v.Url).FirstAsync();
+            stored.Title = "youtube video #remove00001";
+            if (byFolder)
+                stored.Folder = new Folder { Name = "Not checked", DontCheck = true };
+            else
+                stored.DontCheck = true;
+            await context.SaveChangesAsync();
+        }
+
+        await CheckAsync(Check.Background, channelId, null);
+
+        await using var after = _factory.CreateDbContext();
+        (await after.Videos.OrderBy(v => v.Url).FirstAsync()).Title.Should().Be("youtube video #remove00001");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task ACheckThatStopsAtTheRunsLimit_ShouldMarkNothingAsMissing(bool playlist)
     {
         var (channel, list) = await SeedAsync(playlist);

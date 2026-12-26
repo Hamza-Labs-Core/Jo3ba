@@ -467,6 +467,30 @@ public sealed class DownloadRouteFailureTests : IDisposable
     }
 
     [Fact]
+    public async Task ARetryAfterAnIgnoredError_ShouldTryTheNextRoute_WhenTheFirstDoesNotStart()
+    {
+        _settings.VpnGateways = "Proton 1=socks5h://127.0.0.1:18121\nProton 2=socks5h://127.0.0.1:18122";
+        _settings.Download.IgnoredMessages = "Read timed out";
+        var starts = 0;
+        var manager = new Mock<IVpnGatewayManager>();
+        manager.Setup(m => m.LeaseRouteAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<string> routes, CancellationToken _) => new RouteLease(routes[0], () => { }));
+        // The first run's route starts, the retry's first route does not
+        manager.Setup(m => m.EnsureRouteRunningAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => ++starts == 2 ? (false, "down") : (true, (string?)null));
+        var runner = new FakeYtDlpRunner { DownloadHandler = (_, _, _, _, _) => Task.FromResult(Failed(SocksFailure)) };
+        var item = new DownloadItem { Url = Url };
+        var service = CreateService(runner, manager.Object);
+        await service.DownloadVideoAsync(item);
+        item.IgnoredError.Should().NotBeNull();
+
+        await service.DownloadVideoAsync(item);
+
+        starts.Should().Be(3, "a route that does not start is no ignored error");
+        runner.DownloadCalls.Should().HaveCount(2);
+    }
+
+    [Fact]
     public async Task APinnedProtonConnection_StopsAtOnce_WhenItsStartFailsOnThisComputer()
     {
         _settings.VpnGateways = "Proton 1=socks5h://127.0.0.1:18121";
