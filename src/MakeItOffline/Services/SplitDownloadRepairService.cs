@@ -29,6 +29,9 @@ public sealed record MediaStreamSummary(
     /// <summary>How many sound tracks there are, for example one per language.</summary>
     public int AudioTracks { get; init; } = HasAudio ? 1 : 0;
 
+    /// <summary>The channels of the first sound track (2: stereo); 0 when it is not known.</summary>
+    public int AudioChannels { get; init; } = HasAudio ? 1 : 0;
+
     public bool IsVideoOnly => HasVideo && !HasAudio;
     public bool IsAudioOnly => HasAudio && !HasVideo;
     public bool HasBoth => HasVideo && HasAudio;
@@ -119,8 +122,11 @@ public interface ISplitMediaTool
     Task<MediaStreamSummary?> ProbeAsync(string filePath, string? configuredFFmpegPath, CancellationToken cancellationToken = default);
     Task<SplitMuxResult> MuxAsync(string videoPath, string audioPath, string outputPath, string? configuredFFmpegPath, CancellationToken cancellationToken = default);
 
-    /// <summary>A part of the first sound track as mono samples (<see cref="SoundMatch.Rate"/>); null when it cannot be read.</summary>
-    Task<short[]?> ReadSoundAsync(string filePath, TimeSpan start, TimeSpan length, string? configuredFFmpegPath, CancellationToken cancellationToken = default) =>
+    /// <summary>
+    /// A part of the first sound track (<see cref="SoundMatch.Rate"/> samples a second for each channel, the channels in
+    /// turn); null when it cannot be read.
+    /// </summary>
+    Task<short[]?> ReadSoundAsync(string filePath, TimeSpan start, TimeSpan length, int channels, string? configuredFFmpegPath, CancellationToken cancellationToken = default) =>
         Task.FromResult<short[]?>(null);
 }
 
@@ -180,7 +186,7 @@ public sealed class FfmpegSplitMediaTool : ISplitMediaTool
         psi.ArgumentList.Add("-v");
         psi.ArgumentList.Add("error");
         psi.ArgumentList.Add("-show_entries");
-        psi.ArgumentList.Add("stream=codec_type,codec_name,width,height");
+        psi.ArgumentList.Add("stream=codec_type,codec_name,width,height,channels");
         psi.ArgumentList.Add("-show_entries");
         psi.ArgumentList.Add("format=duration");
         psi.ArgumentList.Add("-of");
@@ -223,6 +229,7 @@ public sealed class FfmpegSplitMediaTool : ISplitMediaTool
         string filePath,
         TimeSpan start,
         TimeSpan length,
+        int channels,
         string? configuredFFmpegPath,
         CancellationToken cancellationToken = default)
     {
@@ -237,7 +244,7 @@ public sealed class FfmpegSplitMediaTool : ISplitMediaTool
         };
         string Seconds(TimeSpan time) => time.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture);
         foreach (var argument in (string[])["-v", "error", "-nostdin", "-ss", Seconds(start), "-t", Seconds(length), "-i", filePath,
-                     "-map", "0:a:0", "-ac", "1", "-ar", SoundMatch.Rate.ToString(CultureInfo.InvariantCulture), "-f", "s16le", "-"])
+                     "-map", "0:a:0", "-ac", channels.ToString(CultureInfo.InvariantCulture), "-ar", SoundMatch.Rate.ToString(CultureInfo.InvariantCulture), "-f", "s16le", "-"])
             psi.ArgumentList.Add(argument);
 
         try
@@ -362,6 +369,7 @@ public sealed class FfmpegSplitMediaTool : ISplitMediaTool
             var hasVideo = false;
             var hasAudio = false;
             var audioTracks = 0;
+            var audioChannels = 0;
             string? videoCodec = null;
             string? audioCodec = null;
             int? width = null;
@@ -393,7 +401,8 @@ public sealed class FfmpegSplitMediaTool : ISplitMediaTool
                     else if (string.Equals(codecType, "audio", StringComparison.OrdinalIgnoreCase))
                     {
                         hasAudio = true;
-                        audioTracks++;
+                        if (audioTracks++ == 0 && stream.TryGetProperty("channels", out var c) && c.TryGetInt32(out var channels))
+                            audioChannels = channels;
                         audioCodec ??= codecName;
                     }
                 }
@@ -410,7 +419,7 @@ public sealed class FfmpegSplitMediaTool : ISplitMediaTool
                 duration = TimeSpan.FromSeconds(seconds);
             }
 
-            return new MediaStreamSummary(hasVideo, hasAudio, videoCodec, audioCodec, width, height, duration) { AudioTracks = audioTracks };
+            return new MediaStreamSummary(hasVideo, hasAudio, videoCodec, audioCodec, width, height, duration) { AudioTracks = audioTracks, AudioChannels = audioChannels };
         }
         catch
         {

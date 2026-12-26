@@ -200,10 +200,10 @@ public sealed partial class SplitDownloadRepairService
             return (pieceHeight > height ? "The piece has a higher resolution than the merged file; it was kept." : null, true);
         }
 
-        // Only the first track is compared
-        if (part.AudioTracks > 1)
+        // Only the first track is compared, and each of its channels: what is only in one, or differs between them, would be lost in a mix
+        if (part.AudioTracks != 1 || part.AudioChannels is not (1 or 2) || whole.AudioChannels < part.AudioChannels || whole.AudioChannels > 2)
             return ("The sound of the piece could not be compared; it was kept.", true);
-        return await HasSoundOfAsync(finished, piece, length < pieceLength ? length : pieceLength, pieceLength, cancellationToken).ConfigureAwait(false) switch
+        return await HasSoundOfAsync(finished, piece, length < pieceLength ? length : pieceLength, pieceLength, part.AudioChannels, cancellationToken).ConfigureAwait(false) switch
         {
             true => (null, true),
             false => ("The merged file does not have the sound of the piece; the piece was kept.", true),
@@ -216,39 +216,48 @@ public sealed partial class SplitDownloadRepairService
     /// are quick to find another sound; two recordings can have the same music there, so then every moment is compared.
     /// Null when the sound cannot be read or too few parts have any.
     /// </summary>
-    private async Task<bool?> HasSoundOfAsync(string finished, string piece, TimeSpan length, TimeSpan pieceLength, CancellationToken cancellationToken)
+    private async Task<bool?> HasSoundOfAsync(string finished, string piece, TimeSpan length, TimeSpan pieceLength, int channels, CancellationToken cancellationToken)
     {
         var last = length - ComparedPart - TimeSpan.FromSeconds(1);
         if (last < ComparedPart * ComparedPartsNeeded)
             return null;
 
         Task<short[]?> ReadAsync(string file, TimeSpan start, TimeSpan duration) =>
-            InTimeAsync(token => _mediaTool.ReadSoundAsync(file, start, duration, _settings.FFmpegPath, token), cancellationToken);
+            InTimeAsync(token => _mediaTool.ReadSoundAsync(file, start, duration, channels, _settings.FFmpegPath, token), cancellationToken);
 
         // The sound of the finished file from a little before a part to a little after it; before the beginning it is silent
         async Task<short[]?> ReadAroundAsync(TimeSpan start, TimeSpan duration)
         {
             var missing = start < ComparedShift ? ComparedShift - start : TimeSpan.Zero;
             var read = await ReadAsync(finished, start - ComparedShift + missing, duration + ComparedShift * 2 - missing).ConfigureAwait(false);
-            return read == null || missing == TimeSpan.Zero ? read : [.. new short[(int)Math.Round(missing.TotalSeconds * SoundMatch.Rate)], .. read];
+            return read == null || missing == TimeSpan.Zero ? read : [.. new short[(int)Math.Round(missing.TotalSeconds * SoundMatch.Rate) * channels], .. read];
         }
 
         var places = new List<SoundMatch.Place>();
+        var compared = 0;
         for (var i = 0; i <= 5; i++)
         {
             var start = last * (i / 5.0);
-            if (await ReadAsync(piece, start, ComparedPart).ConfigureAwait(false) is not { Length: >= SoundMatch.Rate } part ||
+            if (await ReadAsync(piece, start, ComparedPart).ConfigureAwait(false) is not { } part || part.Length < SoundMatch.Rate * channels ||
                 await ReadAroundAsync(start, ComparedPart).ConfigureAwait(false) is not { } within)
                 return null;
-            if (SoundMatch.IsQuiet(part))
-                continue;
-            var place = SoundMatch.Find(within, part);
-            if (place.Likeness < SoundMatch.Same || !SoundMatch.IsAsLoud(place))
-                return false;
-            places.Add(place);
+            var before = places.Count;
+            for (var channel = 0; channel < channels; channel++)
+            {
+                var own = SoundMatch.Channel(part, channel, channels);
+                if (SoundMatch.IsQuiet(own))
+                    continue;
+                var place = SoundMatch.Find(SoundMatch.Channel(within, channel, channels), own);
+                if (place.Likeness < SoundMatch.Same || !SoundMatch.IsAsLoud(place))
+                    return false;
+                places.Add(place);
+            }
+
+            if (places.Count > before)
+                compared++;
         }
 
-        if (places.Count < ComparedPartsNeeded)
+        if (compared < ComparedPartsNeeded)
             return null;
         var middle = places.OrderBy(place => place.Shift).ElementAt(places.Count / 2);
         if (places.Any(place => Math.Abs(place.Shift - middle.Shift) > SoundMatch.Drift || place.Gain < middle.Gain * 0.8 || place.Gain > middle.Gain * 1.25))
@@ -260,10 +269,12 @@ public sealed partial class SplitDownloadRepairService
             var within = await ReadAroundAsync(start, ComparedChunk).ConfigureAwait(false);
             var expected = pieceLength - start < ComparedChunk ? pieceLength - start : ComparedChunk;
             // Less than there should be is no sound that was compared
-            if (part == null || within == null || part.Length < (expected - TimeSpan.FromMilliseconds(500)).TotalSeconds * SoundMatch.Rate)
+            if (part == null || within == null || part.Length < (expected - TimeSpan.FromMilliseconds(500)).TotalSeconds * SoundMatch.Rate * channels)
                 return null;
-            if (SoundMatch.FirstDifference(within, part, middle) is { } at)
+            for (var channel = 0; channel < channels; channel++)
             {
+                if (SoundMatch.FirstDifference(SoundMatch.Channel(within, channel, channels), SoundMatch.Channel(part, channel, channels), middle) is not { } at)
+                    continue;
                 _logger.LogInformation("The sound of {File} differs from the finished video at {Time}", piece, start + TimeSpan.FromSeconds((double)at / SoundMatch.Rate));
                 return false;
             }

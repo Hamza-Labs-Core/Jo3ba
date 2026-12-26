@@ -2,7 +2,7 @@ using System;
 
 namespace MakeItOffline.Avalonia.Services;
 
-/// <summary>Whether two recordings hold the same sound, also when it was encoded again. Works on 16-bit mono samples.</summary>
+/// <summary>Whether two recordings hold the same sound, also when it was encoded again. Works on 16-bit samples of one channel.</summary>
 internal static class SoundMatch
 {
     /// <summary>Samples per second to compare with.</summary>
@@ -31,6 +31,17 @@ internal static class SoundMatch
 
     /// <summary>Where a part lies in a longer one, how alike it is there (1: the same, about 0: something else), and how much louder.</summary>
     internal readonly record struct Place(int Shift, double Likeness, double Gain);
+
+    /// <summary>One channel of samples that hold the channels in turn.</summary>
+    internal static short[] Channel(short[] samples, int channel, int channels)
+    {
+        if (channels == 1)
+            return samples;
+        var one = new short[samples.Length / channels];
+        for (var i = 0; i < one.Length; i++)
+            one[i] = samples[i * channels + channel];
+        return one;
+    }
 
     /// <summary>Whether a copy is about as loud: encoding a sound again does not change that.</summary>
     internal static bool IsAsLoud(Place place) => place.Gain is > 0.5 and < 2;

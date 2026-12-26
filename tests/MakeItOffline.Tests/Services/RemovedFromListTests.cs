@@ -666,8 +666,8 @@ public sealed class RemovedFromListTests : IDisposable
         var noise = new Random(1);
         var sound = Enumerable.Range(0, 300 * SoundMatch.Rate).Select(_ => (short)noise.Next(-9000, 9000)).ToArray();
         tool.Setup(t => t.IsFFmpegAvailable(It.IsAny<string?>())).Returns(true);
-        tool.Setup(t => t.ReadSoundAsync(It.IsAny<string>(), It.IsAny<TimeSpan>(), It.IsAny<TimeSpan>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string _, TimeSpan start, TimeSpan length, string? _, CancellationToken _) =>
+        tool.Setup(t => t.ReadSoundAsync(It.IsAny<string>(), It.IsAny<TimeSpan>(), It.IsAny<TimeSpan>(), 1, It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string _, TimeSpan start, TimeSpan length, int _, string? _, CancellationToken _) =>
                 sound.Skip((int)Math.Round(start.TotalSeconds * SoundMatch.Rate)).Take((int)Math.Round(length.TotalSeconds * SoundMatch.Rate)).ToArray());
         var service = Service();
         service.Leftovers = new SplitDownloadRepairService(_factory, _settings, mediaTool: tool.Object) { LeftoverAge = TimeSpan.Zero };
