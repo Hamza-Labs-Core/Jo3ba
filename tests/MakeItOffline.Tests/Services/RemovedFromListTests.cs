@@ -294,7 +294,8 @@ public sealed class RemovedFromListTests : IDisposable
         string[] theirs =
         [
             old + ".Part2.mp4", old + ".Part2.jpg", old + ".Part2-poster.jpg", old + ".Part2.en.srt", "covers/" + old + ".Part2.png",
-            "covers/" + old + ".png", "Archive/" + old + ".mp4", "Archive/" + old + ".jpg", "Archive/" + old + ".Part3.mp4"
+            "covers/" + old + ".png", "Archive/" + old + ".mp4", "Archive/" + old + ".jpg", "Archive/" + old + ".Part3.mp4",
+            "Archive/Subtitles/" + old + ".Part3.ar.srt"
         ];
         foreach (var file in own.Select(e => old + e).Concat(theirs))
         {
@@ -311,6 +312,7 @@ public sealed class RemovedFromListTests : IDisposable
             stored[0].Title = old;
             stored[0].FilePath = Path.Combine(root, old + ".mp4");
             stored[0].SubtitleFiles.Add(new SubtitleFile { LanguageCode = "en", Format = "srt", FilePath = Path.Combine(root, old + ".Part2.en.srt") });
+            stored[0].SubtitleFiles.Add(new SubtitleFile { LanguageCode = "ar", Format = "srt", FilePath = Path.Combine(root, "Archive", "Subtitles", old + ".Part3.ar.srt") });
             stored[1].FilePath = Path.Combine(root, old + ".Part2.mp4");
             stored[1].ThumbnailFilePath = Path.Combine(root, old + ".Part2.jpg");
             stored[2].FilePath = Path.Combine(root, "Archive", old + ".mp4");
@@ -336,7 +338,9 @@ public sealed class RemovedFromListTests : IDisposable
 
         (await CheckAsync(Check.Background, channelId, null)).Should().BeEmpty();
 
-        var folders = new[] { "", "covers", "Archive" };
+        await using (var after = _factory.CreateDbContext())
+            (await after.Set<SubtitleFile>().Select(s => s.FilePath).ToListAsync()).Should().HaveCount(2).And.OnlyContain(f => File.Exists(f));
+        var folders = new[] { "", "covers", "Archive", "Archive/Subtitles" };
         folders.SelectMany(f => Directory.GetFiles(Path.Combine(root, f))).Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
             .Should().BeEquivalentTo(own.Select(e => "Video remove00001" + e).Concat(theirs));
         FilesIn(elsewhere).Should().Equal(old + ".jpg");

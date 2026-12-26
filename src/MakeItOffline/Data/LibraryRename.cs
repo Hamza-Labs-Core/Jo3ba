@@ -209,15 +209,14 @@ public sealed partial class LibraryRename
 
         others.RemoveAll(o => copyIds.Contains(o.Id));
         var otherMedia = others.Select(o => o.FilePath).OfType<string>().Where(f => f.Length > 0).ToList();
-        if (otherMedia.Any(f => string.Equals(Path.GetFileNameWithoutExtension(f), stem, StringComparison.OrdinalIgnoreCase) &&
-                AppPaths.SameStoredPath(Path.GetDirectoryName(f), Path.GetDirectoryName(plannedPath))))
+        if (otherMedia.Any(media => GoesWith(plannedPath, media)))
         {
-            _logger.LogInformation("The files of VideoId={VideoId} keep their name: another entry has a file of the same name beside it", videoId);
+            _logger.LogInformation("The files of VideoId={VideoId} keep their name: another entry has a file of the same name there", videoId);
             return false;
         }
 
         // Also a file this entry has recorded stays when it is named after another video there: both find it as it is
-        var named = FilesNamedAfter(plannedPath, id).ToLookup(file => otherMedia.Any(media => GoesWith(file, media)));
+        var named = FilesNamedAfter(plannedPath, id).Concat(RecordedFiles(video)).ToLookup(file => otherMedia.Any(media => GoesWith(file, media)));
         var moves = PlanFileRenames(video, newStem, [.. others.SelectMany(RecordedFiles), .. named[true]], named: named[false].ToList());
         foreach (var entry in copies.Prepend(video))
             moves = moves.ConvertAll(move => move with { Save = to => { move.Save(to); Follow(entry, move.From, to); } });
