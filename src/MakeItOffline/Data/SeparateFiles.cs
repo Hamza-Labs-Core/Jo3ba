@@ -60,17 +60,15 @@ internal static class SeparateFiles
     /// for every video in the folder, and another video's file can look named after this one ("Talk.b1.jpg" beside
     /// "Talk.mp4"). SQL only narrows the rows; the paths are compared in memory.
     /// </summary>
-    /// <param name="together">Other entries of the same video, whose files go with it.</param>
     internal static async Task<IReadOnlyList<string>> SharedAsync(MakeItOfflineDbContext context, Video video,
-        CancellationToken cancellationToken = default, IEnumerable<int>? together = null)
+        CancellationToken cancellationToken = default)
     {
-        var own = new List<int>(together ?? []) { video.Id };
         var shared = new List<string>();
         foreach (var file in Read(video.SeparateFiles))
         {
             var like = AppPaths.FileNameLikePattern(Path.GetFileName(file)) + "%";
             var others = await context.Videos.AsNoTracking()
-                .Where(v => !own.Contains(v.Id) && EF.Functions.Like(v.SeparateFiles!, like, AppPaths.LikeEscape))
+                .Where(v => v.Id != video.Id && EF.Functions.Like(v.SeparateFiles!, like, AppPaths.LikeEscape))
                 .Select(v => v.SeparateFiles)
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
             if (others.SelectMany(Read).Any(other => AppPaths.SameStoredPath(other, file)))
@@ -83,7 +81,7 @@ internal static class SeparateFiles
             // Every one of them starts with the video's name, so one question finds them all
             var like = AppPaths.FileNameLikePattern(Path.GetFileNameWithoutExtension(video.FilePath!)) + "%";
             var others = await context.Videos.AsNoTracking()
-                .Where(v => !own.Contains(v.Id) && EF.Functions.Like(v.SeparateFiles!, like, AppPaths.LikeEscape))
+                .Where(v => v.Id != video.Id && EF.Functions.Like(v.SeparateFiles!, like, AppPaths.LikeEscape))
                 .Select(v => v.SeparateFiles)
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
             var theirs = others.SelectMany(Read).ToList();

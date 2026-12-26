@@ -287,9 +287,18 @@ public sealed class RemovedFromListTests : IDisposable
     {
         const string old = "youtube video #remove00001";
         var (channelId, _) = await SeedAsync();
-        string[] files = [old + ".mp4", old + ".jpg", old + ".Part2.mp4", old + ".Part2.jpg", old + ".Part2.en.srt"];
-        foreach (var file in files)
+        string[] own = [".mp4", ".jpg", ".Part3.jpg"];
+        // The files of the second video, and of the third, which has one in "covers" recorded and is in "Archive"
+        string[] theirs =
+        [
+            old + ".Part2.mp4", old + ".Part2.jpg", old + ".Part2-poster.jpg", old + ".Part2.en.srt", "covers/" + old + ".Part2.png",
+            "covers/" + old + ".png", "Archive/" + old + ".mp4", "Archive/" + old + ".jpg", "Archive/" + old + ".Part3.mp4"
+        ];
+        foreach (var file in own.Select(e => old + e).Concat(theirs))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(root, file))!);
             await File.WriteAllTextAsync(Path.Combine(root, file), "text");
+        }
         await File.WriteAllTextAsync(Path.Combine(elsewhere, old + ".jpg"), "kept elsewhere");
         // Windows lets only some accounts make a link
         if (!OperatingSystem.IsWindows())
@@ -301,13 +310,24 @@ public sealed class RemovedFromListTests : IDisposable
             stored[0].FilePath = Path.Combine(root, old + ".mp4");
             stored[1].FilePath = Path.Combine(root, old + ".Part2.mp4");
             stored[1].ThumbnailFilePath = Path.Combine(root, old + ".Part2.jpg");
+            stored[2].FilePath = Path.Combine(root, "Archive", old + ".mp4");
+            stored[2].SeparateFiles = Path.Combine(root, "covers", old + ".png");
+            context.Videos.Add(new Video
+            {
+                Url = "https://www.youtube.com/watch?v=another0003",
+                Title = "Part 3",
+                Status = DownloadStatus.Complete,
+                FilePath = Path.Combine(root, "Archive", old + ".Part3.mp4"),
+                CreatedAt = DateTime.UtcNow
+            });
             await context.SaveChangesAsync();
         }
 
         (await CheckAsync(Check.Background, channelId, null)).Should().BeEmpty();
 
-        Directory.GetFiles(root).Select(Path.GetFileName).Should().BeEquivalentTo(
-            "Video remove00001.mp4", "Video remove00001.jpg", old + ".Part2.mp4", old + ".Part2.jpg", old + ".Part2.en.srt");
+        var folders = new[] { "", "covers", "Archive" };
+        folders.SelectMany(f => Directory.GetFiles(Path.Combine(root, f))).Select(f => Path.GetRelativePath(root, f).Replace('\\', '/'))
+            .Should().BeEquivalentTo(own.Select(e => "Video remove00001" + e).Concat(theirs));
         FilesIn(elsewhere).Should().Equal(old + ".jpg");
     }));
 

@@ -185,9 +185,18 @@ public sealed partial class LibraryRename
         var id = DuplicateDetectionService.ExtractId(video.Url);
         var stem = Path.GetFileNameWithoutExtension(plannedPath);
         var like = AppPaths.FileNameLikePattern(stem) + "%";
-        var others = await context.Videos.AsNoTracking()
-            .Where(v => v.Id != videoId && EF.Functions.Like(v.FilePath!, like, AppPaths.LikeEscape))
-            .Select(v => new { v.Id, v.FilePath }).ToListAsync(cancellationToken);
+        // Every other entry with a file of such a name in any of its records
+        var withSubtitle = await context.Set<SubtitleFile>().AsNoTracking()
+            .Where(s => s.VideoId != videoId && EF.Functions.Like(s.FilePath, like, AppPaths.LikeEscape))
+            .Select(s => s.VideoId).Distinct().ToListAsync(cancellationToken);
+        var others = await context.Videos.AsNoTracking().Include(v => v.SubtitleFiles)
+            .Where(v => v.Id != videoId && (withSubtitle.Contains(v.Id) ||
+                EF.Functions.Like(v.FilePath!, like, AppPaths.LikeEscape) ||
+                EF.Functions.Like(v.ThumbnailFilePath!, like, AppPaths.LikeEscape) ||
+                EF.Functions.Like(v.InfoJsonPath!, like, AppPaths.LikeEscape) ||
+                EF.Functions.Like(v.PartialFilePath!, like, AppPaths.LikeEscape) ||
+                EF.Functions.Like(v.SeparateFiles!, like, AppPaths.LikeEscape)))
+            .ToListAsync(cancellationToken);
         var copyIds = others.Where(o => AppPaths.SameStoredPath(o.FilePath, plannedPath)).Select(o => o.Id).ToList();
         var copies = copyIds.Count == 0 ? [] : await context.Videos.Include(v => v.SubtitleFiles)
             .Where(v => copyIds.Contains(v.Id)).ToListAsync(cancellationToken);
@@ -197,22 +206,17 @@ public sealed partial class LibraryRename
             return false;
         }
 
-        var otherFiles = others.Where(o => !copyIds.Contains(o.Id)).Select(o => o.FilePath).OfType<string>().ToList();
-        var otherNames = otherFiles.Select(f => Path.GetFileNameWithoutExtension(f)!).ToList();
-        if (otherFiles.Any(f => string.Equals(Path.GetFileNameWithoutExtension(f), stem, StringComparison.OrdinalIgnoreCase) &&
+        others.RemoveAll(o => copyIds.Contains(o.Id));
+        var otherMedia = others.Select(o => o.FilePath).OfType<string>().Where(f => f.Length > 0).ToList();
+        if (otherMedia.Any(f => string.Equals(Path.GetFileNameWithoutExtension(f), stem, StringComparison.OrdinalIgnoreCase) &&
                 AppPaths.SameStoredPath(Path.GetDirectoryName(f), Path.GetDirectoryName(plannedPath))))
         {
             _logger.LogInformation("The files of VideoId={VideoId} keep their name: another entry has a file of the same name beside it", videoId);
             return false;
         }
 
-        // What is named after a longer name in the library ("#abc.Part2.jpg" beside "#abc.Part2.mp4") is that video's
-        var named = FilesNamedAfter(plannedPath, id)
-            .Where(file => !otherNames.Any(name => name.Length > stem.Length &&
-                Path.GetFileName(file).StartsWith(name + ".", StringComparison.OrdinalIgnoreCase)))
-            .ToList();
-        var shared = await SeparateFiles.SharedAsync(context, video, cancellationToken, copyIds);
-        var moves = PlanFileRenames(video, newStem, [.. shared, .. otherFiles], named: named);
+        var named = FilesNamedAfter(plannedPath, id).Where(file => !otherMedia.Any(media => GoesWith(file, media))).ToList();
+        var moves = PlanFileRenames(video, newStem, [.. others.SelectMany(RecordedFiles)], named: named);
         foreach (var copy in copies)
         {
             moves = moves.ConvertAll(move => move with { Save = to => { move.Save(to); Follow(copy, move.From, to); } });
@@ -248,6 +252,26 @@ public sealed partial class LibraryRename
             name.Length > stem.Length && name.StartsWith(stem, StringComparison.OrdinalIgnoreCase) &&
             (name[stem.Length] is '.' or ' ' or '(' or '[' || (name[stem.Length] == '-' && id?.Length == 11));
     }
+
+    /// <summary>
+    /// Whether a file is named after another video ("#abc.Part2-poster.jpg" and "#abc.Part2.mp4") and is beside it or in
+    /// a sub-folder there.
+    /// </summary>
+    private static bool GoesWith(string file, string media)
+    {
+        var name = Path.GetFileName(file);
+        var stem = Path.GetFileNameWithoutExtension(media);
+        if (!name.StartsWith(stem, StringComparison.OrdinalIgnoreCase) || (name.Length > stem.Length && char.IsLetterOrDigit(name[stem.Length])))
+            return false;
+        var folder = Path.GetDirectoryName(file);
+        var place = Path.GetDirectoryName(media);
+        return AppPaths.SameStoredPath(folder, place) || AppPaths.SameStoredPath(Path.GetDirectoryName(folder), place);
+    }
+
+    /// <summary>Every file a library entry has recorded.</summary>
+    private static IEnumerable<string> RecordedFiles(Video video) =>
+        new[] { video.FilePath, video.ThumbnailFilePath, video.InfoJsonPath, video.PartialFilePath }
+            .Concat(video.SubtitleFiles.Select(s => s.FilePath)).Concat(SeparateFiles.Read(video.SeparateFiles)).OfType<string>();
 
     /// <summary>Every record a library entry has of a file follows it.</summary>
     private static void Follow(Video video, string from, string to)
