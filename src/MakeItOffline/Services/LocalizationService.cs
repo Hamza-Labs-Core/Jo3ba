@@ -68,6 +68,7 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
     public IReadOnlyList<InterfaceLanguage> AvailableLanguages { get; } =
     [
         new("en", "English"),
+        new("en-US", "English (United States)"),
         new("ar", "العربية (Arabic)", true),
         new("es", "Español"),
         new("fr", "Français"),
@@ -92,7 +93,7 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
     internal static IReadOnlyDictionary<string, string> English => EnglishTexts.Value;
 
     /// <summary>The codes of <see cref="AvailableLanguages"/>.</summary>
-    internal static readonly string[] Codes = ["en", "ar", "es", "fr", "de", "nl", "ru", "tr", "vi", "ta", "ja", "ko", "zh-Hans", "zh-Hant"];
+    internal static readonly string[] Codes = ["en", "en-US", "ar", "es", "fr", "de", "nl", "ru", "tr", "vi", "ta", "ja", "ko", "zh-Hans", "zh-Hant"];
 
     public LocalizationService(AppSettings settings, ILoggerService logger, SettingsService? settingsService = null)
     {
@@ -219,6 +220,8 @@ public sealed class LocalizationService : ILocalizationService, IDisposable
     /// </summary>
     internal static string CodeOf(CultureInfo culture)
     {
+        if (culture.TwoLetterISOLanguageName == "en")
+            return culture.Name.Split('-').Contains("US", StringComparer.OrdinalIgnoreCase) ? "en-US" : "en";
         if (culture.TwoLetterISOLanguageName != "zh")
             return culture.TwoLetterISOLanguageName;
         var parts = culture.Name.Split('-');

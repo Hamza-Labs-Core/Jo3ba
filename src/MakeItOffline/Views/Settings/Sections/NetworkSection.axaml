@@ -15,7 +15,7 @@
                              Description="{DynamicResource Loc.Settings.Network.DownloadsAsYouSoAge}"
                              Keywords="cookies login sign in browser chrome firefox edge brave safari bot age restricted members detect found">
             <StackPanel Orientation="Horizontal" Spacing="6">
-                <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.BrowserCookies}" Width="220"
+                <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Network.BrowserCookies}" MinWidth="220"
                           ItemsSource="{Binding SettingsScreen.CookieBrowsers}"
                           SelectedItem="{Binding SettingsScreen.SelectedCookieBrowser}">
                     <ComboBox.ItemTemplate>

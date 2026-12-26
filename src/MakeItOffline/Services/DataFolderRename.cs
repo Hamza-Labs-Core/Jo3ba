@@ -302,10 +302,17 @@ public static class DataFolderRename
                 return blocked;
             }
 
+            // Before the rename: they keep files in the old folder open. No wait for the old app here: Run waits for it
+            var gateways = holdsLock && !AnyOldApp(updaterPid) && !AnyOtherProcess(ProgramRename.BaseName, updaterPid)
+                ? LeftoverGateways.Stop([LeftoverGateways.ToolsFolder(pairs[0].Old), LeftoverGateways.ToolsFolder(pairs[0].New)])
+                : [];
+
             var updatePending = updaterPid != null || UpdateHealth.IsUpdaterRunning(localRoot);
             var result = Run(pairs, holdsLock, () => OldAppRunning(updaterPid), move: null, updatePending,
                 () => AnyOtherProcess(ProgramRename.BaseName, updaterPid));
             AppPaths.UseLayout(localRoot, result.Layout);
+            if (gateways.Count > 0)
+                result = result with { Steps = gateways.Concat(result.Steps).ToList() };
             if (rootProblem != null)
                 result = result with { Steps = result.Steps.Prepend((true, rootProblem)).ToList() };
             return result;

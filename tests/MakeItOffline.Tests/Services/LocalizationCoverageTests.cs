@@ -313,6 +313,7 @@ public class LocalizationCoverageTests
         ["Services/MissingVideoDetector.cs"] = [],
         // Shown before the settings, and with them the language, are read
         ["Services/DataFolderRename.cs"] = [],
+        ["Services/LeftoverGateways.cs"] = [],
         ["Services/StartupBlockedMessage.cs"] = [],
         // Names and folders of other programs, and file formats
         ["Services/BrowserDetector.cs"] = [],
@@ -406,9 +407,10 @@ public class LocalizationCoverageTests
             "chosen items",
             "library folder 7",
         ],
-        // The names of fonts
+        // The names of languages and fonts
         ["Services/LocalizationService.cs"] =
         [
+            "English (United States)",
             "Noto Sans CJK SC",
             "Noto Sans SC",
             "Source Han Sans SC",

@@ -51,6 +51,11 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
     private readonly SemaphoreSlim _importGate = new(1, 1);
     private readonly SemaphoreSlim _installGate = new(1, 1);
     private readonly SemaphoreSlim _assignGate = new(1, 1);
+    // Held while a port is chosen, and while the list of routes and the gateway addresses made from it change. The list
+    // is replaced, never changed, so it can be read (and saved) at any time without the lock.
+    private readonly object _routesLock = new();
+    // Ports of routes that are still being added: not given to another route
+    private readonly HashSet<int> _givenPorts = new();
     private readonly IVpnServerRepository? _servers;
     // Servers whose tunnel failed this session, kept out of use for a while. Not a block: outages are usually temporary.
     internal VpnServerCooldown Cooldown { get; set; } = new();
@@ -238,7 +243,7 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
                         : Path.GetFileNameWithoutExtension(candidate.SourcePath);
                     var route = await ImportCandidateAsync(candidate, preferredName, cancellationToken);
                     importedRoutes.Add(route);
-                    _settings.ManagedVpnRoutes.Add(route);
+                    AddToList(route);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
@@ -257,10 +262,7 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
                 catch
                 {
                     foreach (var route in importedRoutes)
-                    {
-                        _settings.ManagedVpnRoutes.Remove(route);
-                        DeleteRouteFiles(route);
-                    }
+                        await StopAndDeleteAsync(route);
                     SyncVpnGateways();
                     throw;
                 }
@@ -290,10 +292,6 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
         var port = NextFreePort();
         var configFileName = $"{Guid.NewGuid():N}.conf";
         var configPath = Path.Combine(_configDirectory, configFileName);
-        var temporaryPath = configPath + ".tmp";
-        await File.WriteAllBytesAsync(temporaryPath, candidate.Bytes, cancellationToken);
-        File.Move(temporaryPath, configPath);
-
         var route = new ManagedVpnRoute
         {
             Name = name,
@@ -304,12 +302,16 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
 
         try
         {
+            var temporaryPath = configPath + ".tmp";
+            await File.WriteAllBytesAsync(temporaryPath, candidate.Bytes, cancellationToken);
+            File.Move(temporaryPath, configPath);
             await WriteProxyConfigAsync(route, cancellationToken);
             return route;
         }
         catch
         {
-            File.Delete(configPath);
+            ReleasePort(port);
+            DeleteRouteFiles(route);
             throw;
         }
     }
@@ -383,23 +385,134 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
 
     private int NextFreePort()
     {
-        var used = _settings.ManagedVpnRoutes.Select(route => route.Port).ToHashSet();
-        for (var port = FirstPort; port < FirstPort + 1000; port++)
+        lock (_routesLock)
         {
-            if (used.Contains(port))
-                continue;
-            try
+            var used = _settings.ManagedVpnRoutes.Select(route => route.Port).ToHashSet();
+            for (var port = FirstPort; port < FirstPort + 1000; port++)
             {
-                var listener = new TcpListener(IPAddress.Loopback, port);
-                listener.Start();
-                listener.Stop();
+                if (used.Contains(port) || _givenPorts.Contains(port) || !IsPortFree(port))
+                    continue;
+                _givenPorts.Add(port);
                 return port;
             }
-            catch (SocketException)
-            {
-            }
         }
+
         throw new IOException("No free loopback port is available for the VPN gateway.");
+    }
+
+    private void ReleasePort(int port)
+    {
+        lock (_routesLock)
+            _givenPorts.Remove(port);
+    }
+
+    private void AddToList(ManagedVpnRoute route)
+    {
+        lock (_routesLock)
+        {
+            _settings.ManagedVpnRoutes = [.. _settings.ManagedVpnRoutes, route];
+            _givenPorts.Remove(route.Port);
+            SyncVpnGateways();
+        }
+    }
+
+    /// <summary>
+    /// The address goes first, then the route. Readers take no lock, and an address without its route would pass for a
+    /// gateway the user typed in: it is neither started nor checked. A route without an address is not used at all.
+    /// </summary>
+    private void RemoveFromList(ManagedVpnRoute route)
+    {
+        lock (_routesLock)
+        {
+            var left = _settings.ManagedVpnRoutes.Where(other => !IsSameRoute(other, route)).ToList();
+            WriteAddresses(left);
+            _settings.ManagedVpnRoutes = left;
+        }
+    }
+
+    /// <summary>Whether the route was not removed. A new route may have the name of a removed one, never its file.</summary>
+    private bool IsManaged(ManagedVpnRoute route) => _settings.ManagedVpnRoutes.Any(other => IsSameRoute(other, route));
+
+    private static bool IsSameRoute(ManagedVpnRoute one, ManagedVpnRoute other) =>
+        ReferenceEquals(one, other) ||
+        one.ConfigFileName.Length > 0 && one.ConfigFileName.Equals(other.ConfigFileName, StringComparison.OrdinalIgnoreCase);
+
+    private SemaphoreSlim RouteLock(string routeName)
+    {
+        lock (_running)
+        {
+            if (!_routeLocks.TryGetValue(routeName, out var routeLock))
+            {
+                routeLock = new SemaphoreSlim(1, 1);
+                _routeLocks[routeName] = routeLock;
+            }
+
+            return routeLock;
+        }
+    }
+
+    /// <summary>
+    /// Takes the route off the list, stops its gateway and deletes its files. A start still under way ends first: it
+    /// would write the files again and leave a gateway running that belongs to no route.
+    /// </summary>
+    private async Task StopAndDeleteAsync(ManagedVpnRoute route)
+    {
+        RemoveFromList(route);
+        StopRoute(route.Name);
+        var routeLock = RouteLock(route.Name);
+        await routeLock.WaitAsync();
+        try
+        {
+            StopRoute(route.Name);
+            DeleteRouteFiles(route);
+        }
+        finally
+        {
+            routeLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Gives the route another local port. Its users look the address up by the route's name once it runs. The port and
+    /// the address change together, and the route's proxy file is written from them at every start.
+    /// </summary>
+    private async Task MoveToFreePortAsync(ManagedVpnRoute route)
+    {
+        int taken;
+        lock (_routesLock)
+        {
+            taken = route.Port;
+            route.Port = NextFreePort();
+            _givenPorts.Remove(route.Port);
+            SyncVpnGateways();
+        }
+
+        _logger.LogWarning("Port {TakenPort} of route {Route} is in use by another program; the route moves to port {Port}",
+            taken, route.Name, route.Port);
+        try
+        {
+            await _settingsService.SaveSettingsAsync(_settings);
+        }
+        catch (Exception ex)
+        {
+            // This session uses the new port all the same; the next one starts from the old port and moves again
+            _logger.LogError(ex, "The new port of route {Route} could not be saved", route.Name);
+        }
+    }
+
+    private static bool IsPortFree(int port)
+    {
+        try
+        {
+            var listener = new TcpListener(IPAddress.Loopback, port);
+            listener.Start();
+            listener.Stop();
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
     }
 
     private async Task WriteProxyConfigAsync(ManagedVpnRoute route, CancellationToken cancellationToken)
@@ -414,7 +527,14 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
 
     private void SyncVpnGateways()
     {
-        var managedNames = _settings.ManagedVpnRoutes.Select(route => route.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        lock (_routesLock)
+            WriteAddresses(_settings.ManagedVpnRoutes);
+    }
+
+    /// <summary>Writes the addresses of these routes, after the gateways the user typed in. Only under the lock.</summary>
+    private void WriteAddresses(IReadOnlyList<ManagedVpnRoute> routes)
+    {
+        var managedNames = routes.Select(route => route.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         managedNames.UnionWith(_knownManagedRouteNames);
         var external = (_settings.VpnGateways ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Where(line =>
@@ -422,9 +542,9 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
                 var name = line.Split('=', 2)[0].Trim();
                 return !managedNames.Contains(name);
             });
-        _settings.VpnGateways = string.Join('\n', external.Append(VpnRoutes.ManagedGateways(_settings)).Where(line => line.Length > 0));
+        _settings.VpnGateways = string.Join('\n', external.Append(VpnRoutes.ManagedGateways(routes)).Where(line => line.Length > 0));
         _knownManagedRouteNames.Clear();
-        _knownManagedRouteNames.UnionWith(_settings.ManagedVpnRoutes.Select(route => route.Name));
+        _knownManagedRouteNames.UnionWith(routes.Select(route => route.Name));
     }
 
     public bool HasProtonKey => File.Exists(ProtonKeyPath);
@@ -487,27 +607,40 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
             var target = Math.Clamp(Math.Min(MaxConnections, planConnections) - otherRoutes, 1, MaxConnections);
             var pool = _settings.ManagedVpnRoutes.Where(route => route.IsProtonPool).ToList();
             foreach (var extra in pool.Skip(target))
-            {
-                StopRoute(extra.Name);
-                _settings.ManagedVpnRoutes.Remove(extra);
-                DeleteRouteFiles(extra);
-            }
+                await StopAndDeleteAsync(extra);
 
-            for (var number = pool.Count + 1; number <= target; number++)
+            try
             {
-                var route = new ManagedVpnRoute
+                for (var number = pool.Count + 1; number <= target; number++)
                 {
-                    Name = UniqueRouteName($"Proton {number}"),
-                    ConfigFileName = $"{Guid.NewGuid():N}.conf",
-                    Port = NextFreePort(),
-                    IsProtonPool = true,
-                    StatusMessage = "Stopped"
-                };
-                _settings.ManagedVpnRoutes.Add(route);
-                await WriteProxyConfigAsync(route, cancellationToken);
+                    var route = new ManagedVpnRoute
+                    {
+                        Name = UniqueRouteName($"Proton {number}"),
+                        ConfigFileName = $"{Guid.NewGuid():N}.conf",
+                        Port = NextFreePort(),
+                        IsProtonPool = true,
+                        StatusMessage = "Stopped"
+                    };
+                    try
+                    {
+                        await WriteProxyConfigAsync(route, cancellationToken);
+                    }
+                    catch
+                    {
+                        ReleasePort(route.Port);
+                        DeleteRouteFiles(route);
+                        throw;
+                    }
+
+                    AddToList(route);
+                }
+            }
+            finally
+            {
+                // Also after a failure: the routes added until then work, and the next setup adds the rest
+                SyncVpnGateways();
             }
 
-            SyncVpnGateways();
             await _settingsService.SaveSettingsAsync(_settings);
             var counts = await _servers.GetCountsAsync(ProtonProvider, cancellationToken);
             var connections = _settings.ManagedVpnRoutes.Count(route => route.IsProtonPool);
@@ -533,6 +666,12 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
         var server = route?.CurrentServer;
         if (route is not { IsProtonPool: true } || server == null)
             return;
+        if (!blocked && route.ServerUntried)
+        {
+            _logger.LogInformation("Route {Route} keeps server {Server}: its start failed on this computer, before the server was tried",
+                route.Name, server);
+            return;
+        }
 
         var cooldown = TimeSpan.Zero;
         if (blocked && _servers != null)
@@ -699,8 +838,6 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
                 ProtonWireGuardExporter.BuildConfig(key, server.Name, server.EntryIp, server.PublicKey),
                 new UTF8Encoding(false), cancellationToken);
             File.Move(temporaryPath, configPath, overwrite: true);
-            if (!File.Exists(GetProxyConfigPath(route)))
-                await WriteProxyConfigAsync(route, cancellationToken);
 
             if (!string.Equals(route.CurrentServer, server.Name, StringComparison.OrdinalIgnoreCase))
                 ForgetHealth(route.Name);
@@ -733,9 +870,7 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
         if (route == null)
             return false;
 
-        StopRoute(routeName);
-        _settings.ManagedVpnRoutes.Remove(route);
-        DeleteRouteFiles(route);
+        await StopAndDeleteAsync(route);
         SyncVpnGateways();
         await _settingsService.SaveSettingsAsync(_settings);
         _logger.LogInformation("Event: {Event}, Route={Route}", LogEvents.VpnRouteRemoved, routeName);
@@ -747,7 +882,9 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
     {
         try
         {
-            File.Delete(Path.Combine(_configDirectory, route.ConfigFileName));
+            var configPath = Path.Combine(_configDirectory, route.ConfigFileName);
+            File.Delete(configPath);
+            File.Delete(configPath + ".tmp");
             File.Delete(GetProxyConfigPath(route));
         }
         catch (IOException)
@@ -773,19 +910,12 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
         var route = _settings.ManagedVpnRoutes.FirstOrDefault(item => item.Name.Equals(routeName, StringComparison.OrdinalIgnoreCase));
         if (route == null)
             return (true, null);
-        SemaphoreSlim? routeLock;
-        lock (_running)
-        {
-            if (!_routeLocks.TryGetValue(route.Name, out routeLock))
-            {
-                routeLock = new SemaphoreSlim(1, 1);
-                _routeLocks[route.Name] = routeLock;
-            }
-        }
-
-        await routeLock!.WaitAsync(cancellationToken);
+        var routeLock = RouteLock(route.Name);
+        await routeLock.WaitAsync(cancellationToken);
         try
         {
+            if (!IsManaged(route))
+                return FailRoute(route, RouteRemoved);
             bool alive;
             lock (_running)
                 alive = _running.TryGetValue(route.Name, out var live) && !live.Process.HasExited;
@@ -813,6 +943,7 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
                 }
             }
 
+            route.ServerUntried = true;
             route.IsBusy = true;
             route.StatusMessage = "Starting...";
             RoutesChanged?.Invoke(this, EventArgs.Empty);
@@ -824,7 +955,7 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
                     return FailRoute(route, assignError);
             }
 
-            if (!File.Exists(Path.Combine(_configDirectory, route.ConfigFileName)) || !File.Exists(GetProxyConfigPath(route)))
+            if (!File.Exists(Path.Combine(_configDirectory, route.ConfigFileName)))
                 return FailRoute(route, "The imported VPN configuration is missing.");
             if (!IsWireProxyAvailable)
             {
@@ -836,6 +967,12 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
             var executable = FindWireProxyExecutable();
             if (executable == null)
                 return FailRoute(route, "WireProxy is not installed.");
+
+            // Another program there would answer in the gateway's place, such as a gateway left by an earlier session
+            // with another server: the route would seem to run and to change servers, but never would
+            if (!IsPortFree(route.Port))
+                await MoveToFreePortAsync(route);
+            await WriteProxyConfigAsync(route, cancellationToken);
 
             var startInfo = new ProcessStartInfo
             {
@@ -849,6 +986,9 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
             startInfo.ArgumentList.Add("--config");
             startInfo.ArgumentList.Add(GetProxyConfigPath(route));
 
+            if (!IsManaged(route))
+                return FailRoute(route, RouteRemoved);
+            route.ServerUntried = false;
             var process = _processStarter(startInfo);
             if (process == null)
                 return FailRoute(route, "WireProxy could not be started.");
@@ -863,6 +1003,11 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
             for (var attempt = 0; attempt < 80; attempt++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (!IsManaged(route))
+                {
+                    StopRoute(route.Name);
+                    return FailRoute(route, RouteRemoved);
+                }
                 if (process.HasExited)
                 {
                     var output = running.GetOutput();
@@ -871,7 +1016,7 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
                     StopRoute(route.Name);
                     return FailRoute(route, string.IsNullOrWhiteSpace(output) ? "WireProxy exited during startup." : output);
                 }
-                if (await IsPortListeningAsync(route.Port, cancellationToken))
+                if (await IsPortListeningAsync(route.Port, cancellationToken) && !process.HasExited)
                 {
                     route.IsRunning = true;
                     route.IsBusy = false;
@@ -894,6 +1039,8 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
         {
+            // Files and programs of this computer: the server is not to blame
+            route.ServerUntried = true;
             StopRoute(route.Name);
             return FailRoute(route, ex.Message);
         }
@@ -903,6 +1050,8 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
             routeLock.Release();
         }
     }
+
+    private const string RouteRemoved = "The managed VPN route does not exist.";
 
     private (bool Success, string? ErrorMessage) FailRoute(ManagedVpnRoute route, string message)
     {
@@ -974,7 +1123,10 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
 
     public void StopAll()
     {
-        foreach (var name in _settings.ManagedVpnRoutes.Select(route => route.Name).ToList())
+        List<string> names;
+        lock (_running)
+            names = _running.Keys.ToList();
+        foreach (var name in names.Union(_settings.ManagedVpnRoutes.Select(route => route.Name), StringComparer.OrdinalIgnoreCase).ToList())
             StopRoute(name);
     }
 

@@ -27,8 +27,10 @@ internal static class VpnRoutes
     };
 
     /// <summary>The imported servers, as lines of the gateway list ("name=address").</summary>
-    public static string ManagedGateways(Models.AppSettings settings) =>
-        string.Join('\n', settings.ManagedVpnRoutes.Select(route => $"{route.Name}={route.Endpoint}"));
+    public static string ManagedGateways(Models.AppSettings settings) => ManagedGateways(settings.ManagedVpnRoutes);
+
+    public static string ManagedGateways(IEnumerable<ManagedVpnRoute> routes) =>
+        string.Join('\n', routes.Select(route => $"{route.Name}={route.Endpoint}"));
 
     public static string? Selection(string? choice) => choice == Default ? null : choice;
 

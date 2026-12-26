@@ -583,7 +583,8 @@ public partial class DownloadService
                     if (cancellationToken.IsCancellationRequested ||
                         route == null || item.ErrorType != YtDlpErrorType.VpnRouteUnavailable)
                         return false;
-                    if (server >= MaxServersPerPinnedRoute || !IsPoolConnection(route) || HasStartedRecording(item))
+                    // A start that failed on this computer fails with every server
+                    if (server >= MaxServersPerPinnedRoute || !IsPoolConnection(route) || ServerUntried(route) || HasStartedRecording(item))
                     {
                         DescribeNoRouteWorked(item, terminal, [route]);
                         return false;
@@ -2919,12 +2920,17 @@ public partial class DownloadService
     {
         try
         {
+            var endpoint = VpnRoutes.Endpoint(_settings.VpnGateways, route);
             var available = await EnsureRouteRunningAsync(route, avoidServers, cancellationToken);
             if (!available.Success)
             {
                 SetRouteFailure(item, terminal, route, available.ErrorMessage);
                 return false;
             }
+
+            // Another program had the route's port, so it moved while it started
+            if (VpnRoutes.Endpoint(_settings.VpnGateways, route) != endpoint)
+                AppendRoute(terminal, route, switching: false);
 
             // The server is known before the check, so a failed check moves the route off this server only
             ShowActiveServer(item, terminal, route);
@@ -3019,6 +3025,10 @@ public partial class DownloadService
     private bool IsPoolConnection(string route) =>
         (_vpnGatewayManager?.GetRoutes() ?? [])
             .Any(candidate => candidate.IsProtonPool && candidate.Name.Equals(route, StringComparison.OrdinalIgnoreCase));
+
+    private bool ServerUntried(string route) =>
+        (_vpnGatewayManager?.GetRoutes() ?? [])
+            .Any(candidate => candidate.ServerUntried && candidate.Name.Equals(route, StringComparison.OrdinalIgnoreCase));
 
     private static bool HasStartedRecording(DownloadItem item) => item.IsLiveRecording && item.DownloadedBytes > 0;
 

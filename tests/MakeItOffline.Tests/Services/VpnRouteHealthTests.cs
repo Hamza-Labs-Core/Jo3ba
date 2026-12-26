@@ -15,6 +15,7 @@ using Xunit;
 namespace MakeItOffline.Tests.Services;
 
 /// <summary>The stall watchdog, the server cooldown, server ranking and the route health check. No network.</summary>
+[Collection("VPN gateway ports")]
 public sealed class VpnRouteHealthTests : IDisposable
 {
     private static readonly DateTime Start = new(2026, 12, 15, 10, 0, 0, DateTimeKind.Utc);

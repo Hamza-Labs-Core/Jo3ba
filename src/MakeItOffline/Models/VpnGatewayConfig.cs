@@ -38,6 +38,13 @@ public partial class ManagedVpnRoute : ShownObject
     [NotifyPropertyChangedFor(nameof(StatusDisplayText))]
     private string? _currentServer;
 
+    /// <summary>
+    /// True when the last start failed on this computer (a file that could not be written, no WireProxy) before the
+    /// server was tried: the server is not to blame and is kept (runtime only).
+    /// </summary>
+    [JsonIgnore]
+    public bool ServerUntried { get; set; }
+
     [JsonIgnore]
     public string Endpoint => $"socks5h://127.0.0.1:{Port}";
 

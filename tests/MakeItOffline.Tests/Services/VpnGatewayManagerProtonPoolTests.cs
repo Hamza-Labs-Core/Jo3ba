@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Data;
@@ -21,6 +24,7 @@ namespace MakeItOffline.Tests.Services;
 /// Proton pool connections: one stored key, the full server list in the database, at most 9 connections,
 /// and blocked servers never used again.
 /// </summary>
+[Collection("VPN gateway ports")]
 public sealed class VpnGatewayManagerProtonPoolTests : IDisposable
 {
     private const string PrivateKey = "pool-private-key";
@@ -332,14 +336,185 @@ public sealed class VpnGatewayManagerProtonPoolTests : IDisposable
         (await manager.WhyNotKeepServerAsync(route, none, default)).Should().Contain("cooling down");
     }
 
-    private VpnGatewayManager CreateManager() => new(
+    [Fact]
+    public async Task StartingARoute_WhoseLocalPortAnotherProgramUses_ShouldMoveToAFreePort()
+    {
+        // A gateway left by an earlier session answers on the port: it must not pass for the new one
+        var starts = 0;
+        using var manager = CreateManager(_ =>
+        {
+            starts++;
+            return null;
+        });
+        await manager.ConfigureProtonPoolAsync(PrivateKey, Servers(3), 2);
+        var route = _settings.ManagedVpnRoutes[0];
+        var other = _settings.ManagedVpnRoutes[1].Port;
+        var taken = route.Port;
+        using var leftover = new TcpListener(IPAddress.Loopback, taken);
+        leftover.Start();
+
+        await manager.EnsureRouteRunningAsync(route.Name);
+
+        route.Port.Should().NotBe(taken).And.NotBe(other);
+        ProxyFile(route).Should().Contain($"127.0.0.1:{route.Port}").And.NotContain($":{taken}");
+        _settings.VpnGateways.Should().Contain($"{route.Name}=socks5h://127.0.0.1:{route.Port}").And.NotContain($":{taken}");
+        File.ReadAllText(Path.Combine(_root, "settings.json")).Should().Contain($"127.0.0.1:{route.Port}").And.NotContain($":{taken}");
+        route.IsRunning.Should().BeFalse("the program on the old port must not pass for the gateway");
+        starts.Should().Be(1);
+
+        var moved = route.Port;
+        await manager.EnsureRouteRunningAsync(route.Name);
+        route.Port.Should().Be(moved, "a free port is kept");
+        starts.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task StartingARoute_ShouldRunAndKeepItsPortWhenItIsStartedAgain()
+    {
+        // The gateway's port has just been in use when the route moves to another server: that is no other program
+        if (OperatingSystem.IsMacOS())
+            return;
+        TcpListener? gateway = null;
+        ManagedVpnRoute? route = null;
+        using var manager = CreateManager(_ =>
+        {
+            gateway = new TcpListener(IPAddress.Loopback, route!.Port);
+            gateway.Start();
+            return StartWaitingProgram();
+        });
+        await manager.ConfigureProtonPoolAsync(PrivateKey, Servers(3), 1);
+        route = _settings.ManagedVpnRoutes.Single();
+        var port = route.Port;
+        File.WriteAllText(Path.Combine(_storage, "configs", route.ConfigFileName + ".proxy"), "left from another port");
+        try
+        {
+            for (var start = 0; start < 3; start++)
+            {
+                (await manager.EnsureRouteRunningAsync(route.Name)).Success.Should().BeTrue();
+                route.IsRunning.Should().BeTrue();
+                route.Port.Should().Be(port);
+                ProxyFile(route).Should().Contain($"127.0.0.1:{port}");
+                manager.StopRoute(route.Name);
+                gateway!.Stop();
+            }
+        }
+        finally
+        {
+            manager.StopAll();
+            gateway?.Stop();
+        }
+    }
+
+    [Fact]
+    public async Task AStartThatFailsOnThisComputer_ShouldKeepTheServer()
+    {
+        using var manager = CreateManager();
+        await manager.ConfigureProtonPoolAsync(PrivateKey, Servers(3), 1);
+        var route = _settings.ManagedVpnRoutes.Single();
+        await manager.EnsureRouteRunningAsync(route.Name);
+        var server = route.CurrentServer;
+        server.Should().NotBeNull();
+        // A folder in its place: the proxy file cannot be written
+        var proxyFile = Path.Combine(_storage, "configs", route.ConfigFileName + ".proxy");
+        File.Delete(proxyFile);
+        Directory.CreateDirectory(proxyFile);
+
+        (await manager.EnsureRouteRunningAsync(route.Name)).Success.Should().BeFalse();
+        await manager.RotateRouteAsync(route.Name, blocked: false, reason: nameof(YtDlpErrorType.VpnRouteUnavailable));
+
+        route.ServerUntried.Should().BeTrue();
+        route.CurrentServer.Should().Be(server);
+        manager.Cooldown.IsCooling(server!).Should().BeFalse();
+
+        // Once a start reaches the server, its failures count again
+        Directory.Delete(proxyFile);
+        await manager.EnsureRouteRunningAsync(route.Name);
+        await manager.RotateRouteAsync(route.Name, blocked: false, reason: nameof(YtDlpErrorType.VpnRouteUnavailable));
+        manager.Cooldown.IsCooling(server!).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AddingAndRemovingRoutes_ShouldNeverShowAnAddressWithoutItsRoute()
+    {
+        // Such an address passes for a gateway the user typed in, which is neither started nor checked
+        var changes = 0;
+        var orphans = new List<string>();
+        _settings.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is not (nameof(AppSettings.ManagedVpnRoutes) or nameof(AppSettings.VpnGateways)))
+                return;
+            changes++;
+            orphans.AddRange(_settings.VpnGateways.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Select(line => line.Split('=')[0])
+                .Except(_settings.ManagedVpnRoutes.Select(route => route.Name)));
+        };
+        using var manager = CreateManager();
+
+        await manager.ConfigureProtonPoolAsync(PrivateKey, Servers(3), 3);
+        await manager.RemoveRouteAsync(_settings.ManagedVpnRoutes[0].Name);
+        await manager.ConfigureProtonPoolAsync(null, Servers(3), 1);
+
+        _settings.ManagedVpnRoutes.Should().ContainSingle();
+        changes.Should().BeGreaterThan(0);
+        orphans.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task RemovingARouteWhileItStarts_ShouldLeaveNoGatewayAndNoFiles()
+    {
+        VpnGatewayManager? manager = null;
+        Task<bool>? removal = null;
+        Process? gateway = null;
+        string? addressesDuringStart = null;
+        using var created = manager = CreateManager(_ =>
+        {
+            removal = manager!.RemoveRouteAsync(_settings.ManagedVpnRoutes.Single().Name);
+            addressesDuringStart = _settings.VpnGateways;
+            var program = StartWaitingProgram();
+            gateway = Process.GetProcessById(program.Id);
+            return program;
+        });
+        await manager.ConfigureProtonPoolAsync(PrivateKey, Servers(3), 1);
+        var route = _settings.ManagedVpnRoutes.Single();
+
+        (await manager.EnsureRouteRunningAsync(route.Name)).Success.Should().BeFalse();
+        (await removal!).Should().BeTrue();
+        addressesDuringStart.Should().NotContain(route.Name, "the address of a removed route must not pass for a typed gateway while its start ends");
+
+        using (gateway)
+            gateway!.WaitForExit(5000).Should().BeTrue("a removed route leaves no gateway running");
+        _settings.ManagedVpnRoutes.Should().BeEmpty();
+        _settings.VpnGateways.Should().NotContain(route.Name);
+        Directory.GetFiles(Path.Combine(_storage, "configs"), route.ConfigFileName + "*").Should().BeEmpty();
+    }
+
+    private string ProxyFile(ManagedVpnRoute route) =>
+        File.ReadAllText(Path.Combine(_storage, "configs", route.ConfigFileName + ".proxy"));
+
+    /// <summary>A program that does nothing for a minute, in WireProxy's place.</summary>
+    private static Process StartWaitingProgram()
+    {
+        var windows = OperatingSystem.IsWindows();
+        var start = new ProcessStartInfo(windows ? "ping" : "sleep")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        foreach (var argument in windows ? new[] { "-n", "60", "127.0.0.1" } : ["60"])
+            start.ArgumentList.Add(argument);
+        return Process.Start(start)!;
+    }
+
+    private VpnGatewayManager CreateManager(Func<ProcessStartInfo, Process?>? starter = null) => new(
         _settings,
         _settingsService,
         new Mock<ILoggerService>().Object,
         httpClient: null,
         storageRoot: _storage,
         wireProxyPath: _wireProxyPath,
-        processStarter: _ => null,
+        processStarter: starter ?? (_ => null),
         searchSystemPath: false,
         servers: _servers);
 

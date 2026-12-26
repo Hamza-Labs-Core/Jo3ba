@@ -450,6 +450,7 @@ public sealed class AppFixture : IAsyncLifetime
             DownloadFolder = Downloads,
             YtDlpPath = ytDlp,
             FFmpegPath = ytDlp,
+            Language = "en",
             HasShownWelcomeScreen = true,
             DelayBetweenDownloadsMs = 100,
             SubscriptionPollingIntervalMinutes = 1440

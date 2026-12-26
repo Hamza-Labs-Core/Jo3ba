@@ -1059,6 +1059,53 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Profiles_ResetToDefaults_ShouldKeepNameAndDescriptionAndRequireSave()
+    {
+        await using (var context = app.OpenDatabase())
+        {
+            context.DownloadProfiles.Add(new DownloadProfile
+            {
+                Name = "Resettable profile",
+                Description = "Keep this note",
+                VideoQuality = "480",
+                AudioOnly = true,
+                AudioFormat = "flac",
+                CreatedAt = DateTime.UtcNow
+            });
+            await context.SaveChangesAsync();
+        }
+
+        try
+        {
+            await app.RunAsync("home");
+            await app.RunAsync("open", "settings", "Quality");
+            await app.RunAsync("wait", $"{Profiles} >> row:Resettable profile");
+
+            // Resetting in the editor keeps name & description, and cancelling saves nothing
+            await app.RunAsync("click", $"{Profiles} >> row:Resettable profile >> Edit");
+            await app.RunAsync("click", "button:Reset to defaults");
+            (await app.RunAsync("get", "Profile name")).Should().Be("Resettable profile");
+            await app.RunAsync("click", "button:Cancel");
+            FindProfile("Resettable profile")!.AudioOnly.Should().BeTrue("cancelling leaves the saved profile unchanged");
+
+            // Resetting and saving writes the defaults while keeping name & description
+            await app.RunAsync("click", $"{Profiles} >> row:Resettable profile >> Edit");
+            await app.RunAsync("click", "button:Reset to defaults");
+            await app.RunAsync("click", "button:Save profile");
+            await AppFixture.EventuallyAsync(() => Task.FromResult(FindProfile("Resettable profile")?.AudioOnly == false), "the reset profile is saved");
+            var saved = FindProfile("Resettable profile")!;
+            saved.Name.Should().Be("Resettable profile");
+            saved.Description.Should().Be("Keep this note");
+            saved.VideoQuality.Should().Be("best");
+        }
+        finally
+        {
+            await using var context = app.OpenDatabase();
+            await context.DownloadProfiles.Where(p => p.Name == "Resettable profile").ExecuteDeleteAsync();
+        }
+    }
+
+    [Fact]
     public async Task Profiles_NotAllowedValues_ShouldKeepSaveDisabled()
     {
         await PageAsync("Quality & formats");
