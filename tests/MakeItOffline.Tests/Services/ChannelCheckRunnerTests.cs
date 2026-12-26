@@ -77,7 +77,7 @@ public class ChannelCheckRunnerTests
             .ReturnsAsync(new ChannelCheckResult { Success = true, NewVideos = [Found("a")] });
         var comments = new TaskCompletionSource();
         bool? finishedBefore = null;
-        _subscriptions.Setup(s => s.ReadCommentsOfChecksAsync()).Returns(() =>
+        _subscriptions.Setup(s => s.RunAfterChecksAsync()).Returns(() =>
         {
             finishedBefore = _terminals.Single().Success;
             return comments.Task;

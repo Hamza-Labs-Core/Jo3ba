@@ -56,6 +56,34 @@ public sealed class QueueTerminalNavigationTests : IDisposable
     }
 
     [Fact]
+    public void LibraryChanges_ShouldHaveATerminalThatTakesNobodysPlace_AndOpensAgainAfterItIsCleared()
+    {
+        var download = LiveTerminal("Download");
+        var active = _terminals.GetActiveCount();
+
+        _terminals.WriteLibraryChange("first");
+        var changes = _terminals.ShowLibraryChanges()!;
+        _terminals.WriteLibraryChange("second");
+        _terminals.ShowLibraryChanges().Should().BeSameAs(changes);
+
+        changes.Output.Should().Be($"first{Environment.NewLine}second{Environment.NewLine}");
+        changes.CanClose.Should().BeTrue();
+        _terminals.GetActiveCount().Should().Be(active, "it is no operation that keeps the terminals from being fewer");
+        _terminals.Sessions.Should().ContainSingle(t => t == changes);
+        _terminals.SelectedTerminal.Should().BeSameAs(download);
+
+        _terminals.RemoveFinished();
+        _terminals.Sessions.Should().NotContain(changes);
+        _terminals.Terminals.Should().NotContain(changes);
+        _terminals.ShowLibraryChanges().Should().BeNull("nothing changed since it was closed");
+        _terminals.WriteLibraryChange("third");
+        var next = _terminals.ShowLibraryChanges()!;
+        next.Should().NotBeSameAs(changes);
+        next.Output.Should().Be($"third{Environment.NewLine}");
+        _terminals.RemoveFinished();
+    }
+
+    [Fact]
     public void ShowDownloadTerminal_WhileItsTerminalShowsIt_ShouldSelectThatTerminalAndTheTerminalTab()
     {
         var item = Download("live0000001");

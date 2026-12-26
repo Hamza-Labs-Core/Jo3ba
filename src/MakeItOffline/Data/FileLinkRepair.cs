@@ -40,6 +40,12 @@ public sealed class SubscriptionFileCheck
     /// <summary>The downloaded videos the check read.</summary>
     internal List<Video> Downloaded { get; } = [];
 
+    /// <summary>The downloaded videos whose files are named after their ID although the title is known.</summary>
+    internal List<Video> NamedAfterId { get; } = [];
+
+    /// <summary>The folders read to rename those files.</summary>
+    internal FolderListings Listings { get; } = new();
+
     /// <summary>
     /// The library rows, by <see cref="SubscriptionEntries.KeyOf"/>, whose address is not the usual watch address (other
     /// sites, short links, extra parameters).

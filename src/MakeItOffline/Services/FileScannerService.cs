@@ -92,6 +92,7 @@ public partial class FileScannerService
 
         try
         {
+            using var turn = await LibraryFileMoves.ScanAsync(cancellationToken);
             var roots = OutermostFolders(folders);
             result.MissingFolders = roots.Where(f => !Directory.Exists(f)).ToList();
             roots = roots.Where(Directory.Exists).ToList();

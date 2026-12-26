@@ -19,6 +19,77 @@ public sealed class RenameRefusedException(string message) : Exception(message);
 /// <param name="FilesRenamed">How many files on disk were renamed: the media file and the files that go with it.</param>
 public sealed record VideoRenameResult(string Title, string? FilePath, int FilesRenamed);
 
+/// <summary>What renaming the files of a video named after its ID did.</summary>
+/// <param name="Renamed">Whether they have the new name now.</param>
+/// <param name="OldName">The media file's name before.</param>
+/// <param name="NewName">The name it has now, or would have got.</param>
+/// <param name="Files">How many files were renamed.</param>
+/// <param name="Kept">The files that kept their name, because another file already has the new one.</param>
+/// <param name="Problem">Why nothing was renamed.</param>
+public sealed record NamedAfterIdResult(bool Renamed, string OldName, string NewName, int Files = 0, IReadOnlyList<string>? Kept = null,
+    string? Problem = null);
+
+/// <summary>
+/// The files in a folder and in its sub-folders, read once: a channel's folder can hold tens of thousands of files, which
+/// takes seconds to list, and a check can rename hundreds of videos in it. Read again when something else, such as a
+/// download, added or removed a file there.
+/// </summary>
+internal sealed class FolderListings
+{
+    private sealed record Listing(List<string> Files, List<(string Folder, DateTime Changed)> Read);
+
+    private readonly Dictionary<string, Listing> _listings = new(StringComparer.Ordinal);
+
+    public IReadOnlyList<string> Of(string folder)
+    {
+        if (IsCurrent(folder))
+            return _listings[folder].Files;
+        var read = new List<(string Folder, DateTime Changed)> { (folder, Directory.GetLastWriteTimeUtc(folder)) };
+        var files = new List<string>();
+        var folders = new List<DirectoryInfo>();
+        foreach (var entry in new DirectoryInfo(folder).EnumerateFileSystemInfos("*", Options(ignoreInaccessible: false)))
+        {
+            if (entry is DirectoryInfo sub)
+                folders.Add(sub);
+            else
+                files.Add(entry.FullName);
+        }
+
+        // The folders for thumbnails and data can be hidden, and can be links to another drive. Any other folder that is
+        // a link leads to files that are not of the videos here. When a folder of the videos' own files cannot be read
+        // now, nothing is renamed: they would be left behind.
+        foreach (var sub in folders)
+        {
+            var own = CompanionFilePlacer.IsSubFolderName(sub.Name);
+            if (!own && sub.LinkTarget != null)
+                continue;
+            read.Add((sub.FullName, Directory.GetLastWriteTimeUtc(sub.FullName)));
+            files.AddRange(Directory.EnumerateFiles(sub.FullName, "*", Options(ignoreInaccessible: !own)));
+        }
+
+        _listings[folder] = new Listing(files, read);
+        return files;
+    }
+
+    /// <summary>Whether nothing was added, removed or renamed in the folder since it was read.</summary>
+    public bool IsCurrent(string folder) =>
+        _listings.TryGetValue(folder, out var known) && known.Read.All(place => Directory.GetLastWriteTimeUtc(place.Folder) == place.Changed);
+
+    /// <summary>
+    /// The files of one video there were just renamed, which the others do not need to know. <paramref name="wasCurrent"/>
+    /// is what <see cref="IsCurrent"/> said right before.
+    /// </summary>
+    public void Renamed(string folder, bool wasCurrent)
+    {
+        if (!wasCurrent)
+            _listings.Remove(folder);
+        else if (_listings.TryGetValue(folder, out var known))
+            _listings[folder] = known with { Read = known.Read.ConvertAll(place => (place.Folder, Directory.GetLastWriteTimeUtc(place.Folder))) };
+    }
+
+    private static EnumerationOptions Options(bool ignoreInaccessible) => new() { AttributesToSkip = 0, IgnoreInaccessible = ignoreInaccessible };
+}
+
 /// <summary>
 /// Renames channels, playlists and videos in the library. A channel or playlist keeps the name the site reports in
 /// <see cref="Channel.Name"/>, so checks and its download folder are not affected. A video's new title goes in
@@ -168,36 +239,32 @@ public sealed partial class LibraryRename
     /// <summary>
     /// Renames the files of a video that are named after its ID ("youtube video #abc.mp4"). No other video's file has
     /// that name, so every file named after it goes along, whatever its type and whichever sub-folder it is in. Other
-    /// entries of the same video that have the same file follow it. Returns whether the files were renamed.
+    /// entries of the same video that have the same file follow it. A picture or other file that already has the new name
+    /// stays and stops nothing: the one named after the ID then keeps its name, and stays this video's.
     /// </summary>
     /// <param name="plannedPath">The file the name was made for: nothing is renamed when the video has another one now.</param>
     /// <param name="nameIsProof">Whether a video's file must keep the ID in its name
     /// (<see cref="SubscriptionFileCheck.NameIsProof"/>).</param>
-    /// <exception cref="RenameRefusedException">As for <see cref="RenameVideoFilesAsync"/>.</exception>
-    internal async Task<bool> RenameFilesNamedAfterIdAsync(int videoId, string plannedPath, string newStem,
-        Func<Video, bool> nameIsProof, CancellationToken cancellationToken = default)
+    /// <param name="listings">The folders read so far in this run.</param>
+    /// <exception cref="RenameRefusedException">As for <see cref="RenameVideoFilesAsync"/>, when the video itself cannot be
+    /// renamed.</exception>
+    internal async Task<NamedAfterIdResult?> RenameFilesNamedAfterIdAsync(int videoId, string plannedPath, string newStem,
+        Func<Video, bool> nameIsProof, FolderListings listings, CancellationToken cancellationToken = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
         var video = await context.Videos.Include(v => v.SubtitleFiles).FirstOrDefaultAsync(v => v.Id == videoId, cancellationToken);
         if (video is not { IsDownloaded: true } || !AppPaths.SameStoredPath(video.FilePath, plannedPath) || nameIsProof(video))
-            return false;
+            return null;
 
         var id = DuplicateDetectionService.ExtractId(video.Url);
         var stem = Path.GetFileNameWithoutExtension(plannedPath);
-        var like = AppPaths.FileNameLikePattern(stem) + "%";
-        // Every other entry with a file of such a name in any of its records
-        var withSubtitle = await context.Set<SubtitleFile>().AsNoTracking()
-            .Where(s => s.VideoId != videoId && EF.Functions.Like(s.FilePath, like, AppPaths.LikeEscape))
-            .Select(s => s.VideoId).Distinct().ToListAsync(cancellationToken);
-        var others = await context.Videos.AsNoTracking().Include(v => v.SubtitleFiles)
-            .Where(v => v.Id != videoId && (withSubtitle.Contains(v.Id) ||
-                EF.Functions.Like(v.FilePath!, like, AppPaths.LikeEscape) ||
-                EF.Functions.Like(v.ThumbnailFilePath!, like, AppPaths.LikeEscape) ||
-                EF.Functions.Like(v.ThumbnailUrl!, like, AppPaths.LikeEscape) ||
-                EF.Functions.Like(v.InfoJsonPath!, like, AppPaths.LikeEscape) ||
-                EF.Functions.Like(v.PartialFilePath!, like, AppPaths.LikeEscape) ||
-                EF.Functions.Like(v.SeparateFiles!, like, AppPaths.LikeEscape)))
-            .ToListAsync(cancellationToken);
+        var newName = newStem + Path.GetExtension(plannedPath);
+        NamedAfterIdResult Refused(string problem) => new(false, Path.GetFileName(plannedPath), newName, Problem: problem);
+        // A video or audio file of that name, also of another type, has pictures and subtitles of its own under it
+        if (SystemShell.MediaFileNamed(Path.Combine(Path.GetDirectoryName(plannedPath)!, newStem), except: plannedPath) != null)
+            return Refused(Loc.T("FileNameRefresh.ProblemFileThere"));
+
+        var others = await EntriesWithFilesNamedAsync(context, videoId, stem, cancellationToken);
         var places = new RealPlaces();
         var copyIds = others.Where(o => places.SameExactly(o.FilePath, plannedPath)).Select(o => o.Id).ToList();
         var copies = copyIds.Count == 0 ? [] : await context.Videos.Include(v => v.SubtitleFiles)
@@ -205,7 +272,7 @@ public sealed partial class LibraryRename
         if (copies.Any(c => (c.Url != video.Url && (id == null || DuplicateDetectionService.ExtractId(c.Url) != id)) || nameIsProof(c)))
         {
             _logger.LogInformation("The files of VideoId={VideoId} keep their name: another video has the same file", videoId);
-            return false;
+            return Refused(Loc.T("FileNameRefresh.ProblemOtherVideo"));
         }
 
         others.RemoveAll(o => copyIds.Contains(o.Id));
@@ -214,45 +281,64 @@ public sealed partial class LibraryRename
         if (GoesWithAnother(plannedPath))
         {
             _logger.LogInformation("The files of VideoId={VideoId} keep their name: another entry has a file of the same name there", videoId);
-            return false;
+            return Refused(Loc.T("FileNameRefresh.ProblemOtherVideo"));
         }
 
         // Also a file this entry has recorded stays when it is named after another video there: both find it as it is
         var recorded = others.SelectMany(RecordedFiles).ToList();
-        var named = FilesNamedAfter(plannedPath, id).Concat(copies.Prepend(video).SelectMany(RecordedFiles))
+        var named = FilesNamedAfter(plannedPath, id, listings).Concat(copies.Prepend(video).SelectMany(RecordedFiles))
             .ToLookup(file => recorded.Any(other => places.Same(other, file)) || GoesWithAnother(file));
-        var moves = PlanFileRenames(video, newStem, named[true].ToList(), named: named[false].ToList(), places: places);
+        var taken = new List<FileRename>();
+        var moves = PlanFileRenames(video, newStem, named[true].ToList(), taken, named[false].ToList(), places);
+        if (moves.All(move => !places.SameExactly(move.From, plannedPath)))
+            return Refused(Loc.T("FileNameRefresh.ProblemFileThere"));
         foreach (var entry in copies.Prepend(video))
-            moves = moves.ConvertAll(move => move with { Save = to => { move.Save(to); Follow(entry, move.From, to, places); } });
+        {
+            Func<FileRename, FileRename> follow = move => move with { Save = to => { move.Save(to); Follow(entry, move.From, to, places); } };
+            moves = moves.ConvertAll(move => follow(move));
+        }
+
         foreach (var copy in copies)
         {
             if (FileNameRefresh.IsTitleOfId(copy.OriginalTitle ?? copy.Title, id))
                 copy.SetTitleFromSite(video.OriginalTitle ?? video.Title);
         }
 
+        var folder = Path.GetDirectoryName(plannedPath)!;
+        var current = listings.IsCurrent(folder);
         var done = await MoveAndSaveAsync(context, moves, videoId, newStem, cancellationToken);
-        _logger.LogInformation("Renamed the files of VideoId={VideoId}, named after its ID, to {Name}: FilesRenamed={Files}, OtherEntries={Copies}",
-            videoId, newStem, done, copies.Count);
-        return done > 0;
+        listings.Renamed(folder, current);
+        var kept = taken.Select(file => Path.GetFileName(file.From)).ToList();
+        _logger.LogInformation(
+            "Renamed the files of VideoId={VideoId}, named after its ID, to {Name}: FilesRenamed={Files}, OtherEntries={Copies}, Kept={Kept}",
+            videoId, newStem, done, copies.Count, kept.Count);
+        return new NamedAfterIdResult(true, Path.GetFileName(plannedPath), newName, done, kept);
+    }
+
+    /// <summary>Every other entry with a file of such a name in any of its records.</summary>
+    private static async Task<List<Video>> EntriesWithFilesNamedAsync(MakeItOfflineDbContext context, int videoId, string stem,
+        CancellationToken cancellationToken)
+    {
+        var like = AppPaths.FileNameLikePattern(stem) + "%";
+        var withSubtitle = await context.Set<SubtitleFile>().AsNoTracking()
+            .Where(s => s.VideoId != videoId && EF.Functions.Like(s.FilePath, like, AppPaths.LikeEscape))
+            .Select(s => s.VideoId).Distinct().ToListAsync(cancellationToken);
+        return await context.Videos.AsNoTracking().Include(v => v.SubtitleFiles)
+            .Where(v => v.Id != videoId && (withSubtitle.Contains(v.Id) ||
+                EF.Functions.Like(v.FilePath!, like, AppPaths.LikeEscape) ||
+                EF.Functions.Like(v.ThumbnailFilePath!, like, AppPaths.LikeEscape) ||
+                EF.Functions.Like(v.ThumbnailUrl!, like, AppPaths.LikeEscape) ||
+                EF.Functions.Like(v.InfoJsonPath!, like, AppPaths.LikeEscape) ||
+                EF.Functions.Like(v.PartialFilePath!, like, AppPaths.LikeEscape) ||
+                EF.Functions.Like(v.SeparateFiles!, like, AppPaths.LikeEscape)))
+            .ToListAsync(cancellationToken);
     }
 
     /// <summary>The files beside a video, and in the sub-folders there, whose name is the video's with something after it.</summary>
-    private static List<string> FilesNamedAfter(string videoPath, string? id)
+    private static List<string> FilesNamedAfter(string videoPath, string? id, FolderListings listings)
     {
-        var folder = Path.GetDirectoryName(videoPath)!;
         var stem = Path.GetFileNameWithoutExtension(videoPath);
-        // The folders for thumbnails and data can be hidden, and can be links to another drive. Any other folder that is
-        // a link leads to files that are not this video's.
-        var folders = Directory.EnumerateDirectories(folder, "*", Options(ignoreInaccessible: true))
-            .Where(sub => CompanionFilePlacer.IsSubFolderName(Path.GetFileName(sub)) || new DirectoryInfo(sub).LinkTarget == null);
-        // When a folder of the video's own files cannot be read now, nothing is renamed: they would be left behind
-        return folders.Prepend(folder)
-            .SelectMany(place => Directory.EnumerateFiles(place, stem + "*",
-                Options(ignoreInaccessible: place != folder && !CompanionFilePlacer.IsSubFolderName(Path.GetFileName(place)))))
-            .Where(file => IsNamedAfter(Path.GetFileName(file)))
-            .ToList();
-
-        static EnumerationOptions Options(bool ignoreInaccessible) => new() { AttributesToSkip = 0, IgnoreInaccessible = ignoreInaccessible };
+        return listings.Of(Path.GetDirectoryName(videoPath)!).Where(file => IsNamedAfter(Path.GetFileName(file))).ToList();
 
         // An ID can go on with a letter, digit, "_" or "-"; YouTube's always have 11 characters
         bool IsNamedAfter(string name) =>
@@ -375,14 +461,14 @@ public sealed partial class LibraryRename
         var newFile = video.FilePath!;
         var newStem = Path.GetFileNameWithoutExtension(newFile);
         video.FilePath = oldFile;
-        var taken = new List<string>();
+        var taken = new List<FileRename>();
         var moves = PlanFileRenames(video, newStem, [oldFile, newFile, .. shared], taken);
         video.FilePath = newFile;
 
         var done = await MoveAndSaveAsync(context, moves, videoId, newStem, cancellationToken);
         _logger.LogInformation("Renamed the files that go with VideoId={VideoId} to {Name}: FilesRenamed={Files}, Taken={Taken}",
             videoId, newStem, done, taken.Count);
-        return (video, taken);
+        return (video, taken.ConvertAll(file => file.From));
     }
 
     /// <summary>Moves the files, records their new paths, and saves; on any failure puts every file back.</summary>
@@ -390,6 +476,7 @@ public sealed partial class LibraryRename
         CancellationToken cancellationToken)
     {
         var done = new List<(string From, string To)>();
+        using var turn = await LibraryFileMoves.EnterAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             foreach (var move in moves)
@@ -400,7 +487,7 @@ public sealed partial class LibraryRename
                 _logger.LogInformation("Renamed file {From} to {To}", move.From, move.To);
             }
 
-            await context.SaveChangesAsync(cancellationToken);
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -443,7 +530,7 @@ public sealed partial class LibraryRename
     /// </summary>
     /// <param name="taken">Gets the files whose new name is taken, which then stay; without it nothing is renamed at all.</param>
     /// <param name="named">The files named after this video, when the caller chose them; otherwise they are looked for.</param>
-    private static List<FileRename> PlanFileRenames(Video video, string title, IReadOnlyList<string> shared, List<string>? taken = null,
+    private static List<FileRename> PlanFileRenames(Video video, string title, IReadOnlyList<string> shared, List<FileRename>? taken = null,
         IReadOnlyList<string>? named = null, RealPlaces? places = null)
     {
         if (string.IsNullOrEmpty(video.FilePath) || !File.Exists(video.FilePath))
@@ -491,7 +578,7 @@ public sealed partial class LibraryRename
             {
                 if (taken == null)
                     throw new RenameRefusedException(Loc.F("Rename.FileAlreadyThere", Path.GetFileName(move.To)));
-                taken.Add(move.From);
+                taken.Add(move);
                 moves.Remove(move);
             }
         }

@@ -54,15 +54,37 @@ public sealed class RemovedFromListTests : IDisposable
     private SubscriptionService Service() => new(_channels, _playlists, _videos, _settings, new FakeYtDlpRunner
     {
         FetchHandler = (_, _, _) => Task.FromResult(new RunResult<VideoData>(true, _errors, new VideoData { Title = "List", Entries = _list }))
-    }, folderRepository: new FolderRepository(_factory));
+    }, folderRepository: new FolderRepository(_factory))
+    {
+        RenameLogFactory = title => new Lines(_shown, title)
+    };
+
+    /// <summary>What the renames after the checks showed.</summary>
+    private readonly List<string> _shown = [];
+
+    private sealed class Lines(List<string> shown, string title) : IOperationLog
+    {
+        public void Line(string text) => shown.Add(text);
+        public void Progress(int done, int total) { }
+        public void Finish(bool success, string summary) => shown.Add($"{title} | {summary}");
+    }
 
     private static VideoData Entry(string id, int daysAgo = 1) =>
         new() { ID = id, Title = $"Video {id}", Timestamp = DateTime.UtcNow.AddDays(-daysAgo) };
 
-    /// <summary>Checks the channel or playlist; gives the videos the check found to download.</summary>
+    /// <summary>
+    /// Checks the channel or playlist, and does what is left for after the check; gives the videos the check found to download.
+    /// </summary>
     private async Task<IReadOnlyList<Video>> CheckAsync(Check check, int? channelId, int? playlistId)
     {
         var service = Service();
+        var found = await CheckOnlyAsync(service, check, channelId, playlistId);
+        await service.RunAfterChecksAsync();
+        return found;
+    }
+
+    private static async Task<IReadOnlyList<Video>> CheckOnlyAsync(SubscriptionService service, Check check, int? channelId, int? playlistId)
+    {
         if (channelId is { } channel)
         {
             return check switch
@@ -584,6 +606,160 @@ public sealed class RemovedFromListTests : IDisposable
             video.Title.Should().Be("Video remove00001");
             File.Exists(path).Should().BeTrue();
         }
+    });
+
+    /// <summary>The first video with these files, named after its ID.</summary>
+    private async Task<int?> SeedNamedAfterIdAsync(string folder, params (string Ending, string Text)[] files)
+    {
+        const string old = "youtube video #remove00001";
+        var (channelId, _) = await SeedAsync();
+        foreach (var (ending, text) in files)
+            await File.WriteAllTextAsync(Path.Combine(folder, old + ending), text);
+        await using var context = _factory.CreateDbContext();
+        var stored = await context.Videos.OrderBy(v => v.Url).FirstAsync();
+        stored.Title = old;
+        stored.FilePath = Path.Combine(folder, old + ".mp4");
+        stored.ThumbnailFilePath = Path.Combine(folder, old + ".jpg");
+        await context.SaveChangesAsync();
+        return channelId;
+    }
+
+    private async Task<Video> FirstVideoAsync()
+    {
+        await using var context = _factory.CreateDbContext();
+        return await context.Videos.OrderBy(v => v.Url).FirstAsync();
+    }
+
+    [Fact]
+    public Task TheFiles_ShouldBeRenamedAfterTheCheck_AndShown() => InFolderAsync(async folder =>
+    {
+        var channelId = await SeedNamedAfterIdAsync(folder, (".mp4", "video"), (".jpg", "picture"));
+        var service = Service();
+
+        await CheckOnlyAsync(service, Check.Streaming, channelId, null);
+
+        FilesIn(folder).Should().Equal(["youtube video #remove00001.jpg", "youtube video #remove00001.mp4"], "the check does not wait for the files");
+        (await FirstVideoAsync()).Title.Should().Be("Video remove00001");
+
+        await service.RunAfterChecksAsync();
+
+        FilesIn(folder).Should().Equal("Video remove00001.jpg", "Video remove00001.mp4");
+        _shown.Should().Contain("  Renamed: youtube video #remove00001.mp4 → Video remove00001.mp4 (2 files)")
+            .And.HaveElementAt(_shown.Count - 1, "Rename files: Channel | Renamed: 1. Kept their names: 0.");
+        _shown.Clear();
+        await CheckAsync(Check.Streaming, channelId, null);
+        _shown.Should().BeEmpty("there is nothing left to rename");
+    });
+
+    [Fact]
+    public Task TheFiles_ShouldWaitForAScanThatRuns() => InFolderAsync(async folder =>
+    {
+        var channelId = await SeedNamedAfterIdAsync(folder, (".mp4", "video"), (".jpg", "picture"));
+        var service = Service();
+        await CheckOnlyAsync(service, Check.Background, channelId, null);
+
+        Task renaming;
+        Task<IDisposable>? next = null;
+        var scan = await LibraryFileMoves.ScanAsync();
+        try
+        {
+            renaming = service.RunAfterChecksAsync();
+            await Task.Delay(1500);
+            renaming.IsCompleted.Should().BeFalse();
+            next = LibraryFileMoves.ScanAsync();
+            next.IsCompleted.Should().BeFalse("scans one after another would keep the rename waiting for ever");
+            FilesIn(folder).Should().Equal("youtube video #remove00001.jpg", "youtube video #remove00001.mp4");
+        }
+        finally
+        {
+            // Other tests rename too
+            scan.Dispose();
+            if (next != null)
+                (await next).Dispose();
+        }
+
+        await renaming.WaitAsync(TimeSpan.FromSeconds(60));
+        FilesIn(folder).Should().Equal("Video remove00001.jpg", "Video remove00001.mp4");
+    });
+
+    [Fact]
+    public Task AFileThatAlreadyHasTheRightName_ShouldStay_AndStopNothing() => InFolderAsync(async folder =>
+    {
+        var channelId = await SeedNamedAfterIdAsync(folder, (".mp4", "video"), (".jpg", "same"), (".webp", "older"), (".ar.srt", "words"));
+        await File.WriteAllTextAsync(Path.Combine(folder, "Video remove00001.jpg"), "same");
+        await File.WriteAllTextAsync(Path.Combine(folder, "Video remove00001.webp"), "newer");
+        await File.WriteAllTextAsync(Path.Combine(folder, "Video remove00001.info.json"), "{}");
+
+        await CheckAsync(Check.Background, channelId, null);
+
+        FilesIn(folder).Should().Equal("Video remove00001.ar.srt", "Video remove00001.info.json", "Video remove00001.jpg",
+            "Video remove00001.mp4", "Video remove00001.webp", "youtube video #remove00001.jpg", "youtube video #remove00001.webp");
+        (await File.ReadAllTextAsync(Path.Combine(folder, "Video remove00001.webp"))).Should().Be("newer");
+        (await File.ReadAllTextAsync(Path.Combine(folder, "youtube video #remove00001.webp"))).Should().Be("older");
+        var video = await FirstVideoAsync();
+        video.FilePath.Should().Be(Path.Combine(folder, "Video remove00001.mp4"));
+        video.ThumbnailFilePath.Should().Be(Path.Combine(folder, "youtube video #remove00001.jpg"), "that is the picture of this video");
+        _shown.Should().Contain("    Kept its name, another file already has the new one: youtube video #remove00001.webp");
+    });
+
+    [Theory]
+    [InlineData(".mp4")]
+    [InlineData(".webm")]
+    public Task AVideoThatAlreadyHasTheName_ShouldKeepIt_AndBeToldOnce(string extension) => InFolderAsync(async folder =>
+    {
+        var channelId = await SeedNamedAfterIdAsync(folder, (".mp4", "video"), (".jpg", "picture"));
+        await File.WriteAllTextAsync(Path.Combine(folder, "Video remove00001" + extension), "another");
+        var before = FilesIn(folder);
+        var service = Service();
+
+        await CheckOnlyAsync(service, Check.Background, channelId, null);
+        await service.RunAfterChecksAsync();
+
+        FilesIn(folder).Should().Equal(before);
+        (await FirstVideoAsync()).FilePath.Should().EndWith("youtube video #remove00001.mp4");
+        _shown.Should().Contain(line => line.StartsWith("  Not renamed: youtube video #remove00001.mp4 → Video remove00001.mp4: "));
+        _shown.Clear();
+        await CheckOnlyAsync(service, Check.Background, channelId, null);
+        await service.RunAfterChecksAsync();
+        _shown.Should().BeEmpty("it is known already");
+    });
+
+    [Fact]
+    public Task FolderListings_ShouldSeeWhatAnotherProgramAdds_ButNotReadAgainForAnotherRename() => InFolderAsync(folder =>
+    {
+        var listings = new FolderListings();
+        void Add(string name, int minute)
+        {
+            File.WriteAllText(Path.Combine(folder, name), "text");
+            Directory.SetLastWriteTimeUtc(folder, new DateTime(2026, 1, 1, 0, minute, 0, DateTimeKind.Utc));
+        }
+
+        Add("a.mp4", 1);
+        var first = listings.Of(folder);
+        first.Should().ContainSingle();
+        Add("b.mp4", 2);
+        listings.IsCurrent(folder).Should().BeFalse();
+        var second = listings.Of(folder);
+        second.Should().HaveCount(2);
+
+        Add("renamed.mp4", 3);
+        listings.Renamed(folder, wasCurrent: true);
+        listings.Of(folder).Should().BeSameAs(second);
+        listings.Renamed(folder, wasCurrent: false);
+        listings.Of(folder).Should().HaveCount(3);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task ATitleThatEndsWithDots_ShouldNameTheFileWithoutThem() => InFolderAsync(async folder =>
+    {
+        var channelId = await SeedNamedAfterIdAsync(folder, (".mp4", "video"), (".jpg", "picture"));
+        _list[0].Title = "The story of the...";
+
+        await CheckAsync(Check.Background, channelId, null);
+
+        FilesIn(folder).Should().Equal("The story of the.jpg", "The story of the.mp4");
+        (await FirstVideoAsync()).Title.Should().Be("The story of the...");
     });
 
     [Theory]

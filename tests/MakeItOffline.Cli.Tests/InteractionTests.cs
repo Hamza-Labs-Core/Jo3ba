@@ -511,7 +511,11 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
     public async Task FailedUpdate_ShouldOpenTheTerminalOutput()
     {
         await using var other = await app.StartOtherAsync(settings =>
-            settings.YtDlpPath = Path.Combine(app.Root, "missing-yt-dlp"));
+        {
+            settings.YtDlpPath = Path.Combine(app.Root, "missing-yt-dlp");
+            // Its line would open "Library changes" beside the terminal that is closed below
+            settings.Backup.Mode = BackupMode.Off;
+        });
         await other.RunAsync("open", "settings", "Tools");
         await other.RunAsync("click", "button:Update yt-dlp");
         await other.RunAsync("wait", "text:yt-dlp update failed");

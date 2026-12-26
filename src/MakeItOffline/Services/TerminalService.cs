@@ -218,7 +218,7 @@ public partial class TerminalService : ShownObject
     /// </summary>
     public int GetActiveCount()
     {
-        return Terminals.Count(t => t.IsTaken);
+        return Terminals.Count(t => t.IsTaken && t != _libraryChangesTerminal);
     }
 
     /// <summary>
@@ -291,6 +291,56 @@ public partial class TerminalService : ShownObject
         return newTerminal;
     }
 
+    // Lines from before there is a window, and the terminal once there is one
+    private readonly ConcurrentQueue<string> _libraryChanges = new();
+    private TerminalInstance? _libraryChangesTerminal;
+    private int _libraryChangesScheduled;
+
+    /// <summary>
+    /// Adds a line to the terminal "Library changes" (thread-safe), which opens with the first line, takes nobody's place
+    /// and stays until it is closed; the next change opens it again. <see cref="LibraryChangesLog"/> writes to it.
+    /// </summary>
+    public void WriteLibraryChange(string line)
+    {
+        _libraryChanges.Enqueue(line);
+        while (_libraryChanges.Count > TerminalInstance.MaxLines)
+            _libraryChanges.TryDequeue(out _);
+        // A scan can write thousands of lines: they are shown together
+        if (global::Avalonia.Application.Current == null || Interlocked.CompareExchange(ref _libraryChangesScheduled, 1, 0) != 0)
+            return;
+        _ = Task.Delay(TerminalInstance.FlushInterval).ContinueWith(_ => Dispatcher.UIThread.Post(() => ShowLibraryChanges()), TaskScheduler.Default);
+    }
+
+    /// <summary>Shows the lines that wait, if any. On the UI thread.</summary>
+    internal TerminalInstance? ShowLibraryChanges()
+    {
+        Volatile.Write(ref _libraryChangesScheduled, 0);
+        // The run before may have shown the line this one was for: a tab closed since then stays closed
+        if (_libraryChanges.IsEmpty)
+            return _libraryChangesTerminal;
+        if (_libraryChangesTerminal is not { } terminal)
+        {
+            // Idle and taken: no operation gets it
+            terminal = _libraryChangesTerminal = new TerminalInstance
+            {
+                Id = Guid.NewGuid().ToString(),
+                Title = Loc.T("Terminal.LibraryChanges"),
+                IsTaken = true,
+                IsLibraryChanges = true,
+                LastUsed = DateTime.UtcNow
+            };
+            var selected = SelectedTerminal;
+            Terminals.Add(terminal);
+            ShowSession(terminal);
+            if (selected != null)
+                SelectedTerminal = selected;
+        }
+
+        while (_libraryChanges.TryDequeue(out var line))
+            terminal.AppendLine(line);
+        return terminal;
+    }
+
     /// <summary>
     /// Closes a finished session and keeps the download slot available for future work.
     /// </summary>
@@ -304,7 +354,7 @@ public partial class TerminalService : ShownObject
 
         Dispatcher.UIThread.Post(() =>
         {
-            if (terminal.CanClose && !terminal.IsTaken)
+            if (terminal.CanClose && (!terminal.IsTaken || terminal.IsLibraryChanges))
                 RemoveSession(terminal);
         });
     }
@@ -383,11 +433,14 @@ public partial class TerminalService : ShownObject
     /// </summary>
     public void ClearCompleted()
     {
-        Dispatcher.UIThread.Post(() =>
-        {
-            foreach (var terminal in Sessions.Where(t => !t.IsTaken && t.Status != TerminalStatus.Running).ToList())
-                RemoveSession(terminal);
-        });
+        Dispatcher.UIThread.Post(RemoveFinished);
+    }
+
+    /// <summary>Closes the finished sessions and "Library changes". On the UI thread.</summary>
+    internal void RemoveFinished()
+    {
+        foreach (var terminal in Sessions.Where(t => t.IsLibraryChanges || (!t.IsTaken && t.Status != TerminalStatus.Running)).ToList())
+            RemoveSession(terminal);
     }
 
     private void RemoveSession(TerminalInstance terminal)
@@ -395,6 +448,8 @@ public partial class TerminalService : ShownObject
         var wasSelected = SelectedTerminal == terminal;
         terminal.PropertyChanged -= OnSessionChanged;
         Sessions.Remove(terminal);
+        if (terminal == _libraryChangesTerminal)
+            _libraryChangesTerminal = null;
         if (terminal.SlotIndex < 0)
             Terminals.Remove(terminal);
         else
@@ -498,7 +553,10 @@ public partial class TerminalInstance : ShownObject
     [NotifyPropertyChangedFor(nameof(CanClose))]
     private TerminalStatus _status = TerminalStatus.Idle;
 
-    public bool CanClose => Status is TerminalStatus.Completed or TerminalStatus.Failed;
+    /// <summary>The terminal of <see cref="TerminalService.WriteLibraryChange"/>: no operation, so it can always be closed.</summary>
+    public bool IsLibraryChanges { get; init; }
+
+    public bool CanClose => IsLibraryChanges || Status is TerminalStatus.Completed or TerminalStatus.Failed;
 
     /// <summary>
     /// Called when Status changes - notifies that StatusBrush also changed

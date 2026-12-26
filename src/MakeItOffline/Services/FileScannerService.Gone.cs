@@ -78,6 +78,13 @@ public partial class FileScannerService
 
             if (gone.Count == 0)
                 continue;
+            // A video that was being renamed when the scan looked has its file, under its new name or, when
+            // the rename was undone, under the old one
+            using var turn = await LibraryFileMoves.EnterAsync(cancellationToken);
+            var paths = rows.ToDictionary(row => row.Id, row => row.FilePath);
+            var now = await _context.Videos.AsNoTracking().Where(v => gone.Contains(v.Id))
+                .Select(v => new { v.Id, v.FilePath }).ToListAsync(cancellationToken);
+            gone = now.Where(row => row.FilePath == paths[row.Id] && !File.Exists(fullPath(row.FilePath))).Select(row => row.Id).ToList();
             var videos = await _context.Videos.Where(v => gone.Contains(v.Id)).ToListAsync(cancellationToken);
             foreach (var clip in videos.Where(IsClip))
             {

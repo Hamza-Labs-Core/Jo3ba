@@ -34,6 +34,19 @@ public static class SystemShell
     /// <summary>Whether the file's name is one of a video or audio file, which is safe to open in the system's app.</summary>
     public static bool IsMediaFile(string? path) => MediaExtensions.Contains(System.IO.Path.GetExtension(path) ?? string.Empty);
 
+    /// <summary>A video or audio file with this path but for its extension, other than <paramref name="except"/>, or null.</summary>
+    internal static string? MediaFileNamed(string pathWithoutExtension, string except)
+    {
+        foreach (var extension in MediaExtensions)
+        {
+            var path = pathWithoutExtension + extension;
+            if (!string.Equals(path, except, StringComparison.OrdinalIgnoreCase) && System.IO.File.Exists(path))
+                return path;
+        }
+
+        return null;
+    }
+
     /// <summary>Starts a program with these arguments, each one word whatever characters it has.</summary>
     public static void StartWith(string program, params string[] arguments)
     {

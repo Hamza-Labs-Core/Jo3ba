@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.41] - 2026-12-26
+
+### Added
+
+- **Queue → Terminal** has a tab **Library changes** with what Jo3ba did to your files and library: renames, moves,
+  deletions, conversions, clips, scans, repairs, imports and backups.
+
+### Changed
+
+- Files named after their video's ID are renamed after the check has finished, as an operation of their own in the Queue
+  that shows each rename and why a video kept its name. The check no longer waits for them.
+
+### Fixed
+
+- A picture, description or info file that already had the right name kept the video and all its files from being renamed.
+- Videos whose title ends with "..." kept the ID as their file name.
+- Renaming took about four seconds for each video in a folder with 20,000 files, because the folder was read again each time.
+
 ## [1.0.0-beta.40] - 2026-12-25
 
 ### Fixed

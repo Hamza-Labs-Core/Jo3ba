@@ -83,21 +83,22 @@ public sealed class FileNameRefresh
 
     /// <summary>
     /// Gives the files of one video, named after its ID, the name the file-name format gives them now. The library
-    /// follows them in the same step, or everything stays as it was. Returns whether they were renamed.
+    /// follows them in the same step, or everything stays as it was. Null when they no longer need another name.
     /// </summary>
-    internal async Task<bool> RenameNamedAfterIdAsync(Video video, SubscriptionFileCheck files, CancellationToken cancellationToken = default)
+    internal async Task<NamedAfterIdResult?> RenameNamedAfterIdAsync(Video video, SubscriptionFileCheck files, CancellationToken cancellationToken = default)
     {
         var videoId = video.Id;
-        var plan = await PlanAsync(FileScanScope.All, videoId, cancellationToken);
+        // A title can end with "...", which no file name may
+        var plan = await PlanAsync(FileScanScope.All, videoId, cancellationToken, stem => stem.Trim(' ').TrimEnd('.', ' '));
         // Another file may have taken its place since the check read the video
         if (plan.Items.FirstOrDefault() is not { } item || !AppPaths.SameStoredPath(item.OldPath, video.FilePath))
-            return false;
+            return null;
         var problem = item.Problem;
         if (item.State == FileNameRefreshState.Rename)
         {
             try
             {
-                return await _rename.RenameFilesNamedAfterIdAsync(videoId, item.OldPath, item.NewStem, files.NameIsProof, cancellationToken);
+                return await _rename.RenameFilesNamedAfterIdAsync(videoId, item.OldPath, item.NewStem, files.NameIsProof, files.Listings, cancellationToken);
             }
             catch (RenameRefusedException ex)
             {
@@ -106,7 +107,7 @@ public sealed class FileNameRefresh
         }
 
         _logger.LogInformation("The files of VideoId={VideoId} keep their name: {Problem}", videoId, problem ?? string.Empty);
-        return false;
+        return new NamedAfterIdResult(false, item.OldName, item.NewName, Problem: problem);
     }
 
     /// <summary>
@@ -115,7 +116,8 @@ public sealed class FileNameRefresh
     internal static bool IsTitleOfId(string? title, string? id) =>
         !string.IsNullOrEmpty(id) && title?.Trim() is { } text && (text == id || text.EndsWith($" video #{id}", StringComparison.Ordinal));
 
-    private async Task<FileNameRefreshPlan> PlanAsync(FileScanScope scope, int? onlyVideo, CancellationToken cancellationToken)
+    private async Task<FileNameRefreshPlan> PlanAsync(FileScanScope scope, int? onlyVideo, CancellationToken cancellationToken,
+        Func<string, string>? tidy = null)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
         var query = context.Videos.AsNoTracking().Include(v => v.Channel)
@@ -144,7 +146,7 @@ public sealed class FileNameRefresh
 
         IReadOnlyDictionary<string, string>? InfoOf(Video video) => ReadInfoJson(video);
         bool Exists(string path) => File.Exists(path);
-        var plan = await Task.Run(() => Plan(videos, RulesOf, InfoOf, Exists, cancellationToken), cancellationToken);
+        var plan = await Task.Run(() => Plan(videos, RulesOf, InfoOf, Exists, cancellationToken, tidy), cancellationToken);
 
         _logger.LogInformation(
             "File names checked: Scope={Scope}, Videos={Videos}, ToRename={ToRename}, Problems={Problems}, AlreadyNamed={Named}, WithoutFile={NoFile}",
@@ -155,14 +157,16 @@ public sealed class FileNameRefresh
 
     /// <summary>
     /// The plan for <paramref name="videos"/>: <paramref name="rulesOf"/> gives each video's file-name rules and its
-    /// place in a playlist, <paramref name="readInfo"/> the fields of its .info.json (null when there is none).
+    /// place in a playlist, <paramref name="readInfo"/> the fields of its .info.json (null when there is none), and
+    /// <paramref name="tidy"/> can change the name the format gives, without its extension.
     /// </summary>
     internal static FileNameRefreshPlan Plan(
         IReadOnlyList<Video> videos,
         Func<Video, (FileNameRules Rules, PlaylistPlace? Place)> rulesOf,
         Func<Video, IReadOnlyDictionary<string, string>?> readInfo,
         Func<string, bool> fileExists,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<string, string>? tidy = null)
     {
         var items = new List<FileNameRefreshItem>();
         var named = 0;
@@ -192,6 +196,8 @@ public sealed class FileNameRefresh
                 newStem = rendered[..^(extension.Length + 1)];
             else if (extension.Length > 0)
                 problem = Loc.T("FileNameRefresh.ProblemNoExtension");
+            if (tidy != null)
+                newStem = tidy(newStem);
 
             if (string.Equals(newStem, oldStem, StringComparison.Ordinal))
             {

@@ -342,7 +342,7 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
         {
             finished = true;
             // Only now: what was found is handed over, and nothing waits for them. The run's time limit ends them too
-            _ = _subscriptions.ReadCommentsOfChecksAsync().ContinueWith(_ => timeUp?.Dispose(), TaskScheduler.Default);
+            _ = _subscriptions.RunAfterChecksAsync().ContinueWith(_ => timeUp?.Dispose(), TaskScheduler.Default);
         }
     }
 
