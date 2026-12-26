@@ -1519,7 +1519,7 @@ public partial class SubscriptionService : ISubscriptionService
             return (existing, true);
         }
         if (existing != null && !placeholder)
-            existing = await GiveSiteTitleAsync(existing, entry, files);
+            await GiveSiteTitleAsync(existing, entry, files);
         if (!placeholder && existing?.IsMissing != true)
         {
             if (existing?.IsDownloaded == true)
@@ -1536,33 +1536,23 @@ public partial class SubscriptionService : ISubscriptionService
 
     /// <summary>
     /// yt-dlp names a video it got no title for after its ID ("youtube video #abc"), and so does the library entry of
-    /// such a file. The list knows the real title: a check gives it to the entry, and to the files named that way. The
-    /// video stays downloaded: its files and its entry change together or not at all, and a later check tries again.
+    /// such a file. The list knows the real title: a check gives it to the entry, and once it has finished to the files
+    /// named that way (<see cref="RenameFilesOfChecksAsync"/>).
     /// </summary>
-    private async Task<Video> GiveSiteTitleAsync(Video video, VideoData entry, SubscriptionFileCheck files)
+    private async Task GiveSiteTitleAsync(Video video, VideoData entry, SubscriptionFileCheck files)
     {
         if (FileNameRefresh.IsTitleOfId(video.OriginalTitle ?? video.Title, entry.ID))
         {
             if (string.IsNullOrWhiteSpace(entry.Title) || FileNameRefresh.IsTitleOfId(entry.Title, entry.ID))
-                return video;
+                return;
             await _videoRepository.UpdateMetadataAsync(video.Id, new VideoMetadataUpdate { Title = entry.Title });
             _logger.LogInformation("Title of a video without one taken from the list: VideoId={VideoId}, Title={Title}", video.Id, entry.Title);
             video.SetTitleFromSite(entry.Title);
         }
 
-        if (!video.IsDownloaded || string.IsNullOrEmpty(video.FilePath) || files.NameIsProof(video) ||
-            !FileNameRefresh.IsTitleOfId(Path.GetFileNameWithoutExtension(video.FilePath), entry.ID))
-            return video;
-        try
-        {
-            return await _videoRepository.RenameFilesNamedAfterIdAsync(video, _settings, files) ?? video;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // A name is never worth a failed check
-            _logger.LogError(ex, "The files of VideoId={VideoId} keep their name", video.Id);
-            return video;
-        }
+        if (video.IsDownloaded && !string.IsNullOrEmpty(video.FilePath) && !files.NameIsProof(video) &&
+            FileNameRefresh.IsTitleOfId(Path.GetFileNameWithoutExtension(video.FilePath), entry.ID))
+            files.NamedAfterId.Add(video);
     }
 
     public async Task<IEnumerable<Video>> CheckChannelForNewVideosAsync(int channelId) => await CheckChannelForNewVideosAsync(channelId, null);
@@ -1681,7 +1671,7 @@ public partial class SubscriptionService : ISubscriptionService
                     }
 
                     await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, background: true);
-                    LeaveCommentsToRead(files, pictures, channel, null, cancellationToken: cancellationToken);
+                    LeaveForAfterCheck(files, pictures, channel, null, cancellationToken: cancellationToken);
                 }
             }
 
@@ -1867,7 +1857,7 @@ public partial class SubscriptionService : ISubscriptionService
             await CompareWithListAsync(channel, nested.Listed, nested.Errors(fetchResult.ErrorOutput), result.ToolOutput.Add);
             result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, log: result.ToolOutput.Add);
-            LeaveCommentsToRead(files, pictures, channel, null);
+            LeaveForAfterCheck(files, pictures, channel, null);
 
             stopwatch.Stop();
             result.Success = true;
@@ -2065,7 +2055,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, channel.VpnRoute, _ => channel.Name, log: Log, cancellationToken: cancellationToken);
-            LeaveCommentsToRead(files, pictures, channel, null, log: output, cancellationToken: cancellationToken);
+            LeaveForAfterCheck(files, pictures, channel, null, log: output, cancellationToken: cancellationToken);
 
             stopwatch.Stop();
             result.Success = true;
@@ -2239,7 +2229,7 @@ public partial class SubscriptionService : ISubscriptionService
                     }
 
                     await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, background: true);
-                    LeaveCommentsToRead(files, pictures, null, playlist, cancellationToken: cancellationToken);
+                    LeaveForAfterCheck(files, pictures, null, playlist, cancellationToken: cancellationToken);
                 }
             }
 
@@ -2439,7 +2429,7 @@ public partial class SubscriptionService : ISubscriptionService
             await CompareWithListAsync(playlist, nested.Listed, nested.Errors(fetchResult.ErrorOutput), result.ToolOutput.Add);
             result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, log: result.ToolOutput.Add);
-            LeaveCommentsToRead(files, pictures, null, playlist);
+            LeaveForAfterCheck(files, pictures, null, playlist);
 
             stopwatch.Stop();
             result.Success = true;
@@ -2663,7 +2653,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             result.TotalEntriesFound = nested.Listed.Count;
             await SavePicturesAsync(pictures, playlist.VpnRoute, entry => entry.Uploader ?? playlist.Name, log: Log, cancellationToken: cancellationToken);
-            LeaveCommentsToRead(files, pictures, null, playlist, log: output, cancellationToken: cancellationToken);
+            LeaveForAfterCheck(files, pictures, null, playlist, log: output, cancellationToken: cancellationToken);
 
             stopwatch.Stop();
             result.Success = true;

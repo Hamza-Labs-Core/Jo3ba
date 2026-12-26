@@ -29,8 +29,8 @@ public partial class SubscriptionService
     private List<CommentReads> _commentReads = [];
     private Task _readingComments = Task.CompletedTask;
 
-    /// <summary>Leaves the comments of a check's videos to <see cref="ReadCommentsOfChecksAsync"/>.</summary>
-    private void LeaveCommentsToRead(
+    /// <summary>Leaves the files a check found to rename, and the comments of its videos, to <see cref="RunAfterChecksAsync"/>.</summary>
+    private void LeaveForAfterCheck(
         SubscriptionFileCheck files,
         List<(Video Video, VideoData Entry)> found,
         Channel? channel,
@@ -38,6 +38,7 @@ public partial class SubscriptionService
         Action<string>? log = null,
         CancellationToken cancellationToken = default)
     {
+        LeaveFilesToRename(channel?.DisplayName ?? playlist!.DisplayName, files, cancellationToken);
         if (!CommentThreads.WantedByListChecks(_settings) || DownloaderChoice.IsFiltered(_settings))
             return;
 
@@ -53,8 +54,7 @@ public partial class SubscriptionService
             _commentReads.Add(reads);
     }
 
-    /// <inheritdoc />
-    public Task ReadCommentsOfChecksAsync()
+    private Task ReadCommentsOfChecksAsync()
     {
         lock (_commentsGate)
         {

@@ -244,7 +244,9 @@ class Program
                 outputTemplate: FileTemplate
             )
             // The app log: the same events without addresses, titles, names or paths, so it can be shared
-            .WriteTo.Sink(new Services.AppHealthLog(logPath, FileTemplate));
+            .WriteTo.Sink(new Services.AppHealthLog(logPath, FileTemplate))
+            // What was done to files and the library, for the Queue's terminal
+            .WriteTo.Sink(new Services.LibraryChangesLog(line => Services.TerminalService.Instance.WriteLibraryChange(line)));
 
         // Console logging - useful when running from terminal
         // Even for WinExe apps, output goes to attached console if run from terminal

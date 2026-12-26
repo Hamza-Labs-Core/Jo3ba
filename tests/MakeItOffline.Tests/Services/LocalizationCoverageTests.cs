@@ -297,6 +297,7 @@ public class LocalizationCoverageTests
         ["Services/CompletedDownloadVerifier.cs"] = [],
         ["Services/DownloadRuleService.cs"] = [],
         ["Services/IYtDlpRunner.cs"] = [],
+        ["Services/LibraryChangesLog.cs"] = [],
         ["Services/Import/TartubeDataMapper.cs"] = [],
         ["Services/Import/TartubeImportService.cs"] = [],
         ["Services/LivestreamMonitorService.cs"] = [],

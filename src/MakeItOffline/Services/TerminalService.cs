@@ -291,6 +291,52 @@ public partial class TerminalService : ShownObject
         return newTerminal;
     }
 
+    // Lines from before there is a window, and the terminal once there is one
+    private readonly ConcurrentQueue<string> _libraryChanges = new();
+    private TerminalInstance? _libraryChangesTerminal;
+    private int _libraryChangesScheduled;
+
+    /// <summary>
+    /// Adds a line to the terminal "Library changes" (thread-safe), which opens with the first line, takes nobody's place
+    /// and stays. <see cref="LibraryChangesLog"/> writes to it.
+    /// </summary>
+    public void WriteLibraryChange(string line)
+    {
+        _libraryChanges.Enqueue(line);
+        while (_libraryChanges.Count > TerminalInstance.MaxLines)
+            _libraryChanges.TryDequeue(out _);
+        // A scan can write thousands of lines: they are shown together
+        if (global::Avalonia.Application.Current == null || Interlocked.CompareExchange(ref _libraryChangesScheduled, 1, 0) != 0)
+            return;
+        _ = Task.Delay(TerminalInstance.FlushInterval).ContinueWith(_ => Dispatcher.UIThread.Post(() => ShowLibraryChanges()), TaskScheduler.Default);
+    }
+
+    /// <summary>Shows the lines that wait. On the UI thread.</summary>
+    internal TerminalInstance ShowLibraryChanges()
+    {
+        Volatile.Write(ref _libraryChangesScheduled, 0);
+        if (_libraryChangesTerminal is not { } terminal)
+        {
+            // Idle and taken: no operation gets it, and closing the finished ones leaves it
+            terminal = _libraryChangesTerminal = new TerminalInstance
+            {
+                Id = Guid.NewGuid().ToString(),
+                Title = Loc.T("Terminal.LibraryChanges"),
+                IsTaken = true,
+                LastUsed = DateTime.UtcNow
+            };
+            var selected = SelectedTerminal;
+            Terminals.Add(terminal);
+            ShowSession(terminal);
+            if (selected != null)
+                SelectedTerminal = selected;
+        }
+
+        while (_libraryChanges.TryDequeue(out var line))
+            terminal.AppendLine(line);
+        return terminal;
+    }
+
     /// <summary>
     /// Closes a finished session and keeps the download slot available for future work.
     /// </summary>

@@ -297,7 +297,7 @@ public sealed class StoredCommentsTests : IAsyncLifetime
             default: await service.CheckChannelForNewVideosStreamingAsync(id, _ => { }); break;
         }
 
-        await service.ReadCommentsOfChecksAsync();
+        await service.RunAfterChecksAsync();
     }
 
     /// <summary>A list of new videos, whose single requests <paramref name="answer"/> answers; gives those requests.</summary>
@@ -384,7 +384,7 @@ public sealed class StoredCommentsTests : IAsyncLifetime
         var service = Subscriptions();
 
         await service.CheckChannelForNewVideosStreamingAsync(id, lines.Add);
-        await service.ReadCommentsOfChecksAsync();
+        await service.RunAfterChecksAsync();
 
         asked.Should().HaveCount(15);
         lines.Should().Contain(line => line.Contains("Reading comments stopped after 10 failures in a row. Videos left for the next check: 39."));
@@ -402,7 +402,7 @@ public sealed class StoredCommentsTests : IAsyncLifetime
         var service = Subscriptions();
 
         await service.CheckAllSubscriptionsForNewVideosAsync();
-        await service.ReadCommentsOfChecksAsync();
+        await service.RunAfterChecksAsync();
 
         asked.Should().ContainSingle();
         (await WarningsAsync(first)).Should().Contain("not a bot").And.NotContain("old");
@@ -437,7 +437,7 @@ public sealed class StoredCommentsTests : IAsyncLifetime
 
         // Another check does not wait for them either, and its own come after them
         (await service.CheckChannelForNewVideosStreamingAsync(id, _ => { }).WaitAsync(TimeSpan.FromSeconds(30))).Success.Should().BeTrue();
-        var second = service.ReadCommentsOfChecksAsync();
+        var second = service.RunAfterChecksAsync();
         release.SetResult();
         await second;
         asked.Should().BeEquivalentTo(VideoAt(0), VideoAt(1));
@@ -454,7 +454,7 @@ public sealed class StoredCommentsTests : IAsyncLifetime
         await service.CheckChannelForNewVideosStreamingAsync(await AddSourceAsync(false), _ => { });
         vpn.Invocations.Clear();
 
-        await service.ReadCommentsOfChecksAsync();
+        await service.RunAfterChecksAsync();
 
         asked.Should().ContainSingle();
         _runner.FetchCalls[^1].Options!.Proxy.Should().StartWith("socks5h://127.0.0.1:1812");
@@ -514,7 +514,7 @@ public sealed class StoredCommentsTests : IAsyncLifetime
         var service = Subscriptions();
 
         var result = await service.CheckChannelForNewVideosStreamingAsync(await AddSourceAsync(false), lines.Add, stop.Token);
-        await service.ReadCommentsOfChecksAsync();
+        await service.RunAfterChecksAsync();
 
         asked.Should().ContainSingle();
         result.NewVideos.Should().HaveCount(3);

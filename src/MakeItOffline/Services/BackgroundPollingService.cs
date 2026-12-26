@@ -330,7 +330,7 @@ public class BackgroundPollingService : IDisposable
         finally
         {
             // Only now: the downloads of what was found do not wait for them
-            _ = _subscriptionService.ReadCommentsOfChecksAsync();
+            _ = _subscriptionService.RunAfterChecksAsync();
         }
     }
 

@@ -195,7 +195,9 @@ The Queue has four tabs:
 - **Operations**: background work such as channel checks, scans, imports, metadata refreshes and auto-delete runs.
   Each one says what it did. A check's operation has **Download All** for the new videos it found.
 - **Terminal**: the live output of yt-dlp and other tools, after the command that was run (passwords are hidden).
-  Right-click for **Copy**, **Copy all** and **Select all**.
+  Right-click for **Copy**, **Copy all** and **Select all**. The tab **Library changes** opens with the first change and
+  lists what Jo3ba did to your files and library since it started: renames, moves, deletions, conversions, clips, scans,
+  repairs, imports and backups. It needs **Log detail** in Settings → Advanced at Information or more.
 - **Errors**: failed downloads and failed operations, with **Retry**, **Copy error details** and **Clear Errors**.
 
 Right-click a download for **Pause**, **Resume**, **Retry**, **Cancel**, **Set Priority** (High, Normal, Low),
@@ -332,8 +334,12 @@ channel or playlist with **Download profile…** → **Its own file names** in i
 - Files already downloaded keep their names, and the library finds files with any name. To give them the names the
   format gives them now, use **Rename files to the file-name format…** (see [Tools](#tools)).
 - A video the site gave no title for is saved under its ID, such as `youtube video #abc.mp4`. When a check finds its real
-  title in the list, it renames the entry, the video and every file named after it (pictures, subtitles,
-  dubbed tracks, info files, descriptions), also in sub-folders. The video stays downloaded.
+  title in the list, it renames the entry and, once the check has finished, the video and every file named after it
+  (pictures, subtitles, dubbed tracks, info files, descriptions), also in sub-folders. The video stays downloaded.
+  - **Queue → Operations** and **Terminal** show each rename, and why a video kept its name: another video already has
+    that name, or the file is open in another program.
+  - A picture or other file that already has the right name stays as it is. The one named after the ID is deleted when
+    both are exactly the same, and keeps its name when they differ.
 
 ---
 

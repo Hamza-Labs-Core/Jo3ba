@@ -1365,11 +1365,11 @@ public partial class VideoRepository : IVideoRepository
         return video;
     }
 
-    public async Task<Video?> RenameFilesNamedAfterIdAsync(Video video, AppSettings settings, SubscriptionFileCheck files,
+    public Task<NamedAfterIdResult?> RenameFilesNamedAfterIdAsync(Video video, AppSettings settings, SubscriptionFileCheck files,
         CancellationToken cancellationToken = default)
     {
         var refresh = new FileNameRefresh(_contextFactory, LoggerService.ForContext<VideoRepository>(), () => settings);
-        return await refresh.RenameNamedAfterIdAsync(video, files, cancellationToken) ? await GetByIdAsync(video.Id) : null;
+        return refresh.RenameNamedAfterIdAsync(video, files, cancellationToken);
     }
 
     public async Task<int> SetArchivedAsync(IReadOnlyCollection<int> videoIds, bool archived)

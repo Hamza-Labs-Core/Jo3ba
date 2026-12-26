@@ -56,6 +56,22 @@ public sealed class QueueTerminalNavigationTests : IDisposable
     }
 
     [Fact]
+    public void LibraryChanges_ShouldHaveATerminalThatStays_AndTakesNobodysPlace()
+    {
+        var download = LiveTerminal("Download");
+
+        _terminals.WriteLibraryChange("first");
+        var changes = _terminals.ShowLibraryChanges();
+        _terminals.WriteLibraryChange("second");
+        _terminals.ShowLibraryChanges().Should().BeSameAs(changes);
+
+        changes.Output.Should().Be($"first{Environment.NewLine}second{Environment.NewLine}");
+        changes.CanClose.Should().BeFalse();
+        _terminals.Sessions.Should().ContainSingle(t => t == changes);
+        _terminals.SelectedTerminal.Should().BeSameAs(download);
+    }
+
+    [Fact]
     public void ShowDownloadTerminal_WhileItsTerminalShowsIt_ShouldSelectThatTerminalAndTheTerminalTab()
     {
         var item = Download("live0000001");
