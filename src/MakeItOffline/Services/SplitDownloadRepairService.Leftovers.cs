@@ -195,11 +195,14 @@ public sealed partial class SplitDownloadRepairService
             return ($"The merged file and the piece differ in length ({length:hh\\:mm\\:ss} and {pieceLength:hh\\:mm\\:ss}); the piece was kept.", true);
         if (!part.HasAudio)
         {
-            if (!part.HasVideo || part.Height is not { } pieceHeight || whole.Height is not { } height)
+            if (!part.HasVideo || part.Height is not (> 0 and { } pieceHeight) || whole.Height is not (> 0 and { } height))
                 return ("The piece cannot be read; it was kept.", false);
             return (pieceHeight > height ? "The piece has a higher resolution than the merged file; it was kept." : null, true);
         }
 
+        // Only the first track is compared
+        if (part.AudioTracks > 1)
+            return ("The sound of the piece could not be compared; it was kept.", true);
         return await HasSoundOfAsync(finished, piece, length < pieceLength ? length : pieceLength, pieceLength, cancellationToken).ConfigureAwait(false) switch
         {
             true => (null, true),
@@ -240,7 +243,7 @@ public sealed partial class SplitDownloadRepairService
             if (SoundMatch.IsQuiet(part))
                 continue;
             var place = SoundMatch.Find(within, part);
-            if (place.Likeness < SoundMatch.Same)
+            if (place.Likeness < SoundMatch.Same || !SoundMatch.IsAsLoud(place))
                 return false;
             places.Add(place);
         }

@@ -26,6 +26,9 @@ public sealed record MediaStreamSummary(
     int? Height,
     TimeSpan? Duration)
 {
+    /// <summary>How many sound tracks there are, for example one per language.</summary>
+    public int AudioTracks { get; init; } = HasAudio ? 1 : 0;
+
     public bool IsVideoOnly => HasVideo && !HasAudio;
     public bool IsAudioOnly => HasAudio && !HasVideo;
     public bool HasBoth => HasVideo && HasAudio;
@@ -358,6 +361,7 @@ public sealed class FfmpegSplitMediaTool : ISplitMediaTool
 
             var hasVideo = false;
             var hasAudio = false;
+            var audioTracks = 0;
             string? videoCodec = null;
             string? audioCodec = null;
             int? width = null;
@@ -389,6 +393,7 @@ public sealed class FfmpegSplitMediaTool : ISplitMediaTool
                     else if (string.Equals(codecType, "audio", StringComparison.OrdinalIgnoreCase))
                     {
                         hasAudio = true;
+                        audioTracks++;
                         audioCodec ??= codecName;
                     }
                 }
@@ -405,7 +410,7 @@ public sealed class FfmpegSplitMediaTool : ISplitMediaTool
                 duration = TimeSpan.FromSeconds(seconds);
             }
 
-            return new MediaStreamSummary(hasVideo, hasAudio, videoCodec, audioCodec, width, height, duration);
+            return new MediaStreamSummary(hasVideo, hasAudio, videoCodec, audioCodec, width, height, duration) { AudioTracks = audioTracks };
         }
         catch
         {

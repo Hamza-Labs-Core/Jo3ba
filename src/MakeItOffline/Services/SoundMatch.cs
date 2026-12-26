@@ -22,12 +22,18 @@ internal static class SoundMatch
     // The parts of FirstDifference: short, so that a single word is not lost in what is the same around it
     private const int Moment = Rate / 4;
 
-    // What encoders change is under a twentieth of the sound's energy, and hiss below this level is nothing anybody said
+    // How much of the energy of the part may differ. Encoders change far less, but more where it is almost silent (measured:
+    // 0.0005 in general, 0.2 at a level of 75); a word that is missing there is all of it. Under Hiss is nothing anybody said
     private const double LargestDifference = 0.2;
-    private const double Hiss = 60;
+    private const double LargestFaintDifference = 0.5;
+    private const double Faint = 60;
+    private const double Hiss = 30;
 
     /// <summary>Where a part lies in a longer one, how alike it is there (1: the same, about 0: something else), and how much louder.</summary>
     internal readonly record struct Place(int Shift, double Likeness, double Gain);
+
+    /// <summary>Whether a copy is about as loud: encoding a sound again does not change that.</summary>
+    internal static bool IsAsLoud(Place place) => place.Gain is > 0.5 and < 2;
 
     /// <summary>The most similar place for <paramref name="part"/> in the longer <paramref name="within"/>.</summary>
     internal static Place Find(ReadOnlySpan<short> within, ReadOnlySpan<short> part)
@@ -88,7 +94,9 @@ internal static class SoundMatch
                     (smallest, energy) = (difference, own);
             }
 
-            if (smallest > energy * LargestDifference && smallest > Hiss * Hiss * moment.Length)
+            // As loud as it is in the part, which a quieter copy must not hide
+            var level = Math.Sqrt(smallest / moment.Length) / place.Gain;
+            if (level > Hiss && smallest > energy * (level > Faint ? LargestDifference : LargestFaintDifference))
                 return start;
         }
 

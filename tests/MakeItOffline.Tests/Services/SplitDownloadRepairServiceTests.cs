@@ -746,14 +746,14 @@ public sealed class SplitDownloadRepairServiceTests : IDisposable
     }
 
     public static TheoryData<string> Kept => ["short", "long", "silent", "broken", "unreadable piece", "sound of its own", "only picture",
-        "another sound", "one other word", "other last seconds", "sound ends early", "no sound to compare", "hanging"];
+        "another sound", "one other word", "a quiet word is missing", "much quieter", "two sound tracks", "other last seconds", "sound ends early", "no sound to compare", "hanging"];
 
     [Theory]
     [MemberData(nameof(Kept))]
     public async Task DeleteLeftovers_ShouldKeepAPiece_TheFinishedFileDoesNotReplace(string why)
     {
         var tool = new FakeSplitMediaTool();
-        var piece = why switch { "unreadable piece" => null, "sound of its own" => Whole(), "only picture" => Picture(720), _ => Sound() };
+        var piece = why switch { "unreadable piece" => null, "sound of its own" => Whole(), "only picture" => Picture(720), "two sound tracks" => Sound() with { AudioTracks = 2 }, _ => Sound() };
         var finished = why switch { "short" => Whole(500), "long" => Whole(700), "silent" => Picture(1080), "broken" => null, _ => Whole() };
         var seeded = await SeedLeftoverAsync(tool, piece, finished);
         switch (why)
@@ -764,6 +764,13 @@ public sealed class SplitDownloadRepairServiceTests : IDisposable
             case "one other word":
                 // Between the places that are compared first
                 tool.Sounds[seeded.Finished] = at => at / 2000 == 200 * 4 ? SoundOf(2)(at) : SoundOf(1)(at);
+                break;
+            case "a quiet word is missing":
+                tool.Sounds[seeded.Piece] = at => at / 2000 == 200 * 4 ? (short)(SoundOf(1)(at) / 60) : SoundOf(1)(at);
+                tool.Sounds[seeded.Finished] = at => at / 2000 == 200 * 4 ? (short)0 : (short)(SoundOf(1)(at) * 0.6);
+                break;
+            case "much quieter":
+                tool.Sounds[seeded.Finished] = at => (short)(SoundOf(1)(at) / 10);
                 break;
             case "other last seconds":
                 tool.Probes[seeded.Finished] = Whole(598);
@@ -944,8 +951,14 @@ public sealed class SplitDownloadRepairServiceTests : IDisposable
         (await service.VerifyAndDeleteOriginalsAsync(pair)).Success.Should().BeFalse("it could be a piece of that download");
         context.Remove(waiting);
         await context.SaveChangesAsync();
-        tool.Probes[piece] = Picture(720) with { Height = null };
-        (await service.VerifyAndDeleteOriginalsAsync(pair)).Success.Should().BeFalse("its resolution is not known");
+        foreach (var unknown in (int?[])[null, 0])
+        {
+            tool.Probes[piece] = Picture(720) with { Height = unknown };
+            (await service.VerifyAndDeleteOriginalsAsync(pair)).Success.Should().BeFalse("its resolution is not known");
+        }
+
+        FfmpegSplitMediaTool.ParseProbeJson("""{"streams":[{"codec_type":"audio","codec_name":"aac"},{"codec_type":"audio","codec_name":"aac"}],"format":{"duration":"9.5"}}""")!
+            .AudioTracks.Should().Be(2);
         File.Exists(piece).Should().BeTrue();
 
         tool.Probes[piece] = Picture(720);
