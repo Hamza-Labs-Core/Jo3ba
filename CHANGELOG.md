@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.41] - 2026-12-26
+
 ### Added
 
 - **Queue → Terminal** has a tab **Library changes** with what Jo3ba did to your files and library: renames, moves,

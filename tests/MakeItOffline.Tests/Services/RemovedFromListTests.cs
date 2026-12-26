@@ -659,8 +659,9 @@ public sealed class RemovedFromListTests : IDisposable
         await CheckOnlyAsync(service, Check.Background, channelId, null);
 
         Task renaming;
-        Task<IDisposable> next;
-        using (await LibraryFileMoves.ScanAsync())
+        Task<IDisposable>? next = null;
+        var scan = await LibraryFileMoves.ScanAsync();
+        try
         {
             renaming = service.RunAfterChecksAsync();
             await Task.Delay(1500);
@@ -669,9 +670,15 @@ public sealed class RemovedFromListTests : IDisposable
             next.IsCompleted.Should().BeFalse("scans one after another would keep the rename waiting for ever");
             FilesIn(folder).Should().Equal("youtube video #remove00001.jpg", "youtube video #remove00001.mp4");
         }
+        finally
+        {
+            // Other tests rename too
+            scan.Dispose();
+            if (next != null)
+                (await next).Dispose();
+        }
 
         await renaming.WaitAsync(TimeSpan.FromSeconds(60));
-        (await next).Dispose();
         FilesIn(folder).Should().Equal("Video remove00001.jpg", "Video remove00001.mp4");
     });
 
