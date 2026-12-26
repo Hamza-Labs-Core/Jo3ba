@@ -298,7 +298,7 @@ public partial class TerminalService : ShownObject
 
     /// <summary>
     /// Adds a line to the terminal "Library changes" (thread-safe), which opens with the first line, takes nobody's place
-    /// and stays. <see cref="LibraryChangesLog"/> writes to it.
+    /// and stays until it is closed; the next change opens it again. <see cref="LibraryChangesLog"/> writes to it.
     /// </summary>
     public void WriteLibraryChange(string line)
     {
@@ -317,12 +317,13 @@ public partial class TerminalService : ShownObject
         Volatile.Write(ref _libraryChangesScheduled, 0);
         if (_libraryChangesTerminal is not { } terminal)
         {
-            // Idle and taken: no operation gets it, and closing the finished ones leaves it
+            // Idle and taken: no operation gets it
             terminal = _libraryChangesTerminal = new TerminalInstance
             {
                 Id = Guid.NewGuid().ToString(),
                 Title = Loc.T("Terminal.LibraryChanges"),
                 IsTaken = true,
+                IsLibraryChanges = true,
                 LastUsed = DateTime.UtcNow
             };
             var selected = SelectedTerminal;
@@ -350,7 +351,7 @@ public partial class TerminalService : ShownObject
 
         Dispatcher.UIThread.Post(() =>
         {
-            if (terminal.CanClose && !terminal.IsTaken)
+            if (terminal.CanClose && (!terminal.IsTaken || terminal.IsLibraryChanges))
                 RemoveSession(terminal);
         });
     }
@@ -429,11 +430,14 @@ public partial class TerminalService : ShownObject
     /// </summary>
     public void ClearCompleted()
     {
-        Dispatcher.UIThread.Post(() =>
-        {
-            foreach (var terminal in Sessions.Where(t => !t.IsTaken && t.Status != TerminalStatus.Running).ToList())
-                RemoveSession(terminal);
-        });
+        Dispatcher.UIThread.Post(RemoveFinished);
+    }
+
+    /// <summary>Closes the finished sessions and "Library changes". On the UI thread.</summary>
+    internal void RemoveFinished()
+    {
+        foreach (var terminal in Sessions.Where(t => t.IsLibraryChanges || (!t.IsTaken && t.Status != TerminalStatus.Running)).ToList())
+            RemoveSession(terminal);
     }
 
     private void RemoveSession(TerminalInstance terminal)
@@ -441,6 +445,8 @@ public partial class TerminalService : ShownObject
         var wasSelected = SelectedTerminal == terminal;
         terminal.PropertyChanged -= OnSessionChanged;
         Sessions.Remove(terminal);
+        if (terminal == _libraryChangesTerminal)
+            _libraryChangesTerminal = null;
         if (terminal.SlotIndex < 0)
             Terminals.Remove(terminal);
         else
@@ -544,7 +550,10 @@ public partial class TerminalInstance : ShownObject
     [NotifyPropertyChangedFor(nameof(CanClose))]
     private TerminalStatus _status = TerminalStatus.Idle;
 
-    public bool CanClose => Status is TerminalStatus.Completed or TerminalStatus.Failed;
+    /// <summary>The terminal of <see cref="TerminalService.WriteLibraryChange"/>: no operation, so it can always be closed.</summary>
+    public bool IsLibraryChanges { get; init; }
+
+    public bool CanClose => IsLibraryChanges || Status is TerminalStatus.Completed or TerminalStatus.Failed;
 
     /// <summary>
     /// Called when Status changes - notifies that StatusBrush also changed

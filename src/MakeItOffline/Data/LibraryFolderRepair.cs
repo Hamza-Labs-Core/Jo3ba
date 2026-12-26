@@ -126,9 +126,16 @@ public sealed class LibraryFolderRepair
         }
 
         if (channelCount + playlistCount > 0)
+        {
             await context.SaveChangesAsync(cancellationToken);
-        _logger.LogInformation("Library folder repair: {Channels} channels and {Playlists} playlists received a folder",
-            channelCount, playlistCount);
+            _logger.LogInformation("Library folder repair: {Channels} channels and {Playlists} playlists received a folder",
+                channelCount, playlistCount);
+        }
+        else
+        {
+            _logger.LogInformation("Library folders checked: no channel or playlist needed one");
+        }
+
         return (channelCount, playlistCount);
     }
 

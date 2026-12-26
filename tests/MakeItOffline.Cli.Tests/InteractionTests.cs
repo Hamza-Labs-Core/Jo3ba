@@ -520,7 +520,9 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
         await other.RunAsync("click", "button:View update output");
         var text = await other.RunAsync("text");
         text.Should().Contain("yt-dlp update").And.Contain("missing-yt-dlp").And.Contain("Update failed.");
-        await other.RunAsync("click", "button:Close terminal");
+        // A backup at the start may have opened "Library changes" beside it
+        await other.RunAsync("click", "button:Close terminal[1]");
+        await other.RunAsync("click", "button:Clear finished");
         await other.RunAsync("wait", "text:No tool output yet");
     }
 
