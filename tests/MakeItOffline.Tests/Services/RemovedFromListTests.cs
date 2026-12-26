@@ -305,7 +305,11 @@ public sealed class RemovedFromListTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(elsewhere, old + ".jpg"), "kept elsewhere");
         // Windows lets only some accounts make a link
         if (!OperatingSystem.IsWindows())
+        {
             Directory.CreateSymbolicLink(Path.Combine(root, "backup"), elsewhere);
+            // This one is followed, but the file in it is recorded for another video, by its real path
+            Directory.CreateSymbolicLink(Path.Combine(root, ".thumbs"), elsewhere);
+        }
         await using (var context = _factory.CreateDbContext())
         {
             var stored = await context.Videos.OrderBy(v => v.Url).ToListAsync();
@@ -315,6 +319,7 @@ public sealed class RemovedFromListTests : IDisposable
             stored[0].SubtitleFiles.Add(new SubtitleFile { LanguageCode = "ar", Format = "srt", FilePath = Path.Combine(root, "Archive", "Subtitles", old + ".Part3.ar.srt") });
             stored[1].FilePath = Path.Combine(root, old + ".Part2.mp4");
             stored[1].ThumbnailFilePath = Path.Combine(root, old + ".Part2.jpg");
+            stored[1].SeparateFiles = Path.Combine(elsewhere, old + ".jpg");
             stored[2].FilePath = Path.Combine(root, "Archive", old + ".mp4");
             context.Videos.Add(new Video
             {

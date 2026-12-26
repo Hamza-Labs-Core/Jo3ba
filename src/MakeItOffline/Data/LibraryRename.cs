@@ -216,8 +216,14 @@ public sealed partial class LibraryRename
         }
 
         // Also a file this entry has recorded stays when it is named after another video there: both find it as it is
-        var named = FilesNamedAfter(plannedPath, id).Concat(RecordedFiles(video)).ToLookup(file => otherMedia.Any(media => GoesWith(file, media)));
-        var moves = PlanFileRenames(video, newStem, [.. others.SelectMany(RecordedFiles), .. named[true]], named: named[false].ToList());
+        var recorded = others.SelectMany(RecordedFiles).Select(RealPath).ToList();
+        var named = FilesNamedAfter(plannedPath, id).Concat(RecordedFiles(video)).ToLookup(file =>
+        {
+            var real = RealPath(file);
+            return recorded.Any(r => AppPaths.SameStoredPath(r, real)) ||
+                otherMedia.Any(media => GoesWith(file, media) || GoesWith(real, RealPath(media)));
+        });
+        var moves = PlanFileRenames(video, newStem, named[true].ToList(), named: named[false].ToList());
         foreach (var entry in copies.Prepend(video))
             moves = moves.ConvertAll(move => move with { Save = to => { move.Save(to); Follow(entry, move.From, to); } });
         foreach (var copy in copies)
@@ -274,7 +280,17 @@ public sealed partial class LibraryRename
     /// <summary>Every file a library entry has recorded.</summary>
     private static IEnumerable<string> RecordedFiles(Video video) =>
         new[] { video.FilePath, video.ThumbnailFilePath, video.ThumbnailUrl, video.InfoJsonPath, video.PartialFilePath }
-            .Concat(video.SubtitleFiles.Select(s => s.FilePath)).Concat(SeparateFiles.Read(video.SeparateFiles)).OfType<string>();
+            .Concat(video.SubtitleFiles.Select(s => s.FilePath)).Concat(SeparateFiles.Read(video.SeparateFiles)).OfType<string>()
+            .Where(Path.IsPathFullyQualified);
+
+    /// <summary>Where a file is when its folder is a link, so that one file recorded by two paths is known as one.</summary>
+    private static string RealPath(string file)
+    {
+        var folder = new DirectoryInfo(Path.GetDirectoryName(file) ?? file);
+        return folder.LinkTarget != null && folder.ResolveLinkTarget(returnFinalTarget: true) is { } target
+            ? Path.Combine(target.FullName, Path.GetFileName(file))
+            : file;
+    }
 
     /// <summary>Every record a library entry has of a file follows it.</summary>
     private static void Follow(Video video, string from, string to)
