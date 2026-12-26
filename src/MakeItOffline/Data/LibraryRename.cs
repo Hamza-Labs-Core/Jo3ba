@@ -300,27 +300,23 @@ public sealed partial class LibraryRename
 
         public string OfFolder(string folder) => Folder(folder, 0);
 
+        /// <summary>
+        /// Whether two paths can be one file. Other casing is another file on some disks and the same file on others, on
+        /// every system: what can be another video's file is left alone.
+        /// </summary>
         public bool Same(string? stored, string path) => Same(stored, path, SamePlace);
 
-        /// <summary>As <see cref="Same(string?, string)"/>, but on macOS other casing can be another file: some disks tell them apart.</summary>
+        /// <summary>Whether two paths are surely one file.</summary>
         public bool SameExactly(string? stored, string path) => Same(stored, path, AppPaths.SameStoredPath);
 
         /// <summary>Whether a record names the file that was just moved: one still there under other casing is another file.</summary>
         public bool Moved(string? stored, string from) => SameExactly(stored, from) || (Same(stored, from) && !File.Exists(stored));
 
-        /// <summary>Whether two paths of files that are there name one file.</summary>
-        public bool SameOnDisk(string a, string b) => SameExactly(a, b) || (Same(a, b) && !CasingMatters(a));
-
-        /// <summary>Whether the disk tells names apart by casing: then a file that is there is not found in other casing.</summary>
-        private static bool CasingMatters(string file) =>
-            !File.Exists(Path.Combine(Path.GetDirectoryName(file)!, string.Concat(Path.GetFileName(file).Select(c => char.IsUpper(c) ? char.ToLowerInvariant(c) : char.ToUpperInvariant(c)))));
-
         private bool Same(string? stored, string path, Func<string?, string?, bool> same) =>
             !string.IsNullOrEmpty(stored) && Path.IsPathFullyQualified(stored) && (same(stored, path) || same(Of(stored), Of(path)));
 
-        /// <summary>As <see cref="AppPaths.SameStoredPath(string?, string?)"/>; upper and lower case are also one name on macOS.</summary>
         public static bool SamePlace(string? a, string? b) =>
-            AppPaths.SameStoredPath(a, b) || (OperatingSystem.IsMacOS() && a != null && string.Equals(a, b, StringComparison.OrdinalIgnoreCase));
+            AppPaths.SameStoredPath(a, b) || (!string.IsNullOrEmpty(a) && string.Equals(a, b, StringComparison.OrdinalIgnoreCase));
 
         private string Folder(string folder, int links)
         {
@@ -506,8 +502,9 @@ public sealed partial class LibraryRename
         {
             if (string.IsNullOrEmpty(path) || !File.Exists(path))
                 return;
-            // "Talk.en.srt" and "Talk.EN.srt" are two files on Linux, and on some disks of a Mac
-            var existing = moves.FirstOrDefault(m => places.SameOnDisk(m.From, path));
+            // "Talk.en.srt" and "Talk.EN.srt" can be two files. When they are one after all, the second move of a rename by
+            // ID fails and everything is put back; an ordinary rename takes them for one file on a Mac, as most disks there do.
+            var existing = moves.FirstOrDefault(m => places.SameExactly(m.From, path) || (named == null && OperatingSystem.IsMacOS() && places.Same(m.From, path)));
             if (existing != null)
             {
                 // The same file is recorded twice (e.g. a subtitle also found beside it): both records follow it
@@ -519,7 +516,7 @@ public sealed partial class LibraryRename
             var name = Path.GetFileName(path);
             if (!name.StartsWith(oldStem, StringComparison.OrdinalIgnoreCase))
                 return;
-            if (shared.Any(s => places.Same(s, path)))
+            if (shared.Any(s => named == null ? places.SameExactly(s, path) : places.Same(s, path)))
                 return;
             // A file with a name of its own is named after the video only when the whole video name is in it
             if (SeparateFiles.Contains(video, path) && name.Length > oldStem.Length && char.IsLetterOrDigit(name[oldStem.Length]))
