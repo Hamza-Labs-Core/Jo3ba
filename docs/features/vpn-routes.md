@@ -45,7 +45,7 @@ The **VPN route** selector is available in the top-bar Add Download dialog, Add 
 
 Queue items show their active server or Direct status. The job's terminal records the server and loopback endpoint used for each attempt and every server switch. Partial downloads can continue after a switch.
 
-For subscriptions, a named route is used for subscription checks and jobs queued by that subscription. Jobs queued with **App default** join the automatic pool when they run. A check on the pool tries up to three connections. To change an existing channel's or playlist's route, use **VPN route…** in its menu in Subscriptions.
+For subscriptions, a named route is used for subscription checks and jobs queued by that subscription. Jobs queued with **App default** join the automatic pool when they run. While a check reads a list, Jo3ba changes the server underneath yt-dlp when a connection fails or stays silent for 15 seconds: yt-dlp asks for the same page again and the list continues there. The check's terminal shows each change. This holds for connections Jo3ba runs itself, not for manual gateways. When YouTube blocks a server, the check starts again on another one, up to three times. To change an existing channel's or playlist's route, use **VPN route…** in its menu in Subscriptions.
 
 A routed download never goes through a proxy as well: the route replaces the proxy of **Settings → Network**, and the proxy list is used only by downloads without a route (Direct, or App default when no route is set up). The route's short timeout and retries replace the ones in **Advanced: timeouts, retries and IP**, and that section's source address and IP version are left out, because they could not reach the route's gateway on this computer.
 

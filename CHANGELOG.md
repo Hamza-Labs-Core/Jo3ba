@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.43] - 2026-12-26
+
+### Fixed
+
+- A check that reads a long channel through the VPN continues at the same page when the VPN connection fails. Before, it
+  started over at page 1 on every new server, so channels with thousands of videos could fail again and again. The
+  check's terminal shows each change of server.
+
 ## [1.0.0-beta.42] - 2026-12-26
 
 ### Added

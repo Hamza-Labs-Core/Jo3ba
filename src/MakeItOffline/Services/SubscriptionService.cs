@@ -156,7 +156,9 @@ public partial class SubscriptionService : ISubscriptionService
     {
         var routes = CheckRoutes(vpnRoute, _settings.VpnGateways);
         var takesFromList = SettingsProxy.List(_settings) != null && (routes[0] == null || VpnRoutes.IsDirect(routes[0]));
-        if (routes.Count == 1 && !takesFromList && !(ReadsPart(range) && ChannelTabs.IsHome(url)))
+        // A connection Jo3ba runs gets the address of its relay (CheckRouteSession) when the check starts
+        var isRelayed = _vpnGatewayManager != null && _settings.ManagedVpnRoutes.Any(r => r.Name.Equals(routes[0], StringComparison.OrdinalIgnoreCase));
+        if (routes.Count == 1 && !takesFromList && !isRelayed && !(ReadsPart(range) && ChannelTabs.IsHome(url)))
             command.Show(url, CreateFetchOptions(routes[0], range, order, files));
     }
 
@@ -222,7 +224,6 @@ public partial class SubscriptionService : ISubscriptionService
         CancellationToken cancellationToken,
         CheckCommandLog? command)
     {
-        RunResult<VideoData>? last = null;
         var routes = CheckRoutes(vpnRoute, _settings.VpnGateways);
         if (routes[0] == null || VpnRoutes.IsDirect(routes[0]))
         {
@@ -242,52 +243,29 @@ public partial class SubscriptionService : ISubscriptionService
             return await _ytdl.RunVideoDataFetchAsync(url, overrideOptions: direct, ct: cancellationToken);
         }
 
-        // A connection is a slot, not a server. After rotating it, starting it again picks a new
-        // server. Exhaust untried connections first, then allow two more attempts on Proton slots.
-        // Manual gateways never rotate. A pinned slot stays pinned and we never fall back to Direct.
-        var candidates = routes.OfType<string>().ToList();
-        var rotating = _vpnGatewayManager == null ? [] : candidates.Where(name =>
-            _settings.ManagedVpnRoutes.Any(r => r.IsProtonPool && r.Name.Equals(name, StringComparison.OrdinalIgnoreCase))).ToList();
+        using var session = new CheckRouteSession(_vpnGatewayManager, _settings, routes.OfType<string>(), url, _logger);
+        RunResult<VideoData>? last = null;
         var failures = 0;
-        var maxTries = candidates.Count + (rotating.Count > 0 ? 2 : 0);
-        for (var attempt = 0; attempt < maxTries && failures < 3; attempt++)
+        // Each round reads the list from its start. Within one, the relay may use many more servers.
+        for (var round = 0; round < session.MaxTries && failures < 3; round++)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (candidates.Count == 0)
-                candidates.AddRange(rotating);
-            using var lease = _vpnGatewayManager == null ? null :
-                await _vpnGatewayManager.LeaseRouteAsync(candidates.ToArray(), cancellationToken);
-            var route = lease?.Route ?? candidates[0];
-            candidates.Remove(route);
-
-            if (_vpnGatewayManager != null)
-            {
-                var started = await _vpnGatewayManager.EnsureRouteRunningAsync(route, cancellationToken);
-                if (!started.Success)
-                {
-                    _logger.LogWarning("Check route unavailable: Route={Route}, URL={Url}, Error={Error}", route, url, started.ErrorMessage ?? "");
-                    last = new RunResult<VideoData>(false, [$"ERROR: VPN route unavailable: '{route}'. {started.ErrorMessage}"], null!);
-                    await _vpnGatewayManager.RotateRouteAsync(route, blocked: false, nameof(YtDlpErrorType.VpnRouteUnavailable), cancellationToken);
-                    continue;
-                }
-
-                var unhealthy = await _vpnGatewayManager.CheckRouteHealthAsync(route, fresh: false, cancellationToken);
-                if (unhealthy != null)
-                {
-                    _logger.LogWarning("Check route does not answer: Route={Route}, URL={Url}, Error={Error}", route, url, unhealthy);
-                    last = new RunResult<VideoData>(false, [$"ERROR: VPN route unavailable: '{route}'. {unhealthy}"], null!);
-                    await _vpnGatewayManager.RotateRouteAsync(route, blocked: false, nameof(YtDlpErrorType.VpnRouteUnavailable), cancellationToken);
-                    continue;
-                }
-            }
-
-            _logger.LogInformation("Checking through route: Route={Route}, URL={Url}", route ?? VpnRoutes.Direct, url);
+            if (await session.NextAsync(cancellationToken) is not { } route)
+                break;
+            _logger.LogInformation("Checking through route: Route={Route}, URL={Url}", route, url);
             var options = createOptions(route);
+            await using var relay = session.StartRelay(moved => command?.Note(moved), cancellationToken);
+            if (relay != null)
+                VpnRoutes.ApplyRelay(options, relay.Endpoint);
             command?.Show(url, options);
             var result = await _ytdl.RunVideoDataFetchAsync(url, overrideOptions: options, ct: cancellationToken);
+            // Ends a move still going on, so that the route below is the one the fetch ended on
+            if (relay != null)
+                await relay.DisposeAsync();
             if (result.Success && result.Data != null)
             {
-                _workingRoute = route;
+                _workingRoute = session.Route;
+                if (relay is { Moves: > 0 })
+                    _logger.LogInformation("Check read its list through several servers: Moves={Moves}, URL={Url}", relay.Moves, url);
                 return result;
             }
 
@@ -297,12 +275,11 @@ public partial class SubscriptionService : ISubscriptionService
                 return result;
             if (errorType != YtDlpErrorType.VpnRouteUnavailable)
                 failures++;
-            if (_vpnGatewayManager != null)
-                await _vpnGatewayManager.RotateRouteAsync(route, DownloadService.IsServerBlock(url, errorType), errorType.ToString(), cancellationToken);
-            _logger.LogWarning("Check failed on route {Route} ({ErrorType})", route, errorType);
+            _logger.LogWarning("Check failed on route {Route} ({ErrorType})", session.Route ?? route, errorType);
+            await session.LeaveAsync(DownloadService.IsServerBlock(url, errorType), errorType.ToString(), cancellationToken);
         }
 
-        return last ?? new RunResult<VideoData>(false, ["ERROR: No route available for the check."], null!);
+        return last ?? new RunResult<VideoData>(false, [session.Problem ?? "ERROR: No route available for the check."], null!);
     }
 
     /// <inheritdoc />

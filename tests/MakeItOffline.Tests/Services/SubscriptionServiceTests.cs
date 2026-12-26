@@ -956,7 +956,8 @@ public class SubscriptionServiceTests : IDisposable
 
         result.Success.Should().BeTrue();
         result.NewVideos.Should().ContainSingle();
-        runner.FetchCalls.Should().ContainSingle().Which.Options!.Proxy.Should().Be("socks5h://127.0.0.1:18120");
+        runner.FetchCalls.Should().ContainSingle().Which.Options!.Proxy.Should().StartWith("socks5h://127.0.0.1:").And.NotEndWith(":18120", "the relay can change the server while yt-dlp runs");
+        runner.FetchCalls[0].Options!.ExtractorRetries.ToString().Should().Be("10", "giving up on a page loses all pages before it");
         vpn.Verify(v => v.RotateRouteAsync("Proton 1", false, nameof(YtDlpErrorType.VpnRouteUnavailable), It.IsAny<CancellationToken>()), Times.Once);
         var saved = (await _channelRepository.GetByIdAsync(channel.Id))!;
         saved.LastCheckError.Should().BeNull();
@@ -981,7 +982,7 @@ public class SubscriptionServiceTests : IDisposable
         var result = await service.CheckPlaylistForNewVideosStreamingAsync(playlist.Id, _ => { });
 
         result.Success.Should().BeFalse();
-        runner.FetchCalls.Should().HaveCount(3).And.OnlyContain(c => c.Options!.Proxy == "socks5h://127.0.0.1:18120");
+        runner.FetchCalls.Should().HaveCount(3).And.OnlyContain(c => c.Options!.Proxy!.StartsWith("socks5h://127.0.0.1:"));
         var saved = (await _playlistRepository.GetByIdAsync(playlist.Id))!;
         saved.LastCheckError.Should().Contain("Host unreachable");
         saved.IsSourceMissing.Should().BeFalse();

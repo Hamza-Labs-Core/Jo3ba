@@ -19,4 +19,7 @@ internal sealed class CheckCommandLog(Action<string> log, Models.AppSettings set
         _last = line;
         log(line);
     }
+
+    /// <summary>What happens to the route while the command runs.</summary>
+    public void Note(string line) => log($"[{DateTime.Now:HH:mm:ss}] {line}");
 }
