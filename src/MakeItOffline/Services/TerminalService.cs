@@ -311,10 +311,13 @@ public partial class TerminalService : ShownObject
         _ = Task.Delay(TerminalInstance.FlushInterval).ContinueWith(_ => Dispatcher.UIThread.Post(() => ShowLibraryChanges()), TaskScheduler.Default);
     }
 
-    /// <summary>Shows the lines that wait. On the UI thread.</summary>
-    internal TerminalInstance ShowLibraryChanges()
+    /// <summary>Shows the lines that wait, if any. On the UI thread.</summary>
+    internal TerminalInstance? ShowLibraryChanges()
     {
         Volatile.Write(ref _libraryChangesScheduled, 0);
+        // The run before may have shown the line this one was for: a tab closed since then stays closed
+        if (_libraryChanges.IsEmpty)
+            return _libraryChangesTerminal;
         if (_libraryChangesTerminal is not { } terminal)
         {
             // Idle and taken: no operation gets it

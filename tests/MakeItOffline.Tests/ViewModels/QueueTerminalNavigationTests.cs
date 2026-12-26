@@ -62,7 +62,7 @@ public sealed class QueueTerminalNavigationTests : IDisposable
         var active = _terminals.GetActiveCount();
 
         _terminals.WriteLibraryChange("first");
-        var changes = _terminals.ShowLibraryChanges();
+        var changes = _terminals.ShowLibraryChanges()!;
         _terminals.WriteLibraryChange("second");
         _terminals.ShowLibraryChanges().Should().BeSameAs(changes);
 
@@ -75,8 +75,9 @@ public sealed class QueueTerminalNavigationTests : IDisposable
         _terminals.RemoveFinished();
         _terminals.Sessions.Should().NotContain(changes);
         _terminals.Terminals.Should().NotContain(changes);
+        _terminals.ShowLibraryChanges().Should().BeNull("nothing changed since it was closed");
         _terminals.WriteLibraryChange("third");
-        var next = _terminals.ShowLibraryChanges();
+        var next = _terminals.ShowLibraryChanges()!;
         next.Should().NotBeSameAs(changes);
         next.Output.Should().Be($"third{Environment.NewLine}");
         _terminals.RemoveFinished();
