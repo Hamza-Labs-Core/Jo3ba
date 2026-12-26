@@ -506,6 +506,21 @@ public sealed class DownloadRouteFailureTests : IDisposable
     }
 
     [Fact]
+    public async Task APinnedProtonConnection_StopsAtOnce_WhenItsStartFailsOnThisComputer()
+    {
+        _settings.VpnGateways = "Proton 1=socks5h://127.0.0.1:18121";
+        var manager = new Mock<IVpnGatewayManager>();
+        manager.Setup(m => m.EnsureRouteRunningAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>())).ReturnsAsync((false, "The disk is full."));
+        manager.Setup(m => m.GetRoutes()).Returns([new ManagedVpnRoute { Name = "Proton 1", IsProtonPool = true, Port = 18121, ServerUntried = true }]);
+        var item = new DownloadItem { Url = Url, VpnRoute = "Proton 1" };
+
+        (await CreateService(new FakeYtDlpRunner(), manager.Object).DownloadVideoAsync(item)).Should().BeFalse();
+
+        manager.Verify(m => m.EnsureRouteRunningAsync("Proton 1", It.IsAny<CancellationToken>()), Times.Once);
+        item.ErrorType.Should().Be(YtDlpErrorType.VpnRouteUnavailable);
+    }
+
+    [Fact]
     public async Task APinnedProtonConnection_StopsAfterThreeServers()
     {
         _settings.VpnGateways = "Proton 1=socks5h://127.0.0.1:18121";
