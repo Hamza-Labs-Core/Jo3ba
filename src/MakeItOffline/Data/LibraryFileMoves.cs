@@ -34,17 +34,14 @@ internal static class LibraryFileMoves
         return new Turn(() => Interlocked.Decrement(ref _scans));
     }
 
-    /// <summary>For the files of one video renamed in the background: waits until no scan runs.</summary>
+    /// <summary>For the files of one video renamed in the background: waits until no scan runs. A scan that starts meanwhile comes after it.</summary>
     public static async Task<IDisposable> InBackgroundAsync()
     {
-        while (true)
-        {
-            await Background.WaitAsync().ConfigureAwait(false);
-            if (Volatile.Read(ref _scans) == 0)
-                return new Turn(() => Background.Release());
-            Background.Release();
+        await Background.WaitAsync().ConfigureAwait(false);
+        // The scans that run need nothing more to end
+        while (Volatile.Read(ref _scans) != 0)
             await Task.Delay(100).ConfigureAwait(false);
-        }
+        return new Turn(() => Background.Release());
     }
 
     /// <summary>
