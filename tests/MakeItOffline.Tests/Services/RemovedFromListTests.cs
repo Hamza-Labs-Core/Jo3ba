@@ -436,6 +436,72 @@ public sealed class RemovedFromListTests : IDisposable
     });
 
     [Fact]
+    public Task ARelativeLinkInALinkedLibrary_ShouldStartFromItsRealFolder() => InFolderAsync(async root =>
+    {
+        // Windows lets only some accounts make a link
+        if (OperatingSystem.IsWindows())
+            return;
+        const string old = "youtube video #remove00001";
+        var (channelId, _) = await SeedAsync();
+        var archive = Path.Combine(root, "disk", "archive");
+        Directory.CreateDirectory(archive);
+        Directory.CreateDirectory(Path.Combine(root, "disk", "Talks"));
+        Directory.CreateDirectory(Path.Combine(root, "home"));
+        Directory.CreateSymbolicLink(Path.Combine(root, "home", "library"), Path.Combine(root, "disk", "Talks"));
+        Directory.CreateSymbolicLink(Path.Combine(root, "disk", "Talks", "current"), "../archive");
+        await File.WriteAllTextAsync(Path.Combine(archive, old + ".mp4"), "video");
+        await AddTwoAsync(channelId, old, Path.Combine(root, "home", "library", "current", old + ".mp4"), Path.Combine(archive, old + ".mp4"));
+
+        (await CheckAsync(Check.Background, channelId, null)).Should().BeEmpty();
+
+        FilesIn(archive).Should().Equal(old + ".mp4");
+    });
+
+    [Fact]
+    public Task APictureInALinkedSubFolder_ShouldStayWithTheVideoItIsNamedAfter() => InFolderAsync(async root =>
+    {
+        // Windows lets only some accounts make a link
+        if (OperatingSystem.IsWindows())
+            return;
+        const string old = "youtube video #remove00001";
+        var (channelId, _) = await SeedAsync();
+        var talks = Path.Combine(root, "disk", "Talks");
+        var pictures = Path.Combine(root, "pictures");
+        Directory.CreateDirectory(talks);
+        Directory.CreateDirectory(pictures);
+        Directory.CreateSymbolicLink(Path.Combine(root, "library"), Path.Combine(root, "disk"));
+        Directory.CreateSymbolicLink(Path.Combine(talks, ".thumbs"), pictures);
+        foreach (var file in new[] { Path.Combine(talks, old + ".mp4"), Path.Combine(talks, old + ".Part2.mp4"),
+                     Path.Combine(pictures, old + ".jpg"), Path.Combine(pictures, old + ".Part2.jpg") })
+            await File.WriteAllTextAsync(file, "text");
+        await AddTwoAsync(channelId, old, Path.Combine(root, "library", "Talks", old + ".mp4"), Path.Combine(talks, old + ".Part2.mp4"));
+
+        (await CheckAsync(Check.Background, channelId, null)).Should().BeEmpty();
+
+        Directory.GetFiles(talks).Select(Path.GetFileName).Should().BeEquivalentTo("Video remove00001.mp4", old + ".Part2.mp4");
+        FilesIn(pictures).Should().BeEquivalentTo("Video remove00001.jpg", old + ".Part2.jpg");
+    });
+
+    /// <summary>Gives the first video of the list the file <paramref name="own"/>, and adds another video with <paramref name="other"/>.</summary>
+    private async Task AddTwoAsync(int? channelId, string title, string own, string other)
+    {
+        await using var context = _factory.CreateDbContext();
+        var stored = await context.Videos.OrderBy(v => v.Url).FirstAsync();
+        stored.Title = title;
+        stored.FilePath = own;
+        context.Videos.Add(new Video
+        {
+            Url = "https://www.youtube.com/watch?v=another0001",
+            Title = "Another",
+            ChannelId = channelId,
+            Status = DownloadStatus.Complete,
+            FilePath = other,
+            CreatedAt = DateTime.UtcNow
+        });
+        await context.SaveChangesAsync();
+    }
+
+    [Fact]
     public Task SubtitlesThatDifferOnlyInCase_ShouldBothBeRenamed() => InFolderAsync(async folder =>
     {
         // Elsewhere the two names are one file

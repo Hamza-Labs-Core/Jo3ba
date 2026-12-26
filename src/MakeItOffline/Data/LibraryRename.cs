@@ -210,8 +210,7 @@ public sealed partial class LibraryRename
 
         others.RemoveAll(o => copyIds.Contains(o.Id));
         var otherMedia = others.Select(o => o.FilePath).OfType<string>().Where(f => f.Length > 0).ToList();
-        bool GoesWithAnother(string file) =>
-            otherMedia.Any(media => GoesWith(file, media) || GoesWith(places.Of(file), places.Of(media)));
+        bool GoesWithAnother(string file) => otherMedia.Any(media => GoesWith(file, media, places));
         if (GoesWithAnother(plannedPath))
         {
             _logger.LogInformation("The files of VideoId={VideoId} keep their name: another entry has a file of the same name there", videoId);
@@ -265,15 +264,19 @@ public sealed partial class LibraryRename
     /// Whether a file is named after another video ("#abc.Part2-poster.jpg" and "#abc.Part2.mp4") and is beside it or in
     /// a sub-folder there.
     /// </summary>
-    private static bool GoesWith(string file, string media)
+    private static bool GoesWith(string file, string media, RealPlaces places)
     {
         var name = Path.GetFileName(file);
         var stem = Path.GetFileNameWithoutExtension(media);
         if (!name.StartsWith(stem, StringComparison.OrdinalIgnoreCase) || (name.Length > stem.Length && char.IsLetterOrDigit(name[stem.Length])))
             return false;
-        var folder = Path.GetDirectoryName(file);
-        var place = Path.GetDirectoryName(media);
-        return AppPaths.SameStoredPath(folder, place) || AppPaths.SameStoredPath(Path.GetDirectoryName(folder), place);
+        if (Path.GetDirectoryName(file) is not { Length: > 0 } folder || Path.GetDirectoryName(media) is not { Length: > 0 } mediaFolder)
+            return false;
+        // A sub-folder can be a link to another place: it is still a sub-folder where the link is
+        var place = places.OfFolder(mediaFolder);
+        var real = places.OfFolder(folder);
+        return AppPaths.SameStoredPath(real, place) || AppPaths.SameStoredPath(Path.GetDirectoryName(real), place) ||
+            (Path.GetDirectoryName(folder) is { Length: > 0 } parent && AppPaths.SameStoredPath(places.OfFolder(parent), place));
     }
 
     /// <summary>Every file a library entry has recorded.</summary>
@@ -293,7 +296,9 @@ public sealed partial class LibraryRename
         private readonly Dictionary<string, string> _folders = new(StringComparer.Ordinal);
 
         public string Of(string file) =>
-            Path.GetDirectoryName(file) is { Length: > 0 } folder ? Path.Combine(Folder(folder, 0), Path.GetFileName(file)) : file;
+            Path.GetDirectoryName(file) is { Length: > 0 } folder ? Path.Combine(OfFolder(folder), Path.GetFileName(file)) : file;
+
+        public string OfFolder(string folder) => Folder(folder, 0);
 
         public bool Same(string? stored, string path) =>
             !string.IsNullOrEmpty(stored) && Path.IsPathFullyQualified(stored) &&
@@ -305,10 +310,12 @@ public sealed partial class LibraryRename
                 return folder;
             if (_folders.TryGetValue(folder, out var known))
                 return known;
-            var info = new DirectoryInfo(folder);
+            // The parent first: a link such as "../archive" starts from where its folder really is
+            var here = Path.Combine(Folder(parent, links), Path.GetFileName(folder));
+            var info = new DirectoryInfo(here);
             return _folders[folder] = info.LinkTarget != null && info.ResolveLinkTarget(returnFinalTarget: false) is { } target
                 ? Folder(Path.TrimEndingDirectorySeparator(target.FullName), links + 1)
-                : Path.Combine(Folder(parent, links), Path.GetFileName(folder));
+                : here;
         }
     }
 
