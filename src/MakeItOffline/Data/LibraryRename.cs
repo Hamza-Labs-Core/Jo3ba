@@ -308,12 +308,12 @@ public sealed partial class LibraryRename
         /// <summary>Whether a record names the file that was just moved: one still there under other casing is another file.</summary>
         public bool Moved(string? stored, string from) => SameExactly(stored, from) || (Same(stored, from) && !File.Exists(stored));
 
-        /// <summary>Whether two paths of files that are there name one file: two names in one folder that differ in casing are two.</summary>
-        public bool SameOnDisk(string a, string b) =>
-            SameExactly(a, b) || (Same(a, b) && !(IsListed(a) && IsListed(b) && Path.GetFileName(a) != Path.GetFileName(b)));
+        /// <summary>Whether two paths of files that are there name one file.</summary>
+        public bool SameOnDisk(string a, string b) => SameExactly(a, b) || (Same(a, b) && !CasingMatters(a));
 
-        private static bool IsListed(string file) =>
-            Directory.EnumerateFiles(Path.GetDirectoryName(file)!).Any(f => Path.GetFileName(f) == Path.GetFileName(file));
+        /// <summary>Whether the disk tells names apart by casing: then a file that is there is not found in other casing.</summary>
+        private static bool CasingMatters(string file) =>
+            !File.Exists(Path.Combine(Path.GetDirectoryName(file)!, string.Concat(Path.GetFileName(file).Select(c => char.IsUpper(c) ? char.ToLowerInvariant(c) : char.ToUpperInvariant(c)))));
 
         private bool Same(string? stored, string path, Func<string?, string?, bool> same) =>
             !string.IsNullOrEmpty(stored) && Path.IsPathFullyQualified(stored) && (same(stored, path) || same(Of(stored), Of(path)));
