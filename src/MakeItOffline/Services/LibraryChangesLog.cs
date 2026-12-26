@@ -21,6 +21,7 @@ public sealed class LibraryChangesLog(Action<string> write) : ILogEventSink
         "Renamed file {From}", "Renamed channel", "Renamed playlist", "Renamed video:", "Renamed folder {From}", "Could not rename",
         "Could not put {To} back", "Could not put folder", "Renamed the files of {Done}", "Did not rename the files",
         "Gave {Undone}", "Thumbnail renamed",
+        "Title of a video without one",
         // Places
         "Moved {From} to {To}", "Moved {Moved}", "Moved {Kind}", "Moved the files of", "Did not move {File}", "Could not move {",
         "Removed empty folder", "Deleted the empty folder",
@@ -33,7 +34,7 @@ public sealed class LibraryChangesLog(Action<string> write) : ILogEventSink
         "Conversion started", "Conversion completed", "Conversion failed", "Conversion cancelled", "Conversion exception",
         "Clips of video", "Could not cut", "Part {Part} cut", "Removed {Count} slices",
         // Scans and repairs
-        "File scan", "File matched", "File gone", "File of a clip gone", "Tidy files:", "Repairing split download", "Split download",
+        "File scan", "File matched", "Thumbnail matched", "File gone", "File of a clip gone", "Tidy files:", "Repairing split download", "Split download",
         "Deleted {Deleted} split", "Verified merged file", "Cleanup refused",
         // Library in and out
         "Library import completed", "Imported {Imported} videos", "Exported library folder", "Exported {Kind}", "Exported {VideoCount} videos",

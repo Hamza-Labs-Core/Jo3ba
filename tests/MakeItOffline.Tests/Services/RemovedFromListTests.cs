@@ -662,39 +662,13 @@ public sealed class RemovedFromListTests : IDisposable
         await CheckAsync(Check.Background, channelId, null);
 
         FilesIn(folder).Should().Equal("Video remove00001.ar.srt", "Video remove00001.info.json", "Video remove00001.jpg",
-            "Video remove00001.mp4", "Video remove00001.webp", "youtube video #remove00001.webp");
+            "Video remove00001.mp4", "Video remove00001.webp", "youtube video #remove00001.jpg", "youtube video #remove00001.webp");
         (await File.ReadAllTextAsync(Path.Combine(folder, "Video remove00001.webp"))).Should().Be("newer");
         (await File.ReadAllTextAsync(Path.Combine(folder, "youtube video #remove00001.webp"))).Should().Be("older");
         var video = await FirstVideoAsync();
         video.FilePath.Should().Be(Path.Combine(folder, "Video remove00001.mp4"));
-        video.ThumbnailFilePath.Should().Be(Path.Combine(folder, "Video remove00001.jpg"));
+        video.ThumbnailFilePath.Should().Be(Path.Combine(folder, "youtube video #remove00001.jpg"), "that is the picture of this video");
         _shown.Should().Contain("    Kept its name, another file already has the new one: youtube video #remove00001.webp");
-    });
-
-    [Fact]
-    public Task APictureOfAnotherVideo_ShouldNotBecomeThisOnes() => InFolderAsync(async folder =>
-    {
-        var channelId = await SeedNamedAfterIdAsync(folder, (".mp4", "video"), (".jpg", "same"));
-        var theirs = Path.Combine(folder, "Video remove00001.jpg");
-        await File.WriteAllTextAsync(theirs, "same");
-        await using (var context = _factory.CreateDbContext())
-        {
-            context.Videos.Add(new Video
-            {
-                Url = "https://www.youtube.com/watch?v=another0001",
-                Title = "Another",
-                ThumbnailFilePath = theirs,
-                CreatedAt = DateTime.UtcNow
-            });
-            await context.SaveChangesAsync();
-        }
-
-        await CheckAsync(Check.Background, channelId, null);
-
-        FilesIn(folder).Should().Equal("Video remove00001.jpg", "Video remove00001.mp4", "youtube video #remove00001.jpg");
-        await using var after = _factory.CreateDbContext();
-        (await after.Videos.FirstAsync(v => v.Url.EndsWith("remove00001"))).ThumbnailFilePath
-            .Should().Be(Path.Combine(folder, "youtube video #remove00001.jpg"));
     });
 
     [Theory]

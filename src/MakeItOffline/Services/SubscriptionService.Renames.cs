@@ -2,7 +2,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Models;
@@ -17,7 +16,7 @@ namespace MakeItOffline.Avalonia.Services;
 public partial class SubscriptionService
 {
     /// <summary>What a check left to rename.</summary>
-    private sealed record FileRenames(string Name, SubscriptionFileCheck Files, CancellationToken Stop);
+    private sealed record FileRenames(string Name, SubscriptionFileCheck Files);
 
     private readonly object _renamesGate = new();
     private List<FileRenames> _fileRenames = [];
@@ -32,12 +31,12 @@ public partial class SubscriptionService
     /// <inheritdoc />
     public Task RunAfterChecksAsync() => Task.WhenAll(RenameFilesOfChecksAsync(), ReadCommentsOfChecksAsync());
 
-    private void LeaveFilesToRename(string name, SubscriptionFileCheck files, CancellationToken cancellationToken)
+    private void LeaveFilesToRename(string name, SubscriptionFileCheck files)
     {
         if (files.NamedAfterId.Count == 0)
             return;
         lock (_renamesGate)
-            _fileRenames.Add(new FileRenames(name, files, cancellationToken));
+            _fileRenames.Add(new FileRenames(name, files));
     }
 
     private Task RenameFilesOfChecksAsync()
@@ -75,14 +74,14 @@ public partial class SubscriptionService
             // Files that kept their name before are tried again, but shown only when that changes
             if (videos.Any(video => !_keptNames.ContainsKey(video.Id)))
                 Log($"[{DateTime.Now:HH:mm:ss}] {check.Name}: {videos.Count} videos have files named after their ID");
-            for (var i = 0; i < videos.Count && !check.Stop.IsCancellationRequested; i++)
+            for (var i = 0; i < videos.Count; i++)
             {
                 var video = videos[i];
                 NamedAfterIdResult? result;
                 try
                 {
-                    // Not stopped halfway through a video
-                    result = await _videoRepository.RenameFilesNamedAfterIdAsync(video, _settings, check.Files, CancellationToken.None).ConfigureAwait(false);
+                    // The check has finished, so its time limit is not theirs
+                    result = await _videoRepository.RenameFilesNamedAfterIdAsync(video, _settings, check.Files).ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -111,8 +110,6 @@ public partial class SubscriptionService
                 Log($"  Not renamed: {result.OldName} → {result.NewName}: {problem}");
             }
 
-            if (check.Stop.IsCancellationRequested)
-                log?.Line($"[{DateTime.Now:HH:mm:ss}] Stopped; the next check renames the rest");
             _logger.LogInformation("Files of a check renamed: Source={Name}, Videos={Count}, Renamed={Renamed}, Kept={Kept}",
                 check.Name, videos.Count, renamed, kept);
         }

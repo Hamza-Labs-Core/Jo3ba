@@ -240,7 +240,7 @@ public sealed partial class LibraryRename
     /// Renames the files of a video that are named after its ID ("youtube video #abc.mp4"). No other video's file has
     /// that name, so every file named after it goes along, whatever its type and whichever sub-folder it is in. Other
     /// entries of the same video that have the same file follow it. A picture or other file that already has the new name
-    /// stays and stops nothing: the one named after the ID keeps its name, or is deleted when both are the same.
+    /// stays and stops nothing: the one named after the ID then keeps its name, and stays this video's.
     /// </summary>
     /// <param name="plannedPath">The file the name was made for: nothing is renamed when the video has another one now.</param>
     /// <param name="nameIsProof">Whether a video's file must keep the ID in its name
@@ -296,39 +296,22 @@ public sealed partial class LibraryRename
         {
             Func<FileRename, FileRename> follow = move => move with { Save = to => { move.Save(to); Follow(entry, move.From, to, places); } };
             moves = moves.ConvertAll(move => follow(move));
-            taken = taken.ConvertAll(move => follow(move));
         }
 
-        // The same file under both names: the entries take the one with the right name, unless it is another video's
-        var doubles = new List<FileRename>();
-        if (taken.Count > 0)
-        {
-            var owned = (await EntriesWithFilesNamedAsync(context, videoId, newStem, cancellationToken)).SelectMany(RecordedFiles).ToList();
-            foreach (var file in taken)
-            {
-                if (!owned.Any(other => places.Same(other, file.To)) && SameContent(file.From, file.To))
-                    doubles.Add(file);
-            }
-        }
         foreach (var copy in copies)
         {
             if (FileNameRefresh.IsTitleOfId(copy.OriginalTitle ?? copy.Title, id))
                 copy.SetTitleFromSite(video.OriginalTitle ?? video.Title);
         }
 
-        foreach (var file in doubles)
-            file.Save(file.To);
         var folder = Path.GetDirectoryName(plannedPath)!;
         var current = listings.IsCurrent(folder);
         var done = await MoveAndSaveAsync(context, moves, videoId, newStem, cancellationToken);
-        // Only now: the library no longer names them
-        foreach (var file in doubles)
-            DeleteDouble(file);
         listings.Renamed(folder, current);
-        var kept = taken.Except(doubles).Select(file => Path.GetFileName(file.From)).ToList();
+        var kept = taken.Select(file => Path.GetFileName(file.From)).ToList();
         _logger.LogInformation(
-            "Renamed the files of VideoId={VideoId}, named after its ID, to {Name}: FilesRenamed={Files}, OtherEntries={Copies}, Kept={Kept}, Doubles={Doubles}",
-            videoId, newStem, done, copies.Count, kept.Count, doubles.Count);
+            "Renamed the files of VideoId={VideoId}, named after its ID, to {Name}: FilesRenamed={Files}, OtherEntries={Copies}, Kept={Kept}",
+            videoId, newStem, done, copies.Count, kept.Count);
         return new NamedAfterIdResult(true, Path.GetFileName(plannedPath), newName, done, kept);
     }
 
@@ -349,64 +332,6 @@ public sealed partial class LibraryRename
                 EF.Functions.Like(v.PartialFilePath!, like, AppPaths.LikeEscape) ||
                 EF.Functions.Like(v.SeparateFiles!, like, AppPaths.LikeEscape)))
             .ToListAsync(cancellationToken);
-    }
-
-    /// <summary>
-    /// Whether two files hold the same. Not when one is a link, which may lead to the other, or cannot be read.
-    /// </summary>
-    private static bool SameContent(string first, string second)
-    {
-        try
-        {
-            if (new FileInfo(first).LinkTarget != null || new FileInfo(second).LinkTarget != null)
-                return false;
-            using var one = File.OpenRead(first);
-            using var two = File.OpenRead(second);
-            return SameContent(one, two);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
-
-    private static bool SameContent(FileStream one, FileStream two)
-    {
-        if (one.Length != two.Length)
-            return false;
-        byte[] left = new byte[81920], right = new byte[81920];
-        while (true)
-        {
-            var read = one.ReadAtLeast(left, left.Length, throwOnEndOfStream: false);
-            var same = two.ReadAtLeast(right, right.Length, throwOnEndOfStream: false);
-            if (read != same || !left.AsSpan(0, read).SequenceEqual(right.AsSpan(0, same)))
-                return false;
-            if (read < left.Length)
-                return true;
-        }
-    }
-
-    private void DeleteDouble(FileRename file)
-    {
-        try
-        {
-            // Compared again with both held open: another program may have written one of them meanwhile. The one that
-            // stays cannot be changed or deleted before the other is gone, nor that one be written.
-            using var stays = new FileStream(file.To, FileMode.Open, FileAccess.Read, FileShare.Read);
-            using var goes = new FileStream(file.From, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-            if (!SameContent(stays, goes))
-            {
-                _logger.LogInformation("The files of a video kept: {File} is no longer the same as {Same}", file.From, file.To);
-                return;
-            }
-
-            File.Delete(file.From);
-            _logger.LogInformation("Deleted {File}: {Same} is the same file", file.From, file.To);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _logger.LogWarning("Could not delete {File}, a copy of {Same}: {Error}", file.From, file.To, ex.Message);
-        }
     }
 
     /// <summary>The files beside a video, and in the sub-folders there, whose name is the video's with something after it.</summary>

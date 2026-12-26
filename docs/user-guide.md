@@ -338,8 +338,7 @@ channel or playlist with **Download profile…** → **Its own file names** in i
   (pictures, subtitles, dubbed tracks, info files, descriptions), also in sub-folders. The video stays downloaded.
   - **Queue → Operations** and **Terminal** show each rename, and why a video kept its name: another video already has
     that name, or the file is open in another program.
-  - A picture or other file that already has the right name stays as it is. The one named after the ID is deleted when
-    both are exactly the same, and keeps its name when they differ.
+  - A picture or other file that already has the right name stays as it is, and the one named after the ID keeps its name.
 
 ---
 
