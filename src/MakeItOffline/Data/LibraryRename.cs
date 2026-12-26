@@ -193,6 +193,7 @@ public sealed partial class LibraryRename
             .Where(v => v.Id != videoId && (withSubtitle.Contains(v.Id) ||
                 EF.Functions.Like(v.FilePath!, like, AppPaths.LikeEscape) ||
                 EF.Functions.Like(v.ThumbnailFilePath!, like, AppPaths.LikeEscape) ||
+                EF.Functions.Like(v.ThumbnailUrl!, like, AppPaths.LikeEscape) ||
                 EF.Functions.Like(v.InfoJsonPath!, like, AppPaths.LikeEscape) ||
                 EF.Functions.Like(v.PartialFilePath!, like, AppPaths.LikeEscape) ||
                 EF.Functions.Like(v.SeparateFiles!, like, AppPaths.LikeEscape)))
@@ -217,9 +218,10 @@ public sealed partial class LibraryRename
 
         var named = FilesNamedAfter(plannedPath, id).Where(file => !otherMedia.Any(media => GoesWith(file, media))).ToList();
         var moves = PlanFileRenames(video, newStem, [.. others.SelectMany(RecordedFiles)], named: named);
+        foreach (var entry in copies.Prepend(video))
+            moves = moves.ConvertAll(move => move with { Save = to => { move.Save(to); Follow(entry, move.From, to); } });
         foreach (var copy in copies)
         {
-            moves = moves.ConvertAll(move => move with { Save = to => { move.Save(to); Follow(copy, move.From, to); } });
             if (FileNameRefresh.IsTitleOfId(copy.OriginalTitle ?? copy.Title, id))
                 copy.SetTitleFromSite(video.OriginalTitle ?? video.Title);
         }
@@ -235,9 +237,10 @@ public sealed partial class LibraryRename
     {
         var folder = Path.GetDirectoryName(videoPath)!;
         var stem = Path.GetFileNameWithoutExtension(videoPath);
-        // The folders for thumbnails and data can be hidden. A folder that is a link leads to files kept elsewhere.
+        // The folders for thumbnails and data can be hidden, and can be links to another drive. Any other folder that is
+        // a link leads to files that are not this video's.
         var folders = Directory.EnumerateDirectories(folder, "*", Options(ignoreInaccessible: true))
-            .Where(sub => new DirectoryInfo(sub).LinkTarget == null);
+            .Where(sub => CompanionFilePlacer.IsSubFolderName(Path.GetFileName(sub)) || new DirectoryInfo(sub).LinkTarget == null);
         // When a folder of the video's own files cannot be read now, nothing is renamed: they would be left behind
         return folders.Prepend(folder)
             .SelectMany(place => Directory.EnumerateFiles(place, stem + "*",
@@ -270,7 +273,7 @@ public sealed partial class LibraryRename
 
     /// <summary>Every file a library entry has recorded.</summary>
     private static IEnumerable<string> RecordedFiles(Video video) =>
-        new[] { video.FilePath, video.ThumbnailFilePath, video.InfoJsonPath, video.PartialFilePath }
+        new[] { video.FilePath, video.ThumbnailFilePath, video.ThumbnailUrl, video.InfoJsonPath, video.PartialFilePath }
             .Concat(video.SubtitleFiles.Select(s => s.FilePath)).Concat(SeparateFiles.Read(video.SeparateFiles)).OfType<string>();
 
     /// <summary>Every record a library entry has of a file follows it.</summary>
@@ -280,6 +283,9 @@ public sealed partial class LibraryRename
             video.FilePath = to;
         if (AppPaths.SameStoredPath(video.ThumbnailFilePath, from))
             video.ThumbnailFilePath = to;
+        // A thumbnail found on disk can be recorded here
+        if (AppPaths.SameStoredPath(video.ThumbnailUrl, from))
+            video.ThumbnailUrl = to;
         if (AppPaths.SameStoredPath(video.InfoJsonPath, from))
             video.InfoJsonPath = to;
         if (AppPaths.SameStoredPath(video.PartialFilePath, from))
@@ -377,7 +383,7 @@ public sealed partial class LibraryRename
     /// Files not named after the video stay as they are, and so do those in <paramref name="shared"/>.
     /// </summary>
     /// <param name="taken">Gets the files whose new name is taken, which then stay; without it nothing is renamed at all.</param>
-    /// <param name="named">More files that are known to be named after this video.</param>
+    /// <param name="named">The files named after this video, when the caller chose them; otherwise they are looked for.</param>
     private static List<FileRename> PlanFileRenames(Video video, string title, IReadOnlyList<string> shared, List<string>? taken = null,
         IReadOnlyList<string>? named = null)
     {
@@ -399,7 +405,7 @@ public sealed partial class LibraryRename
         Add(video.PartialFilePath, path => video.PartialFilePath = path);
         foreach (var subtitle in video.SubtitleFiles)
             Add(subtitle.FilePath, path => subtitle.FilePath = path);
-        foreach (var companion in MisplacedVideoMover.CompanionFiles(video).Concat(named ?? []))
+        foreach (var companion in named?.Concat(SeparateFiles.OnDisk(video)) ?? MisplacedVideoMover.CompanionFiles(video))
             Add(companion, path => SeparateFiles.Follow(video, [(companion, path)]));
 
         foreach (var move in moves.ToList())

@@ -226,6 +226,7 @@ public sealed class RemovedFromListTests : IDisposable
             stored.Title = old;
             stored.FilePath = Path.Combine(folder, old + ".mp4");
             stored.ThumbnailFilePath = Path.Combine(folder, ".thumbs", old + ".jpg");
+            stored.ThumbnailUrl = stored.ThumbnailFilePath;
             stored.InfoJsonPath = Path.Combine(folder, ".data", old + ".info.json");
             stored.SubtitleFiles.Add(new SubtitleFile { LanguageCode = "ar", Format = "srt", FilePath = Path.Combine(folder, old + ".ar.srt") });
             await context.SaveChangesAsync();
@@ -238,6 +239,7 @@ public sealed class RemovedFromListTests : IDisposable
         var video = await after.Videos.Include(v => v.SubtitleFiles).OrderBy(v => v.Url).FirstAsync();
         video.FilePath.Should().Be(Path.Combine(folder, "Video remove00001.mp4"));
         video.ThumbnailFilePath.Should().Be(Path.Combine(folder, ".thumbs", "Video remove00001.jpg"));
+        video.ThumbnailUrl.Should().Be(video.ThumbnailFilePath);
         video.InfoJsonPath.Should().Be(Path.Combine(folder, ".data", "Video remove00001.info.json"));
         video.SubtitleFiles.Should().ContainSingle().Which.FilePath.Should().Be(Path.Combine(folder, "Video remove00001.ar.srt"));
     });
@@ -288,7 +290,7 @@ public sealed class RemovedFromListTests : IDisposable
         const string old = "youtube video #remove00001";
         var (channelId, _) = await SeedAsync();
         string[] own = [".mp4", ".jpg", ".Part3.jpg"];
-        // The files of the second video, and of the third, which has one in "covers" recorded and is in "Archive"
+        // The files of the second video, of the third in "Archive", and of one that has a file in "covers" recorded
         string[] theirs =
         [
             old + ".Part2.mp4", old + ".Part2.jpg", old + ".Part2-poster.jpg", old + ".Part2.en.srt", "covers/" + old + ".Part2.png",
@@ -311,7 +313,15 @@ public sealed class RemovedFromListTests : IDisposable
             stored[1].FilePath = Path.Combine(root, old + ".Part2.mp4");
             stored[1].ThumbnailFilePath = Path.Combine(root, old + ".Part2.jpg");
             stored[2].FilePath = Path.Combine(root, "Archive", old + ".mp4");
-            stored[2].SeparateFiles = Path.Combine(root, "covers", old + ".png");
+            context.Videos.Add(new Video
+            {
+                Url = "https://www.youtube.com/watch?v=another0004",
+                Title = "Another talk",
+                Status = DownloadStatus.Complete,
+                FilePath = Path.Combine(root, "Another talk.mp4"),
+                SeparateFiles = Path.Combine(root, "covers", old + ".png"),
+                CreatedAt = DateTime.UtcNow
+            });
             context.Videos.Add(new Video
             {
                 Url = "https://www.youtube.com/watch?v=another0003",
