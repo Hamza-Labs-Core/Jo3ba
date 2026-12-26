@@ -199,7 +199,7 @@ public sealed partial class LibraryRename
                 EF.Functions.Like(v.SeparateFiles!, like, AppPaths.LikeEscape)))
             .ToListAsync(cancellationToken);
         var places = new RealPlaces();
-        var copyIds = others.Where(o => places.Same(o.FilePath, plannedPath)).Select(o => o.Id).ToList();
+        var copyIds = others.Where(o => places.SameExactly(o.FilePath, plannedPath)).Select(o => o.Id).ToList();
         var copies = copyIds.Count == 0 ? [] : await context.Videos.Include(v => v.SubtitleFiles)
             .Where(v => copyIds.Contains(v.Id)).ToListAsync(cancellationToken);
         if (copies.Any(c => (c.Url != video.Url && (id == null || DuplicateDetectionService.ExtractId(c.Url) != id)) || nameIsProof(c)))
@@ -219,7 +219,7 @@ public sealed partial class LibraryRename
 
         // Also a file this entry has recorded stays when it is named after another video there: both find it as it is
         var recorded = others.SelectMany(RecordedFiles).ToList();
-        var named = FilesNamedAfter(plannedPath, id).Concat(RecordedFiles(video))
+        var named = FilesNamedAfter(plannedPath, id).Concat(copies.Prepend(video).SelectMany(RecordedFiles))
             .ToLookup(file => recorded.Any(other => places.Same(other, file)) || GoesWithAnother(file));
         var moves = PlanFileRenames(video, newStem, named[true].ToList(), named: named[false].ToList(), places: places);
         foreach (var entry in copies.Prepend(video))
@@ -300,9 +300,13 @@ public sealed partial class LibraryRename
 
         public string OfFolder(string folder) => Folder(folder, 0);
 
-        public bool Same(string? stored, string path) =>
-            !string.IsNullOrEmpty(stored) && Path.IsPathFullyQualified(stored) &&
-            (SamePlace(stored, path) || SamePlace(Of(stored), Of(path)));
+        public bool Same(string? stored, string path) => Same(stored, path, SamePlace);
+
+        /// <summary>As <see cref="Same(string?, string)"/>, but on macOS other casing can be another file: some disks tell them apart.</summary>
+        public bool SameExactly(string? stored, string path) => Same(stored, path, AppPaths.SameStoredPath);
+
+        private bool Same(string? stored, string path, Func<string?, string?, bool> same) =>
+            !string.IsNullOrEmpty(stored) && Path.IsPathFullyQualified(stored) && (same(stored, path) || same(Of(stored), Of(path)));
 
         /// <summary>As <see cref="AppPaths.SameStoredPath(string?, string?)"/>; upper and lower case are also one name on macOS.</summary>
         public static bool SamePlace(string? a, string? b) =>
@@ -326,20 +330,23 @@ public sealed partial class LibraryRename
     /// <summary>Every record a library entry has of a file follows it.</summary>
     private static void Follow(Video video, string from, string to, RealPlaces places)
     {
-        if (places.Same(video.FilePath, from))
+        if (Moved(video.FilePath))
             video.FilePath = to;
-        if (places.Same(video.ThumbnailFilePath, from))
+        if (Moved(video.ThumbnailFilePath))
             video.ThumbnailFilePath = to;
         // A thumbnail found on disk can be recorded here
-        if (places.Same(video.ThumbnailUrl, from))
+        if (Moved(video.ThumbnailUrl))
             video.ThumbnailUrl = to;
-        if (places.Same(video.InfoJsonPath, from))
+        if (Moved(video.InfoJsonPath))
             video.InfoJsonPath = to;
-        if (places.Same(video.PartialFilePath, from))
+        if (Moved(video.PartialFilePath))
             video.PartialFilePath = to;
-        foreach (var subtitle in video.SubtitleFiles.Where(s => places.Same(s.FilePath, from)))
+        foreach (var subtitle in video.SubtitleFiles.Where(s => Moved(s.FilePath)))
             subtitle.FilePath = to;
-        video.SeparateFiles = SeparateFiles.Map(video.SeparateFiles, path => places.Same(path, from) ? to : path);
+        video.SeparateFiles = SeparateFiles.Map(video.SeparateFiles, path => Moved(path) ? to : path);
+
+        // The file has moved by now: one that is still there under other casing is another file
+        bool Moved(string? stored) => places.SameExactly(stored, from) || (places.Same(stored, from) && !File.Exists(stored));
     }
 
     /// <summary>
@@ -449,14 +456,18 @@ public sealed partial class LibraryRename
 
         Add(video.FilePath, path => video.FilePath = path);
         Add(video.ThumbnailFilePath, path => video.ThumbnailFilePath = path);
-        // A thumbnail found on disk can be recorded here; a web address is no file
-        Add(video.ThumbnailUrl, path => video.ThumbnailUrl = path);
         Add(video.InfoJsonPath, path => video.InfoJsonPath = path);
         Add(video.PartialFilePath, path => video.PartialFilePath = path);
         foreach (var subtitle in video.SubtitleFiles)
             Add(subtitle.FilePath, path => subtitle.FilePath = path);
         foreach (var companion in named?.Concat(SeparateFiles.OnDisk(video)) ?? MisplacedVideoMover.CompanionFiles(video))
             Add(companion, path => SeparateFiles.Follow(video, [(companion, path)]));
+        // A thumbnail found on disk can be recorded here too: the record follows the picture, but does not move it
+        if (moves.FindIndex(m => places.Same(video.ThumbnailUrl, m.From)) is >= 0 and var picture)
+        {
+            var save = moves[picture].Save;
+            moves[picture] = moves[picture] with { Save = path => { save(path); video.ThumbnailUrl = path; } };
+        }
 
         foreach (var move in moves.ToList())
         {

@@ -242,6 +242,22 @@ public sealed class LibraryRenameTests : IDisposable
     }
 
     [Fact]
+    public async Task RenameVideoFile_ShouldNotMoveAPictureKeptElsewhere_ThatOnlyItsAddressNames()
+    {
+        var media = Write("Old talk.mp4");
+        var picture = Write(Path.Combine("shared pictures", "Old talk.jpg"));
+        var video = AddVideo("Old talk", media);
+        video.ThumbnailUrl = picture;
+        await _context.SaveChangesAsync();
+
+        await Rename().RenameVideoAsync(video.Id, "New talk", renameFile: true);
+
+        File.Exists(picture).Should().BeTrue("another video can use it");
+        await using var check = _factory.CreateDbContext();
+        (await check.Videos.SingleAsync()).ThumbnailUrl.Should().Be(picture);
+    }
+
+    [Fact]
     public async Task RenameVideoFile_ShouldRenameItsDubbedAudioAndSubtitlesInEveryLanguage()
     {
         var media = Write("Old talk.mp4");
