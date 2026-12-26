@@ -332,14 +332,42 @@ public sealed class VpnGatewayManagerProtonPoolTests : IDisposable
         (await manager.WhyNotKeepServerAsync(route, none, default)).Should().Contain("cooling down");
     }
 
-    private VpnGatewayManager CreateManager() => new(
+    [Fact]
+    public async Task StartingARoute_WhoseLocalPortAnotherProgramUses_ShouldFailAndStartNothing()
+    {
+        // A gateway left by an earlier session answers on the port: it must not pass for the new one
+        var starts = 0;
+        using var manager = CreateManager(() => starts++);
+        await manager.ConfigureProtonPoolAsync(PrivateKey, Servers(3), 1);
+        var route = _settings.ManagedVpnRoutes.Single();
+        using var leftover = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        leftover.Start();
+        route.Port = ((System.Net.IPEndPoint)leftover.LocalEndpoint).Port;
+
+        var result = await manager.EnsureRouteRunningAsync(route.Name);
+
+        result.Success.Should().BeFalse();
+        result.ErrorMessage.Should().Contain($"Port {route.Port} is in use by another program");
+        route.IsRunning.Should().BeFalse();
+        starts.Should().Be(0);
+
+        leftover.Stop();
+        await manager.EnsureRouteRunningAsync(route.Name);
+        starts.Should().Be(1, "a free port lets the gateway start");
+    }
+
+    private VpnGatewayManager CreateManager(Action? onStart = null) => new(
         _settings,
         _settingsService,
         new Mock<ILoggerService>().Object,
         httpClient: null,
         storageRoot: _storage,
         wireProxyPath: _wireProxyPath,
-        processStarter: _ => null,
+        processStarter: _ =>
+        {
+            onStart?.Invoke();
+            return null;
+        },
         searchSystemPath: false,
         servers: _servers);
 

@@ -388,18 +388,25 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
         {
             if (used.Contains(port))
                 continue;
-            try
-            {
-                var listener = new TcpListener(IPAddress.Loopback, port);
-                listener.Start();
-                listener.Stop();
+            if (IsPortFree(port))
                 return port;
-            }
-            catch (SocketException)
-            {
-            }
         }
         throw new IOException("No free loopback port is available for the VPN gateway.");
+    }
+
+    private static bool IsPortFree(int port)
+    {
+        try
+        {
+            var listener = new TcpListener(IPAddress.Loopback, port);
+            listener.Start();
+            listener.Stop();
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
     }
 
     private async Task WriteProxyConfigAsync(ManagedVpnRoute route, CancellationToken cancellationToken)
@@ -837,6 +844,11 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
             if (executable == null)
                 return FailRoute(route, "WireProxy is not installed.");
 
+            // Another program there would answer in the gateway's place, such as a gateway left by an earlier session
+            // with another server: the route would seem to run and to change servers, but never would
+            if (!IsPortFree(route.Port))
+                return FailRoute(route, $"Port {route.Port} is in use by another program. Close that program or restart Jo3ba.");
+
             var startInfo = new ProcessStartInfo
             {
                 FileName = executable,
@@ -871,7 +883,7 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
                     StopRoute(route.Name);
                     return FailRoute(route, string.IsNullOrWhiteSpace(output) ? "WireProxy exited during startup." : output);
                 }
-                if (await IsPortListeningAsync(route.Port, cancellationToken))
+                if (await IsPortListeningAsync(route.Port, cancellationToken) && !process.HasExited)
                 {
                     route.IsRunning = true;
                     route.IsBusy = false;

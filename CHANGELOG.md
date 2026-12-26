@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Interface language** has American English beside British English. With **Computer's language**, a computer set to
+  American English uses it.
+
+### Fixed
+
+- VPN connections that an earlier Jo3ba left running, after a crash for example, are stopped at the next start. They kept
+  the ports of the VPN routes, so every route went on using the server it had then: moving to another server had no
+  effect, and a route whose old server was gone never answered again.
+- A VPN route whose port another program uses says so, and no longer counts as running.
+- Those connections also kept the data folder in use, so it could not be renamed to Jo3ba.
+- The search box and the browser list for cookies are wide enough for long texts, such as those in Tamil and Russian.
+
 ## [1.0.0-beta.38] - 2026-12-24
 
 ### Added

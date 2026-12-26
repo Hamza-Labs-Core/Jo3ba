@@ -1008,8 +1008,12 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
             var second = new Video { Url = "https://www.youtube.com/watch?v=plorder0002", Title = "Alpha second in playlist", Status = DownloadStatus.Complete, DownloadedAt = DateTime.UtcNow.AddDays(-1), CreatedAt = DateTime.UtcNow };
             var third = new Video { Url = "https://www.youtube.com/watch?v=plorder0003", Title = "Middle third in playlist", Status = DownloadStatus.Complete, DownloadedAt = DateTime.UtcNow.AddDays(-2), CreatedAt = DateTime.UtcNow };
             context.Playlists.Add(playlist);
-            context.Videos.AddRange(first, second, third);
-            await context.SaveChangesAsync();
+            // One by one, and not in the playlist's order: neither the IDs nor the times may explain the order shown
+            foreach (var video in new[] { third, first, second })
+            {
+                context.Videos.Add(video);
+                await context.SaveChangesAsync();
+            }
 
             context.PlaylistVideos.AddRange(
                 new PlaylistVideo { PlaylistId = playlist.Id, Playlist = playlist, VideoId = first.Id, Video = first, Position = 0, AddedAt = DateTime.UtcNow },
