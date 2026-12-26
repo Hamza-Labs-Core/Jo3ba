@@ -352,6 +352,46 @@ public sealed class RemovedFromListTests : IDisposable
     }));
 
     [Fact]
+    public Task APictureRecordedByTwoPaths_ShouldBeRenamedOnce_AndFoundByBothEntries() => InFolderAsync(root => InFolderAsync(async pictures =>
+    {
+        // Windows lets only some accounts make a link
+        if (OperatingSystem.IsWindows())
+            return;
+        const string old = "youtube video #remove00001";
+        var (channelId, _) = await SeedAsync();
+        await File.WriteAllTextAsync(Path.Combine(root, old + ".mp4"), "video");
+        await File.WriteAllTextAsync(Path.Combine(pictures, old + ".jpg"), "picture");
+        Directory.CreateSymbolicLink(Path.Combine(root, ".thumbs"), pictures);
+        await using (var context = _factory.CreateDbContext())
+        {
+            var stored = await context.Videos.OrderBy(v => v.Url).FirstAsync();
+            stored.Title = old;
+            stored.FilePath = Path.Combine(root, old + ".mp4");
+            stored.ThumbnailFilePath = Path.Combine(pictures, old + ".jpg");
+            context.Videos.Add(new Video
+            {
+                Url = stored.Url,
+                Title = old,
+                ChannelId = channelId,
+                Status = DownloadStatus.Complete,
+                FilePath = stored.FilePath,
+                ThumbnailFilePath = Path.Combine(root, ".thumbs", old + ".jpg"),
+                SeparateFiles = Path.Combine(pictures, old + ".jpg"),
+                CreatedAt = DateTime.UtcNow
+            });
+            await context.SaveChangesAsync();
+        }
+
+        (await CheckAsync(Check.Background, channelId, null)).Should().BeEmpty();
+
+        FilesIn(pictures).Should().Equal("Video remove00001.jpg");
+        await using var after = _factory.CreateDbContext();
+        var both = await after.Videos.Where(v => v.Url.EndsWith("remove00001")).ToListAsync();
+        both.Should().HaveCount(2).And.OnlyContain(v => v.FilePath == Path.Combine(root, "Video remove00001.mp4") && File.Exists(v.ThumbnailFilePath));
+        both.Where(v => v.SeparateFiles != null).Should().ContainSingle().Which.SeparateFiles.Should().EndWith("Video remove00001.jpg");
+    }));
+
+    [Fact]
     public Task SubtitlesThatDifferOnlyInCase_ShouldBothBeRenamed() => InFolderAsync(async folder =>
     {
         // Elsewhere the two names are one file
