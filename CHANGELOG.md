@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.40] - 2026-12-25
+
 ### Fixed
 
 - A download whose VPN connection goes silent partway moves to another connection and continues from what it saved. It
