@@ -120,10 +120,10 @@ internal sealed class CheckRouteSession : IDisposable
             await LeaveAsync(blocked: false, nameof(YtDlpErrorType.VpnRouteUnavailable), token);
             var next = await NextAsync(token);
             note(next == null
-                ? $"VPN: {failed} stopped answering, and no other connection works."
+                ? Loc.F("CheckRoute.NoneLeft", failed)
                 : next == failed
-                    ? $"VPN: {failed} stopped answering; continuing at the same place {(rotates ? "on another server" : "after connecting again")}."
-                    : $"VPN: {failed} stopped answering; continuing at the same place on {next}.");
+                    ? Loc.F(rotates ? "CheckRoute.AnotherServer" : "CheckRoute.SameServer", failed)
+                    : Loc.F("CheckRoute.OtherConnection", failed, next));
             return next == null ? null : Gateway(next);
         }, _logger, cancellationToken);
     }

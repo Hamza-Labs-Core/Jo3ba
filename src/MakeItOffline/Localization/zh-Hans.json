@@ -5456,5 +5456,9 @@
   "Library.VideoMissingFallback": "视频在磁盘上缺失或在线不可用",
   "Library.NChanged": " 更改了 {0} 个。",
   "Library.NearDateUploaded": "已上传",
-  "OptionFile.ProfileFoldersLeftOut": "已从配置“{0}”中排除使用完整路径的文件夹。"
+  "OptionFile.ProfileFoldersLeftOut": "已从配置“{0}”中排除使用完整路径的文件夹。",
+  "CheckRoute.NoneLeft": "VPN：{0} 停止响应，且没有其他可用的连接。",
+  "CheckRoute.AnotherServer": "VPN：{0} 停止响应；正在另一台服务器上从同一位置继续。",
+  "CheckRoute.SameServer": "VPN：{0} 停止响应；重新连接后从同一位置继续。",
+  "CheckRoute.OtherConnection": "VPN：{0} 停止响应；正在通过 {1} 从同一位置继续。"
 }

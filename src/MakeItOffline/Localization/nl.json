@@ -5456,5 +5456,9 @@
   "Library.VideoMissingFallback": "De video ontbreekt op de schijf of is online niet beschikbaar",
   "Library.NChanged": " {0} gewijzigd.",
   "Library.NearDateUploaded": "Geüpload",
-  "OptionFile.ProfileFoldersLeftOut": "Mappen met een volledig pad zijn weggelaten uit het profiel “{0}”."
+  "OptionFile.ProfileFoldersLeftOut": "Mappen met een volledig pad zijn weggelaten uit het profiel “{0}”.",
+  "CheckRoute.NoneLeft": "VPN: {0} reageert niet meer en geen andere verbinding werkt.",
+  "CheckRoute.AnotherServer": "VPN: {0} reageert niet meer; gaat op dezelfde plek verder op een andere server.",
+  "CheckRoute.SameServer": "VPN: {0} reageert niet meer; gaat op dezelfde plek verder na opnieuw verbinden.",
+  "CheckRoute.OtherConnection": "VPN: {0} reageert niet meer; gaat op dezelfde plek verder via {1}."
 }

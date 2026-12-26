@@ -147,7 +147,7 @@ internal sealed class RouteRelay : IAsyncDisposable
                     return (gateway, reply, hop);
             }
 
-            await MoveAsync(hop, "could not connect");
+            await MoveAsync(hop, "Refused");
         }
     }
 
@@ -215,7 +215,7 @@ internal sealed class RouteRelay : IAsyncDisposable
         down.Close();
         up.Close();
         if (silent)
-            await MoveAsync(hop, "stopped answering");
+            await MoveAsync(hop, "Silent");
         await Task.WhenAll(requests, answers, silence);
 
         async Task<bool> WatchAsync()
