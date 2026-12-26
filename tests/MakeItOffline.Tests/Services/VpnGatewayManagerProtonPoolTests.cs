@@ -24,6 +24,7 @@ namespace MakeItOffline.Tests.Services;
 /// Proton pool connections: one stored key, the full server list in the database, at most 9 connections,
 /// and blocked servers never used again.
 /// </summary>
+[Collection("VPN gateway ports")]
 public sealed class VpnGatewayManagerProtonPoolTests : IDisposable
 {
     private const string PrivateKey = "pool-private-key";
@@ -402,6 +403,60 @@ public sealed class VpnGatewayManagerProtonPoolTests : IDisposable
             manager.StopAll();
             gateway?.Stop();
         }
+    }
+
+    [Fact]
+    public async Task AStartThatFailsOnThisComputer_ShouldKeepTheServer()
+    {
+        using var manager = CreateManager();
+        await manager.ConfigureProtonPoolAsync(PrivateKey, Servers(3), 1);
+        var route = _settings.ManagedVpnRoutes.Single();
+        await manager.EnsureRouteRunningAsync(route.Name);
+        var server = route.CurrentServer;
+        server.Should().NotBeNull();
+        // A folder in its place: the proxy file cannot be written
+        var proxyFile = Path.Combine(_storage, "configs", route.ConfigFileName + ".proxy");
+        File.Delete(proxyFile);
+        Directory.CreateDirectory(proxyFile);
+
+        (await manager.EnsureRouteRunningAsync(route.Name)).Success.Should().BeFalse();
+        await manager.RotateRouteAsync(route.Name, blocked: false, reason: nameof(YtDlpErrorType.VpnRouteUnavailable));
+
+        route.ServerUntried.Should().BeTrue();
+        route.CurrentServer.Should().Be(server);
+        manager.Cooldown.IsCooling(server!).Should().BeFalse();
+
+        // Once a start reaches the server, its failures count again
+        Directory.Delete(proxyFile);
+        await manager.EnsureRouteRunningAsync(route.Name);
+        await manager.RotateRouteAsync(route.Name, blocked: false, reason: nameof(YtDlpErrorType.VpnRouteUnavailable));
+        manager.Cooldown.IsCooling(server!).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task RemovingARouteWhileItStarts_ShouldLeaveNoGatewayAndNoFiles()
+    {
+        VpnGatewayManager? manager = null;
+        Task<bool>? removal = null;
+        Process? gateway = null;
+        using var created = manager = CreateManager(_ =>
+        {
+            removal = manager!.RemoveRouteAsync(_settings.ManagedVpnRoutes.Single().Name);
+            var program = StartWaitingProgram();
+            gateway = Process.GetProcessById(program.Id);
+            return program;
+        });
+        await manager.ConfigureProtonPoolAsync(PrivateKey, Servers(3), 1);
+        var route = _settings.ManagedVpnRoutes.Single();
+
+        (await manager.EnsureRouteRunningAsync(route.Name)).Success.Should().BeFalse();
+        (await removal!).Should().BeTrue();
+
+        using (gateway)
+            gateway!.WaitForExit(5000).Should().BeTrue("a removed route leaves no gateway running");
+        _settings.ManagedVpnRoutes.Should().BeEmpty();
+        _settings.VpnGateways.Should().NotContain(route.Name);
+        Directory.GetFiles(Path.Combine(_storage, "configs"), route.ConfigFileName + "*").Should().BeEmpty();
     }
 
     private string ProxyFile(ManagedVpnRoute route) =>

@@ -583,7 +583,8 @@ public partial class DownloadService
                     if (cancellationToken.IsCancellationRequested ||
                         route == null || item.ErrorType != YtDlpErrorType.VpnRouteUnavailable)
                         return false;
-                    if (server >= MaxServersPerPinnedRoute || !IsPoolConnection(route) || HasStartedRecording(item))
+                    // A start that failed on this computer fails with every server
+                    if (server >= MaxServersPerPinnedRoute || !IsPoolConnection(route) || ServerUntried(route) || HasStartedRecording(item))
                     {
                         DescribeNoRouteWorked(item, terminal, [route]);
                         return false;
@@ -3024,6 +3025,10 @@ public partial class DownloadService
     private bool IsPoolConnection(string route) =>
         (_vpnGatewayManager?.GetRoutes() ?? [])
             .Any(candidate => candidate.IsProtonPool && candidate.Name.Equals(route, StringComparison.OrdinalIgnoreCase));
+
+    private bool ServerUntried(string route) =>
+        (_vpnGatewayManager?.GetRoutes() ?? [])
+            .Any(candidate => candidate.ServerUntried && candidate.Name.Equals(route, StringComparison.OrdinalIgnoreCase));
 
     private static bool HasStartedRecording(DownloadItem item) => item.IsLiveRecording && item.DownloadedBytes > 0;
 

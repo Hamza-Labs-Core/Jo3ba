@@ -18,6 +18,7 @@ using Xunit;
 
 namespace MakeItOffline.Tests.Services;
 
+[Collection("VPN gateway ports")]
 public sealed class VpnGatewayManagerTests : IDisposable
 {
     private readonly string _root;
