@@ -275,8 +275,8 @@ public sealed partial class LibraryRename
         // A sub-folder can be a link to another place: it is still a sub-folder where the link is
         var place = places.OfFolder(mediaFolder);
         var real = places.OfFolder(folder);
-        return AppPaths.SameStoredPath(real, place) || AppPaths.SameStoredPath(Path.GetDirectoryName(real), place) ||
-            (Path.GetDirectoryName(folder) is { Length: > 0 } parent && AppPaths.SameStoredPath(places.OfFolder(parent), place));
+        return RealPlaces.SamePlace(real, place) || RealPlaces.SamePlace(Path.GetDirectoryName(real), place) ||
+            (Path.GetDirectoryName(folder) is { Length: > 0 } parent && RealPlaces.SamePlace(places.OfFolder(parent), place));
     }
 
     /// <summary>Every file a library entry has recorded.</summary>
@@ -302,7 +302,11 @@ public sealed partial class LibraryRename
 
         public bool Same(string? stored, string path) =>
             !string.IsNullOrEmpty(stored) && Path.IsPathFullyQualified(stored) &&
-            (AppPaths.SameStoredPath(stored, path) || AppPaths.SameStoredPath(Of(stored), Of(path)));
+            (SamePlace(stored, path) || SamePlace(Of(stored), Of(path)));
+
+        /// <summary>As <see cref="AppPaths.SameStoredPath(string?, string?)"/>; upper and lower case are also one name on macOS.</summary>
+        public static bool SamePlace(string? a, string? b) =>
+            AppPaths.SameStoredPath(a, b) || (OperatingSystem.IsMacOS() && a != null && string.Equals(a, b, StringComparison.OrdinalIgnoreCase));
 
         private string Folder(string folder, int links)
         {
@@ -488,7 +492,7 @@ public sealed partial class LibraryRename
             var name = Path.GetFileName(path);
             if (!name.StartsWith(oldStem, StringComparison.OrdinalIgnoreCase))
                 return;
-            if (shared.Any(s => AppPaths.SameStoredPath(s, path)))
+            if (shared.Any(s => places.Same(s, path)))
                 return;
             // A file with a name of its own is named after the video only when the whole video name is in it
             if (SeparateFiles.Contains(video, path) && name.Length > oldStem.Length && char.IsLetterOrDigit(name[oldStem.Length]))

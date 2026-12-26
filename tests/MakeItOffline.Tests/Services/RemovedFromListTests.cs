@@ -475,11 +475,34 @@ public sealed class RemovedFromListTests : IDisposable
                      Path.Combine(pictures, old + ".jpg"), Path.Combine(pictures, old + ".Part2.jpg") })
             await File.WriteAllTextAsync(file, "text");
         await AddTwoAsync(channelId, old, Path.Combine(root, "library", "Talks", old + ".mp4"), Path.Combine(talks, old + ".Part2.mp4"));
+        // Even when the first video has the other's picture recorded, by its real path
+        await using (var context = _factory.CreateDbContext())
+        {
+            (await context.Videos.SingleAsync(v => v.Title == old)).ThumbnailFilePath = Path.Combine(pictures, old + ".Part2.jpg");
+            await context.SaveChangesAsync();
+        }
 
         (await CheckAsync(Check.Background, channelId, null)).Should().BeEmpty();
 
         Directory.GetFiles(talks).Select(Path.GetFileName).Should().BeEquivalentTo("Video remove00001.mp4", old + ".Part2.mp4");
         FilesIn(pictures).Should().BeEquivalentTo("Video remove00001.jpg", old + ".Part2.jpg");
+    });
+
+    [Fact]
+    public Task AFileRecordedInOtherCasing_ShouldBeKnownAsTheSameFile() => InFolderAsync(async root =>
+    {
+        // On Linux these are two folders
+        if (OperatingSystem.IsLinux())
+            return;
+        const string old = "youtube video #remove00001";
+        var (channelId, _) = await SeedAsync();
+        Directory.CreateDirectory(Path.Combine(root, "Talks"));
+        await File.WriteAllTextAsync(Path.Combine(root, "Talks", old + ".mp4"), "video");
+        await AddTwoAsync(channelId, old, Path.Combine(root, "Talks", old + ".mp4"), Path.Combine(root, "talks", old + ".mp4"));
+
+        (await CheckAsync(Check.Background, channelId, null)).Should().BeEmpty();
+
+        FilesIn(Path.Combine(root, "Talks")).Should().Equal(old + ".mp4");
     });
 
     /// <summary>Gives the first video of the list the file <paramref name="own"/>, and adds another video with <paramref name="other"/>.</summary>
