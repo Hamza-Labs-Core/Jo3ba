@@ -115,6 +115,10 @@ public interface ISplitMediaTool
     string? ResolveFFprobeExecutable(string? configuredFFmpegPath);
     Task<MediaStreamSummary?> ProbeAsync(string filePath, string? configuredFFmpegPath, CancellationToken cancellationToken = default);
     Task<SplitMuxResult> MuxAsync(string videoPath, string audioPath, string outputPath, string? configuredFFmpegPath, CancellationToken cancellationToken = default);
+
+    /// <summary>A part of the first sound track as mono samples (<see cref="SoundMatch.Rate"/>); null when it cannot be read.</summary>
+    Task<short[]?> ReadSoundAsync(string filePath, TimeSpan start, TimeSpan length, string? configuredFFmpegPath, CancellationToken cancellationToken = default) =>
+        Task.FromResult<short[]?>(null);
 }
 
 /// <summary>Default FFmpeg / FFprobe runner using ProcessStartInfo.ArgumentList (safe for spaces and Unicode).</summary>
@@ -208,6 +212,53 @@ public sealed class FfmpegSplitMediaTool : ISplitMediaTool
         catch (Exception ex)
         {
             _logger.LogDebug("ffprobe failed for {FilePath}: {Error}", filePath, ex.Message);
+            return null;
+        }
+    }
+
+    public async Task<short[]?> ReadSoundAsync(
+        string filePath,
+        TimeSpan start,
+        TimeSpan length,
+        string? configuredFFmpegPath,
+        CancellationToken cancellationToken = default)
+    {
+        if (ResolveFFmpegExecutable(configuredFFmpegPath) is not { } ffmpeg)
+            return null;
+        var psi = new ProcessStartInfo(ffmpeg)
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+        string Seconds(TimeSpan time) => time.TotalSeconds.ToString("0.###", CultureInfo.InvariantCulture);
+        foreach (var argument in (string[])["-v", "error", "-nostdin", "-ss", Seconds(start), "-t", Seconds(length), "-i", filePath,
+                     "-map", "0:a:0", "-ac", "1", "-ar", SoundMatch.Rate.ToString(CultureInfo.InvariantCulture), "-f", "s16le", "-"])
+            psi.ArgumentList.Add(argument);
+
+        try
+        {
+            using var process = Process.Start(psi);
+            if (process == null)
+                return null;
+            using var reg = cancellationToken.Register(() => TryKill(process));
+            using var sound = new MemoryStream();
+            var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+            await process.StandardOutput.BaseStream.CopyToAsync(sound, cancellationToken);
+            await process.WaitForExitAsync(cancellationToken);
+            var stderr = await stderrTask;
+            if (process.ExitCode != 0)
+            {
+                _logger.LogDebug("ffmpeg returned {ExitCode} for the sound of {FilePath}: {Stderr}", process.ExitCode, filePath, stderr.Trim());
+                return null;
+            }
+
+            return System.Runtime.InteropServices.MemoryMarshal.Cast<byte, short>(sound.ToArray()).ToArray();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogDebug("ffmpeg could not read the sound of {FilePath}: {Error}", filePath, ex.Message);
             return null;
         }
     }

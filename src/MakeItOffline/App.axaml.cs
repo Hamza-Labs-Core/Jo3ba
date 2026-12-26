@@ -366,7 +366,11 @@ public partial class App : Application
             sp.GetRequiredService<IDbContextFactory<MakeItOfflineDbContext>>(),
             sp.GetRequiredService<Models.AppSettings>(),
             sp.GetRequiredService<ILoggerService>(),
-            sp.GetRequiredService<ISplitMediaTool>()));
+            sp.GetRequiredService<ISplitMediaTool>())
+        {
+            IsConverted = async file => (await sp.GetRequiredService<IConversionQueueService>().GetQueueStatusAsync()).Any(job =>
+                job.Status is Models.ConversionStatus.Queued or Models.ConversionStatus.Converting && AppPaths.SameStoredPath(job.InputPath, file))
+        });
         services.AddSingleton<IConversionService>(sp => new ConversionService(
             sp.GetRequiredService<Models.AppSettings>(),
             sp.GetRequiredService<IVideoRepository>(),

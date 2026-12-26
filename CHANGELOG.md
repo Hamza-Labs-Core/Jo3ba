@@ -9,8 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- After a check, leftover pieces of finished downloads (such as `.f251.mp4` beside the `.mp4`) are deleted once the
-  finished video is found to be complete. The Queue shows each one. **Repair Split** lists them too; before, a piece on
+- After a check, leftover sound pieces of finished downloads (such as `.f251.mp4` beside the `.mp4`) are deleted once
+  the same sound is found in the finished video. The Queue shows each one. **Repair Split** lists them too; before, a piece on
   its own was never found.
 
 ## [1.0.0-beta.41] - 2026-12-26

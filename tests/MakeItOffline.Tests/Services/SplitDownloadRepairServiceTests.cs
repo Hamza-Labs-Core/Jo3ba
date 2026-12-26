@@ -690,12 +690,23 @@ public sealed class SplitDownloadRepairServiceTests : IDisposable
     private static MediaStreamSummary Sound(int seconds = 600) => new(false, true, null, "opus", null, null, TimeSpan.FromSeconds(seconds));
     private static MediaStreamSummary Picture(int height, int seconds = 600) => new(true, false, "vp9", null, height * 16 / 9, height, TimeSpan.FromSeconds(seconds));
 
+    /// <summary>The sample at a place of a recording: noise, another one for each number, and 40 samples later after "encoding".</summary>
+    private static Func<int, short> SoundOf(int recording, int until = int.MaxValue) => at =>
+    {
+        var mixed = (uint)at * 2654435761u ^ (uint)recording * 40503u;
+        mixed ^= mixed >> 15;
+        mixed *= 2246822519u;
+        return at >= until ? (short)0 : (short)((mixed >> 16) % 20000 - 10000);
+    };
+
     /// <summary>A channel whose video "Talk.mp4" is finished, with the piece "Talk.f251.mp4" beside it.</summary>
     private async Task<(int Channel, string Piece, string Finished)> SeedLeftoverAsync(
         FakeSplitMediaTool tool, MediaStreamSummary? piece, MediaStreamSummary? finished, Action<MakeItOfflineDbContext, Video>? change = null)
     {
         var piecePath = WriteBytes("Talks", "Talk.f251.mp4", 1000);
         var finishedPath = WriteBytes("Talks", "Talk.mp4", 5000);
+        tool.Sounds[piecePath] = SoundOf(1);
+        tool.Sounds[finishedPath] = SoundOf(1);
         if (piece != null)
             tool.Probes[piecePath] = piece;
         if (finished != null)
@@ -712,7 +723,7 @@ public sealed class SplitDownloadRepairServiceTests : IDisposable
     private async Task<List<LeftoverPiece>> DeleteLeftoversAsync(FakeSplitMediaTool tool, int channel, TimeSpan? age = null)
     {
         var told = new List<LeftoverPiece>();
-        var service = new SplitDownloadRepairService(_contextFactory, _settings, _logger, tool) { LeftoverAge = age ?? TimeSpan.Zero };
+        var service = new SplitDownloadRepairService(_contextFactory, _settings, _logger, tool) { LeftoverAge = age ?? TimeSpan.Zero, ToolTimeout = TimeSpan.FromSeconds(tool.Hangs ? 1 : 60) };
         await service.DeleteLeftoversAsync(channel, null, told.Add);
         return told;
     }
@@ -721,7 +732,8 @@ public sealed class SplitDownloadRepairServiceTests : IDisposable
     public async Task DeleteLeftovers_ShouldDeleteAPieceWhoseVideoIsFinished_AndNothingElse()
     {
         var tool = new FakeSplitMediaTool();
-        var (channel, piece, finished) = await SeedLeftoverAsync(tool, Sound(), Whole(602));
+        var (channel, piece, finished) = await SeedLeftoverAsync(tool, Sound(), Whole(601));
+        tool.Sounds[finished] = at => (short)(SoundOf(1)(at - 40) * 0.8);
         var alone = WriteBytes("Talks", "Other.f251.mp4", 1000);
         tool.Probes[alone] = Sound();
 
@@ -733,24 +745,41 @@ public sealed class SplitDownloadRepairServiceTests : IDisposable
         File.Exists(alone).Should().BeTrue("there is no finished file of it");
     }
 
-    public static TheoryData<string> Kept => ["short", "long", "silent", "broken", "unreadable piece", "sound of its own", "better picture"];
+    public static TheoryData<string> Kept => ["short", "long", "silent", "broken", "unreadable piece", "sound of its own", "only picture",
+        "another sound", "sound ends early", "no sound to compare", "hanging"];
 
     [Theory]
     [MemberData(nameof(Kept))]
     public async Task DeleteLeftovers_ShouldKeepAPiece_TheFinishedFileDoesNotReplace(string why)
     {
         var tool = new FakeSplitMediaTool();
-        var piece = why switch { "unreadable piece" => null, "sound of its own" => Whole(), "better picture" => Picture(2160), _ => Sound() };
+        var piece = why switch { "unreadable piece" => null, "sound of its own" => Whole(), "only picture" => Picture(720), _ => Sound() };
         var finished = why switch { "short" => Whole(500), "long" => Whole(700), "silent" => Picture(1080), "broken" => null, _ => Whole() };
         var seeded = await SeedLeftoverAsync(tool, piece, finished);
+        switch (why)
+        {
+            case "another sound":
+                tool.Sounds[seeded.Finished] = SoundOf(2);
+                break;
+            case "sound ends early":
+                tool.Sounds[seeded.Finished] = SoundOf(1, until: 590 * SoundMatch.Rate);
+                break;
+            case "no sound to compare":
+                tool.Sounds[seeded.Piece] = tool.Sounds[seeded.Finished] = _ => 0;
+                break;
+            case "hanging":
+                tool.Hangs = true;
+                break;
+        }
 
         var told = await DeleteLeftoversAsync(tool, seeded.Channel);
 
-        told.Should().ContainSingle().Which.Problem.Should().EndWith("kept.");
+        told.Should().ContainSingle().Which.Problem.Should().Contain("kept");
         File.Exists(seeded.Piece).Should().BeTrue();
     }
 
-    public static TheoryData<string> PassedOver => ["used", "queued", "new", "unfinished", "keeping profile", "keeping arguments", "not finished", "no ffprobe"];
+    public static TheoryData<string> PassedOver => ["used", "marked as not downloaded", "recorded", "re-download", "queued", "new", "unfinished",
+        "keeping profile", "keeping arguments", "not finished", "two finished", "no ffprobe"];
 
     [Theory]
     [MemberData(nameof(PassedOver))]
@@ -766,7 +795,23 @@ public sealed class SplitDownloadRepairServiceTests : IDisposable
                     context.Add(new Video { Title = "Sound", Url = "https://www.youtube.com/watch?v=leftover002", FilePath = piecePath, Status = DownloadStatus.Complete });
                     break;
                 case "queued":
-                    context.Add(new DownloadQueueItem { QueueId = Guid.NewGuid(), Url = video.Url, Status = DownloadStatus.Downloading });
+                    context.Add(new DownloadQueueItem { QueueId = Guid.NewGuid(), Url = "https://youtu.be/leftover001", Status = DownloadStatus.Paused });
+                    break;
+                case "marked as not downloaded":
+                    context.Add(new Video { Title = "Sound", Url = "https://www.youtube.com/watch?v=leftover002", UnlinkedFilePath = piecePath });
+                    break;
+                case "recorded":
+                    video.SeparateFiles = piecePath + "\n" + Path.Combine(_tempRoot, "cover.jpg");
+                    break;
+                case "re-download":
+                    context.Add(new RedownloadCopy { VideoId = 4711, IsEntryBack = true, UnsavedFiles = piecePath });
+                    break;
+                case "two finished":
+                    context.Add(new Video
+                    {
+                        Title = "Talk", Url = "https://www.youtube.com/watch?v=leftover002", Channel = video.Channel, Status = DownloadStatus.Complete,
+                        FilePath = Path.Combine(_tempRoot, "Talks", "Talk.mkv")
+                    });
                     break;
                 case "keeping profile":
                     context.Add(new DownloadProfile { Name = "Keeps", KeepVideo = true });
@@ -788,11 +833,71 @@ public sealed class SplitDownloadRepairServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DeleteLeftovers_ShouldLookAgain_WhenAPieceIsNoLongerNeeded_AndKeepOneAScanTakesMeanwhile()
+    {
+        var tool = new FakeSplitMediaTool();
+        var (channel, piece, _) = await SeedLeftoverAsync(tool, Sound(), Whole(), (context, _) =>
+            context.Add(new Video { Title = "Sound", Url = "https://www.youtube.com/watch?v=leftover002", UnlinkedFilePath = Path.Combine(_tempRoot, "Talks", "Talk.f251.mp4") }));
+        var converted = true;
+        var service = new SplitDownloadRepairService(_contextFactory, _settings, _logger, tool) { LeftoverAge = TimeSpan.Zero, IsConverted = _ => Task.FromResult(converted) };
+        var told = new List<LeftoverPiece>();
+
+        async Task RecordAsync(string? path)
+        {
+            await using var context = _contextFactory.CreateDbContext();
+            (await context.Videos.SingleAsync(v => v.Title == "Sound")).UnlinkedFilePath = path;
+            await context.SaveChangesAsync();
+        }
+
+        await service.DeleteLeftoversAsync(channel, null, told.Add);
+        await RecordAsync(null);
+        await service.DeleteLeftoversAsync(channel, null, told.Add);
+        File.Exists(piece).Should().BeTrue("it waits to be converted");
+        converted = false;
+        tool.Reading = () => RecordAsync(piece);
+        await service.DeleteLeftoversAsync(channel, null, told.Add);
+        File.Exists(piece).Should().BeTrue("the library took it while the sound was compared");
+        told.Should().BeEmpty();
+
+        tool.Reading = null;
+        await RecordAsync(null);
+        await service.DeleteLeftoversAsync(channel, null, told.Add);
+        told.Should().ContainSingle().Which.Problem.Should().BeNull();
+        File.Exists(piece).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ReadSound_ShouldFindTheSameSound_AfterAnotherEncoder()
+    {
+        var tool = new FfmpegSplitMediaTool(_logger);
+        if (tool.ResolveFFmpegExecutable("ffmpeg") is not { } ffmpeg)
+            return;
+        string[] sounds = ["0.4*sin(2*PI*(300+200*sin(0.37*t))*t)", "0.4*sin(2*PI*(280+190*sin(0.41*t))*t)"];
+        var first = Path.Combine(_tempRoot, "first.m4a");
+        var again = Path.Combine(_tempRoot, "again.mp4");
+        var other = Path.Combine(_tempRoot, "other.m4a");
+        string[] quiet = ["-hide_banner", "-loglevel", "error", "-y", "-f", "lavfi", "-i"];
+        await RunProcessAsync(ffmpeg, [.. quiet, $"aevalsrc={sounds[0]}:s=44100:d=30", "-c:a", "aac", "-b:a", "128k", first]);
+        await RunProcessAsync(ffmpeg, [.. quiet, $"aevalsrc={sounds[1]}:s=44100:d=30", "-c:a", "aac", "-b:a", "128k", other]);
+        await RunProcessAsync(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-i", first, "-c:a", "aac", "-b:a", "64k", again]);
+
+        var part = await tool.ReadSoundAsync(first, TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(5), "ffmpeg");
+        part.Should().HaveCountGreaterThan(SoundMatch.Rate * 4);
+        async Task<double> LikeAsync(string file) =>
+            SoundMatch.Likeness(await tool.ReadSoundAsync(file, TimeSpan.FromSeconds(11.75), TimeSpan.FromSeconds(5.5), "ffmpeg"), part);
+
+        (await LikeAsync(again)).Should().BeGreaterThan(SoundMatch.Same);
+        (await LikeAsync(other)).Should().BeLessThan(0.5);
+        (await tool.ReadSoundAsync(Path.Combine(_tempRoot, "none.m4a"), TimeSpan.Zero, TimeSpan.FromSeconds(1), "ffmpeg")).Should().BeNull();
+    }
+
+    [Fact]
     public async Task ALeftoverPiece_ShouldBeListed_AndDeletedOnlyWhenTheFinishedFilePasses()
     {
         var tool = new FakeSplitMediaTool();
         var (_, piece, finished) = await SeedLeftoverAsync(tool, Sound(), Whole(300));
-        var service = new SplitDownloadRepairService(_contextFactory, _settings, _logger, tool);
+        var young = new SplitDownloadRepairService(_contextFactory, _settings, _logger, tool);
+        var service = new SplitDownloadRepairService(_contextFactory, _settings, _logger, tool) { LeftoverAge = TimeSpan.Zero };
 
         var pair = (await service.ScanAsync([_tempRoot])).Pairs.Should().ContainSingle().Subject;
 
@@ -808,6 +913,9 @@ public sealed class SplitDownloadRepairServiceTests : IDisposable
         File.Exists(piece).Should().BeTrue();
 
         tool.Probes[finished] = Whole();
+        await File.AppendAllTextAsync(finished, "changed");
+        (await young.VerifyAndDeleteOriginalsAsync(pair)).ErrorMessage.Should().Contain("may still be needed");
+        File.Exists(piece).Should().BeTrue("a download could be making it");
         var result = await service.VerifyAndDeleteOriginalsAsync(pair);
         (result.Success, result.DeletedFileCount, result.ReclaimedBytes).Should().Be((true, 1, 1000L));
         File.Exists(piece).Should().BeFalse();
@@ -819,6 +927,21 @@ public sealed class SplitDownloadRepairServiceTests : IDisposable
         public bool Available { get; set; } = true;
         public string? FailMuxWith { get; set; }
         public Dictionary<string, MediaStreamSummary> Probes { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, Func<int, short>> Sounds { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public bool Hangs { get; set; }
+        public Func<Task>? Reading { get; set; }
+
+        public async Task<short[]?> ReadSoundAsync(string filePath, TimeSpan start, TimeSpan length, string? configuredFFmpegPath, CancellationToken cancellationToken = default)
+        {
+            if (Hangs)
+                await Task.Delay(Timeout.Infinite, CancellationToken.None);
+            if (Reading != null)
+                await Reading();
+            var first = (int)(start.TotalSeconds * SoundMatch.Rate);
+            return Sounds.TryGetValue(filePath, out var sound)
+                ? Enumerable.Range(first, (int)(length.TotalSeconds * SoundMatch.Rate)).Select(sound).ToArray()
+                : null;
+        }
 
         public bool IsFFmpegAvailable(string? configuredFFmpegPath) => Available;
         public string? ResolveFFmpegExecutable(string? configuredFFmpegPath) => Available ? "ffmpeg" : null;
