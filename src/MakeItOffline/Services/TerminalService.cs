@@ -218,7 +218,7 @@ public partial class TerminalService : ShownObject
     /// </summary>
     public int GetActiveCount()
     {
-        return Terminals.Count(t => t.IsTaken);
+        return Terminals.Count(t => t.IsTaken && t != _libraryChangesTerminal);
     }
 
     /// <summary>

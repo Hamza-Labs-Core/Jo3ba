@@ -528,6 +528,10 @@ public partial class App : Application
                 Log.Information("ClipboardMonitorService stopped");
             }
 
+            // Files that got their new name need the library to follow
+            if (!Data.LibraryFileMoves.Finish(TimeSpan.FromSeconds(10)))
+                Log.Warning("Files are still being renamed; closing anyway");
+
             // Dispose service provider
             ServiceProvider?.Dispose();
             ServiceProvider = null;

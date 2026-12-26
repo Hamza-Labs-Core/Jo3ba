@@ -21,6 +21,7 @@ public sealed class LibraryChangesLogTests
 
         logger.Information("Renamed file {From} to {To}", "a.mp4", "b.mp4");
         logger.Information("Theme changed to: {Theme}", "Dark");
+        logger.Information("The files of VideoId={VideoId} keep their name: {Problem}", 1, "told once by the operation");
         logger.Debug("Moved {From} to {To}", "a", "b");
         logger.Error(new IOException("It is in use"), "Could not delete file {Path}", "c.mp4");
 

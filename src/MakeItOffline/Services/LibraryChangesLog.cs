@@ -19,7 +19,7 @@ public sealed class LibraryChangesLog(Action<string> write) : ILogEventSink
     [
         // Names
         "Renamed file {From}", "Renamed channel", "Renamed playlist", "Renamed video:", "Renamed folder {From}", "Could not rename",
-        "Could not put {To} back", "Could not put folder", "Renamed the files of {Done}", "Did not rename the files", "The files of VideoId",
+        "Could not put {To} back", "Could not put folder", "Renamed the files of {Done}", "Did not rename the files",
         "Gave {Undone}", "Thumbnail renamed",
         // Places
         "Moved {From} to {To}", "Moved {Moved}", "Moved {Kind}", "Moved the files of", "Did not move {File}", "Could not move {",

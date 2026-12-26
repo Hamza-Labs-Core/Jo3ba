@@ -720,6 +720,32 @@ public sealed class RemovedFromListTests : IDisposable
     });
 
     [Fact]
+    public Task FolderListings_ShouldSeeWhatAnotherProgramAdds_ButNotReadAgainForAnotherRename() => InFolderAsync(folder =>
+    {
+        var listings = new FolderListings();
+        void Add(string name, int minute)
+        {
+            File.WriteAllText(Path.Combine(folder, name), "text");
+            Directory.SetLastWriteTimeUtc(folder, new DateTime(2026, 1, 1, 0, minute, 0, DateTimeKind.Utc));
+        }
+
+        Add("a.mp4", 1);
+        var first = listings.Of(folder);
+        first.Should().ContainSingle();
+        Add("b.mp4", 2);
+        listings.IsCurrent(folder).Should().BeFalse();
+        var second = listings.Of(folder);
+        second.Should().HaveCount(2);
+
+        Add("renamed.mp4", 3);
+        listings.Renamed(folder, wasCurrent: true);
+        listings.Of(folder).Should().BeSameAs(second);
+        listings.Renamed(folder, wasCurrent: false);
+        listings.Of(folder).Should().HaveCount(3);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public Task ATitleThatEndsWithDots_ShouldNameTheFileWithoutThem() => InFolderAsync(async folder =>
     {
         var channelId = await SeedNamedAfterIdAsync(folder, (".mp4", "video"), (".jpg", "picture"));

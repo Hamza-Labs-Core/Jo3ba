@@ -59,6 +59,7 @@ public sealed class QueueTerminalNavigationTests : IDisposable
     public void LibraryChanges_ShouldHaveATerminalThatStays_AndTakesNobodysPlace()
     {
         var download = LiveTerminal("Download");
+        var active = _terminals.GetActiveCount();
 
         _terminals.WriteLibraryChange("first");
         var changes = _terminals.ShowLibraryChanges();
@@ -67,6 +68,7 @@ public sealed class QueueTerminalNavigationTests : IDisposable
 
         changes.Output.Should().Be($"first{Environment.NewLine}second{Environment.NewLine}");
         changes.CanClose.Should().BeFalse();
+        _terminals.GetActiveCount().Should().Be(active, "it is no operation that keeps the terminals from being fewer");
         _terminals.Sessions.Should().ContainSingle(t => t == changes);
         _terminals.SelectedTerminal.Should().BeSameAs(download);
     }

@@ -197,7 +197,7 @@ The Queue has four tabs:
 - **Terminal**: the live output of yt-dlp and other tools, after the command that was run (passwords are hidden).
   Right-click for **Copy**, **Copy all** and **Select all**. The tab **Library changes** opens with the first change and
   lists what Jo3ba did to your files and library since it started: renames, moves, deletions, conversions, clips, scans,
-  repairs, imports and backups. It needs **Log detail** in Settings → Advanced at Information or more.
+  repairs, imports and backups.
 - **Errors**: failed downloads and failed operations, with **Retry**, **Copy error details** and **Clear Errors**.
 
 Right-click a download for **Pause**, **Resume**, **Retry**, **Cancel**, **Set Priority** (High, Normal, Low),

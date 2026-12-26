@@ -223,7 +223,8 @@ class Program
         var splunkSettings = LoadSplunkSettings();
 
         var loggerConfig = new LoggerConfiguration()
-            .MinimumLevel.Is(logLevel)
+            // The terminal "Library changes" shows what was done whatever Log detail says; the logs keep to it
+            .MinimumLevel.Is(logLevel > LogEventLevel.Information ? LogEventLevel.Information : logLevel)
             .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
             .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
             .MinimumLevel.Override("System", LogEventLevel.Warning)
@@ -235,6 +236,7 @@ class Program
             // File logging (always enabled)
             .WriteTo.File(
                 path: Path.Combine(logPath, "jo3ba-.log"),
+                restrictedToMinimumLevel: logLevel,
                 rollingInterval: RollingInterval.Day,
                 fileSizeLimitBytes: 10_485_760, // 10MB
                 retainedFileCountLimit: 30,
@@ -244,7 +246,7 @@ class Program
                 outputTemplate: FileTemplate
             )
             // The app log: the same events without addresses, titles, names or paths, so it can be shared
-            .WriteTo.Sink(new Services.AppHealthLog(logPath, FileTemplate))
+            .WriteTo.Sink(new Services.AppHealthLog(logPath, FileTemplate), restrictedToMinimumLevel: logLevel)
             // What was done to files and the library, for the Queue's terminal
             .WriteTo.Sink(new Services.LibraryChangesLog(line => Services.TerminalService.Instance.WriteLibraryChange(line)));
 
@@ -252,7 +254,7 @@ class Program
         // Even for WinExe apps, output goes to attached console if run from terminal
         loggerConfig = loggerConfig.WriteTo.Console(
             outputTemplate: "[{Timestamp:HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}",
-            restrictedToMinimumLevel: Serilog.Events.LogEventLevel.Warning // Only warnings and errors to console
+            restrictedToMinimumLevel: logLevel > LogEventLevel.Warning ? logLevel : LogEventLevel.Warning // Only warnings and errors to console
         );
 
         // Splunk logging (if enabled and configured)
@@ -268,7 +270,7 @@ class Program
                     index: splunkSettings.Index,
                     source: splunkSettings.Source,
                     sourceType: splunkSettings.SourceType,
-                    restrictedToMinimumLevel: splunkMinLevel,
+                    restrictedToMinimumLevel: splunkMinLevel > logLevel ? splunkMinLevel : logLevel,
                     batchSizeLimit: splunkSettings.BatchSizeLimit,
                     batchIntervalInSeconds: splunkSettings.BatchIntervalSeconds,
                     messageHandler: splunkSettings.SkipCertificateValidation

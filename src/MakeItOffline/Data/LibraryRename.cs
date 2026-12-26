@@ -31,16 +31,20 @@ public sealed record NamedAfterIdResult(bool Renamed, string OldName, string New
 
 /// <summary>
 /// The files in a folder and in its sub-folders, read once: a channel's folder can hold tens of thousands of files, which
-/// takes seconds to list, and a check can rename hundreds of videos in it.
+/// takes seconds to list, and a check can rename hundreds of videos in it. Read again when something else, such as a
+/// download, added or removed a file there.
 /// </summary>
 internal sealed class FolderListings
 {
-    private readonly Dictionary<string, List<string>> _files = new(StringComparer.Ordinal);
+    private sealed record Listing(List<string> Files, List<(string Folder, DateTime Changed)> Read);
+
+    private readonly Dictionary<string, Listing> _listings = new(StringComparer.Ordinal);
 
     public IReadOnlyList<string> Of(string folder)
     {
-        if (_files.TryGetValue(folder, out var known))
-            return known;
+        if (IsCurrent(folder))
+            return _listings[folder].Files;
+        var read = new List<(string Folder, DateTime Changed)> { (folder, Directory.GetLastWriteTimeUtc(folder)) };
         var files = new List<string>();
         var folders = new List<DirectoryInfo>();
         foreach (var entry in new DirectoryInfo(folder).EnumerateFileSystemInfos("*", Options(ignoreInaccessible: false)))
@@ -57,11 +61,30 @@ internal sealed class FolderListings
         foreach (var sub in folders)
         {
             var own = CompanionFilePlacer.IsSubFolderName(sub.Name);
-            if (own || sub.LinkTarget == null)
-                files.AddRange(Directory.EnumerateFiles(sub.FullName, "*", Options(ignoreInaccessible: !own)));
+            if (!own && sub.LinkTarget != null)
+                continue;
+            read.Add((sub.FullName, Directory.GetLastWriteTimeUtc(sub.FullName)));
+            files.AddRange(Directory.EnumerateFiles(sub.FullName, "*", Options(ignoreInaccessible: !own)));
         }
 
-        return _files[folder] = files;
+        _listings[folder] = new Listing(files, read);
+        return files;
+    }
+
+    /// <summary>Whether nothing was added, removed or renamed in the folder since it was read.</summary>
+    public bool IsCurrent(string folder) =>
+        _listings.TryGetValue(folder, out var known) && known.Read.All(place => Directory.GetLastWriteTimeUtc(place.Folder) == place.Changed);
+
+    /// <summary>
+    /// The files of one video there were just renamed, which the others do not need to know. <paramref name="wasCurrent"/>
+    /// is what <see cref="IsCurrent"/> said right before.
+    /// </summary>
+    public void Renamed(string folder, bool wasCurrent)
+    {
+        if (!wasCurrent)
+            _listings.Remove(folder);
+        else if (_listings.TryGetValue(folder, out var known))
+            _listings[folder] = known with { Read = known.Read.ConvertAll(place => (place.Folder, Directory.GetLastWriteTimeUtc(place.Folder))) };
     }
 
     private static EnumerationOptions Options(bool ignoreInaccessible) => new() { AttributesToSkip = 0, IgnoreInaccessible = ignoreInaccessible };
@@ -283,7 +306,7 @@ public sealed partial class LibraryRename
             var owned = (await EntriesWithFilesNamedAsync(context, videoId, newStem, cancellationToken)).SelectMany(RecordedFiles).ToList();
             foreach (var file in taken)
             {
-                if (!owned.Any(other => places.Same(other, file.To)) && await SameContentAsync(file.From, file.To, cancellationToken))
+                if (!owned.Any(other => places.Same(other, file.To)) && SameContent(file.From, file.To))
                     doubles.Add(file);
             }
         }
@@ -295,10 +318,13 @@ public sealed partial class LibraryRename
 
         foreach (var file in doubles)
             file.Save(file.To);
+        var folder = Path.GetDirectoryName(plannedPath)!;
+        var current = listings.IsCurrent(folder);
         var done = await MoveAndSaveAsync(context, moves, videoId, newStem, cancellationToken);
         // Only now: the library no longer names them
         foreach (var file in doubles)
             DeleteDouble(file);
+        listings.Renamed(folder, current);
         var kept = taken.Except(doubles).Select(file => Path.GetFileName(file.From)).ToList();
         _logger.LogInformation(
             "Renamed the files of VideoId={VideoId}, named after its ID, to {Name}: FilesRenamed={Files}, OtherEntries={Copies}, Kept={Kept}, Doubles={Doubles}",
@@ -328,25 +354,15 @@ public sealed partial class LibraryRename
     /// <summary>
     /// Whether two files hold the same. Not when one is a link, which may lead to the other, or cannot be read.
     /// </summary>
-    private static async Task<bool> SameContentAsync(string first, string second, CancellationToken cancellationToken)
+    private static bool SameContent(string first, string second)
     {
         try
         {
-            FileInfo one = new(first), two = new(second);
-            if (one.LinkTarget != null || two.LinkTarget != null || one.Length != two.Length)
+            if (new FileInfo(first).LinkTarget != null || new FileInfo(second).LinkTarget != null)
                 return false;
-            await using var a = one.OpenRead();
-            await using var b = two.OpenRead();
-            byte[] left = new byte[81920], right = new byte[81920];
-            while (true)
-            {
-                var read = await a.ReadAtLeastAsync(left, left.Length, throwOnEndOfStream: false, cancellationToken);
-                var same = await b.ReadAtLeastAsync(right, right.Length, throwOnEndOfStream: false, cancellationToken);
-                if (read != same || !left.AsSpan(0, read).SequenceEqual(right.AsSpan(0, same)))
-                    return false;
-                if (read < left.Length)
-                    return true;
-            }
+            using var one = File.OpenRead(first);
+            using var two = File.OpenRead(second);
+            return SameContent(one, two);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -354,13 +370,36 @@ public sealed partial class LibraryRename
         }
     }
 
+    private static bool SameContent(FileStream one, FileStream two)
+    {
+        if (one.Length != two.Length)
+            return false;
+        byte[] left = new byte[81920], right = new byte[81920];
+        while (true)
+        {
+            var read = one.ReadAtLeast(left, left.Length, throwOnEndOfStream: false);
+            var same = two.ReadAtLeast(right, right.Length, throwOnEndOfStream: false);
+            if (read != same || !left.AsSpan(0, read).SequenceEqual(right.AsSpan(0, same)))
+                return false;
+            if (read < left.Length)
+                return true;
+        }
+    }
+
     private void DeleteDouble(FileRename file)
     {
         try
         {
-            // The one that stays must still be there
-            if (!File.Exists(file.To))
+            // Compared again with both held open: another program may have written one of them meanwhile. The one that
+            // stays cannot be changed or deleted before the other is gone, nor that one be written.
+            using var stays = new FileStream(file.To, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var goes = new FileStream(file.From, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            if (!SameContent(stays, goes))
+            {
+                _logger.LogInformation("The files of a video kept: {File} is no longer the same as {Same}", file.From, file.To);
                 return;
+            }
+
             File.Delete(file.From);
             _logger.LogInformation("Deleted {File}: {Same} is the same file", file.From, file.To);
         }
@@ -512,6 +551,7 @@ public sealed partial class LibraryRename
         CancellationToken cancellationToken)
     {
         var done = new List<(string From, string To)>();
+        using var turn = await LibraryFileMoves.EnterAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             foreach (var move in moves)
@@ -522,7 +562,7 @@ public sealed partial class LibraryRename
                 _logger.LogInformation("Renamed file {From} to {To}", move.From, move.To);
             }
 
-            await context.SaveChangesAsync(cancellationToken);
+            await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
