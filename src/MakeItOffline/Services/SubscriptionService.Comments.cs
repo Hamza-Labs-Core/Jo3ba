@@ -38,7 +38,7 @@ public partial class SubscriptionService
         Action<string>? log = null,
         CancellationToken cancellationToken = default)
     {
-        LeaveFilesToRename(channel?.DisplayName ?? playlist!.DisplayName, files);
+        LeaveFiles(channel?.DisplayName ?? playlist!.DisplayName, files, channel?.Id, playlist?.Id);
         if (!CommentThreads.WantedByListChecks(_settings) || DownloaderChoice.IsFiltered(_settings))
             return;
 

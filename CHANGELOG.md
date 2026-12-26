@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.42] - 2026-12-26
+
+### Added
+
+- After a check, a leftover sound piece of a finished download (such as `.f251.mp4` beside the `.mp4`) is deleted when
+  the finished video has the same sound from start to end. The Queue shows each piece that was deleted or kept, and why.
+- **Repair Split** also lists a single piece left beside a finished video. Before, a piece on its own was never found.
+
 ## [1.0.0-beta.41] - 2026-12-26
 
 ### Added

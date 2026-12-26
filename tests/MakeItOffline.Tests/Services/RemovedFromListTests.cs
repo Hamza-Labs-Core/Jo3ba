@@ -14,6 +14,7 @@ using MakeItOffline.Tests.Fixtures;
 using MakeItOffline.Tests.Helpers;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Moq;
 using Xunit;
 using YoutubeDLSharp;
 using YoutubeDLSharp.Metadata;
@@ -649,6 +650,34 @@ public sealed class RemovedFromListTests : IDisposable
         _shown.Clear();
         await CheckAsync(Check.Streaming, channelId, null);
         _shown.Should().BeEmpty("there is nothing left to rename");
+    });
+
+    [Fact]
+    public Task APieceBesideTheFinishedVideo_ShouldBeDeletedAfterTheCheck_AndShown() => InFolderAsync(async folder =>
+    {
+        // The video gets its title as its name first, and the piece already has that name
+        var channelId = await SeedNamedAfterIdAsync(folder, (".mp4", "video"));
+        await File.WriteAllTextAsync(Path.Combine(folder, "Video remove00001.f251.webm"), "sound");
+        var tool = new Mock<ISplitMediaTool>();
+        tool.Setup(t => t.ResolveFFprobeExecutable(It.IsAny<string?>())).Returns("ffprobe");
+        tool.Setup(t => t.ProbeAsync(It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string path, string? _, CancellationToken _) =>
+                new MediaStreamSummary(path.EndsWith(".mp4"), true, null, null, null, null, TimeSpan.FromMinutes(5)));
+        var noise = new Random(1);
+        var sound = Enumerable.Range(0, 300 * SoundMatch.Rate).Select(_ => (short)noise.Next(-9000, 9000)).ToArray();
+        tool.Setup(t => t.IsFFmpegAvailable(It.IsAny<string?>())).Returns(true);
+        tool.Setup(t => t.ReadSoundAsync(It.IsAny<string>(), It.IsAny<TimeSpan>(), It.IsAny<TimeSpan>(), 1, It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string _, TimeSpan start, TimeSpan length, int _, string? _, CancellationToken _) =>
+                sound.Skip((int)Math.Round(start.TotalSeconds * SoundMatch.Rate)).Take((int)Math.Round(length.TotalSeconds * SoundMatch.Rate)).ToArray());
+        var service = Service();
+        service.Leftovers = new SplitDownloadRepairService(_factory, _settings, mediaTool: tool.Object) { LeftoverAge = TimeSpan.Zero };
+
+        await CheckOnlyAsync(service, Check.Background, channelId, null);
+        await service.RunAfterChecksAsync();
+
+        FilesIn(folder).Should().Equal("Video remove00001.mp4");
+        _shown.Should().Contain(line => line.StartsWith("  Deleted: Video remove00001.f251.webm ("));
+        _shown[^1].Should().StartWith("Delete leftover pieces: Channel | Deleted: 1 (");
     });
 
     [Fact]

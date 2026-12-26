@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.41.
+This guide covers Jo3ba 1.0.0-beta.42.
 
 ## Contents
 
@@ -745,7 +745,14 @@ The **Tools** menu in the Library header has:
 - **Repair Split**: finds downloads left as separate video and audio files (such as `.f137.mp4` and `.f140.m4a`)
   and merges them with FFmpeg without re-encoding. Choose a folder and options, then **Scan Folders**. Per row:
   **Merge**, **Check & Delete Splits** (deletes the pieces only after the merged file is checked with ffprobe),
-  **Delete Splits** and **Remove** (takes the row off the list; files are not touched).
+  **Delete Splits** and **Remove** (takes the row off the list; files are not touched). It also lists a single piece
+  left beside a finished video, such as `.f251.mp4` next to the `.mp4`.
+  After a check of a channel or playlist, Jo3ba deletes such leftover pieces of its downloaded videos by itself. It does
+  so only for sound pieces, and only when the finished video has picture and sound, is as long as the piece, and the
+  same sound is heard in it from the start to the end. A piece without sound stays; you can delete it in
+  Repair Split. A piece the library or a conversion uses, one of a video in the queue and one less than an hour old stay too, and
+  nothing is deleted while any download profile keeps the downloaded files (`--keep-video`). The Queue shows what was
+  deleted and why a piece was kept. The deleted pieces do not go to the Recycle Bin.
 
 ---
 

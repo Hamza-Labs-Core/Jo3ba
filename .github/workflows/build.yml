@@ -23,7 +23,7 @@ jobs:
           dotnet-version: '9.0.x'
 
       - name: Install native LibVLC dependencies
-        run: sudo apt-get update && sudo apt-get install -y libvlc-dev vlc-plugin-base
+        run: sudo apt-get update && sudo apt-get install -y libvlc-dev vlc-plugin-base ffmpeg
 
       - name: Restore dependencies
         run: dotnet restore

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Data;
@@ -11,12 +12,19 @@ namespace MakeItOffline.Avalonia.Services;
 /// <summary>
 /// The files a check found named after their video's ID ("youtube video #abc.mp4") get the real title as their name once
 /// the check has finished. A channel can have hundreds of them on a slow disk: the check does not wait, nothing runs on
-/// the window's thread, and the Queue shows each rename as an operation with its terminal.
+/// the window's thread, and the Queue shows each rename as an operation with its terminal. Then the pieces of downloads left
+/// beside the finished videos are deleted (<see cref="SplitDownloadRepairService.DeleteLeftoversAsync"/>).
 /// </summary>
 public partial class SubscriptionService
 {
-    /// <summary>What a check left to rename.</summary>
-    private sealed record FileRenames(string Name, SubscriptionFileCheck Files);
+    /// <summary>What a check left to do with the files of a channel or playlist.</summary>
+    private sealed record FileRenames(string Name, SubscriptionFileCheck Files, int? ChannelId, int? PlaylistId);
+
+    /// <summary>Deletes the pieces left beside finished videos; null leaves them.</summary>
+    internal SplitDownloadRepairService? Leftovers { get; set; }
+
+    // Why a piece was kept: told once, like the names
+    private readonly ConcurrentDictionary<string, string> _keptPieces = new();
 
     private readonly object _renamesGate = new();
     private List<FileRenames> _fileRenames = [];
@@ -31,12 +39,12 @@ public partial class SubscriptionService
     /// <inheritdoc />
     public Task RunAfterChecksAsync() => Task.WhenAll(RenameFilesOfChecksAsync(), ReadCommentsOfChecksAsync());
 
-    private void LeaveFilesToRename(string name, SubscriptionFileCheck files)
+    private void LeaveFiles(string name, SubscriptionFileCheck files, int? channelId, int? playlistId)
     {
-        if (files.NamedAfterId.Count == 0)
+        if (files.NamedAfterId.Count == 0 && Leftovers == null)
             return;
         lock (_renamesGate)
-            _fileRenames.Add(new FileRenames(name, files));
+            _fileRenames.Add(new FileRenames(name, files, channelId, playlistId));
     }
 
     private Task RenameFilesOfChecksAsync()
@@ -55,7 +63,11 @@ public partial class SubscriptionService
                 {
                     await previous.ConfigureAwait(false);
                     foreach (var check in renames)
-                        await RenameFilesAsync(check).ConfigureAwait(false);
+                    {
+                        if (check.Files.NamedAfterId.Count > 0)
+                            await RenameFilesAsync(check).ConfigureAwait(false);
+                        await DeleteLeftoversAsync(check).ConfigureAwait(false);
+                    }
                 }
             });
         }
@@ -122,5 +134,47 @@ public partial class SubscriptionService
         log?.Finish(true, Loc.F("Subscriptions.RenamedAndKept", renamed, kept));
         if (renamed > 0)
             DetailsLoaded?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Deletes the pieces left beside the finished videos of what was checked. Never fails.</summary>
+    private async Task DeleteLeftoversAsync(FileRenames check)
+    {
+        if (Leftovers == null)
+            return;
+        IOperationLog? log = null;
+        var deleted = 0;
+        var kept = 0;
+        long bytes = 0;
+        var success = true;
+        try
+        {
+            void Log(string line) => (log ??= RenameLogFactory(Loc.F("Subscriptions.DeleteLeftoversOf", check.Name))).Line(line);
+            await Leftovers.DeleteLeftoversAsync(check.ChannelId, check.PlaylistId, piece =>
+            {
+                var name = Path.GetFileName(piece.Path);
+                if (piece.Problem == null)
+                {
+                    deleted++;
+                    bytes += piece.SizeBytes;
+                    _keptPieces.TryRemove(piece.Path, out _);
+                    Log($"  Deleted: {name} ({DiskSpace.Format(piece.SizeBytes)}); the finished video is {Path.GetFileName(piece.FinishedPath)}");
+                    return;
+                }
+
+                kept++;
+                if (_keptPieces.TryGetValue(piece.Path, out var before) && before == piece.Problem)
+                    return;
+                _keptPieces[piece.Path] = piece.Problem;
+                Log($"  Kept: {name}: {Loc.Shown(piece.Problem)}");
+            }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            success = false;
+            _logger.LogError(ex, "Could not look for leftover pieces: Source={Name}", check.Name);
+            log?.Line(ex.Message);
+        }
+
+        log?.Finish(success, Loc.F("Subscriptions.LeftoversDeletedAndKept", deleted, DiskSpace.Format(bytes), kept));
     }
 }
