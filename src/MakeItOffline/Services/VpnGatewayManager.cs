@@ -412,13 +412,18 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
         {
             _settings.ManagedVpnRoutes = [.. _settings.ManagedVpnRoutes, route];
             _givenPorts.Remove(route.Port);
+            SyncVpnGateways();
         }
     }
 
+    /// <summary>The address goes with the route: left behind, it would pass for a gateway the user typed in.</summary>
     private void RemoveFromList(ManagedVpnRoute route)
     {
         lock (_routesLock)
+        {
             _settings.ManagedVpnRoutes = _settings.ManagedVpnRoutes.Where(other => !IsSameRoute(other, route)).ToList();
+            SyncVpnGateways();
+        }
     }
 
     /// <summary>Whether the route was not removed. A new route may have the name of a removed one, never its file.</summary>
@@ -872,7 +877,9 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
     {
         try
         {
-            File.Delete(Path.Combine(_configDirectory, route.ConfigFileName));
+            var configPath = Path.Combine(_configDirectory, route.ConfigFileName);
+            File.Delete(configPath);
+            File.Delete(configPath + ".tmp");
             File.Delete(GetProxyConfigPath(route));
         }
         catch (IOException)

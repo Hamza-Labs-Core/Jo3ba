@@ -439,9 +439,11 @@ public sealed class VpnGatewayManagerProtonPoolTests : IDisposable
         VpnGatewayManager? manager = null;
         Task<bool>? removal = null;
         Process? gateway = null;
+        string? addressesDuringStart = null;
         using var created = manager = CreateManager(_ =>
         {
             removal = manager!.RemoveRouteAsync(_settings.ManagedVpnRoutes.Single().Name);
+            addressesDuringStart = _settings.VpnGateways;
             var program = StartWaitingProgram();
             gateway = Process.GetProcessById(program.Id);
             return program;
@@ -451,6 +453,7 @@ public sealed class VpnGatewayManagerProtonPoolTests : IDisposable
 
         (await manager.EnsureRouteRunningAsync(route.Name)).Success.Should().BeFalse();
         (await removal!).Should().BeTrue();
+        addressesDuringStart.Should().NotContain(route.Name, "the address of a removed route must not pass for a typed gateway while its start ends");
 
         using (gateway)
             gateway!.WaitForExit(5000).Should().BeTrue("a removed route leaves no gateway running");
