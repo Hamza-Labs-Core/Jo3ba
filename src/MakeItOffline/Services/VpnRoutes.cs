@@ -144,6 +144,22 @@ internal static class VpnRoutes
         options.ExtractorRetries = ProxiedExtractorRetries;
     }
 
+    /// <summary>
+    /// Reads a list through a <see cref="RouteRelay"/>: it leaves a dead route by itself, within its own time limits, so
+    /// yt-dlp waits for that and asks for the page again. Giving up would lose every page read so far.
+    /// </summary>
+    internal static void ApplyRelay(OptionSet options, string endpoint)
+    {
+        options.Proxy = endpoint;
+        options.SocketTimeout = RelayedSocketTimeoutSeconds;
+        options.ExtractorRetries = RelayedExtractorRetries;
+    }
+
+    /// <summary>Longer than the relay needs to leave a route and start a few others.</summary>
+    internal const int RelayedSocketTimeoutSeconds = 90;
+
+    internal const int RelayedExtractorRetries = 10;
+
     /// <returns>What was left out because of the route, or of a proxy FFmpeg cannot use, for the download's log.</returns>
     /// <exception cref="Exceptions.DownloadException">An option of the profile would leave the route.</exception>
     public static IReadOnlyList<string> ApplyToDownload(OptionSet options, string? configuration, string? name)

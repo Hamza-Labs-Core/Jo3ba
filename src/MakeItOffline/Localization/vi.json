@@ -5456,5 +5456,9 @@
   "Library.VideoMissingFallback": "Video bị thiếu trên đĩa hoặc không còn trên mạng",
   "Library.NChanged": " {0} đã thay đổi.",
   "Library.NearDateUploaded": "Ngày tải lên",
-  "OptionFile.ProfileFoldersLeftOut": "Các thư mục có đường dẫn đầy đủ đã được bỏ ra khỏi hồ sơ “{0}”."
+  "OptionFile.ProfileFoldersLeftOut": "Các thư mục có đường dẫn đầy đủ đã được bỏ ra khỏi hồ sơ “{0}”.",
+  "CheckRoute.NoneLeft": "VPN: {0} ngừng phản hồi và không có kết nối nào khác hoạt động.",
+  "CheckRoute.AnotherServer": "VPN: {0} ngừng phản hồi; đang tiếp tục tại cùng vị trí trên máy chủ khác.",
+  "CheckRoute.SameServer": "VPN: {0} ngừng phản hồi; đang tiếp tục tại cùng vị trí sau khi kết nối lại.",
+  "CheckRoute.OtherConnection": "VPN: {0} ngừng phản hồi; đang tiếp tục tại cùng vị trí qua {1}."
 }

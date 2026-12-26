@@ -5456,5 +5456,9 @@
   "Library.VideoMissingFallback": "Video is missing on disk or unavailable online",
   "Library.NChanged": " {0} changed.",
   "Library.NearDateUploaded": "Uploaded",
-  "OptionFile.ProfileFoldersLeftOut": "Folders with a full path were left out of the profile “{0}”."
+  "OptionFile.ProfileFoldersLeftOut": "Folders with a full path were left out of the profile “{0}”.",
+  "CheckRoute.NoneLeft": "VPN: {0} stopped answering, and no other connection works.",
+  "CheckRoute.AnotherServer": "VPN: {0} stopped answering; continuing at the same place on another server.",
+  "CheckRoute.SameServer": "VPN: {0} stopped answering; continuing at the same place after connecting again.",
+  "CheckRoute.OtherConnection": "VPN: {0} stopped answering; continuing at the same place on {1}."
 }

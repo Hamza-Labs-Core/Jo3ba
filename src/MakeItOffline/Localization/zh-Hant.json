@@ -5456,5 +5456,9 @@
   "Library.VideoMissingFallback": "影片的檔案在磁碟上遺失，或在線上無法取得",
   "Library.NChanged": " 變更了 {0} 部。",
   "Library.NearDateUploaded": "上傳日期",
-  "OptionFile.ProfileFoldersLeftOut": "已從設定檔「{0}」中排除使用完整路徑的資料夾。"
+  "OptionFile.ProfileFoldersLeftOut": "已從設定檔「{0}」中排除使用完整路徑的資料夾。",
+  "CheckRoute.NoneLeft": "VPN：{0} 停止回應，且沒有其他可用的連線。",
+  "CheckRoute.AnotherServer": "VPN：{0} 停止回應；正在另一台伺服器上從同一位置繼續。",
+  "CheckRoute.SameServer": "VPN：{0} 停止回應；重新連線後從同一位置繼續。",
+  "CheckRoute.OtherConnection": "VPN：{0} 停止回應；正在透過 {1} 從同一位置繼續。"
 }

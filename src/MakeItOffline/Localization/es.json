@@ -5456,5 +5456,9 @@
   "Library.VideoMissingFallback": "El vídeo no está en el disco o no está disponible online",
   "Library.NChanged": " {0} cambiados.",
   "Library.NearDateUploaded": "Subido",
-  "OptionFile.ProfileFoldersLeftOut": "Se omitieron del perfil «{0}» las carpetas con ruta completa."
+  "OptionFile.ProfileFoldersLeftOut": "Se omitieron del perfil «{0}» las carpetas con ruta completa.",
+  "CheckRoute.NoneLeft": "VPN: {0} dejó de responder y no funciona ninguna otra conexión.",
+  "CheckRoute.AnotherServer": "VPN: {0} dejó de responder; se continúa en el mismo punto con otro servidor.",
+  "CheckRoute.SameServer": "VPN: {0} dejó de responder; se continúa en el mismo punto tras volver a conectar.",
+  "CheckRoute.OtherConnection": "VPN: {0} dejó de responder; se continúa en el mismo punto con {1}."
 }

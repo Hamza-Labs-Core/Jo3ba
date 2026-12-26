@@ -5456,5 +5456,9 @@
   "Library.VideoMissingFallback": "Видео нет на диске или оно недоступно в интернете",
   "Library.NChanged": " Изменено: {0}.",
   "Library.NearDateUploaded": "Опубликовано",
-  "OptionFile.ProfileFoldersLeftOut": "Папки с полным путём не вошли в профиль «{0}»."
+  "OptionFile.ProfileFoldersLeftOut": "Папки с полным путём не вошли в профиль «{0}».",
+  "CheckRoute.NoneLeft": "VPN: {0} не отвечает, и другие подключения не работают.",
+  "CheckRoute.AnotherServer": "VPN: {0} не отвечает; продолжаем с того же места на другом сервере.",
+  "CheckRoute.SameServer": "VPN: {0} не отвечает; продолжаем с того же места после повторного подключения.",
+  "CheckRoute.OtherConnection": "VPN: {0} не отвечает; продолжаем с того же места через {1}."
 }

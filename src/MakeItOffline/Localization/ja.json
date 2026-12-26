@@ -5456,5 +5456,9 @@
   "Library.VideoMissingFallback": "動画のファイルがディスクにないか、オンラインで利用できません",
   "Library.NChanged": " {0}本を変更しました。",
   "Library.NearDateUploaded": "アップロード日",
-  "OptionFile.ProfileFoldersLeftOut": "完全なパスのフォルダーは、プロファイル「{0}」から除外されました。"
+  "OptionFile.ProfileFoldersLeftOut": "完全なパスのフォルダーは、プロファイル「{0}」から除外されました。",
+  "CheckRoute.NoneLeft": "VPN: {0} が応答しなくなり、使える接続がほかにありません。",
+  "CheckRoute.AnotherServer": "VPN: {0} が応答しなくなったため、別のサーバーで同じ位置から続けます。",
+  "CheckRoute.SameServer": "VPN: {0} が応答しなくなったため、再接続して同じ位置から続けます。",
+  "CheckRoute.OtherConnection": "VPN: {0} が応答しなくなったため、{1} で同じ位置から続けます。"
 }

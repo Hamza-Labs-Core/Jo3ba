@@ -5456,5 +5456,9 @@
   "Library.VideoMissingFallback": "Die Videodatei fehlt auf dem Datenträger oder das Video ist online nicht verfügbar",
   "Library.NChanged": " {0} geändert.",
   "Library.NearDateUploaded": "Hochgeladen",
-  "OptionFile.ProfileFoldersLeftOut": "Ordner mit vollständigem Pfad wurden aus dem Profil „{0}“ weggelassen."
+  "OptionFile.ProfileFoldersLeftOut": "Ordner mit vollständigem Pfad wurden aus dem Profil „{0}“ weggelassen.",
+  "CheckRoute.NoneLeft": "VPN: {0} antwortet nicht mehr, und keine andere Verbindung funktioniert.",
+  "CheckRoute.AnotherServer": "VPN: {0} antwortet nicht mehr; weiter an derselben Stelle auf einem anderen Server.",
+  "CheckRoute.SameServer": "VPN: {0} antwortet nicht mehr; weiter an derselben Stelle nach erneutem Verbinden.",
+  "CheckRoute.OtherConnection": "VPN: {0} antwortet nicht mehr; weiter an derselben Stelle über {1}."
 }

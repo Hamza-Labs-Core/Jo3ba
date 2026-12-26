@@ -5456,5 +5456,9 @@
   "Library.VideoMissingFallback": "La vidéo est absente du disque ou indisponible en ligne",
   "Library.NChanged": " {0} modifiées.",
   "Library.NearDateUploaded": "Mis en ligne",
-  "OptionFile.ProfileFoldersLeftOut": "Les dossiers avec un chemin complet ont été retirés du profil « {0} »."
+  "OptionFile.ProfileFoldersLeftOut": "Les dossiers avec un chemin complet ont été retirés du profil « {0} ».",
+  "CheckRoute.NoneLeft": "VPN : {0} ne répond plus, et aucune autre connexion ne fonctionne.",
+  "CheckRoute.AnotherServer": "VPN : {0} ne répond plus ; reprise au même endroit sur un autre serveur.",
+  "CheckRoute.SameServer": "VPN : {0} ne répond plus ; reprise au même endroit après reconnexion.",
+  "CheckRoute.OtherConnection": "VPN : {0} ne répond plus ; reprise au même endroit sur {1}."
 }

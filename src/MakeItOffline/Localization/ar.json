@@ -5456,5 +5456,9 @@
   "Library.VideoMissingFallback": "ملف الفيديو غير موجود على القرص أو الفيديو غير متاح عبر الإنترنت",
   "Library.NChanged": " تغيّر {0}.\u200f",
   "Library.NearDateUploaded": "تاريخ الرفع",
-  "OptionFile.ProfileFoldersLeftOut": "استُبعدت من الملف الشخصي «{0}» المجلدات ذات المسار الكامل."
+  "OptionFile.ProfileFoldersLeftOut": "استُبعدت من الملف الشخصي «{0}» المجلدات ذات المسار الكامل.",
+  "CheckRoute.NoneLeft": "توقف اتصال VPN\u200f {0} عن الاستجابة، ولا يعمل أي اتصال آخر.",
+  "CheckRoute.AnotherServer": "توقف اتصال VPN\u200f {0} عن الاستجابة؛ تتم المتابعة من الموضع نفسه على خادم آخر.",
+  "CheckRoute.SameServer": "توقف اتصال VPN\u200f {0} عن الاستجابة؛ تتم المتابعة من الموضع نفسه بعد إعادة الاتصال.",
+  "CheckRoute.OtherConnection": "توقف اتصال VPN\u200f {0} عن الاستجابة؛ تتم المتابعة من الموضع نفسه على {1}.\u200f"
 }
