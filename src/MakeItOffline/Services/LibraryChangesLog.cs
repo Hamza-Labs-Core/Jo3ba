@@ -36,7 +36,7 @@ public sealed class LibraryChangesLog(Action<string> write) : ILogEventSink
         "Clips of video", "Could not cut", "Part {Part} cut", "Removed {Count} slices",
         // Scans and repairs
         "File scan", "File matched", "Thumbnail matched", "File gone", "File of a clip gone", "Tidy files:", "Repairing split download", "Split download",
-        "Deleted {Deleted} split", "Verified merged file", "Cleanup refused",
+        "Deleted {Deleted} split", "Deleted the leftover piece", "Verified merged file", "Cleanup refused",
         // Library in and out
         "Library import completed", "Imported {Imported} videos", "Exported library folder", "Exported {Kind}", "Exported {VideoCount} videos",
         "Backed up the database", "Backup of {Database}", "Restore applied", "Restore failed", "Restore staged", "Removed old backup",

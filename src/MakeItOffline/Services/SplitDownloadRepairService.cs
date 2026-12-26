@@ -41,7 +41,10 @@ public enum SplitPairSourceKind
     FormatPiece,
 
     /// <summary>Same-stem files where the video has no audio track (e.g. <c>Title.mp4</c> + <c>Title.m4a</c>).</summary>
-    SameStem
+    SameStem,
+
+    /// <summary>One piece without its counterpart, beside the finished file (e.g. <c>Title.f251.webm</c> + <c>Title.mp4</c>).</summary>
+    Leftover
 }
 
 /// <summary>A discovered pair of separate video and audio files that belong to one download.</summary>
@@ -727,6 +730,9 @@ public sealed partial class SplitDownloadRepairService
         bool updateDatabase = true,
         CancellationToken cancellationToken = default)
     {
+        if (pair.SourceKind == SplitPairSourceKind.Leftover)
+            return await VerifyAndDeleteLeftoverAsync(pair, cancellationToken);
+
         var mergedPath = !string.IsNullOrWhiteSpace(mergedFilePath)
             ? mergedFilePath
             : !string.IsNullOrWhiteSpace(pair.ExistingMergedPath)
@@ -976,7 +982,8 @@ public sealed partial class SplitDownloadRepairService
         foreach (var (baseStem, pieces) in formatGroups)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (pieces.Count < 2)
+            var existingMerged = FindExistingMergedFile(folder, baseStem, excludePath: null);
+            if (pieces.Count < 2 && existingMerged == null)
                 continue;
 
             var classified = new List<ClassifiedPiece>(pieces.Count);
@@ -1005,7 +1012,11 @@ public sealed partial class SplitDownloadRepairService
                 .FirstOrDefault();
 
             if (videoPiece == null || audioPiece == null)
+            {
+                if (existingMerged != null)
+                    results.AddRange(LeftoverRows(folder, baseStem, existingMerged, classified));
                 continue;
+            }
 
             var outputExt = ChooseOutputExtension(
                 videoPiece.Piece.Extension,
@@ -1013,7 +1024,6 @@ public sealed partial class SplitDownloadRepairService
                 videoPiece.Probe,
                 audioPiece.Probe);
             var outputPath = Path.Combine(folder, baseStem + outputExt);
-            var existingMerged = FindExistingMergedFile(folder, baseStem, excludePath: null);
             var extras = pieces
                 .Select(p => p.Path)
                 .Where(p => !PathsEqual(p, videoPiece.Piece.Path) && !PathsEqual(p, audioPiece.Piece.Path))

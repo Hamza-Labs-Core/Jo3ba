@@ -29,7 +29,7 @@ public sealed partial class SplitDownloadRow : ShownObject
 
     public string TargetLabel => $"→ {Path.GetFileName(Pair.OutputPath)}";
 
-    public string SourceBadge => Pair.SourceKind == SplitPairSourceKind.FormatPiece ? Loc.T("SplitDownloadRepair.YtDlpParts") : Loc.T("SplitDownloadRepair.SameFileName");
+    public string SourceBadge => Pair.SourceKind != SplitPairSourceKind.SameStem ? Loc.T("SplitDownloadRepair.YtDlpParts") : Loc.T("SplitDownloadRepair.SameFileName");
 
     public string StreamDetails
     {
@@ -49,6 +49,8 @@ public sealed partial class SplitDownloadRow : ShownObject
                 ? Loc.F("SplitDownloadRepair.Audio2", audioName, aSize)
                 : Loc.F("SplitDownloadRepair.Audio", audioName, audioCodec, aSize);
 
+            if (Pair.SourceKind == SplitPairSourceKind.Leftover)
+                return Pair.VideoPath.Length > 0 ? vPart : aPart;
             return $"{vPart}  +  {aPart}";
         }
     }

@@ -686,6 +686,134 @@ public sealed class SplitDownloadRepairServiceTests : IDisposable
         public MakeItOfflineDbContext CreateDbContext() => new(options);
     }
 
+    private static MediaStreamSummary Whole(int seconds = 600, int height = 1080) => new(true, true, "h264", "aac", height * 16 / 9, height, TimeSpan.FromSeconds(seconds));
+    private static MediaStreamSummary Sound(int seconds = 600) => new(false, true, null, "opus", null, null, TimeSpan.FromSeconds(seconds));
+    private static MediaStreamSummary Picture(int height, int seconds = 600) => new(true, false, "vp9", null, height * 16 / 9, height, TimeSpan.FromSeconds(seconds));
+
+    /// <summary>A channel whose video "Talk.mp4" is finished, with the piece "Talk.f251.mp4" beside it.</summary>
+    private async Task<(int Channel, string Piece, string Finished)> SeedLeftoverAsync(
+        FakeSplitMediaTool tool, MediaStreamSummary? piece, MediaStreamSummary? finished, Action<MakeItOfflineDbContext, Video>? change = null)
+    {
+        var piecePath = WriteBytes("Talks", "Talk.f251.mp4", 1000);
+        var finishedPath = WriteBytes("Talks", "Talk.mp4", 5000);
+        if (piece != null)
+            tool.Probes[piecePath] = piece;
+        if (finished != null)
+            tool.Probes[finishedPath] = finished;
+        await using var context = _contextFactory.CreateDbContext();
+        var channel = new Channel { Name = "Talks", Url = "https://www.youtube.com/@talks" };
+        var video = new Video { Title = "Talk", Url = "https://www.youtube.com/watch?v=leftover001", FilePath = finishedPath, Status = DownloadStatus.Complete, Channel = channel };
+        context.Add(video);
+        change?.Invoke(context, video);
+        await context.SaveChangesAsync();
+        return (channel.Id, piecePath, finishedPath);
+    }
+
+    private async Task<List<LeftoverPiece>> DeleteLeftoversAsync(FakeSplitMediaTool tool, int channel, TimeSpan? age = null)
+    {
+        var told = new List<LeftoverPiece>();
+        var service = new SplitDownloadRepairService(_contextFactory, _settings, _logger, tool) { LeftoverAge = age ?? TimeSpan.Zero };
+        await service.DeleteLeftoversAsync(channel, null, told.Add);
+        return told;
+    }
+
+    [Fact]
+    public async Task DeleteLeftovers_ShouldDeleteAPieceWhoseVideoIsFinished_AndNothingElse()
+    {
+        var tool = new FakeSplitMediaTool();
+        var (channel, piece, finished) = await SeedLeftoverAsync(tool, Sound(), Whole(602));
+        var alone = WriteBytes("Talks", "Other.f251.mp4", 1000);
+        tool.Probes[alone] = Sound();
+
+        var told = await DeleteLeftoversAsync(tool, channel);
+
+        told.Should().Equal(new LeftoverPiece(piece, finished, 1000, null));
+        File.Exists(piece).Should().BeFalse();
+        File.Exists(finished).Should().BeTrue();
+        File.Exists(alone).Should().BeTrue("there is no finished file of it");
+    }
+
+    public static TheoryData<string> Kept => ["short", "long", "silent", "broken", "unreadable piece", "sound of its own", "better picture"];
+
+    [Theory]
+    [MemberData(nameof(Kept))]
+    public async Task DeleteLeftovers_ShouldKeepAPiece_TheFinishedFileDoesNotReplace(string why)
+    {
+        var tool = new FakeSplitMediaTool();
+        var piece = why switch { "unreadable piece" => null, "sound of its own" => Whole(), "better picture" => Picture(2160), _ => Sound() };
+        var finished = why switch { "short" => Whole(500), "long" => Whole(700), "silent" => Picture(1080), "broken" => null, _ => Whole() };
+        var seeded = await SeedLeftoverAsync(tool, piece, finished);
+
+        var told = await DeleteLeftoversAsync(tool, seeded.Channel);
+
+        told.Should().ContainSingle().Which.Problem.Should().EndWith("kept.");
+        File.Exists(seeded.Piece).Should().BeTrue();
+    }
+
+    public static TheoryData<string> PassedOver => ["used", "queued", "new", "unfinished", "keeping profile", "keeping arguments", "not finished", "no ffprobe"];
+
+    [Theory]
+    [MemberData(nameof(PassedOver))]
+    public async Task DeleteLeftovers_ShouldPassOverAPiece_ThatMayBeNeeded(string why)
+    {
+        var tool = new FakeSplitMediaTool { Available = why != "no ffprobe" };
+        var piecePath = Path.Combine(_tempRoot, "Talks", "Talk.f251.mp4");
+        var (channel, piece, _) = await SeedLeftoverAsync(tool, Sound(), Whole(), (context, video) =>
+        {
+            switch (why)
+            {
+                case "used":
+                    context.Add(new Video { Title = "Sound", Url = "https://www.youtube.com/watch?v=leftover002", FilePath = piecePath, Status = DownloadStatus.Complete });
+                    break;
+                case "queued":
+                    context.Add(new DownloadQueueItem { QueueId = Guid.NewGuid(), Url = video.Url, Status = DownloadStatus.Downloading });
+                    break;
+                case "keeping profile":
+                    context.Add(new DownloadProfile { Name = "Keeps", KeepVideo = true });
+                    break;
+                case "keeping arguments":
+                    context.Add(new DownloadProfile { Name = "Keeps", CustomArguments = "--no-mtime -k" });
+                    break;
+                case "not finished":
+                    video.Status = DownloadStatus.Failed;
+                    break;
+            }
+        });
+        if (why == "unfinished")
+            WriteBytes("Talks", "Talk.f137.mp4.part", 10);
+
+        (await DeleteLeftoversAsync(tool, channel, why == "new" ? TimeSpan.FromHours(1) : null)).Should().BeEmpty();
+
+        File.Exists(piece).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ALeftoverPiece_ShouldBeListed_AndDeletedOnlyWhenTheFinishedFilePasses()
+    {
+        var tool = new FakeSplitMediaTool();
+        var (_, piece, finished) = await SeedLeftoverAsync(tool, Sound(), Whole(300));
+        var service = new SplitDownloadRepairService(_contextFactory, _settings, _logger, tool);
+
+        var pair = (await service.ScanAsync([_tempRoot])).Pairs.Should().ContainSingle().Subject;
+
+        pair.SourceKind.Should().Be(SplitPairSourceKind.Leftover);
+        pair.AudioPath.Should().Be(piece);
+        pair.ExistingMergedPath.Should().Be(finished);
+        var row = new SplitDownloadRow(pair);
+        row.StreamDetails.Should().StartWith("Audio: Talk.f251.mp4").And.NotContain("+");
+        row.CanMerge.Should().BeFalse();
+        row.CanDeleteOriginals.Should().BeTrue();
+
+        (await service.VerifyAndDeleteOriginalsAsync(pair)).Success.Should().BeFalse("the finished file is only half as long");
+        File.Exists(piece).Should().BeTrue();
+
+        tool.Probes[finished] = Whole();
+        var result = await service.VerifyAndDeleteOriginalsAsync(pair);
+        (result.Success, result.DeletedFileCount, result.ReclaimedBytes).Should().Be((true, 1, 1000L));
+        File.Exists(piece).Should().BeFalse();
+        File.Exists(finished).Should().BeTrue();
+    }
+
     private sealed class FakeSplitMediaTool : ISplitMediaTool
     {
         public bool Available { get; set; } = true;

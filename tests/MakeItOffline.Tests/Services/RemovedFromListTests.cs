@@ -652,6 +652,28 @@ public sealed class RemovedFromListTests : IDisposable
     });
 
     [Fact]
+    public Task APieceBesideTheFinishedVideo_ShouldBeDeletedAfterTheCheck_AndShown() => InFolderAsync(async folder =>
+    {
+        // The video gets its title as its name first, and the piece already has that name
+        var channelId = await SeedNamedAfterIdAsync(folder, (".mp4", "video"));
+        await File.WriteAllTextAsync(Path.Combine(folder, "Video remove00001.f251.webm"), "sound");
+        var tool = new Moq.Mock<ISplitMediaTool>();
+        tool.Setup(t => t.ResolveFFprobeExecutable(Moq.It.IsAny<string?>())).Returns("ffprobe");
+        tool.Setup(t => t.ProbeAsync(Moq.It.IsAny<string>(), Moq.It.IsAny<string?>(), Moq.It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string path, string? _, CancellationToken _) =>
+                new MediaStreamSummary(path.EndsWith(".mp4"), true, null, null, null, null, TimeSpan.FromMinutes(5)));
+        var service = Service();
+        service.Leftovers = new SplitDownloadRepairService(_factory, _settings, mediaTool: tool.Object) { LeftoverAge = TimeSpan.Zero };
+
+        await CheckOnlyAsync(service, Check.Background, channelId, null);
+        await service.RunAfterChecksAsync();
+
+        FilesIn(folder).Should().Equal("Video remove00001.mp4");
+        _shown.Should().Contain(line => line.StartsWith("  Deleted: Video remove00001.f251.webm ("));
+        _shown[^1].Should().StartWith("Delete leftover pieces: Channel | Deleted: 1 (");
+    });
+
+    [Fact]
     public Task TheFiles_ShouldWaitForAScanThatRuns() => InFolderAsync(async folder =>
     {
         var channelId = await SeedNamedAfterIdAsync(folder, (".mp4", "video"), (".jpg", "picture"));

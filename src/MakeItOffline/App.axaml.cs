@@ -399,6 +399,7 @@ public partial class App : Application
         {
             var subscriptions = ActivatorUtilities.CreateInstance<SubscriptionService>(sp);
             subscriptions.ProxyRotator = sp.GetRequiredService<DownloadService>().ProxyRotator;
+            subscriptions.Leftovers = sp.GetRequiredService<SplitDownloadRepairService>();
             subscriptions.RemoveEndedDownload = async url =>
             {
                 var queue = sp.GetRequiredService<DownloadQueueManager>();
