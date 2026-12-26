@@ -434,6 +434,32 @@ public sealed class VpnGatewayManagerProtonPoolTests : IDisposable
     }
 
     [Fact]
+    public async Task AddingAndRemovingRoutes_ShouldNeverShowAnAddressWithoutItsRoute()
+    {
+        // Such an address passes for a gateway the user typed in, which is neither started nor checked
+        var changes = 0;
+        var orphans = new List<string>();
+        _settings.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is not (nameof(AppSettings.ManagedVpnRoutes) or nameof(AppSettings.VpnGateways)))
+                return;
+            changes++;
+            orphans.AddRange(_settings.VpnGateways.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .Select(line => line.Split('=')[0])
+                .Except(_settings.ManagedVpnRoutes.Select(route => route.Name)));
+        };
+        using var manager = CreateManager();
+
+        await manager.ConfigureProtonPoolAsync(PrivateKey, Servers(3), 3);
+        await manager.RemoveRouteAsync(_settings.ManagedVpnRoutes[0].Name);
+        await manager.ConfigureProtonPoolAsync(null, Servers(3), 1);
+
+        _settings.ManagedVpnRoutes.Should().ContainSingle();
+        changes.Should().BeGreaterThan(0);
+        orphans.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task RemovingARouteWhileItStarts_ShouldLeaveNoGatewayAndNoFiles()
     {
         VpnGatewayManager? manager = null;

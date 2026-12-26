@@ -416,13 +416,17 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
         }
     }
 
-    /// <summary>The address goes with the route: left behind, it would pass for a gateway the user typed in.</summary>
+    /// <summary>
+    /// The address goes first, then the route. Readers take no lock, and an address without its route would pass for a
+    /// gateway the user typed in: it is neither started nor checked. A route without an address is not used at all.
+    /// </summary>
     private void RemoveFromList(ManagedVpnRoute route)
     {
         lock (_routesLock)
         {
-            _settings.ManagedVpnRoutes = _settings.ManagedVpnRoutes.Where(other => !IsSameRoute(other, route)).ToList();
-            SyncVpnGateways();
+            var left = _settings.ManagedVpnRoutes.Where(other => !IsSameRoute(other, route)).ToList();
+            WriteAddresses(left);
+            _settings.ManagedVpnRoutes = left;
         }
     }
 
@@ -524,12 +528,13 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
     private void SyncVpnGateways()
     {
         lock (_routesLock)
-            SyncVpnGatewaysLocked();
+            WriteAddresses(_settings.ManagedVpnRoutes);
     }
 
-    private void SyncVpnGatewaysLocked()
+    /// <summary>Writes the addresses of these routes, after the gateways the user typed in. Only under the lock.</summary>
+    private void WriteAddresses(IReadOnlyList<ManagedVpnRoute> routes)
     {
-        var managedNames = _settings.ManagedVpnRoutes.Select(route => route.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var managedNames = routes.Select(route => route.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         managedNames.UnionWith(_knownManagedRouteNames);
         var external = (_settings.VpnGateways ?? "").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Where(line =>
@@ -537,9 +542,9 @@ public sealed class VpnGatewayManager : IVpnGatewayManager
                 var name = line.Split('=', 2)[0].Trim();
                 return !managedNames.Contains(name);
             });
-        _settings.VpnGateways = string.Join('\n', external.Append(VpnRoutes.ManagedGateways(_settings)).Where(line => line.Length > 0));
+        _settings.VpnGateways = string.Join('\n', external.Append(VpnRoutes.ManagedGateways(routes)).Where(line => line.Length > 0));
         _knownManagedRouteNames.Clear();
-        _knownManagedRouteNames.UnionWith(_settings.ManagedVpnRoutes.Select(route => route.Name));
+        _knownManagedRouteNames.UnionWith(routes.Select(route => route.Name));
     }
 
     public bool HasProtonKey => File.Exists(ProtonKeyPath);
