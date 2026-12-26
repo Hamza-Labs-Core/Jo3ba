@@ -28,7 +28,7 @@ public sealed class LibraryChangesLog(Action<string> write) : ILogEventSink
         "Deleted the empty folder",
         // Deletions
         "Removed channel from library", "Removed playlist from library", "Removed from the library", "Removing source with files",
-        "Deleted the video file", "Deleted {File}", "Deleted {Kind}", "Could not delete", "Error deleting", "Emptying library folder",
+        "Deleted the video file", "Deleted {Kind}", "Could not delete", "Error deleting", "Emptying library folder",
         "Deleted library folder", "Auto-delete deleted", "Auto-delete removed", "Auto-delete skipped", "Auto-delete keeps",
         "Auto-delete could not", "Auto-delete started", "Original deleted",
         // Files made from others

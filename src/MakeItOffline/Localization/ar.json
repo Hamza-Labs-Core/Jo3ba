@@ -5006,7 +5006,7 @@
   "Subscriptions.PlaylistNumber": "قائمة تشغيل {0}",
   "Subscriptions.CheckingForNewVideos": "جارٍ البحث عن فيديوهات جديدة...",
   "Subscriptions.RenameFilesOf": "إعادة تسمية الملفات: {0}",
-  "Subscriptions.RenamedAndKept": "أُعيدت تسميتها: {0}. احتفظت بأسمائها: {1}.",
+  "Subscriptions.RenamedAndKept": "أُعيدت تسميتها: {0}. احتفظت بأسمائها: {1}.\u200f",
   "Subscriptions.NoLongerInTheLibrary": "لم يعد في المكتبة",
   "Subscriptions.CheckNameWithColon": "فحص: {0}",
   "Subscriptions.DontDownloadIsOn": "«عدم التنزيل» مفعّل",
