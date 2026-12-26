@@ -310,6 +310,7 @@ public sealed class RemovedFromListTests : IDisposable
             var stored = await context.Videos.OrderBy(v => v.Url).ToListAsync();
             stored[0].Title = old;
             stored[0].FilePath = Path.Combine(root, old + ".mp4");
+            stored[0].SubtitleFiles.Add(new SubtitleFile { LanguageCode = "en", Format = "srt", FilePath = Path.Combine(root, old + ".Part2.en.srt") });
             stored[1].FilePath = Path.Combine(root, old + ".Part2.mp4");
             stored[1].ThumbnailFilePath = Path.Combine(root, old + ".Part2.jpg");
             stored[2].FilePath = Path.Combine(root, "Archive", old + ".mp4");

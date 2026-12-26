@@ -216,8 +216,9 @@ public sealed partial class LibraryRename
             return false;
         }
 
-        var named = FilesNamedAfter(plannedPath, id).Where(file => !otherMedia.Any(media => GoesWith(file, media))).ToList();
-        var moves = PlanFileRenames(video, newStem, [.. others.SelectMany(RecordedFiles)], named: named);
+        // Also a file this entry has recorded stays when it is named after another video there: both find it as it is
+        var named = FilesNamedAfter(plannedPath, id).ToLookup(file => otherMedia.Any(media => GoesWith(file, media)));
+        var moves = PlanFileRenames(video, newStem, [.. others.SelectMany(RecordedFiles), .. named[true]], named: named[false].ToList());
         foreach (var entry in copies.Prepend(video))
             moves = moves.ConvertAll(move => move with { Save = to => { move.Save(to); Follow(entry, move.From, to); } });
         foreach (var copy in copies)
