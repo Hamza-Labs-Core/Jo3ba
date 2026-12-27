@@ -5458,7 +5458,9 @@
   "Library.NearDateUploaded": "Опубликовано",
   "OptionFile.ProfileFoldersLeftOut": "Папки с полным путём не вошли в профиль «{0}».",
   "CheckRoute.NoneLeft": "VPN: {0} не отвечает, и другие подключения не работают.",
-  "CheckRoute.AnotherServer": "VPN: {0} не отвечает; продолжаем с того же места на другом сервере.",
   "CheckRoute.SameServer": "VPN: {0} не отвечает; продолжаем с того же места после повторного подключения.",
-  "CheckRoute.OtherConnection": "VPN: {0} не отвечает; продолжаем с того же места через {1}."
+  "CheckRoute.OtherConnection": "VPN: {0} не отвечает; продолжаем с того же места через {1}.",
+  "Check.OldestFound": "Список YouTube закончился после {0} видео. В списке самых старых нашлось ещё {1}.",
+  "Check.OldestProgress": "Чтение самых старых видео: пока найдено ещё {0}",
+  "Check.OldestFailed": "Не удалось прочитать все самые старые видео: {0}"
 }

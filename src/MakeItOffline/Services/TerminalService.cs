@@ -20,8 +20,9 @@ namespace MakeItOffline.Avalonia.Services;
 /// </summary>
 public partial class TerminalService : ShownObject
 {
-    private static TerminalService? _instance;
-    public static TerminalService Instance => _instance ??= new TerminalService();
+    // Several threads ask first while the application starts: a second instance would have no terminals for downloads
+    private static readonly Lazy<TerminalService> Shared = new(() => new TerminalService());
+    public static TerminalService Instance => Shared.Value;
 
     private readonly ILoggerService _logger;
 

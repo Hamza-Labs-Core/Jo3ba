@@ -194,9 +194,14 @@ public sealed class RouteRelayTests : IAsyncDisposable
     public async Task AProtonConnectionThatWorkedTakesAnotherServerInsteadOfWaitingForABusyConnection()
     {
         var one = Gateway("one");
-        var (session, vpn, _, leases) = Session(true, ("Proton 1", one), ("Proton 2", Gateway("two")));
+        var (session, vpn, settings, leases) = Session(true, ("Proton 1", one), ("Proton 2", Gateway("two")));
+        settings.ManagedVpnRoutes[0].CurrentServer = "GL#4";
         vpn.Setup(v => v.RotateRouteAsync("Proton 1", false, It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .Callback(() => one.Mode = GatewayMode.Answers).Returns(Task.CompletedTask);
+            .Callback(() =>
+            {
+                one.Mode = GatewayMode.Answers;
+                settings.ManagedVpnRoutes[0].CurrentServer = "SV#2";
+            }).Returns(Task.CompletedTask);
         var notes = new List<string>();
         (await session.NextAsync(CancellationToken.None)).Should().Be("Proton 1");
         await using var relay = session.StartRelay(notes.Add, CancellationToken.None)!;
@@ -209,7 +214,7 @@ public sealed class RouteRelayTests : IAsyncDisposable
 
         leases.Should().HaveCount(2);
         leases[1].Should().Equal("Proton 1", "Proton 2");
-        notes.Should().ContainSingle().Which.Should().Contain("Proton 1").And.Contain("another server");
+        notes.Should().ContainSingle().Which.Should().Contain("Proton 1 (GL#4)").And.Contain("Proton 1 (SV#2)", "the connection keeps its name when its server changes");
     }
 
     [Fact]

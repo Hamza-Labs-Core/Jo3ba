@@ -100,6 +100,7 @@ internal sealed class CheckRouteSession : IDisposable
         return new RouteRelay(gateway, async (answered, token) =>
         {
             var failed = Route;
+            var failedName = NameWithServer(failed);
             var rotates = _rotating.Contains(failed);
             // It worked until now, so the limit on tries starts again: a long list may need many servers
             if (answered)
@@ -120,13 +121,17 @@ internal sealed class CheckRouteSession : IDisposable
             await LeaveAsync(blocked: false, nameof(YtDlpErrorType.VpnRouteUnavailable), token);
             var next = await NextAsync(token);
             note(next == null
-                ? Loc.F("CheckRoute.NoneLeft", failed)
-                : next == failed
-                    ? Loc.F(rotates ? "CheckRoute.AnotherServer" : "CheckRoute.SameServer", failed)
-                    : Loc.F("CheckRoute.OtherConnection", failed, next));
+                ? Loc.F("CheckRoute.NoneLeft", failedName)
+                : next == failed && !rotates
+                    ? Loc.F("CheckRoute.SameServer", failedName)
+                    : Loc.F("CheckRoute.OtherConnection", failedName, NameWithServer(next)));
             return next == null ? null : Gateway(next);
         }, _logger, cancellationToken);
     }
+
+    /// <summary>"Proton 5 (GL#4)": the connection keeps its name when it takes another server.</summary>
+    private string NameWithServer(string route) =>
+        Managed(route)?.CurrentServer is { Length: > 0 } server ? $"{route} ({server})" : route;
 
     private Uri? Gateway(string route) => VpnRoutes.ProxyAddress(_settings.VpnGateways, route);
 

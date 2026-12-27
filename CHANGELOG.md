@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.44] - 2026-12-26
+
+### Fixed
+
+- Checks of very large channels find their oldest videos. YouTube's "Latest" list, the only one yt-dlp reads, ends early
+  on channels with tens of thousands of videos, so the oldest ones were never listed. For channel tabs with at least
+  1,000 videos Jo3ba now also reads YouTube's "Oldest" list until it meets videos it already has. On channels checked
+  before, these videos are listed but not downloaded automatically.
+- When a VPN connection fails during a check, the terminal names the servers. Before, it named only the connection, which
+  keeps its name (such as "Proton 5") when its server changes.
+- Downloads no longer stay at "Waiting for terminal slot" until Jo3ba is restarted. This happened after some starts, when
+  two parts of Jo3ba set up the terminals at the same moment.
+- Comparing the sound of a leftover piece with the finished video takes much less processor time.
+
 ## [1.0.0-beta.43] - 2026-12-26
 
 ### Fixed

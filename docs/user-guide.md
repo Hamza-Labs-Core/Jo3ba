@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.43.
+This guide covers Jo3ba 1.0.0-beta.44.
 
 ## Contents
 
@@ -1008,6 +1008,13 @@ once when the app starts.
   expressions and resolution are under the advanced option. Match all or any condition.
 - The highest rule that matches decides. Use the arrows to change the order.
 - **Test** shows which library videos a rule matches without changing anything.
+
+### Very large channels
+
+YouTube ends a channel's list of latest videos early when the channel has tens of thousands of videos. For a channel tab
+with at least 1,000 videos, a check therefore also reads YouTube's list of the oldest videos until it meets videos it
+already has; the check's terminal says how many it added. On a channel that was checked before, they are listed but not
+downloaded automatically.
 
 ### Stop limits
 

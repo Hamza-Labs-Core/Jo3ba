@@ -5458,7 +5458,9 @@
   "Library.NearDateUploaded": "Uploaded",
   "OptionFile.ProfileFoldersLeftOut": "Folders with a full path were left out of the profile “{0}”.",
   "CheckRoute.NoneLeft": "VPN: {0} stopped answering, and no other connection works.",
-  "CheckRoute.AnotherServer": "VPN: {0} stopped answering; continuing at the same place on another server.",
   "CheckRoute.SameServer": "VPN: {0} stopped answering; continuing at the same place after connecting again.",
-  "CheckRoute.OtherConnection": "VPN: {0} stopped answering; continuing at the same place on {1}."
+  "CheckRoute.OtherConnection": "VPN: {0} stopped answering; continuing at the same place on {1}.",
+  "Check.OldestFound": "YouTube's list ended after {0} videos. Its list of the oldest videos had {1} more.",
+  "Check.OldestProgress": "Reading the oldest videos: {0} more so far",
+  "Check.OldestFailed": "Not all of the oldest videos could be read: {0}"
 }

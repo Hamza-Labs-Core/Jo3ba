@@ -11,8 +11,9 @@ namespace MakeItOffline.Avalonia.Services;
 /// </summary>
 public class OperationsHistoryService : IOperationsHistoryService
 {
-    private static OperationsHistoryService? _instance;
-    public static OperationsHistoryService Instance => _instance ??= new OperationsHistoryService();
+    // Several threads can ask first: a second instance would have a history that no window shows
+    private static readonly Lazy<OperationsHistoryService> Shared = new(() => new OperationsHistoryService());
+    public static OperationsHistoryService Instance => Shared.Value;
 
     public ObservableCollection<OperationHistoryEntry> Operations { get; } = new();
 

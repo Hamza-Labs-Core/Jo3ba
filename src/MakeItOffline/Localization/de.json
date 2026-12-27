@@ -5458,7 +5458,9 @@
   "Library.NearDateUploaded": "Hochgeladen",
   "OptionFile.ProfileFoldersLeftOut": "Ordner mit vollständigem Pfad wurden aus dem Profil „{0}“ weggelassen.",
   "CheckRoute.NoneLeft": "VPN: {0} antwortet nicht mehr, und keine andere Verbindung funktioniert.",
-  "CheckRoute.AnotherServer": "VPN: {0} antwortet nicht mehr; weiter an derselben Stelle auf einem anderen Server.",
   "CheckRoute.SameServer": "VPN: {0} antwortet nicht mehr; weiter an derselben Stelle nach erneutem Verbinden.",
-  "CheckRoute.OtherConnection": "VPN: {0} antwortet nicht mehr; weiter an derselben Stelle über {1}."
+  "CheckRoute.OtherConnection": "VPN: {0} antwortet nicht mehr; weiter an derselben Stelle über {1}.",
+  "Check.OldestFound": "Die Liste von YouTube endete nach {0} Videos. Die Liste der ältesten Videos enthielt {1} weitere.",
+  "Check.OldestProgress": "Älteste Videos werden gelesen: bisher {0} weitere",
+  "Check.OldestFailed": "Nicht alle der ältesten Videos konnten gelesen werden: {0}"
 }
