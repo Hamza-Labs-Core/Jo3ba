@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.46] - 2026-12-27
+
+### Fixed
+
+- A video's details open at once, also when its folder holds tens of thousands of files. Jo3ba read the whole folder
+  several times to list the video's audio tracks and subtitles, and the window did not respond until it was done. They
+  now appear as soon as they are found.
+- Finding the files that belong to a video, to play, move, rename or delete it or after a download, no longer reads
+  its whole folder on Windows.
+
 ## [1.0.0-beta.45] - 2026-12-27
 
 ### Added

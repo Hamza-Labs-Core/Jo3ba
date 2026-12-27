@@ -164,6 +164,7 @@ public partial class VideoInfoDialogViewModel : ShownObject
             Changed = true;
             EditMessage = Loc.T("VideoInfo.FileChanged");
             OnPropertyChanged(string.Empty);
+            await LoadFilesAsync();
         }
         catch (Exception ex)
         {
@@ -240,11 +241,23 @@ public partial class VideoInfoDialogViewModel : ShownObject
 
     /// <summary>
     /// The dubbed audio tracks and subtitles saved as files with the video, in every language (they move, are renamed
-    /// and are deleted with it). Read from its folder each time the file changes.
+    /// and are deleted with it). Empty until <see cref="LoadFilesAsync"/> has read its folder.
     /// </summary>
-    public IReadOnlyList<LanguageFileRow> AudioAndSubtitleFiles => ReadAudioAndSubtitleFiles(Video.FilePath, Video);
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAudioAndSubtitleFiles))]
+    private IReadOnlyList<LanguageFileRow> _audioAndSubtitleFiles = [];
 
     public bool HasAudioAndSubtitleFiles => AudioAndSubtitleFiles.Count > 0;
+
+    /// <summary>Reads the video's other files off the window's thread: its folder can be large, or on a slow or sleeping drive.</summary>
+    public async Task LoadFilesAsync()
+    {
+        var path = Video.FilePath;
+        var files = await Task.Run(() => ReadAudioAndSubtitleFiles(path, Video));
+        // The video can have been given another file meanwhile, which is read on its own
+        if (path == Video.FilePath)
+            AudioAndSubtitleFiles = files;
+    }
 
     internal static IReadOnlyList<LanguageFileRow> ReadAudioAndSubtitleFiles(string? videoPath, Video? video = null)
     {

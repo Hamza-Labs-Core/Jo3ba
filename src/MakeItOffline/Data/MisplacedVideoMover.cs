@@ -360,16 +360,14 @@ public sealed class MisplacedVideoMover
         var name = Path.GetFileNameWithoutExtension(videoPath);
         try
         {
+            // Its files, and the videos they could belong to instead, all start with its name
+            var files = FolderFiles.StartingWith(folder, name);
             // A dubbed track ("Talk.es.m4a") is part of its video, not a video of its own
-            var videoNames = LanguageFiles.VideoNames(Directory.EnumerateFiles(folder)
-                .Where(f => VideoExtensions.Contains(Path.GetExtension(f))));
+            var videoNames = LanguageFiles.VideoNames(files.Where(f => VideoExtensions.Contains(Path.GetExtension(f))));
             videoNames.Add(name);
             // Also the sub-folders files can be put in (.thumbs, .data, .subs; see CompanionFilePlacer)
-            var candidates = Directory.EnumerateFiles(folder)
-                .Concat(Services.CompanionFilePlacer.SubFolders
-                    .Select(sub => Path.Combine(folder, sub))
-                    .Where(Directory.Exists)
-                    .SelectMany(sub => Directory.EnumerateFiles(sub)));
+            var candidates = files.Concat(Services.CompanionFilePlacer.SubFolders
+                .SelectMany(sub => FolderFiles.StartingWith(Path.Combine(folder, sub), name)));
             return candidates
                 .Where(f => !string.Equals(f, videoPath, StringComparison.OrdinalIgnoreCase) && IsCompanionExtension(f))
                 .Where(f => string.Equals(OwnerName(Path.GetFileName(f), n => videoNames.Contains(n!)), name, StringComparison.OrdinalIgnoreCase))
