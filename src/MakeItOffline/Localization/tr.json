@@ -3701,6 +3701,8 @@
   "Library.SomeMovedToTheRecycleBinSomeDeleted": "{0} Geri Dönüşüm Kutusu'na taşındı, {1} silindi",
   "Library.SomeMovedToTheTrashSomeDeleted": "{0} Çöp Kutusu'na taşındı, {1} silindi",
   "Library.ThisVideoHasNoFile": "Bu videonun diskte dosyası yok.",
+  "Library.OtherTitle": "Diğer başlık: {0}",
+  "VideoInfo.VideoId": "Video kimliği",
   "Library.TitleOnSite": "Sitedeki başlık: {0}",
   "Library.TitlesAndMore": "{0} ve {1} tane daha",
   "Library.DeletedFilesGoToRecycleBin": "Silinen dosyalar, sistemin izin verdiği yerlerde Geri Dönüşüm Kutusu'na gider.",

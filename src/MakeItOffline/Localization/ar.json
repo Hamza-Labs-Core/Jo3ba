@@ -3701,6 +3701,8 @@
   "Library.SomeMovedToTheRecycleBinSomeDeleted": "{0} نُقلت إلى سلة المحذوفات، و{1} حُذفت",
   "Library.SomeMovedToTheTrashSomeDeleted": "{0} نُقلت إلى سلة المهملات، و{1} حُذفت",
   "Library.ThisVideoHasNoFile": "لا يوجد لهذا الفيديو ملف على القرص.",
+  "Library.OtherTitle": "له عنوان آخر: {0}",
+  "VideoInfo.VideoId": "معرّف الفيديو",
   "Library.TitleOnSite": "العنوان على الموقع: {0}",
   "Library.TitlesAndMore": "{0} و{1} أخرى",
   "Library.DeletedFilesGoToRecycleBin": "تذهب الملفات المحذوفة إلى سلة المحذوفات حيثما يسمح النظام.",

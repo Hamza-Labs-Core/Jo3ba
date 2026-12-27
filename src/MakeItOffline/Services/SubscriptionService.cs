@@ -1504,7 +1504,16 @@ public partial class SubscriptionService : ISubscriptionService
             return (existing, true);
         }
         if (existing != null && !placeholder)
+        {
             await GiveSiteTitleAsync(existing, entry, files);
+            if (existing.OtherTitleFrom(entry.Title) is var other && other != existing.OtherTitle)
+            {
+                await _videoRepository.SetOtherTitleAsync(existing.Id, other);
+                existing.OtherTitle = other;
+                _logger.LogDebug("Other title of a video taken from the list: VideoId={VideoId}, Title={Title}", existing.Id, other ?? "(none)");
+            }
+        }
+
         if (!placeholder && existing?.IsMissing != true)
         {
             if (existing?.IsDownloaded == true)

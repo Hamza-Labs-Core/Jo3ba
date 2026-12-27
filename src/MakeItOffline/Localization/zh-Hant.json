@@ -3701,6 +3701,8 @@
   "Library.SomeMovedToTheRecycleBinSomeDeleted": "{0} 個已移到資源回收筒，{1} 個已刪除",
   "Library.SomeMovedToTheTrashSomeDeleted": "{0} 個已移到垃圾桶，{1} 個已刪除",
   "Library.ThisVideoHasNoFile": "此影片在磁碟上沒有檔案。",
+  "Library.OtherTitle": "其他標題：{0}",
+  "VideoInfo.VideoId": "影片 ID",
   "Library.TitleOnSite": "網站上的標題：{0}",
   "Library.TitlesAndMore": "{0} 以及另外 {1} 個",
   "Library.DeletedFilesGoToRecycleBin": "刪除的檔案會移到資源回收筒（在系統允許的情況下）。",

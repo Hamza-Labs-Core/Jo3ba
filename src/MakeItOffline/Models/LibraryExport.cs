@@ -200,6 +200,9 @@ public class ExportVideo
     /// <summary>When Tartube's marks were taken over (<see cref="Video.TartubeMarksAt"/>).</summary>
     public DateTime? TartubeMarksAt { get; set; }
 
+    /// <summary>The site's other title (<see cref="Video.OtherTitle"/>).</summary>
+    public string? OtherTitle { get; set; }
+
     /// <summary>When it was marked as not downloaded (<see cref="Video.MarkedNotDownloadedAt"/>).</summary>
     public DateTime? MarkedNotDownloadedAt { get; set; }
     public string? ErrorMessage { get; set; }

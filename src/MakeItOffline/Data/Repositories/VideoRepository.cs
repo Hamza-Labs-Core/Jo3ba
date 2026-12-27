@@ -1335,6 +1335,12 @@ public partial class VideoRepository : IVideoRepository
         return watched;
     }
 
+    public async Task SetOtherTitleAsync(int videoId, string? title)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        await context.Videos.Where(v => v.Id == videoId).ExecuteUpdateAsync(s => s.SetProperty(v => v.OtherTitle, title));
+    }
+
     public async Task<Video?> UpdateMetadataAsync(int videoId, VideoMetadataUpdate update)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();

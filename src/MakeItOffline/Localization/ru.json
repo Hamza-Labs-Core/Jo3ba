@@ -3701,6 +3701,8 @@
   "Library.SomeMovedToTheRecycleBinSomeDeleted": "перемещено в корзину: {0}, удалено: {1}",
   "Library.SomeMovedToTheTrashSomeDeleted": "перемещено в корзину: {0}, удалено: {1}",
   "Library.ThisVideoHasNoFile": "У этого видео нет файла на диске.",
+  "Library.OtherTitle": "Другое название: {0}",
+  "VideoInfo.VideoId": "ID видео",
   "Library.TitleOnSite": "Название на сайте: {0}",
   "Library.TitlesAndMore": "{0} и ещё {1}",
   "Library.DeletedFilesGoToRecycleBin": "Удалённые файлы попадают в корзину, если это позволяет система.",

@@ -3701,6 +3701,8 @@
   "Library.SomeMovedToTheRecycleBinSomeDeleted": "{0} 个已移到回收站，{1} 个已删除",
   "Library.SomeMovedToTheTrashSomeDeleted": "{0} 个已移到废纸篓，{1} 个已删除",
   "Library.ThisVideoHasNoFile": "此视频在磁盘上没有文件。",
+  "Library.OtherTitle": "其他标题：{0}",
+  "VideoInfo.VideoId": "视频 ID",
   "Library.TitleOnSite": "网站上的标题：{0}",
   "Library.TitlesAndMore": "{0} 以及另外 {1} 个",
   "Library.DeletedFilesGoToRecycleBin": "删除的文件会移到回收站（在系统允许的情况下）。",

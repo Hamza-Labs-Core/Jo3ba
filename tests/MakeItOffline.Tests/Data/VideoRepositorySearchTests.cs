@@ -118,6 +118,57 @@ public sealed class VideoRepositorySearchTests : IAsyncLifetime
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task Search_FindsAVideoByItsOtherTitle(bool withIndex)
+    {
+        if (!withIndex)
+            await DropIndexAsync();
+        await using var context = _factory.CreateDbContext();
+        context.Videos.Add(new Video { Title = "صفة الصلاة", OtherTitle = "Clear demonstration of the prayer", Url = "https://www.youtube.com/watch?v=sU4JIFbPhDI" });
+        await context.SaveChangesAsync();
+
+        (await SearchAsync("Clear and demonstration")).Should().BeEmpty("every word must be found");
+        (await SearchAsync("clear demonstration")).Should().Equal("صفة الصلاة");
+        (await SearchAsync("title:monstra")).Should().Equal("صفة الصلاة");
+        (await SearchAsync("الصلاة prayer")).Should().Equal("صفة الصلاة");
+        (await SearchAsync("الصلاة -prayer")).Should().BeEmpty();
+        (await SearchAsync("description:prayer")).Should().BeEmpty();
+        (await FindAsync(new LibraryFilter { SearchText = "demonstration" }, VideoSortBy.Relevance)).Should().Equal("صفة الصلاة");
+    }
+
+    [Theory]
+    [InlineData("https://www.youtube.com/watch?v=sU4JIFbPhDI")]
+    [InlineData(" https://youtu.be/sU4JIFbPhDI?si=abc ")]
+    [InlineData("youtube.com/watch?v=sU4JIFbPhDI&t=10s")]
+    [InlineData("sU4JIFbPhDI")]
+    public async Task Search_FindsAVideoByItsLinkOrId(string text)
+    {
+        await using var context = _factory.CreateDbContext();
+        context.Videos.AddRange(
+            new Video { Title = "Prayer", Url = "https://www.youtube.com/watch?v=sU4JIFbPhDI" },
+            new Video { Title = "Other casing", Url = "https://www.youtube.com/watch?v=su4jifbphdi" });
+        await context.SaveChangesAsync();
+
+        (await SearchAsync(text)).Should().Equal("Prayer");
+        (await FindAsync(new LibraryFilter { SearchText = text, ChannelId = _channelId })).Should().BeEmpty("the chosen channel still counts");
+    }
+
+    [Fact]
+    public async Task Search_ReadsElevenLettersAsAWordUnlessTheLibraryHasThatVideo()
+    {
+        await using var context = _factory.CreateDbContext();
+        context.Videos.AddRange(new Video { Title = "Information desk", Url = "https://example.com/desk" },
+            new Video { Title = "Short link", Url = "https://youtu.be/abcdefghijk" });
+        await context.SaveChangesAsync();
+
+        (await SearchAsync("information")).Should().Equal("Information desk");
+        (await SearchAsync("https://example.com/desk")).Should().Equal("Information desk");
+        (await SearchAsync("https://www.youtube.com/watch?v=abcdefghijk")).Should().Equal("Short link");
+        (await SearchAsync("https://www.youtube.com/watch?v=notinlibrar")).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task ScopedSearch_ExcludesOldCrossChannelFileMatchesBeforeCountingAndPaging(bool withIndex)
     {
         if (!withIndex)

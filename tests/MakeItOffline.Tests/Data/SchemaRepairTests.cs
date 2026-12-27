@@ -143,6 +143,8 @@ public sealed class SchemaRepairTests : IDisposable
                 ALTER TABLE Videos DROP COLUMN UploadDateFromFile;
                 ALTER TABLE Videos DROP COLUMN TartubeMarksAt;
                 ALTER TABLE Videos DROP COLUMN MarkedNotDownloadedAt;
+                DROP INDEX IF EXISTS IX_Videos_OtherTitle;
+                ALTER TABLE Videos DROP COLUMN OtherTitle;
                 ALTER TABLE Folders DROP COLUMN DontAddVideos;
                 ALTER TABLE Channels DROP COLUMN DontAddVideos;
                 ALTER TABLE Playlists DROP COLUMN DontAddVideos;
@@ -164,6 +166,7 @@ public sealed class SchemaRepairTests : IDisposable
         video.AlwaysSimulate.Should().BeFalse();
         video.TemporaryEntry.Should().Be(TemporaryEntry.None);
         video.UploadDateFromFile.Should().BeFalse();
+        video.OtherTitle.Should().BeNull();
         (video.FileAddedAt, video.TartubeMarksAt, video.MarkedNotDownloadedAt).Should().Be((null, null, null));
         video.Folder.AlwaysSimulate.Should().BeFalse();
         var channel = await upgraded.Channels.SingleAsync();

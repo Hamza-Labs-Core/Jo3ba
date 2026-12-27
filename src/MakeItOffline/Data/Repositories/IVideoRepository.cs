@@ -319,6 +319,9 @@ public interface IVideoRepository
     /// status and its folder are left as they are.
     /// </summary>
     /// <returns>The updated video, or null when it is no longer in the library.</returns>
+    /// <summary>Stores the other title the site has for a video (<see cref="Video.OtherTitle"/>); null removes it.</summary>
+    Task SetOtherTitleAsync(int videoId, string? title);
+
     Task<Video?> UpdateMetadataAsync(int videoId, VideoMetadataUpdate update);
 
     /// <summary>

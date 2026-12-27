@@ -1037,6 +1037,7 @@ public class LibraryExportService : ILibraryExportService
             DownloadedAt = video.DownloadedAt,
             FileAddedAt = video.FileAddedAt,
             TartubeMarksAt = video.TartubeMarksAt,
+            OtherTitle = video.OtherTitle,
             MarkedNotDownloadedAt = video.MarkedNotDownloadedAt,
             ErrorMessage = video.ErrorMessage,
             WarningMessage = video.WarningMessage,
@@ -1304,6 +1305,7 @@ public class LibraryExportService : ILibraryExportService
         video.UnlinkedFilePath = export.UnlinkedFilePath ?? video.UnlinkedFilePath;
         video.MarkedNotDownloadedAt = export.MarkedNotDownloadedAt ?? video.MarkedNotDownloadedAt;
         video.TartubeMarksAt = export.TartubeMarksAt ?? video.TartubeMarksAt;
+        video.OtherTitle = export.OtherTitle ?? video.OtherTitle;
         video.WarningMessage = export.WarningMessage ?? video.WarningMessage;
         video.Timestamps = export.Timestamps ?? video.Timestamps;
         video.Slices = export.Slices ?? video.Slices;

@@ -199,6 +199,10 @@ public partial class VideoInfoDialogViewModel : ShownObject
     public string Title => Video.Title;
     public string TitleOnSite => Video.TitleOnSiteText ?? string.Empty;
     public bool HasTitleOnSite => Video.IsRenamed;
+    public string OtherTitle => Video.OtherTitleText ?? string.Empty;
+    public bool HasOtherTitle => Video.OtherTitleText != null;
+    public string VideoId => DuplicateDetectionService.ExtractId(Video.Url) ?? string.Empty;
+    public bool HasVideoId => VideoId.Length > 0;
     public string Url => Video.Url ?? string.Empty;
     public string Description => Video.Description ?? Loc.T("VideoInfoDialog.NoDescriptionAvailable");
     public string Uploader => Video.Uploader ?? Loc.T("Common.Unknown");
@@ -214,8 +218,8 @@ public partial class VideoInfoDialogViewModel : ShownObject
         ? Video.Duration.Value.ToString(@"hh\:mm\:ss")
         : Loc.T("Common.Unknown");
 
-    public string FileSize => Video.FileSizeBytes.HasValue
-        ? FormatFileSize(Video.FileSizeBytes.Value)
+    public string FileSize => (Video.FileSizeBytes ?? _sizeOnDisk) is { } size
+        ? FormatFileSize(size)
         : Loc.T("Common.Unknown");
 
     public string Format => Video.Format ?? Loc.T("Common.Unknown");
@@ -227,7 +231,7 @@ public partial class VideoInfoDialogViewModel : ShownObject
 
     public string DownloadedAt => Video.DownloadedAt.HasValue
         ? Video.DownloadedAt.Value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
-        : Loc.T("Duplicates.NotDownloaded");
+        : Loc.T(HasFilePath ? "Common.Unknown" : "Duplicates.NotDownloaded");
 
     public string ViewCount => Video.ViewCount.HasValue
         ? Video.ViewCount.Value.ToString("N0")
@@ -253,10 +257,28 @@ public partial class VideoInfoDialogViewModel : ShownObject
     public async Task LoadFilesAsync()
     {
         var path = Video.FilePath;
-        var files = await Task.Run(() => ReadAudioAndSubtitleFiles(path, Video));
+        var (files, size) = await Task.Run(() => (ReadAudioAndSubtitleFiles(path, Video), SizeOf(path)));
         // The video can have been given another file meanwhile, which is read on its own
-        if (path == Video.FilePath)
-            AudioAndSubtitleFiles = files;
+        if (path != Video.FilePath)
+            return;
+        AudioAndSubtitleFiles = files;
+        _sizeOnDisk = size;
+        OnPropertyChanged(nameof(FileSize));
+    }
+
+    /// <summary>The file's size on disk: files that were not downloaded by Jo3ba can have none in the library.</summary>
+    private long? _sizeOnDisk;
+
+    private static long? SizeOf(string? path)
+    {
+        try
+        {
+            return !string.IsNullOrEmpty(path) && new FileInfo(path) is { Exists: true } file ? file.Length : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     internal static IReadOnlyList<LanguageFileRow> ReadAudioAndSubtitleFiles(string? videoPath, Video? video = null)

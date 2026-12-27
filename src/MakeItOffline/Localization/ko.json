@@ -3701,6 +3701,8 @@
   "Library.SomeMovedToTheRecycleBinSomeDeleted": "{0}개는 휴지통으로 이동함, {1}개는 삭제됨",
   "Library.SomeMovedToTheTrashSomeDeleted": "{0}개는 휴지통으로 이동함, {1}개는 삭제됨",
   "Library.ThisVideoHasNoFile": "이 동영상은 디스크에 파일이 없습니다.",
+  "Library.OtherTitle": "다른 제목: {0}",
+  "VideoInfo.VideoId": "동영상 ID",
   "Library.TitleOnSite": "사이트의 제목: {0}",
   "Library.TitlesAndMore": "{0} 외 {1}개",
   "Library.DeletedFilesGoToRecycleBin": "삭제한 파일은 시스템에서 가능하면 휴지통으로 이동합니다.",

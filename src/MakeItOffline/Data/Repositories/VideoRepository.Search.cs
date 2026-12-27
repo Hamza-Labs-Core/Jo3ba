@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
@@ -103,6 +104,9 @@ public partial class VideoRepository
         MakeItOfflineDbContext context, IQueryable<Video> query, string? searchText, bool useSearchIndex,
         SearchFields searchIn = SearchFields.Default)
     {
+        if (await ApplyLinkSearchAsync(context, query, searchText) is { } linked)
+            return (linked, null);
+
         var search = LibrarySearchQuery.Parse(searchText, searchIn);
         if (search.IsEmpty)
             return (query, null);
@@ -176,6 +180,8 @@ public partial class VideoRepository
         foreach (var term in terms)
         {
             var fields = search.FieldsOf(term.Field);
+            if (fields.HasFlag(SearchFields.Titles))
+                found.Add(context.Videos.Where(HasOtherTitle(term.Text)).Select(v => v.Id));
             if (search.MainExpression([term]) is { } word)
             {
                 if (!term.SearchesInside || !term.IsOneWord || term.IsShort)
@@ -421,13 +427,52 @@ public partial class VideoRepository
         return Or(inVideo, v => containing.Contains(v.Id));
     }
 
+    /// <summary>The text found in the video's other title. Few videos have one, and they have an index of their own.</summary>
+    private static Expression<Func<Video, bool>> HasOtherTitle(string term)
+    {
+        var text = term.ToLowerInvariant();
+        return v => v.OtherTitle != null && v.OtherTitle.ToLower().Contains(text);
+    }
+
+    /// <summary>
+    /// The videos a pasted link or video ID is for; null when the text is neither. Eleven letters can also be a word, so
+    /// they only count as an ID when the library has that video.
+    /// </summary>
+    private static async Task<IQueryable<Video>?> ApplyLinkSearchAsync(MakeItOfflineDbContext context, IQueryable<Video> query, string? searchText)
+    {
+        var text = searchText?.Trim() ?? string.Empty;
+        if (VideoIdText().IsMatch(text))
+        {
+            var url = SubscriptionEntries.YouTubeWatchUrl + text;
+            return await context.Videos.AnyAsync(v => v.Url == url) ? query.Where(v => v.Url == url) : null;
+        }
+
+        if (text.Any(char.IsWhiteSpace) || !LinkText().IsMatch(text))
+            return null;
+        var link = text.Contains("://", StringComparison.Ordinal) ? text : "https://" + text;
+        // The same video can be stored with a short link or extra parameters
+        return DuplicateDetectionService.ExtractId(link) is { } id
+            ? query.Where(v => v.Url == link || v.Url.Contains(id))
+            : query.Where(v => v.Url == link);
+    }
+
+    [GeneratedRegex("^[A-Za-z0-9_-]{11}$")]
+    private static partial Regex VideoIdText();
+
+    [GeneratedRegex(@"^(https?://|(www\.|m\.)?(youtube\.com|youtu\.be)/)\S+$", RegexOptions.IgnoreCase)]
+    private static partial Regex LinkText();
+
     /// <summary>The text found in the video's own title, description or uploader, ignoring case.</summary>
     private static Expression<Func<Video, bool>> Contains(string term, SearchFields fields)
     {
         var text = term.ToLowerInvariant();
         var parts = new List<Expression<Func<Video, bool>>>();
         if (fields.HasFlag(SearchFields.Titles))
+        {
             parts.Add(v => v.Title.ToLower().Contains(text));
+            parts.Add(HasOtherTitle(term));
+        }
+
         if (fields.HasFlag(SearchFields.Descriptions))
             parts.Add(v => v.Description != null && v.Description.ToLower().Contains(text));
         if (fields.HasFlag(SearchFields.Uploaders))

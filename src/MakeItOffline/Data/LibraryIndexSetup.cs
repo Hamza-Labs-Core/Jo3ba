@@ -135,6 +135,8 @@ public sealed partial class LibraryIndexSetup
     public static IReadOnlyList<LibraryIndex> Indexes { get; } =
     [
         // Library folders: the videos of one folder
+        // Few videos have another title: this holds only those, for the search
+        new("IX_Videos_OtherTitle", "CREATE INDEX IF NOT EXISTS \"IX_Videos_OtherTitle\" ON \"Videos\" (\"OtherTitle\") WHERE \"OtherTitle\" IS NOT NULL"),
         new("IX_Videos_FolderId", "CREATE INDEX IF NOT EXISTS \"IX_Videos_FolderId\" ON \"Videos\" (\"FolderId\")"),
         new("IX_Folders_ParentFolderId", "CREATE INDEX IF NOT EXISTS \"IX_Folders_ParentFolderId\" ON \"Folders\" (\"ParentFolderId\")"),
 

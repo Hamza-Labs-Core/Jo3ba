@@ -3701,6 +3701,8 @@
   "Library.SomeMovedToTheRecycleBinSomeDeleted": "{0} moved to the Recycle Bin, {1} deleted",
   "Library.SomeMovedToTheTrashSomeDeleted": "{0} moved to the Trash, {1} deleted",
   "Library.ThisVideoHasNoFile": "This video has no file on disk.",
+  "Library.OtherTitle": "Also titled: {0}",
+  "VideoInfo.VideoId": "Video ID",
   "Library.TitleOnSite": "Title on the site: {0}",
   "Library.TitlesAndMore": "{0} and {1} more",
   "Library.DeletedFilesGoToRecycleBin": "Deleted files go to the Recycle Bin where the system allows.",

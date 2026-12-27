@@ -3701,6 +3701,8 @@
   "Library.SomeMovedToTheRecycleBinSomeDeleted": "{0} enviados a la papelera de reciclaje, {1} eliminados",
   "Library.SomeMovedToTheTrashSomeDeleted": "{0} enviados a la papelera, {1} eliminados",
   "Library.ThisVideoHasNoFile": "Este vídeo no tiene archivo en el disco.",
+  "Library.OtherTitle": "Otro título: {0}",
+  "VideoInfo.VideoId": "ID del vídeo",
   "Library.TitleOnSite": "Título en el sitio: {0}",
   "Library.TitlesAndMore": "{0} y {1} más",
   "Library.DeletedFilesGoToRecycleBin": "Los archivos eliminados van a la papelera de reciclaje cuando el sistema lo permite.",

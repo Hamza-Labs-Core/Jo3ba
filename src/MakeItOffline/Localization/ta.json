@@ -3701,6 +3701,8 @@
   "Library.SomeMovedToTheRecycleBinSomeDeleted": "{0} மறுசுழற்சித் தொட்டிக்கு நகர்த்தப்பட்டன, {1} நீக்கப்பட்டன",
   "Library.SomeMovedToTheTrashSomeDeleted": "{0} குப்பைத் தொட்டிக்கு நகர்த்தப்பட்டன, {1} நீக்கப்பட்டன",
   "Library.ThisVideoHasNoFile": "இந்த வீடியோவுக்கு வட்டில் கோப்பு இல்லை.",
+  "Library.OtherTitle": "மற்றொரு தலைப்பு: {0}",
+  "VideoInfo.VideoId": "வீடியோ ஐடி",
   "Library.TitleOnSite": "தளத்தில் தலைப்பு: {0}",
   "Library.TitlesAndMore": "{0}, மேலும் {1}",
   "Library.DeletedFilesGoToRecycleBin": "கணினி அனுமதிக்கும் இடங்களில், நீக்கிய கோப்புகள் மறுசுழற்சித் தொட்டிக்குச் செல்லும்.",
