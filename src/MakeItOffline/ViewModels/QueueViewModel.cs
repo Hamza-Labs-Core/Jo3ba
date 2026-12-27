@@ -7,8 +7,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Controls.Primitives;
-using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -307,14 +305,7 @@ public partial class QueueViewModel : ViewModelBase
     public bool IsDownloadsTabSelected => SelectedTabIndex == DownloadsTabIndex;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TerminalTextWrapping))]
-    [NotifyPropertyChangedFor(nameof(TerminalHorizontalScrollBarVisibility))]
     private bool _wrapTerminalOutput = true;
-
-    public TextWrapping TerminalTextWrapping => WrapTerminalOutput ? TextWrapping.Wrap : TextWrapping.NoWrap;
-
-    public ScrollBarVisibility TerminalHorizontalScrollBarVisibility =>
-        WrapTerminalOutput ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
 
     private readonly IMirrorService? _mirrorService;
 

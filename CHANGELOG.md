@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.48] - 2026-12-27
+
+### Changed
+
+- A terminal stays where you scrolled to while new lines come in, and follows them again once you are back at the end.
+  Its text also has a **Copy** menu.
+
+### Fixed
+
+- The window no longer freezes while a terminal fills up, for example during a check of a large channel. Every new line
+  made Jo3ba lay out all 3,000 lines again, which took a second or more; now only the lines in view are laid out.
+- A check of a channel with many downloaded videos no longer asks the drive about each file one by one, which could take
+  many minutes on a slow drive. It reads each folder once.
+
 ## [1.0.0-beta.47] - 2026-12-27
 
 ### Added

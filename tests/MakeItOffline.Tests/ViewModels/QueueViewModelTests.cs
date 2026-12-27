@@ -470,16 +470,7 @@ public class QueueViewModelTests
     }
 
     [Fact]
-    public void WrapTerminalOutput_ShouldDefaultToWrapAndToggleToNoWrap()
-    {
-        _viewModel.WrapTerminalOutput.Should().BeTrue();
-        _viewModel.TerminalTextWrapping.Should().Be(global::Avalonia.Media.TextWrapping.Wrap);
-        _viewModel.TerminalHorizontalScrollBarVisibility.Should().Be(global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
-
-        _viewModel.WrapTerminalOutput = false;
-        _viewModel.TerminalTextWrapping.Should().Be(global::Avalonia.Media.TextWrapping.NoWrap);
-        _viewModel.TerminalHorizontalScrollBarVisibility.Should().Be(global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto);
-    }
+    public void WrapTerminalOutput_ShouldDefaultToWrap() => _viewModel.WrapTerminalOutput.Should().BeTrue();
 
     [Fact]
     public void QueueActionAvailability_ShouldTrackQueueItemStatusesImmediately()

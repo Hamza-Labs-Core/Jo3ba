@@ -267,6 +267,7 @@ public sealed class ElementFinder
             TreeViewItem tree => tree.IsSelected ? "selected" : string.Empty,
             DatePicker date => date.SelectedDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty,
             TimePicker time => time.SelectedTime?.ToString(@"hh\:mm") ?? string.Empty,
+            AvaloniaEdit.TextEditor editor => editor.Text,
             SelectableTextBlock text => GetText(text),
             TextBlock text => GetText(text),
             _ => string.Empty
@@ -373,6 +374,9 @@ public sealed class ElementFinder
             {
                 case TextBox box when !string.IsNullOrEmpty(box.Text):
                     yield return GetValue(box);
+                    continue;
+                case AvaloniaEdit.TextEditor editor when !string.IsNullOrEmpty(editor.Text):
+                    yield return GetValue(editor);
                     continue;
                 case TextBlock text:
                     if (GetText(text) is { Length: > 0 } value)

@@ -43,6 +43,9 @@ public sealed class SubscriptionFileCheck
     /// <summary>The downloaded videos whose files are named after their ID although the title is known.</summary>
     internal List<Video> NamedAfterId { get; } = [];
 
+    /// <summary>Which of the videos' files are there.</summary>
+    internal KnownFiles Present { get; } = new();
+
     /// <summary>The folders read to rename those files.</summary>
     internal FolderListings Listings { get; } = new();
 
