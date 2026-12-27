@@ -5458,7 +5458,9 @@
   "Library.NearDateUploaded": "Subido",
   "OptionFile.ProfileFoldersLeftOut": "Se omitieron del perfil «{0}» las carpetas con ruta completa.",
   "CheckRoute.NoneLeft": "VPN: {0} dejó de responder y no funciona ninguna otra conexión.",
-  "CheckRoute.AnotherServer": "VPN: {0} dejó de responder; se continúa en el mismo punto con otro servidor.",
   "CheckRoute.SameServer": "VPN: {0} dejó de responder; se continúa en el mismo punto tras volver a conectar.",
-  "CheckRoute.OtherConnection": "VPN: {0} dejó de responder; se continúa en el mismo punto con {1}."
+  "CheckRoute.OtherConnection": "VPN: {0} dejó de responder; se continúa en el mismo punto con {1}.",
+  "Check.OldestFound": "La lista de YouTube terminó tras {0} vídeos. La lista de los más antiguos tenía {1} más.",
+  "Check.OldestProgress": "Leyendo los vídeos más antiguos: {0} más hasta ahora",
+  "Check.OldestFailed": "No se pudieron leer todos los vídeos más antiguos: {0}"
 }
