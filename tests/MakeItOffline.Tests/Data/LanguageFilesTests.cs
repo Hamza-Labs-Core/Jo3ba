@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Data;
+using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.ViewModels;
 using Xunit;
 
@@ -100,6 +103,39 @@ public sealed class LanguageFilesTests : IDisposable
                 ("Subtitles", "French", "Talk.fr.vtt"),
                 ("Subtitles", "Language not given", "Talk.srt"));
         VideoInfoDialogViewModel.ReadAudioAndSubtitleFiles(Path.Combine(_folder, "Gone.mp4")).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Details_ShouldReadTheFolderAfterTheWindowIsMade()
+    {
+        var video = Touch("Talk.mp4");
+        Touch("Talk.ar.vtt");
+        var details = new VideoInfoDialogViewModel(new Video { Title = "Talk", Url = "https://example.com/talk", FilePath = video });
+        var changed = new List<string?>();
+        details.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        details.AudioAndSubtitleFiles.Should().BeEmpty("reading the folder would hold up the window");
+        await details.LoadFilesAsync();
+
+        details.AudioAndSubtitleFiles.Should().ContainSingle().Which.FileName.Should().Be("Talk.ar.vtt");
+        details.HasAudioAndSubtitleFiles.Should().BeTrue();
+        changed.Should().Contain(nameof(details.HasAudioAndSubtitleFiles));
+    }
+
+    [Fact]
+    public void StartingWith_ShouldFindOnlyTheFilesDirectlyInTheFolder()
+    {
+        var long1 = new string('ص', 100);
+        var folder = Path.Combine(long1, long1);
+        var name = "شرح [1] 100% (a) " + new string('س', 60);
+        var video = Touch(folder, name + ".mp4");
+        var subtitle = Touch(folder, name.ToUpperInvariant() + ".ar.vtt");
+        Touch(folder, "Other " + name + ".mp4");
+        Touch(folder, name + " folder", "inside.mp4");
+
+        FolderFiles.StartingWith(Path.GetDirectoryName(video)!, name).Should().BeEquivalentTo([video, subtitle]);
+        FolderFiles.StartingWith(_folder, "Nothing").Should().BeEmpty();
+        FolderFiles.StartingWith(Path.Combine(_folder, "Gone"), "Talk").Should().BeEmpty();
     }
 
     private string Touch(params string[] parts)

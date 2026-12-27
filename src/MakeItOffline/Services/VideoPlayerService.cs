@@ -823,9 +823,9 @@ public class VideoPlayerService : IVideoPlayerService
         // Subtitles can also be in the .subs sub-folder (Settings → Downloads → Saved with each video)
         HashSet<string>? companions = null;
         var subtitleFolder = Path.Combine(folder, CompanionFilePlacer.SubtitleFolder);
-        var files = Directory.EnumerateFiles(folder, stem + ".*");
-        if (!requireLanguage && Directory.Exists(subtitleFolder))
-            files = files.Concat(Directory.EnumerateFiles(subtitleFolder, stem + ".*"));
+        IEnumerable<string> files = Data.FolderFiles.StartingWith(folder, stem + ".");
+        if (!requireLanguage)
+            files = files.Concat(Data.FolderFiles.StartingWith(subtitleFolder, stem + "."));
         foreach (var file in files)
         {
             if (string.Equals(file, videoPath, StringComparison.OrdinalIgnoreCase))
