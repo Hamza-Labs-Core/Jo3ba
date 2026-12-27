@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 
 namespace MakeItOffline.Avalonia.Services;
 
@@ -54,25 +55,55 @@ internal static class SoundMatch
             return best;
         var partMean = Mean(part);
         var partSize = Deviation(part) * Math.Sqrt(part.Length);
+        long sum = 0, squares = 0;
+        for (var i = 0; i < part.Length - 1 && i < within.Length; i++)
+        {
+            sum += within[i];
+            squares += within[i] * within[i];
+        }
+
         for (var shift = 0; shift + part.Length <= within.Length; shift++)
         {
-            var place = within.Slice(shift, part.Length);
-            long product = 0, sum = 0, squares = 0;
-            for (var i = 0; i < part.Length; i++)
-            {
-                int a = place[i], b = part[i];
-                product += a * b;
-                sum += a;
-                squares += a * a;
-            }
+            // The place moves on by one sample: one comes in here, and the first one leaves below
+            int last = within[shift + part.Length - 1], first = within[shift];
+            sum += last;
+            squares += last * last;
+            var product = Product(within.Slice(shift, part.Length), part);
 
             var size = Math.Sqrt(Math.Max(0, squares - (double)sum * sum / part.Length)) * partSize;
             var common = product - sum * partMean;
             if (size > 0 && common / size > best.Likeness)
                 best = new Place(shift, common / size, common / (partSize * partSize));
+            sum -= first;
+            squares -= first * first;
         }
 
         return best;
+    }
+
+    /// <summary>The sum of the products of two parts of the same length, many samples at a time: this is nearly all of the work.</summary>
+    internal static long Product(ReadOnlySpan<short> one, ReadOnlySpan<short> other)
+    {
+        long product = 0;
+        var i = 0;
+        if (Vector.IsHardwareAccelerated)
+        {
+            var total = Vector<long>.Zero;
+            for (; i <= one.Length - Vector<short>.Count; i += Vector<short>.Count)
+            {
+                Vector.Widen(new Vector<short>(one[i..]), out var oneLow, out var oneHigh);
+                Vector.Widen(new Vector<short>(other[i..]), out var otherLow, out var otherHigh);
+                Vector.Widen(oneLow * otherLow, out var a, out var b);
+                Vector.Widen(oneHigh * otherHigh, out var c, out var d);
+                total += a + b + c + d;
+            }
+
+            product = Vector.Sum(total);
+        }
+
+        for (; i < one.Length; i++)
+            product += one[i] * other[i];
+        return product;
     }
 
     /// <summary>

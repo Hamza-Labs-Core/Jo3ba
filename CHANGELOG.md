@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   before, these videos are listed but not downloaded automatically.
 - When a VPN connection fails during a check, the terminal names the servers. Before, it named only the connection, which
   keeps its name (such as "Proton 5") when its server changes.
+- Comparing the sound of a leftover piece with the finished video takes much less processor time.
 
 ## [1.0.0-beta.43] - 2026-12-26
 
