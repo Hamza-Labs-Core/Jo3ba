@@ -5,7 +5,6 @@
              xmlns:models="using:MakeItOffline.Avalonia.Models"
              xmlns:services="using:MakeItOffline.Avalonia.Services"
              xmlns:converters="using:MakeItOffline.Avalonia.Converters"
-             xmlns:behaviors="using:MakeItOffline.Avalonia.Behaviors"
              xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
              x:Class="MakeItOffline.Avalonia.Views.QueueView"
              x:DataType="vm:QueueViewModel">
@@ -750,17 +749,16 @@
                                 </TabControl.ItemTemplate>
                                 <TabControl.ContentTemplate>
                                     <DataTemplate x:DataType="services:TerminalInstance">
-                                        <ScrollViewer HorizontalScrollBarVisibility="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).TerminalHorizontalScrollBarVisibility}"
-                                                      VerticalScrollBarVisibility="Auto"
-                                                      behaviors:AutoScrollBehavior.AutoScroll="True">
-                                            <SelectableTextBlock Text="{Binding Output}"
-                                                       FontFamily="Cascadia Mono, Consolas, Segoe UI, Noto Sans, DejaVu Sans Mono, monospace"
-                                                       FontSize="12"
-                                                       Foreground="{DynamicResource TerminalTextBrush}"
-                                                       Background="{DynamicResource TerminalBackgroundBrush}"
-                                                       TextWrapping="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).TerminalTextWrapping}"
-                                                       Padding="10"/>
-                                        </ScrollViewer>
+                                        <controls:TerminalText Output="{Binding Output}"
+                                                               AutomationProperties.Name="{Binding Title}"
+                                                               FontFamily="Cascadia Mono, Consolas, Segoe UI, Noto Sans, DejaVu Sans Mono, monospace"
+                                                               FontSize="12"
+                                                               Foreground="{DynamicResource TerminalTextBrush}"
+                                                               Background="{DynamicResource TerminalBackgroundBrush}"
+                                                               WordWrap="{Binding $parent[UserControl].((vm:QueueViewModel)DataContext).WrapTerminalOutput}"
+                                                               HorizontalScrollBarVisibility="Auto"
+                                                               VerticalScrollBarVisibility="Auto"
+                                                               Padding="10"/>
                                     </DataTemplate>
                                 </TabControl.ContentTemplate>
                             </TabControl>

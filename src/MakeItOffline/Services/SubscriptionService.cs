@@ -1457,7 +1457,7 @@ public partial class SubscriptionService : ISubscriptionService
             return $"Marked complete without a linked file: {id}";
         if (files.IsUnverified(video))
             return $"Unverified file in another channel: {id} - {video.FilePath}";
-        if (!Path.IsPathFullyQualified(video.FilePath) || !File.Exists(video.FilePath))
+        if (!Path.IsPathFullyQualified(video.FilePath) || !files.Present.Exists(video.FilePath))
             return $"File unavailable or drive offline: {id} - {video.FilePath}";
         return $"Downloaded: {id} - {video.FilePath}";
     }

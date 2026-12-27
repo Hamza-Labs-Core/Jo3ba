@@ -60,6 +60,7 @@
 
     <Application.Styles>
         <FluentTheme />
+        <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml"/>
 
         <StyleInclude Source="avares://Jo3ba/Styles/AppStyles.axaml"/>
         <StyleInclude Source="avares://Jo3ba/Styles/SettingsStyles.axaml"/>

@@ -226,7 +226,7 @@ public sealed class UiDriver
             "kind" => ElementFinder.GetKind(control),
             "tooltip" => ToolTip.GetTip(control)?.ToString() ?? string.Empty,
             "tooltip-open" => ToolTip.GetIsOpen(control) ? "yes" : "no",
-            "selectable" => control is SelectableTextBlock or TextBox ? "yes" : "no",
+            "selectable" => control is SelectableTextBlock or TextBox or AvaloniaEdit.TextEditor ? "yes" : "no",
             "hover" => control.IsPointerOver ? "yes" : "no",
             var other => throw new AutomationException($"There is no '{other}'. Use value, enabled, label, kind, tooltip, tooltip-open, bounds, selectable or hover.")
         };

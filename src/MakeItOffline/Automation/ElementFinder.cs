@@ -267,6 +267,7 @@ public sealed class ElementFinder
             TreeViewItem tree => tree.IsSelected ? "selected" : string.Empty,
             DatePicker date => date.SelectedDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty,
             TimePicker time => time.SelectedTime?.ToString(@"hh\:mm") ?? string.Empty,
+            AvaloniaEdit.TextEditor editor => editor.Text,
             SelectableTextBlock text => GetText(text),
             TextBlock text => GetText(text),
             _ => string.Empty
