@@ -151,6 +151,22 @@ public sealed class AppFixture : IAsyncLifetime
             (await RunAsync(start)).Should().Contain("Started");
         }
 
+        /// <summary>The queue as it is shown and the end of the application's log, to explain a failure.</summary>
+        public async Task<string> ExplainAsync()
+        {
+            var (_, rows, _) = await TryRunAsync("rows", "#QueueItemsControl");
+            var logs = Path.Combine(root, "Local", "Jo3ba", "logs");
+            var lines = new List<string>();
+            foreach (var file in Directory.Exists(logs) ? Directory.GetFiles(logs).Order() : Enumerable.Empty<string>())
+            {
+                await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var reader = new StreamReader(stream);
+                lines.AddRange((await reader.ReadToEndAsync()).Split('\n').TakeLast(150));
+            }
+
+            return $"{rows}\n{string.Join('\n', lines)}";
+        }
+
         public Task<string> RunAsync(params string[] args) => app.RunWithEnvAsync(environment, ["--data", root, .. args]);
 
         public Task<(int Code, string Output, string Error)> TryRunAsync(params string[] args) => app.TryRunWithEnvAsync(environment, ["--data", root, .. args]);

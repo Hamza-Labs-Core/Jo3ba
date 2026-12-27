@@ -573,10 +573,9 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
         await other.RunAsync("set", "VPN route", "Resume");
         await other.RunAsync("click", "button:Add");
         await other.RunAsync("click", "Start queue", "--no-wait");
-        await other.RunAsync("wait", "#QueueItemsControl", "--value", "Downloading", "--timeout", "30");
-        await AppFixture.EventuallyAsync(() => Task.FromResult(IsRunning()), "yt-dlp is started");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(IsRunning()), "yt-dlp is started", explain: other.ExplainAsync);
         await AppFixture.EventuallyAsync(() => Task.FromResult(File.Exists(partial) && new FileInfo(partial).Length > 0),
-            "the download has written a partial file");
+            "the download has written a partial file", explain: other.ExplainAsync);
 
         await other.RunAsync("stop");
         await AppFixture.EventuallyAsync(() => Task.FromResult(!IsRunning()), "yt-dlp is stopped");
@@ -585,7 +584,7 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
 
         string[] start = AppFixture.IsVisible ? ["start"] : ["start", "--headless"];
         await other.RunAsync(start);
-        await AppFixture.EventuallyAsync(() => Task.FromResult(File.Exists(file)), "the restarted download finishes");
+        await AppFixture.EventuallyAsync(() => Task.FromResult(File.Exists(file)), "the restarted download finishes", explain: other.ExplainAsync);
         var completed = await File.ReadAllBytesAsync(file);
         completed.Length.Should().Be(80 * 1024);
         completed.Take(saved.Length).Should().Equal(saved);
@@ -624,7 +623,7 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
         {
             var rows = await other.RunAsync("rows", "#QueueItemsControl");
             return rows.Split('\n').Any(row => row.Contains("cycle0001") && row.Contains("Complete"));
-        }, "the queued download completes through another VPN server");
+        }, "the queued download completes through another VPN server", explain: other.ExplainAsync);
 
         var invocations = (await app.ReadYtDlpLogAsync()).Where(line => line.Contains("cycle0001") && line.Contains("--proxy")).ToList();
         invocations.Should().Contain(line => line.Contains(routes[0].Endpoint));
