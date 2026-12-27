@@ -5462,8 +5462,5 @@
   "CheckRoute.NoneLeft": "VPN: {0} dejó de responder y no funciona ninguna otra conexión.",
   "CheckRoute.SameServer": "VPN: {0} dejó de responder; se continúa en el mismo punto tras volver a conectar.",
   "CheckRoute.OtherConnection": "VPN: {0} dejó de responder; se continúa en el mismo punto con {1}.",
-  "Check.ListProgress": "Leyendo la lista: página {0}, unos {1:N0} vídeos hasta ahora",
-  "Check.OldestFound": "La lista de YouTube terminó tras {0} vídeos. La lista de los más antiguos tenía {1} más.",
-  "Check.OldestProgress": "Leyendo los vídeos más antiguos: {0} más hasta ahora",
-  "Check.OldestFailed": "No se pudieron leer todos los vídeos más antiguos: {0}"
+  "Check.ListProgress": "Leyendo la lista: página {0}, unos {1:N0} vídeos hasta ahora"
 }

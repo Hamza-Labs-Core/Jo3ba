@@ -5462,8 +5462,5 @@
   "CheckRoute.NoneLeft": "VPN: {0} reageert niet meer en geen andere verbinding werkt.",
   "CheckRoute.SameServer": "VPN: {0} reageert niet meer; gaat op dezelfde plek verder na opnieuw verbinden.",
   "CheckRoute.OtherConnection": "VPN: {0} reageert niet meer; gaat op dezelfde plek verder via {1}.",
-  "Check.ListProgress": "Lijst lezen: pagina {0}, tot nu toe ongeveer {1:N0} video's",
-  "Check.OldestFound": "De lijst van YouTube stopte na {0} video's. De lijst met de oudste video's had er nog {1}.",
-  "Check.OldestProgress": "Oudste video's lezen: tot nu toe {0} extra",
-  "Check.OldestFailed": "Niet alle oudste video's konden worden gelezen: {0}"
+  "Check.ListProgress": "Lijst lezen: pagina {0}, tot nu toe ongeveer {1:N0} video's"
 }

@@ -333,7 +333,6 @@ public partial class SubscriptionService : ISubscriptionService
         if (urls.Count == 1)
         {
             var only = await FetchThroughRouteAsync(urls[0], channel.VpnRoute, CreateOptions, cancellationToken, command);
-            only = await AddOldestVideosAsync(only, urls[0], channel, range, order, command, cancellationToken);
             if (!only.Success || only.Data == null || !ChannelTabLists.HasTabs(only.Data))
                 return (only, [0]);
             var (videos, tabStarts) = Merge(ChannelTabLists.Of(only.Data), new HashSet<string>(StringComparer.Ordinal));
@@ -361,8 +360,6 @@ public partial class SubscriptionService : ISubscriptionService
                 continue;
             }
 
-            var complete = await AddOldestVideosAsync(result, url, channel, range, order, command, cancellationToken);
-            errors.AddRange((complete.ErrorOutput ?? []).Skip(result.ErrorOutput?.Length ?? 0));
             first ??= result.Data;
             var (found, foundStarts) = Merge(ChannelTabLists.Of(result.Data), seen);
             starts.AddRange(foundStarts.Select(start => start + entries.Count));
@@ -1612,13 +1609,11 @@ public partial class SubscriptionService : ISubscriptionService
                     {
                         cancellationToken.ThrowIfCancellationRequested();
                         index++;
-                        var pastStop = !limit.ShouldRead(index);
-                        if (pastStop && !OldestVideos.IsFrom(entry) || string.IsNullOrEmpty(entry.ID))
+                        if (!limit.ShouldRead(index) || string.IsNullOrEmpty(entry.ID))
                             continue;
 
                         var (existingVideo, skip) = await CheckEntryAsync(entry, files);
-                        // Of the videos past a stop, only those no check could see before are of use
-                        if (skip || pastStop && existingVideo != null)
+                        if (skip)
                             continue;
                         var isDownloaded = existingVideo?.IsDownloaded == true;
 
@@ -1635,7 +1630,7 @@ public partial class SubscriptionService : ISubscriptionService
                             var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo);
                             listOrder.Found(index, video, entry);
                             pictures.Add((video, entry));
-                            older.Found(index, video, IsLateFind(channel, entry, isNew));
+                            older.Found(index, video);
                             if (limit.NotDownloaded(video, known: !isNew, ChannelListOrder.DateOf(entry)))
                                 LogStoppedEarly(channel, limit);
                             if (isNew)
@@ -1797,8 +1792,7 @@ public partial class SubscriptionService : ISubscriptionService
             {
                 processed++;
                 totalToProcess = nested.Total;
-                var pastStop = !limit.ShouldRead(processed - 1);
-                if (pastStop && !OldestVideos.IsFrom(entry))
+                if (!limit.ShouldRead(processed - 1))
                     continue;
 
                 if (string.IsNullOrEmpty(entry.ID))
@@ -1808,7 +1802,7 @@ public partial class SubscriptionService : ISubscriptionService
                 }
 
                 var (existingVideo, skip) = await CheckEntryAsync(entry, files, result.ToolOutput.Add);
-                if (skip || pastStop && existingVideo != null)
+                if (skip)
                     continue;
                 var isDownloaded = existingVideo?.IsDownloaded == true;
 
@@ -1831,7 +1825,7 @@ public partial class SubscriptionService : ISubscriptionService
                 var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo);
                 listOrder.Found(processed - 1, video, entry);
                 pictures.Add((video, entry));
-                older.Found(processed - 1, video, IsLateFind(channel, entry, isNew));
+                older.Found(processed - 1, video);
                 if (result.NewVideos.All(v => v.Id != video.Id))
                 {
                     result.NewVideos.Add(files.Switches.ForQueue(video, channel.LibraryFolderId));
@@ -1985,8 +1979,7 @@ public partial class SubscriptionService : ISubscriptionService
                 cancellationToken.ThrowIfCancellationRequested();
                 processed++;
                 totalToProcess = nested.Total;
-                var pastStop = !limit.ShouldRead(processed - 1);
-                if (pastStop && !OldestVideos.IsFrom(entry))
+                if (!limit.ShouldRead(processed - 1))
                     continue;
 
                 if (string.IsNullOrEmpty(entry.ID))
@@ -1996,7 +1989,7 @@ public partial class SubscriptionService : ISubscriptionService
                 }
 
                 var (existingVideo, skip) = await CheckEntryAsync(entry, files, Log);
-                if (skip || pastStop && existingVideo != null)
+                if (skip)
                     continue;
                 var isDownloaded = existingVideo?.IsDownloaded == true;
 
@@ -2019,7 +2012,7 @@ public partial class SubscriptionService : ISubscriptionService
                 var (video, isNew) = await GetOrAddChannelVideoAsync(entry, channel, existingVideo);
                 listOrder.Found(processed - 1, video, entry);
                 pictures.Add((video, entry));
-                older.Found(processed - 1, video, IsLateFind(channel, entry, isNew));
+                older.Found(processed - 1, video);
                 if (result.NewVideos.All(v => v.Id != video.Id))
                 {
                     result.NewVideos.Add(files.Switches.ForQueue(video, channel.LibraryFolderId));

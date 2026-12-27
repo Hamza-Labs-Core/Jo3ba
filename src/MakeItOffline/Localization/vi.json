@@ -5462,8 +5462,5 @@
   "CheckRoute.NoneLeft": "VPN: {0} ngừng phản hồi và không có kết nối nào khác hoạt động.",
   "CheckRoute.SameServer": "VPN: {0} ngừng phản hồi; đang tiếp tục tại cùng vị trí sau khi kết nối lại.",
   "CheckRoute.OtherConnection": "VPN: {0} ngừng phản hồi; đang tiếp tục tại cùng vị trí qua {1}.",
-  "Check.ListProgress": "Đang đọc danh sách: trang {0}, đến nay khoảng {1:N0} video",
-  "Check.OldestFound": "Danh sách của YouTube kết thúc sau {0} video. Danh sách video cũ nhất có thêm {1} video.",
-  "Check.OldestProgress": "Đang đọc các video cũ nhất: đến nay thêm {0}",
-  "Check.OldestFailed": "Không thể đọc hết các video cũ nhất: {0}"
+  "Check.ListProgress": "Đang đọc danh sách: trang {0}, đến nay khoảng {1:N0} video"
 }

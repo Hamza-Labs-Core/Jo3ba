@@ -5462,8 +5462,5 @@
   "CheckRoute.NoneLeft": "VPN: {0} が応答しなくなり、使える接続がほかにありません。",
   "CheckRoute.SameServer": "VPN: {0} が応答しなくなったため、再接続して同じ位置から続けます。",
   "CheckRoute.OtherConnection": "VPN: {0} が応答しなくなったため、{1} で同じ位置から続けます。",
-  "Check.ListProgress": "一覧を読み込み中: {0} ページ目、現在約 {1:N0} 本",
-  "Check.OldestFound": "YouTube の一覧は {0} 本で終わりました。古い順の一覧にさらに {1} 本ありました。",
-  "Check.OldestProgress": "古い動画を読み込み中: 現在さらに {0} 本",
-  "Check.OldestFailed": "古い動画をすべて読み込めませんでした: {0}"
+  "Check.ListProgress": "一覧を読み込み中: {0} ページ目、現在約 {1:N0} 本"
 }
