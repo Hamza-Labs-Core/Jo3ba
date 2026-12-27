@@ -1335,6 +1335,12 @@ public partial class VideoRepository : IVideoRepository
         return watched;
     }
 
+    public async Task SetOtherTitleAsync(int videoId, string? title)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        await context.Videos.Where(v => v.Id == videoId).ExecuteUpdateAsync(s => s.SetProperty(v => v.OtherTitle, title));
+    }
+
     public async Task<Video?> UpdateMetadataAsync(int videoId, VideoMetadataUpdate update)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();
@@ -1351,6 +1357,8 @@ public partial class VideoRepository : IVideoRepository
         video.ViewCount = update.ViewCount ?? video.ViewCount;
         video.LikeCount = update.LikeCount ?? video.LikeCount;
         video.AgeLimit = update.AgeLimit ?? video.AgeLimit;
+        video.Format = update.Format ?? video.Format;
+        video.Quality = update.Quality ?? video.Quality;
         video.ExpectedFileSizeBytes = update.ExpectedFileSizeBytes ?? video.ExpectedFileSizeBytes;
         video.FileSizeBytes = update.FileSizeBytes ?? video.FileSizeBytes;
         video.ThumbnailUrl = update.ThumbnailUrl ?? video.ThumbnailUrl;

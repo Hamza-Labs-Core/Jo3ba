@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.46.
+This guide covers Jo3ba 1.0.0-beta.47.
 
 ## Contents
 
@@ -415,6 +415,14 @@ Type in the search box. The search understands:
 - `re:/pattern/` for a regular expression. It ignores case and looks in the title, uploader and description. For
   example, `re:/episode \d+/` finds "Episode 12". Spaces are allowed between the slashes.
 - `title:re:/pattern/` to look in one field, and `-re:/pattern/` to leave out videos that match
+- a link or a YouTube video ID on its own, to find that video
+
+YouTube can list a video with an English title while its own title is in another language. A check of its channel or
+playlist keeps the listed title as well: the search finds both, and the video's details and tooltip show the other one.
+
+Jo3ba knows everything about a video only after it downloaded it. For a video that a check only listed, or whose file
+was found on disk, **Details** fills in what is missing when you open it: from the video's files, or else from the
+site. If the site does not answer, the window says why. A date with **≈** is estimated from the channel's list.
 
 **Search in**, in the search help (**?**), chooses where words without a field name are looked for: titles,
 descriptions, uploaders and the saved comments. Comments are off at first. The first time you turn them on, Jo3ba
@@ -1009,13 +1017,6 @@ once when the app starts.
   expressions and resolution are under the advanced option. Match all or any condition.
 - The highest rule that matches decides. Use the arrows to change the order.
 - **Test** shows which library videos a rule matches without changing anything.
-
-### Very large channels
-
-YouTube ends a channel's list of latest videos early when the channel has tens of thousands of videos. For a channel tab
-with at least 1,000 videos, a check therefore also reads YouTube's list of the oldest videos until it meets videos it
-already has; the check's terminal says how many it added. On a channel that was checked before, they are listed but not
-downloaded automatically.
 
 ### Stop limits
 

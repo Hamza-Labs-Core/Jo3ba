@@ -61,6 +61,12 @@
                            TextWrapping="Wrap"
                            IsVisible="{Binding HasTitleOnSite}"
                            Foreground="{DynamicResource TextSecondaryBrush}"/>
+                <SelectableTextBlock Text="{Binding OtherTitle}"
+                           FontSize="12"
+                           Margin="0,2,0,0"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding HasOtherTitle}"
+                           Foreground="{DynamicResource TextSecondaryBrush}"/>
                 <SelectableTextBlock Text="{Binding ChannelName}"
                            FontSize="13"
                            Margin="0,4,0,0"
@@ -249,6 +255,10 @@
                             <SelectableTextBlock Grid.Row="3" Grid.Column="3" Text="{Binding LikeCount}"
                                        FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,0"/>
                         </Grid>
+                        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsReadingDetails}" Margin="0,12,0,0"/>
+                        <SelectableTextBlock Text="{Binding DetailsMessage}" IsVisible="{Binding HasDetailsMessage}"
+                                   TextWrapping="Wrap" FontSize="12"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Border>
 
@@ -370,6 +380,12 @@
                                     VerticalAlignment="Top"
                                     Padding="12,4"/>
                         </Grid>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Spacing="8" IsVisible="{Binding HasVideoId}">
+                            <TextBlock Text="{DynamicResource Loc.VideoInfo.VideoId}"
+                                       FontSize="12" Foreground="{DynamicResource TextTertiaryBrush}"/>
+                            <SelectableTextBlock Text="{Binding VideoId}"
+                                       FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
             </StackPanel>

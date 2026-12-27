@@ -41,10 +41,9 @@ internal sealed class OlderVideoHold
     public IReadOnlyCollection<int> Held => _held;
 
     /// <summary>Holds a video that is not downloaded when it is past what checks used to read.</summary>
-    /// <param name="hold">Holds it wherever it is in the list.</param>
-    public void Found(int index, Video video, bool hold = false)
+    public void Found(int index, Video video)
     {
-        if (video.IsHeldOlderVideo || !hold && (!_active || !IsPastOldLimit(index)))
+        if (!_active || video.IsHeldOlderVideo || !IsPastOldLimit(index))
             return;
         video.IsHeldOlderVideo = true;
         _held.Add(video.Id);

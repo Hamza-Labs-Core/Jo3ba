@@ -3701,6 +3701,10 @@
   "Library.SomeMovedToTheRecycleBinSomeDeleted": "{0} moved to the Recycle Bin, {1} deleted",
   "Library.SomeMovedToTheTrashSomeDeleted": "{0} moved to the Trash, {1} deleted",
   "Library.ThisVideoHasNoFile": "This video has no file on disk.",
+  "Library.OtherTitle": "Also titled: {0}",
+  "VideoInfo.ReadingDetails": "Getting the missing details…",
+  "VideoInfo.DetailsNotRead": "Could not get the missing details: {0}",
+  "VideoInfo.VideoId": "Video ID",
   "Library.TitleOnSite": "Title on the site: {0}",
   "Library.TitlesAndMore": "{0} and {1} more",
   "Library.DeletedFilesGoToRecycleBin": "Deleted files go to the Recycle Bin where the system allows.",
@@ -5460,8 +5464,5 @@
   "CheckRoute.NoneLeft": "VPN: {0} stopped answering, and no other connection works.",
   "CheckRoute.SameServer": "VPN: {0} stopped answering; continuing at the same place after connecting again.",
   "CheckRoute.OtherConnection": "VPN: {0} stopped answering; continuing at the same place on {1}.",
-  "Check.ListProgress": "Reading the list: page {0}, about {1:N0} videos so far",
-  "Check.OldestFound": "YouTube's list ended after {0} videos. Its list of the oldest videos had {1} more.",
-  "Check.OldestProgress": "Reading the oldest videos: {0} more so far",
-  "Check.OldestFailed": "Not all of the oldest videos could be read: {0}"
+  "Check.ListProgress": "Reading the list: page {0}, about {1:N0} videos so far"
 }

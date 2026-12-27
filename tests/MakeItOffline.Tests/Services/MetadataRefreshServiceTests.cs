@@ -92,9 +92,72 @@ public sealed class MetadataRefreshServiceTests : IDisposable
     private MetadataRefreshService Service(Func<string, string, Task<bool>>? saveThumbnail = null) => new(
         _videos, _subscriptions.Object, _settings, _runner, null,
         title => new SummaryLog(_summaries), saveThumbnail ?? ((_, _) => Task.FromResult(false)),
-        () => new DateTime(2026, 12, 1), (_, _) => Task.FromResult(_measured));
+        () => new DateTime(2026, 12, 1), (_, _) => Task.FromResult(_measured), probePicture: (_, _) => Task.FromResult(_picture));
 
     private TimeSpan? _measured;
+    private (int, int)? _picture;
+
+    [Fact]
+    public async Task FillMissing_ForAFileFoundOnDisk_ReadsTheFileAndTheSite_AndKeepsWhatIsKnown()
+    {
+        _measured = TimeSpan.FromSeconds(75);
+        _picture = (1280, 720);
+        var video = await AddDownloadedAsync("عنوان", "fillmiss001");
+        await _videos.UpdateMetadataAsync(video.Id, new VideoMetadataUpdate { Description = "My words" });
+
+        var result = await Service().FillMissingAsync(video.Id);
+
+        result.Problem.Should().BeNull();
+        var saved = (await _videos.GetByIdAsync(video.Id))!;
+        saved.Title.Should().Be("عنوان", "the title stays");
+        saved.OtherTitle.Should().Be("New title");
+        saved.Description.Should().Be("My words");
+        saved.ViewCount.Should().Be(5000);
+        saved.LikeCount.Should().Be(50);
+        saved.Uploader.Should().Be("New uploader");
+        saved.Duration.Should().Be(TimeSpan.FromSeconds(75), "the file's own length counts");
+        saved.Quality.Should().Be("1280x720");
+        saved.Format.Should().Be("mp4");
+        saved.FileSizeBytes.Should().Be(64);
+        result.Video!.ViewCount.Should().Be(5000);
+        _runner.DownloadCalls.Should().BeEmpty("no side files are written");
+
+        // The site did not give an upload date: it is not asked for it at every look
+        var service = Service();
+        await service.FillMissingAsync(video.Id);
+        await service.FillMissingAsync(video.Id);
+        _fetches.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task FillMissing_WithAnInfoFile_DoesNotAskTheSite_AndThenHasNothingToDo()
+    {
+        _measured = TimeSpan.FromSeconds(75);
+        _picture = (640, 360);
+        var video = await AddDownloadedAsync("Saved", "fillmiss002");
+        await File.WriteAllTextAsync(Path.Combine(_folder, "Saved.info.json"),
+            "{\"id\":\"fillmiss002\",\"title\":\"Other\",\"description\":\"From file\",\"upload_date\":\"20200102\",\"view_count\":7,\"duration\":80}");
+
+        var result = await Service().FillMissingAsync(video.Id);
+
+        (result.Video!.Description, result.Video.ViewCount, result.Video.UploadDate).Should().Be(("From file", 7L, new DateTime(2020, 1, 2)));
+        result.Video.Title.Should().Be("Saved");
+        (await Service().FillMissingAsync(video.Id)).Should().Be(new MissingDetailsResult(null));
+        _fetches.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task FillMissing_WhenTheSiteNoLongerHasIt_ShowsWhatTheFileSays_AndTheReason()
+    {
+        _picture = (640, 360);
+        var video = await AddDownloadedAsync("Gone", "deleted0001");
+
+        var result = await Service().FillMissingAsync(video.Id);
+
+        result.Video!.Quality.Should().Be("640x360");
+        result.Problem.Should().Contain("deleted");
+        (await _videos.GetByIdAsync(video.Id))!.Status.Should().Be(MakeItOffline.Avalonia.Models.Data.DownloadStatus.Complete);
+    }
 
     private async Task<Video> AddDownloadedAsync(string name, string id = "refresh0001", int? channelId = null)
     {

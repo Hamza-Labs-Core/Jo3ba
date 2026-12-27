@@ -3701,6 +3701,10 @@
   "Library.SomeMovedToTheRecycleBinSomeDeleted": "{0} 個已移到資源回收筒，{1} 個已刪除",
   "Library.SomeMovedToTheTrashSomeDeleted": "{0} 個已移到垃圾桶，{1} 個已刪除",
   "Library.ThisVideoHasNoFile": "此影片在磁碟上沒有檔案。",
+  "Library.OtherTitle": "其他標題：{0}",
+  "VideoInfo.ReadingDetails": "正在取得缺少的詳細資訊…",
+  "VideoInfo.DetailsNotRead": "無法取得缺少的詳細資訊：{0}",
+  "VideoInfo.VideoId": "影片 ID",
   "Library.TitleOnSite": "網站上的標題：{0}",
   "Library.TitlesAndMore": "{0} 以及另外 {1} 個",
   "Library.DeletedFilesGoToRecycleBin": "刪除的檔案會移到資源回收筒（在系統允許的情況下）。",
@@ -5460,8 +5464,5 @@
   "CheckRoute.NoneLeft": "VPN：{0} 停止回應，且沒有其他可用的連線。",
   "CheckRoute.SameServer": "VPN：{0} 停止回應；重新連線後從同一位置繼續。",
   "CheckRoute.OtherConnection": "VPN：{0} 停止回應；正在透過 {1} 從同一位置繼續。",
-  "Check.ListProgress": "正在讀取清單：第 {0} 頁，目前約 {1:N0} 部影片",
-  "Check.OldestFound": "YouTube 的清單在 {0} 部影片後結束。最舊影片清單中還有 {1} 部。",
-  "Check.OldestProgress": "正在讀取最舊的影片：目前又找到 {0} 部",
-  "Check.OldestFailed": "無法讀取全部最舊的影片：{0}"
+  "Check.ListProgress": "正在讀取清單：第 {0} 頁，目前約 {1:N0} 部影片"
 }

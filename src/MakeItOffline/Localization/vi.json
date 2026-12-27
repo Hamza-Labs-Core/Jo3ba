@@ -3701,6 +3701,10 @@
   "Library.SomeMovedToTheRecycleBinSomeDeleted": "{0} đã chuyển vào Thùng rác, {1} đã xóa",
   "Library.SomeMovedToTheTrashSomeDeleted": "{0} đã chuyển vào Thùng rác, {1} đã xóa",
   "Library.ThisVideoHasNoFile": "Video này không có tệp trên đĩa.",
+  "Library.OtherTitle": "Tiêu đề khác: {0}",
+  "VideoInfo.ReadingDetails": "Đang lấy các chi tiết còn thiếu…",
+  "VideoInfo.DetailsNotRead": "Không thể lấy các chi tiết còn thiếu: {0}",
+  "VideoInfo.VideoId": "ID video",
   "Library.TitleOnSite": "Tiêu đề trên trang web: {0}",
   "Library.TitlesAndMore": "{0} và {1} mục khác",
   "Library.DeletedFilesGoToRecycleBin": "Tệp đã xóa được chuyển vào Thùng rác nếu hệ thống cho phép.",
@@ -5460,8 +5464,5 @@
   "CheckRoute.NoneLeft": "VPN: {0} ngừng phản hồi và không có kết nối nào khác hoạt động.",
   "CheckRoute.SameServer": "VPN: {0} ngừng phản hồi; đang tiếp tục tại cùng vị trí sau khi kết nối lại.",
   "CheckRoute.OtherConnection": "VPN: {0} ngừng phản hồi; đang tiếp tục tại cùng vị trí qua {1}.",
-  "Check.ListProgress": "Đang đọc danh sách: trang {0}, đến nay khoảng {1:N0} video",
-  "Check.OldestFound": "Danh sách của YouTube kết thúc sau {0} video. Danh sách video cũ nhất có thêm {1} video.",
-  "Check.OldestProgress": "Đang đọc các video cũ nhất: đến nay thêm {0}",
-  "Check.OldestFailed": "Không thể đọc hết các video cũ nhất: {0}"
+  "Check.ListProgress": "Đang đọc danh sách: trang {0}, đến nay khoảng {1:N0} video"
 }

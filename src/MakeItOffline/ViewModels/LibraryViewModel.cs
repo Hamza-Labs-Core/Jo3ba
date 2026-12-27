@@ -1345,7 +1345,8 @@ public partial class LibraryViewModel : ViewModelBase
             var viewModel = new VideoInfoDialogViewModel(video, _mirrorService)
             {
                 Tags = tags,
-                Properties = new VideoPropertiesService(_contextFactory)
+                Properties = new VideoPropertiesService(_contextFactory),
+                MetadataRefresh = MetadataRefresh
             };
             var dialog = new VideoInfoDialog(viewModel);
 

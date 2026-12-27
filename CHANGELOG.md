@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.47] - 2026-12-27
+
+### Added
+
+- The Library search finds a video by its link or YouTube video ID.
+- Videos with a second title. YouTube lists some videos with an English title while their own title is in another
+  language, and Jo3ba kept only one. A check of the channel or playlist now keeps both: the search finds either one, and
+  the video's details and tooltip show the other. Videos already in the library get theirs at the next check that reads
+  that far down the list.
+- A video's details show its video ID.
+
+### Fixed
+
+- A video's details no longer stay empty for a video Jo3ba did not download itself, for example one whose file was found
+  on disk. Opening them fills in what is missing (description, dates, length, views, likes, quality and format) from its
+  files, or else from the site. Nothing known is replaced.
+- A video's details no longer say "Not downloaded" when only the date of its download is not known, and they show the
+  size of a file the library has no size for.
+
+### Removed
+
+- The extra reading of YouTube's "Oldest" list, added in 1.0.0-beta.44. Its reason was wrong: the channel it was made
+  for has a complete list, and the video that seemed to be missing was in the library under its other title.
+
 ## [1.0.0-beta.46] - 2026-12-27
 
 ### Fixed

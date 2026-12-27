@@ -31,7 +31,33 @@ public class Video : ShownItem
 
     /// <summary>The title, and the title on the site when it was renamed.</summary>
     [NotMapped]
-    public string TitleTooltip => IsRenamed ? $"{Title}\n{TitleOnSiteText}" : Title;
+    public string TitleTooltip => string.Join('\n', new[] { Title, TitleOnSiteText, OtherTitleText }.OfType<string>());
+
+    /// <summary>
+    /// The title the site lists the video with when it is not the one the library has: YouTube videos can have a title
+    /// for each language, lists give the English one and downloads the uploader's own. Found by the search too. Added by
+    /// SchemaRepair.
+    /// </summary>
+    public string? OtherTitle { get; set; }
+
+    /// <summary>"Also titled: …" when the site has another title for the video; null otherwise.</summary>
+    [NotMapped]
+    public string? OtherTitleText => string.IsNullOrEmpty(OtherTitle) ? null : Loc.F("Library.OtherTitle", OtherTitle);
+
+    /// <summary>
+    /// What <see cref="OtherTitle"/> should be when a list gives <paramref name="listed"/>. Signs and spaces do not make
+    /// another title (file names lose some of them), nor does a longer or shorter one.
+    /// </summary>
+    internal string? OtherTitleFrom(string? listed)
+    {
+        static string Letters(string? text) => new((text ?? string.Empty).Where(char.IsLetterOrDigit).ToArray());
+        var (own, other) = (Letters(OriginalTitle ?? Title), Letters(listed));
+        if (other.Length == 0)
+            return OtherTitle;
+        return own.Contains(other, StringComparison.OrdinalIgnoreCase) || (own.Length > 0 && other.Contains(own, StringComparison.OrdinalIgnoreCase))
+            ? null
+            : listed;
+    }
 
     /// <summary>
     /// Stores a title the site reported: in <see cref="OriginalTitle"/> when the video was renamed, so the new name

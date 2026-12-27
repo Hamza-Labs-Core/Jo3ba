@@ -3701,6 +3701,10 @@
   "Library.SomeMovedToTheRecycleBinSomeDeleted": "{0} in den Papierkorb verschoben, {1} gelöscht",
   "Library.SomeMovedToTheTrashSomeDeleted": "{0} in den Papierkorb verschoben, {1} gelöscht",
   "Library.ThisVideoHasNoFile": "Dieses Video hat keine Datei auf der Festplatte.",
+  "Library.OtherTitle": "Weiterer Titel: {0}",
+  "VideoInfo.ReadingDetails": "Fehlende Details werden abgerufen…",
+  "VideoInfo.DetailsNotRead": "Die fehlenden Details konnten nicht abgerufen werden: {0}",
+  "VideoInfo.VideoId": "Video-ID",
   "Library.TitleOnSite": "Titel auf der Website: {0}",
   "Library.TitlesAndMore": "{0} und {1} weitere",
   "Library.DeletedFilesGoToRecycleBin": "Gelöschte Dateien kommen in den Papierkorb, wo das System es erlaubt.",
@@ -5460,8 +5464,5 @@
   "CheckRoute.NoneLeft": "VPN: {0} antwortet nicht mehr, und keine andere Verbindung funktioniert.",
   "CheckRoute.SameServer": "VPN: {0} antwortet nicht mehr; weiter an derselben Stelle nach erneutem Verbinden.",
   "CheckRoute.OtherConnection": "VPN: {0} antwortet nicht mehr; weiter an derselben Stelle über {1}.",
-  "Check.ListProgress": "Liste wird gelesen: Seite {0}, bisher etwa {1:N0} Videos",
-  "Check.OldestFound": "Die Liste von YouTube endete nach {0} Videos. Die Liste der ältesten Videos enthielt {1} weitere.",
-  "Check.OldestProgress": "Älteste Videos werden gelesen: bisher {0} weitere",
-  "Check.OldestFailed": "Nicht alle der ältesten Videos konnten gelesen werden: {0}"
+  "Check.ListProgress": "Liste wird gelesen: Seite {0}, bisher etwa {1:N0} Videos"
 }

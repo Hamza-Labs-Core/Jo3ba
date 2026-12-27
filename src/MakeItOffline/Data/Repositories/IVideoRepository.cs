@@ -319,6 +319,9 @@ public interface IVideoRepository
     /// status and its folder are left as they are.
     /// </summary>
     /// <returns>The updated video, or null when it is no longer in the library.</returns>
+    /// <summary>Stores the other title the site has for a video (<see cref="Video.OtherTitle"/>); null removes it.</summary>
+    Task SetOtherTitleAsync(int videoId, string? title);
+
     Task<Video?> UpdateMetadataAsync(int videoId, VideoMetadataUpdate update);
 
     /// <summary>
@@ -363,6 +366,8 @@ public sealed record VideoMetadataUpdate
     public long? ViewCount { get; init; }
     public long? LikeCount { get; init; }
     public int? AgeLimit { get; init; }
+    public string? Format { get; init; }
+    public string? Quality { get; init; }
     public long? ExpectedFileSizeBytes { get; init; }
     public long? FileSizeBytes { get; init; }
     public string? ThumbnailUrl { get; init; }

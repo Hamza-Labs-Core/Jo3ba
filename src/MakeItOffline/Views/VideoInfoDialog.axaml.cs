@@ -16,6 +16,7 @@ public partial class VideoInfoDialog : Window
     {
         DataContext = viewModel;
         _ = viewModel.LoadFilesAsync();
+        _ = viewModel.FillMissingDetailsAsync();
         viewModel.CloseRequested += (_, _) => Close();
         viewModel.PickFile = () => FilePickers.PickFileAsync(this, new FilePickerOpenOptions
         {

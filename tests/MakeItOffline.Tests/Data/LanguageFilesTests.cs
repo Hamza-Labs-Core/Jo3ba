@@ -123,6 +123,26 @@ public sealed class LanguageFilesTests : IDisposable
     }
 
     [Fact]
+    public async Task Details_ShouldNotCallAVideoWithAFileNotDownloaded()
+    {
+        var details = new VideoInfoDialogViewModel(new Video
+        {
+            Title = "صفة الصلاة",
+            OtherTitle = "The prayer",
+            Url = "https://www.youtube.com/watch?v=sU4JIFbPhDI",
+            FilePath = Touch("Talk.mp4")
+        });
+        await details.LoadFilesAsync();
+
+        details.DownloadedAt.Should().Be("Unknown", "only the date is missing");
+        details.FileSize.Should().StartWith("1", "the size is read from the file");
+        details.VideoId.Should().Be("sU4JIFbPhDI");
+        details.OtherTitle.Should().Be("Also titled: The prayer");
+        new VideoInfoDialogViewModel(new Video { Title = "Talk", Url = "https://example.com/talk", ListedDate = new DateTime(2019, 5, 3) }).UploadDate.Should().Be("≈ 2019-05-03");
+        new VideoInfoDialogViewModel(new Video { Title = "Talk", Url = "https://example.com/talk" }).DownloadedAt.Should().Be("Not downloaded");
+    }
+
+    [Fact]
     public void StartingWith_ShouldFindOnlyTheFilesDirectlyInTheFolder()
     {
         var long1 = new string('ص', 100);

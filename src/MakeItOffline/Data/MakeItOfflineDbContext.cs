@@ -166,6 +166,7 @@ public class MakeItOfflineDbContext : DbContext
             entity.Property(v => v.Url).IsRequired().HasMaxLength(2000);
             entity.Property(v => v.Title).IsRequired().HasMaxLength(500);
             entity.Property(v => v.OriginalTitle).HasMaxLength(500);
+            entity.Property(v => v.OtherTitle).HasMaxLength(500);
             entity.Property(v => v.Description).HasMaxLength(5000);
             entity.Property(v => v.ThumbnailUrl).HasMaxLength(2000);
             entity.Property(v => v.FilePath).HasMaxLength(1000);
