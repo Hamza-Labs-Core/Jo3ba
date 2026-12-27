@@ -3702,6 +3702,8 @@
   "Library.SomeMovedToTheTrashSomeDeleted": "{0} naar de Prullenmand verplaatst, {1} verwijderd",
   "Library.ThisVideoHasNoFile": "Deze video heeft geen bestand op de schijf.",
   "Library.OtherTitle": "Andere titel: {0}",
+  "VideoInfo.ReadingDetails": "Ontbrekende details worden opgehaald…",
+  "VideoInfo.DetailsNotRead": "Kan de ontbrekende details niet ophalen: {0}",
   "VideoInfo.VideoId": "Video-ID",
   "Library.TitleOnSite": "Titel op de site: {0}",
   "Library.TitlesAndMore": "{0} en nog {1}",

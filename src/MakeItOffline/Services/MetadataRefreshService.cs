@@ -63,9 +63,18 @@ public interface IMetadataRefreshService
     /// is gone from the site. A video without an info file is left as it is.
     /// </summary>
     Task<MetadataReloadResult> ReloadFromFilesAsync(IReadOnlyList<int> videoIds, string title, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Fills in what the library does not know about one video, for its details window: from its .info.json and the file
+    /// itself, and from the site when that is not enough. Nothing known is replaced and no file is written.
+    /// </summary>
+    Task<MissingDetailsResult> FillMissingAsync(int videoId, CancellationToken cancellationToken = default);
 }
 
-public sealed class MetadataRefreshService : IMetadataRefreshService
+/// <summary>The video after its missing details were filled in (null when nothing changed), and why the site could not be asked.</summary>
+public sealed record MissingDetailsResult(Video? Video, string? Problem = null);
+
+public sealed partial class MetadataRefreshService : IMetadataRefreshService
 {
     private readonly IVideoRepository _videos;
     private readonly ISubscriptionService _subscriptions;
@@ -97,8 +106,13 @@ public sealed class MetadataRefreshService : IMetadataRefreshService
         Func<DateTime>? now,
         Func<string, CancellationToken, Task<TimeSpan?>>? probeDuration = null,
         Func<string?, CancellationToken, Task<string?>>? useRoute = null,
-        ProxyRotator? proxies = null)
+        ProxyRotator? proxies = null,
+        Func<string, CancellationToken, Task<(int Width, int Height)?>>? probePicture = null)
     {
+        _probePicture = probePicture ?? (async (path, token) =>
+            await new FfmpegSplitMediaTool().ProbeAsync(path, settings.FFmpegPath, token) is { Width: > 0, Height: > 0 } streams
+                ? (streams.Width.Value, streams.Height.Value)
+                : null);
         _proxies = proxies ?? new ProxyRotator();
         _videos = videos;
         _subscriptions = subscriptions;

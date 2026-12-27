@@ -3702,6 +3702,8 @@
   "Library.SomeMovedToTheTrashSomeDeleted": "{0} đã chuyển vào Thùng rác, {1} đã xóa",
   "Library.ThisVideoHasNoFile": "Video này không có tệp trên đĩa.",
   "Library.OtherTitle": "Tiêu đề khác: {0}",
+  "VideoInfo.ReadingDetails": "Đang lấy các chi tiết còn thiếu…",
+  "VideoInfo.DetailsNotRead": "Không thể lấy các chi tiết còn thiếu: {0}",
   "VideoInfo.VideoId": "ID video",
   "Library.TitleOnSite": "Tiêu đề trên trang web: {0}",
   "Library.TitlesAndMore": "{0} và {1} mục khác",

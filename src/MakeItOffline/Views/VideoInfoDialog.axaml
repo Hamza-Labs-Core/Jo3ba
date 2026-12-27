@@ -255,6 +255,10 @@
                             <SelectableTextBlock Grid.Row="3" Grid.Column="3" Text="{Binding LikeCount}"
                                        FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,0"/>
                         </Grid>
+                        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsReadingDetails}" Margin="0,12,0,0"/>
+                        <SelectableTextBlock Text="{Binding DetailsMessage}" IsVisible="{Binding HasDetailsMessage}"
+                                   TextWrapping="Wrap" FontSize="12"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Border>
 

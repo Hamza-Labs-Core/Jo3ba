@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A video's details no longer stay empty for a video Jo3ba did not download itself, for example one whose file was found
+  on disk. Opening them fills in what is missing (description, dates, length, views, likes, quality and format) from its
+  files, or else from the site. Nothing known is replaced.
 - A video's details no longer say "Not downloaded" when only the date of its download is not known, and they show the
   size of a file the library has no size for.
 

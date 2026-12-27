@@ -138,6 +138,7 @@ public sealed class LanguageFilesTests : IDisposable
         details.FileSize.Should().StartWith("1", "the size is read from the file");
         details.VideoId.Should().Be("sU4JIFbPhDI");
         details.OtherTitle.Should().Be("Also titled: The prayer");
+        new VideoInfoDialogViewModel(new Video { Title = "Talk", Url = "https://example.com/talk", ListedDate = new DateTime(2019, 5, 3) }).UploadDate.Should().Be("≈ 2019-05-03");
         new VideoInfoDialogViewModel(new Video { Title = "Talk", Url = "https://example.com/talk" }).DownloadedAt.Should().Be("Not downloaded");
     }
 

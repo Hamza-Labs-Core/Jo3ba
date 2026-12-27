@@ -3702,6 +3702,8 @@
   "Library.SomeMovedToTheTrashSomeDeleted": "{0} placés dans la corbeille, {1} supprimés",
   "Library.ThisVideoHasNoFile": "Cette vidéo n'a pas de fichier sur le disque.",
   "Library.OtherTitle": "Autre titre : {0}",
+  "VideoInfo.ReadingDetails": "Récupération des détails manquants…",
+  "VideoInfo.DetailsNotRead": "Impossible de récupérer les détails manquants : {0}",
   "VideoInfo.VideoId": "ID de la vidéo",
   "Library.TitleOnSite": "Titre sur le site : {0}",
   "Library.TitlesAndMore": "{0} et {1} de plus",

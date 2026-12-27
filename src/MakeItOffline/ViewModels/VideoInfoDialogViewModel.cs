@@ -225,9 +225,12 @@ public partial class VideoInfoDialogViewModel : ShownObject
     public string Format => Video.Format ?? Loc.T("Common.Unknown");
     public string Quality => Video.Quality ?? Loc.T("Common.Unknown");
 
-    public string UploadDate => Video.UploadDate.HasValue
-        ? Video.UploadDate.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-        : Loc.T("Common.Unknown");
+    /// <summary>The upload date, or "≈" and the date its place in the channel's list suggests.</summary>
+    public string UploadDate => Video.UploadDate is { } date
+        ? date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+        : Video.ListedDate is { } listed
+            ? "≈ " + listed.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            : Loc.T("Common.Unknown");
 
     public string DownloadedAt => Video.DownloadedAt.HasValue
         ? Video.DownloadedAt.Value.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
@@ -264,6 +267,72 @@ public partial class VideoInfoDialogViewModel : ShownObject
         AudioAndSubtitleFiles = files;
         _sizeOnDisk = size;
         OnPropertyChanged(nameof(FileSize));
+    }
+
+    /// <summary>Fills in details the library does not have. Null when that cannot be done here.</summary>
+    public IMetadataRefreshService? MetadataRefresh { get; init; }
+
+    /// <summary>That missing details are being read, or why the site did not give them; null when there is nothing to say.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDetailsMessage))]
+    private string? _detailsMessage;
+
+    public bool HasDetailsMessage => !string.IsNullOrEmpty(DetailsMessage);
+
+    [ObservableProperty]
+    private bool _isReadingDetails;
+
+    /// <summary>
+    /// Reads what the library does not know about the video (only a download reads everything) from its files, else from
+    /// the site, and shows it. A description being typed stays.
+    /// </summary>
+    public async Task FillMissingDetailsAsync()
+    {
+        if (MetadataRefresh is not { } refresh || Video.Id == 0)
+            return;
+
+        IsReadingDetails = true;
+        DetailsMessage = Loc.T("VideoInfo.ReadingDetails");
+        try
+        {
+            var result = await Task.Run(() => refresh.FillMissingAsync(Video.Id));
+            if (result.Video is { } filled)
+                Show(filled);
+            DetailsMessage = result.Problem == null ? null : Loc.F("VideoInfo.DetailsNotRead", result.Problem);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to fill in missing details: VideoId={VideoId}", Video.Id);
+            DetailsMessage = Loc.F("VideoInfo.DetailsNotRead", ex.Message);
+        }
+        finally
+        {
+            IsReadingDetails = false;
+        }
+    }
+
+    private void Show(Video filled)
+    {
+        if (string.IsNullOrEmpty(Video.Description) && !string.IsNullOrEmpty(filled.Description))
+        {
+            Video.Description = filled.Description;
+            if (EditDescription.Length == 0)
+                EditDescription = filled.Description;
+        }
+
+        Video.Uploader = filled.Uploader;
+        (Video.UploadDate, Video.UploadDateFromFile) = (filled.UploadDate, filled.UploadDateFromFile);
+        Video.Duration = filled.Duration;
+        Video.ViewCount = filled.ViewCount;
+        Video.LikeCount = filled.LikeCount;
+        Video.AgeLimit = filled.AgeLimit;
+        Video.Format = filled.Format;
+        Video.Quality = filled.Quality;
+        Video.FileSizeBytes = filled.FileSizeBytes;
+        Video.ThumbnailUrl = filled.ThumbnailUrl;
+        Video.OtherTitle = filled.OtherTitle;
+        Changed = true;
+        OnPropertyChanged(string.Empty);
     }
 
     /// <summary>The file's size on disk: files that were not downloaded by Jo3ba can have none in the library.</summary>

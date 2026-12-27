@@ -3702,6 +3702,8 @@
   "Library.SomeMovedToTheTrashSomeDeleted": "{0} Çöp Kutusu'na taşındı, {1} silindi",
   "Library.ThisVideoHasNoFile": "Bu videonun diskte dosyası yok.",
   "Library.OtherTitle": "Diğer başlık: {0}",
+  "VideoInfo.ReadingDetails": "Eksik ayrıntılar alınıyor…",
+  "VideoInfo.DetailsNotRead": "Eksik ayrıntılar alınamadı: {0}",
   "VideoInfo.VideoId": "Video kimliği",
   "Library.TitleOnSite": "Sitedeki başlık: {0}",
   "Library.TitlesAndMore": "{0} ve {1} tane daha",

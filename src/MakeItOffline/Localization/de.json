@@ -3702,6 +3702,8 @@
   "Library.SomeMovedToTheTrashSomeDeleted": "{0} in den Papierkorb verschoben, {1} gelöscht",
   "Library.ThisVideoHasNoFile": "Dieses Video hat keine Datei auf der Festplatte.",
   "Library.OtherTitle": "Weiterer Titel: {0}",
+  "VideoInfo.ReadingDetails": "Fehlende Details werden abgerufen…",
+  "VideoInfo.DetailsNotRead": "Die fehlenden Details konnten nicht abgerufen werden: {0}",
   "VideoInfo.VideoId": "Video-ID",
   "Library.TitleOnSite": "Titel auf der Website: {0}",
   "Library.TitlesAndMore": "{0} und {1} weitere",

@@ -366,6 +366,8 @@ public sealed record VideoMetadataUpdate
     public long? ViewCount { get; init; }
     public long? LikeCount { get; init; }
     public int? AgeLimit { get; init; }
+    public string? Format { get; init; }
+    public string? Quality { get; init; }
     public long? ExpectedFileSizeBytes { get; init; }
     public long? FileSizeBytes { get; init; }
     public string? ThumbnailUrl { get; init; }

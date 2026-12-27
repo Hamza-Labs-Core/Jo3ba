@@ -420,6 +420,10 @@ Type in the search box. The search understands:
 YouTube can list a video with an English title while its own title is in another language. A check of its channel or
 playlist keeps the listed title as well: the search finds both, and the video's details and tooltip show the other one.
 
+Jo3ba knows everything about a video only after it downloaded it. For a video that a check only listed, or whose file
+was found on disk, **Details** fills in what is missing when you open it: from the video's files, or else from the
+site. If the site does not answer, the window says why. A date with **≈** is estimated from the channel's list.
+
 **Search in**, in the search help (**?**), chooses where words without a field name are looked for: titles,
 descriptions, uploaders and the saved comments. Comments are off at first. The first time you turn them on, Jo3ba
 reads the comments saved in every video's `.info.json` in the background; after that, new downloads and **Get

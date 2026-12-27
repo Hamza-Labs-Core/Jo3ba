@@ -3702,6 +3702,8 @@
   "Library.SomeMovedToTheTrashSomeDeleted": "{0} 个已移到废纸篓，{1} 个已删除",
   "Library.ThisVideoHasNoFile": "此视频在磁盘上没有文件。",
   "Library.OtherTitle": "其他标题：{0}",
+  "VideoInfo.ReadingDetails": "正在获取缺少的详细信息…",
+  "VideoInfo.DetailsNotRead": "无法获取缺少的详细信息：{0}",
   "VideoInfo.VideoId": "视频 ID",
   "Library.TitleOnSite": "网站上的标题：{0}",
   "Library.TitlesAndMore": "{0} 以及另外 {1} 个",
