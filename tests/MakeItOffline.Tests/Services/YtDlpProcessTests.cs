@@ -45,6 +45,22 @@ public sealed class YtDlpProcessTests : IDisposable
     private string Endless() => Program("echo started\nping -n 60 127.0.0.1 >nul\n", "echo started\nsleep 60\n");
 
     [Fact]
+    public async Task AList_ShouldGiveWhatIsSaidMeanwhile_ApartFromItsDetailsAndErrors()
+    {
+        var program = Program("echo [youtube:tab] UC1 page 2: Downloading API JSON\necho {\"id\": \"UC1\", \"title\": \"Videos\"}\n",
+            "echo '[youtube:tab] UC1 page 2: Downloading API JSON'\necho '{\"id\": \"UC1\", \"title\": \"Videos\"}'\n");
+        var runner = new YoutubeDlRunner(new AppSettings()) { YoutubeDLPath = program, FFmpegPath = "ffmpeg", OutputFolder = _folder };
+        var steps = new List<string>();
+
+        var result = await runner.RunListFetchAsync("https://example.com/list", null, steps.Add, default);
+
+        steps.Should().Equal("[youtube:tab] UC1 page 2: Downloading API JSON");
+        result.Success.Should().BeTrue();
+        result.Data.ID.Should().Be("UC1");
+        result.ErrorOutput.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task ARun_ShouldGiveItsLinesAndItsExitCode()
     {
         var output = new List<string>();

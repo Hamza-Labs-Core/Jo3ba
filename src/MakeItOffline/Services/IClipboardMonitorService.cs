@@ -36,6 +36,9 @@ public interface IClipboardMonitorService
     /// </summary>
     Task CheckOnFocusAsync();
 
+    /// <summary>The video link on the clipboard now, or null. For when the user asks: it offers nothing by itself.</summary>
+    Task<UrlDetectionResult?> ReadLinkAsync();
+
     /// <summary>
     /// Parse a URL and detect its type and metadata
     /// </summary>

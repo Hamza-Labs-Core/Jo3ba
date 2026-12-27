@@ -362,6 +362,13 @@ public partial class DownloadService
                 return null;
             }
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            item.Status = Models.DownloadStatus.Failed;
+            item.ErrorMessage = "Cancelled";
+            _logger.LogInformation("Fetching video metadata was cancelled: URL={Url}", item.Url);
+            return null;
+        }
         catch (Exception ex)
         {
             stopwatch.Stop();

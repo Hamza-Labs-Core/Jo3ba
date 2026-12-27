@@ -5460,6 +5460,7 @@
   "CheckRoute.NoneLeft": "VPN：{0} 停止响应，且没有其他可用的连接。",
   "CheckRoute.SameServer": "VPN：{0} 停止响应；重新连接后从同一位置继续。",
   "CheckRoute.OtherConnection": "VPN：{0} 停止响应；正在通过 {1} 从同一位置继续。",
+  "Check.ListProgress": "正在读取列表：第 {0} 页，目前约 {1:N0} 个视频",
   "Check.OldestFound": "YouTube 的列表在 {0} 个视频后结束。最早视频列表中还有 {1} 个。",
   "Check.OldestProgress": "正在读取最早的视频：目前又找到 {0} 个",
   "Check.OldestFailed": "无法读取全部最早的视频：{0}"

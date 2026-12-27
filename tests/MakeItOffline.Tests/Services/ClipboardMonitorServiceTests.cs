@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Models;
@@ -65,6 +66,32 @@ public class ClipboardMonitorServiceTests : IDisposable
     [InlineData("nothing here", "")]
     public void LinkIn_ShouldTakeOnlyALinkOnALineOfItsOwn(string text, string link) =>
         new ClipboardMonitorService(_logger, new ClipboardMonitorSettings()).LinkIn(text).Should().Be(link);
+
+    [Fact]
+    public void Settings_ShouldNotWatchTheClipboard_AlsoWhenAnEarlierVersionSavedItAsOn()
+    {
+        new ClipboardMonitorSettings().Enabled.Should().BeFalse();
+        JsonSerializer.Deserialize<ClipboardMonitorSettings>("""{"Enabled":true}""")!.Enabled.Should().BeFalse();
+
+        var chosen = JsonSerializer.Serialize(new ClipboardMonitorSettings { Enabled = true });
+        JsonSerializer.Deserialize<ClipboardMonitorSettings>(chosen)!.Enabled.Should().BeTrue("turning it on is kept");
+    }
+
+    [Theory]
+    [InlineData("https://youtu.be/dQw4w9WgXcQ", true)]
+    [InlineData("not a link", false)]
+    [InlineData(null, false)]
+    public async Task ReadLink_ShouldGiveTheCopiedLinkEachTime_AndOfferNothing(string? text, bool isLink)
+    {
+        var service = new ClipboardMonitorService(_logger, new ClipboardMonitorSettings()) { ReadText = () => Task.FromResult(text) };
+        var offered = 0;
+        service.UrlDetected += (_, _) => offered++;
+
+        for (var time = 0; time < 2; time++)
+            (await service.ReadLinkAsync() != null).Should().Be(isLink);
+
+        offered.Should().Be(0);
+    }
 
     #region URL Parsing Tests
 

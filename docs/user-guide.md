@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.44.
+This guide covers Jo3ba 1.0.0-beta.45.
 
 ## Contents
 
@@ -167,8 +167,9 @@ download and click **Run custom download**. **Stop** ends a run; videos already 
 subtitle or livestream choice leaves out shows **Skipped by its custom download** in the queue and stays not
 downloaded. Videos without subtitles and streams that had not ended are looked at again after a day, the others when you
 change the choice. Channels and playlists with **Don't download** on are left out.
-- **Clipboard**: turn on **Settings → General → Watch the clipboard for video links**. When you copy a YouTube,
-  Vimeo or Dailymotion link, the app offers to download it. Jo3ba looks when its window comes to
+- **Clipboard**: copy a YouTube, Vimeo or Dailymotion link, then open **Add Download**: the link is filled in, and a
+  video's title is shown. Jo3ba does not look at the clipboard otherwise, unless you turn on **Settings → General →
+  Watch the clipboard for video links**; it then offers to download links you copy. Jo3ba looks when its window comes to
   the front, or always with **Check the clipboard all the time**. **Add copied links to the queue without asking**
   skips the question.
 - The tray icon's menu has **Add download…**.

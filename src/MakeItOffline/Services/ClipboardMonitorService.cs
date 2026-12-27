@@ -145,6 +145,13 @@ public class ClipboardMonitorService : IClipboardMonitorService
             await CheckClipboardAsync();
     }
 
+    public async Task<UrlDetectionResult?> ReadLinkAsync()
+    {
+        var text = await (ReadText ?? GetClipboardTextAsync)();
+        var link = string.IsNullOrWhiteSpace(text) ? null : ParseUrl(LinkIn(text));
+        return link is { IsValid: true } ? link : null;
+    }
+
     private async Task<UrlDetectionResult?> CheckClipboardAsync()
     {
         try
