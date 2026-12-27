@@ -124,7 +124,7 @@ public class ClipboardMonitorE2ETests : AvaloniaTestBase
         var settings = new ClipboardMonitorSettings();
 
         // Assert
-        settings.Enabled.Should().BeTrue("Clipboard monitor should be enabled by default");
+        settings.Enabled.Should().BeFalse("the clipboard is only read when Add Download is opened");
         settings.PollingIntervalSeconds.Should().BeGreaterThan(0, "Polling interval should be positive");
         settings.IgnoreDuplicates.Should().BeTrue("Should ignore duplicates by default");
     }

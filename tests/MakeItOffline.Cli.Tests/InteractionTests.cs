@@ -709,7 +709,7 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
         if (AppFixture.IsVisible)
             return;
 
-        // As a new installation has it: watched, but not all the time
+        // Watched, but not all the time
         await using var other = await app.StartOtherAsync(settings =>
         {
             settings.ClipboardMonitor.Enabled = true;
@@ -722,6 +722,31 @@ public sealed class InteractionTests(AppFixture app) : IAsyncLifetime
         await other.RunAsync("click", "Import from Tartube");
         await other.RunAsync("close", "Import from Tartube");
         await other.RunAsync("wait", "button:Add to Queue", "--timeout", "30");
+    }
+
+    [Fact]
+    public async Task Clipboard_ShouldOnlyBeReadWhenAddDownloadIsOpened()
+    {
+        if (AppFixture.IsVisible)
+            return;
+
+        await using var other = await app.StartOtherAsync();
+        await other.RunAsync("clipboard", "https://www.youtube.com/watch?v=onlyopen001");
+        // The window comes to the front again: nothing is offered or looked up
+        await other.RunAsync("open", "subscriptions");
+        await other.RunAsync("click", "Import from Tartube");
+        await other.RunAsync("close", "Import from Tartube");
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        (await other.RunAsync("text")).Should().NotContain("Add to Queue");
+        (await app.ReadYtDlpLogAsync()).Should().NotContain(line => line.Contains("onlyopen001"));
+
+        await other.RunAsync("click", "Add Download");
+        await other.RunAsync("wait", "#AddDownloadPreviewTitle", "--value", "Fake video onlyopen001", "--timeout", "30");
+        (await other.RunAsync("get", "textbox:URL")).Should().Contain("onlyopen001");
+
+        await other.RunAsync("fill", "textbox:URL=https://www.youtube.com/watch?v=another0001");
+        await other.RunAsync("wait", "#AddDownloadPreviewTitle", "--gone");
+        await other.RunAsync("click", "button:Cancel");
     }
 
     [Fact]

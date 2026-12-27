@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace MakeItOffline.Avalonia.Models;
@@ -8,11 +9,13 @@ namespace MakeItOffline.Avalonia.Models;
 public partial class ClipboardMonitorSettings : ShownObject
 {
     /// <summary>
-    /// Enable or disable clipboard monitoring
-    /// Default: true
+    /// Look at the clipboard without being asked and offer the links that are copied.
+    /// Default: false; Add Download takes a copied link when it is opened. Saved under a name of its own: up to
+    /// 1.0.0-beta.44 it was on for everybody, and "Enabled" in their settings was not a choice.
     /// </summary>
     [ObservableProperty]
-    private bool _enabled = true;
+    [property: JsonPropertyName("WatchClipboard")]
+    private bool _enabled;
 
     /// <summary>
     /// Automatically add detected URLs to download queue without prompting

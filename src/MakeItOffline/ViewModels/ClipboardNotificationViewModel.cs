@@ -116,7 +116,8 @@ public partial class ClipboardNotificationViewModel : ViewModelBase
             {
                 Title = videoInfo.Title ?? Title;
                 Description = videoInfo.Description ?? Description;
-                ThumbnailUrl = videoInfo.Thumbnail ?? ThumbnailUrl;
+                // Empty when the VPN was used: pictures are loaded without it
+                ThumbnailUrl = tempItem.ThumbnailUrl;
 
                 _logger.LogDebug("Video preview loaded: {Title}", Title);
             }

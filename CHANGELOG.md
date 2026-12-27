@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.45] - 2026-12-27
+
+### Changed
+
+- Jo3ba no longer looks at copied links by itself. Opening **Add Download** fills in a copied YouTube, Vimeo or
+  Dailymotion link and shows its video's title. **Settings → General → Watch the clipboard for video links** is now off
+  for everybody; turn it on to be offered every link you copy, as before.
+
 ## [1.0.0-beta.44] - 2026-12-26
 
 ### Fixed

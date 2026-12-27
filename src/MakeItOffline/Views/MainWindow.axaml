@@ -5,6 +5,7 @@
         xmlns:models="using:MakeItOffline.Avalonia.Models"
         xmlns:services="using:MakeItOffline.Avalonia.Services"
         xmlns:settings="using:MakeItOffline.Avalonia.Views.Settings"
+        xmlns:asyncImageLoader="using:AsyncImageLoader"
         xmlns:controls="using:MakeItOffline.Avalonia.Views.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -359,6 +360,24 @@
                                         Height="34" FontSize="12" Padding="10,4"
                                         ToolTip.Tip="{DynamicResource Loc.Main.InspectAvailableVideoAndAudio}"
                                         AutomationProperties.Name="{DynamicResource Loc.Main.ListAvailableFormats}"/>
+                            </Grid>
+                            <!-- The video of the copied link that was taken when the dialog was opened -->
+                            <TextBlock Text="{DynamicResource Loc.Common.LoadingPreview}" FontSize="11"
+                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                       IsVisible="{Binding IsLoadingLinkPreview}"/>
+                            <Grid ColumnDefinitions="Auto,*"
+                                  IsVisible="{Binding LinkPreviewTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                <Border Grid.Column="0" Width="96" Height="54" CornerRadius="4" ClipToBounds="True" Margin="0,0,10,0"
+                                        IsVisible="{Binding LinkPreviewThumbnail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                    <Image asyncImageLoader:ImageLoader.Source="{Binding LinkPreviewThumbnail}" Stretch="UniformToFill"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock x:Name="AddDownloadPreviewTitle" Text="{Binding LinkPreviewTitle}" FontSize="12" FontWeight="Medium"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                               TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding LinkPreviewDetails}" FontSize="11"
+                                               Foreground="{DynamicResource TextTertiaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
                             </Grid>
                             <ProgressBar IsIndeterminate="True" Height="3" IsVisible="{Binding IsListingFormats}"/>
                             <TextBlock Text="{Binding FormatListStatus}" FontSize="11"

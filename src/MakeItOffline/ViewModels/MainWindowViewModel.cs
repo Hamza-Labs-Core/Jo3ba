@@ -38,7 +38,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public ScheduledDownloadViewModel? Schedules => _scheduledDownloadViewModel;
     private readonly QueueViewModel? _queueViewModel;
     private readonly ILoggerService _logger;
-    private readonly IClipboardMonitorService? _clipboardMonitorService;
+    private IClipboardMonitorService? _clipboardMonitorService;
     private readonly IDownloadQueueManager? _downloadQueueManager;
     private readonly IAppUpdateService? _appUpdateService;
     private readonly INotificationService? _notificationService;
@@ -262,6 +262,8 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (_listing != null || (_listedUrl != null && !string.Equals(value?.Trim(), _listedUrl, StringComparison.Ordinal)))
             CancelFormatListing();
+        if (_previewedUrl != null && !string.Equals(value?.Trim(), _previewedUrl, StringComparison.Ordinal))
+            ClearLinkPreview();
     }
 
     /// <summary>
@@ -1142,6 +1144,8 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
+        _clipboardMonitorService = clipboardService;
+
         // Initialize clipboard notification view model
         ClipboardNotificationViewModel = new ClipboardNotificationViewModel(
             notificationLogger,
@@ -1322,6 +1326,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private void ShowAddDownloadDialog()
     {
         OpenAddDownloadWithUrl(string.Empty);
+        CopiedLinkTaken = TakeCopiedLinkAsync();
     }
 
     /// <summary>Optional yt-dlp format string (-f) in the Add Download dialog; empty uses the profile or Settings.</summary>
@@ -1375,6 +1380,7 @@ public partial class MainWindowViewModel : ViewModelBase
         DownloadFileName = string.Empty;
         ProfileChoicesLoaded = LoadProfileChoicesAsync();
         CancelFormatListing();
+        ClearLinkPreview();
         SkipLibrary = false;
         TemporaryDownload = false;
         AddWithoutDownloading = false;
