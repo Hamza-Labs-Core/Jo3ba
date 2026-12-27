@@ -364,6 +364,8 @@ public partial class DownloadService
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            item.Status = Models.DownloadStatus.Failed;
+            item.ErrorMessage = "Cancelled";
             _logger.LogInformation("Fetching video metadata was cancelled: URL={Url}", item.Url);
             return null;
         }
