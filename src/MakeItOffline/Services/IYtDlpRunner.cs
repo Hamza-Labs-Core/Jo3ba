@@ -24,6 +24,10 @@ internal interface IYtDlpRunner
         OptionSet? overrideOptions = null,
         CancellationToken ct = default);
 
+    /// <summary>Reads a list, and gives what yt-dlp says meanwhile, such as the page it asks for. A fork may say nothing.</summary>
+    Task<RunResult<VideoData>> RunListFetchAsync(string url, OptionSet? overrideOptions, Action<string> steps, CancellationToken ct) =>
+        RunVideoDataFetchAsync(url, overrideOptions, ct);
+
     Task<RunResult<string>> RunVideoDownloadAsync(
         string url,
         IProgress<DownloadProgress>? progress = null,
@@ -63,10 +67,15 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProce
         set => _ytdl.OutputFileTemplate = value;
     }
 
-    public async Task<RunResult<VideoData>> RunVideoDataFetchAsync(
+    public Task<RunResult<VideoData>> RunVideoDataFetchAsync(
         string url,
         OptionSet? overrideOptions = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default) => FetchAsync(url, overrideOptions, null, ct);
+
+    public Task<RunResult<VideoData>> RunListFetchAsync(string url, OptionSet? overrideOptions, Action<string> steps, CancellationToken ct) =>
+        FetchAsync(url, overrideOptions, steps, ct);
+
+    private async Task<RunResult<VideoData>> FetchAsync(string url, OptionSet? overrideOptions, Action<string>? steps, CancellationToken ct)
     {
         var log = new DownloaderLog(settings);
         log.Start(true, overrideOptions, url);
@@ -81,10 +90,19 @@ internal sealed class YoutubeDlRunner(Models.AppSettings settings, byte maxProce
         options.DumpSingleJson = true;
         options.FlatPlaylist = true;
         options.WriteComments = false;
+        // The details are the last line then, after what it says on the way
+        if (steps != null)
+            options.AddCustomOption("--no-quiet", true);
         VideoData? data = null;
         var unread = new List<string>();
         var (success, errors) = await RunAsync(url, With(options, overrideOptions), line =>
         {
+            if (steps != null && line.StartsWith('['))
+            {
+                steps(line);
+                return;
+            }
+
             try
             {
                 data = Newtonsoft.Json.JsonConvert.DeserializeObject<VideoData>(line, VideoDataJson.Settings) ?? data;

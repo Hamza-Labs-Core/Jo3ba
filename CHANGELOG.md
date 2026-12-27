@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.0.0-beta.45] - 2026-12-27
 
+### Added
+
+- The terminal of a check shows the page of a channel's list it is reading and about how many videos that makes. Before,
+  a long check showed nothing but its changes of VPN server.
+
 ### Changed
 
 - Jo3ba no longer looks at copied links by itself. Opening **Add Download** fills in a copied YouTube, Vimeo or

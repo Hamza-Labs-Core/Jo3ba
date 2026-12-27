@@ -217,6 +217,11 @@ public partial class SubscriptionService : ISubscriptionService
         return result;
     }
 
+    private Task<RunResult<VideoData>> FetchListAsync(string url, OptionSet options, CheckCommandLog? command, CancellationToken cancellationToken) =>
+        command == null
+            ? _ytdl.RunVideoDataFetchAsync(url, overrideOptions: options, ct: cancellationToken)
+            : _ytdl.RunListFetchAsync(url, options, command.Step, cancellationToken);
+
     private async Task<RunResult<VideoData>> RunThroughRouteAsync(
         string url,
         string? vpnRoute,
@@ -240,7 +245,7 @@ public partial class SubscriptionService : ISubscriptionService
             }
 
             command?.Show(url, direct);
-            return await _ytdl.RunVideoDataFetchAsync(url, overrideOptions: direct, ct: cancellationToken);
+            return await FetchListAsync(url, direct, command, cancellationToken);
         }
 
         using var session = new CheckRouteSession(_vpnGatewayManager, _settings, routes.OfType<string>(), url, _logger);
@@ -257,7 +262,7 @@ public partial class SubscriptionService : ISubscriptionService
             if (relay != null)
                 VpnRoutes.ApplyRelay(options, relay.Endpoint);
             command?.Show(url, options);
-            var result = await _ytdl.RunVideoDataFetchAsync(url, overrideOptions: options, ct: cancellationToken);
+            var result = await FetchListAsync(url, options, command, cancellationToken);
             // Ends a move still going on, so that the route below is the one the fetch ended on
             if (relay != null)
                 await relay.DisposeAsync();
