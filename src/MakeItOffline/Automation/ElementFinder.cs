@@ -375,6 +375,9 @@ public sealed class ElementFinder
                 case TextBox box when !string.IsNullOrEmpty(box.Text):
                     yield return GetValue(box);
                     continue;
+                case AvaloniaEdit.TextEditor editor when !string.IsNullOrEmpty(editor.Text):
+                    yield return GetValue(editor);
+                    continue;
                 case TextBlock text:
                     if (GetText(text) is { Length: > 0 } value)
                     {
