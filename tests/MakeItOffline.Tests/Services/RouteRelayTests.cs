@@ -191,6 +191,31 @@ public sealed class RouteRelayTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task WhenNoConnectionWorksTheReasonNamesThemAndSaysWhatToDo()
+    {
+        var (session, vpn, settings, _) = Session(true, ("Proton 1", Gateway("one")), ("Proton 2", Gateway("two")));
+        settings.ManagedVpnRoutes[0].CurrentServer = "GL#4";
+        vpn.Setup(v => v.CheckRouteHealthAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync("No answer through the route within 10 seconds.");
+
+        (await session.NextAsync(CancellationToken.None)).Should().BeNull();
+
+        session.GaveUp.Should().StartWith("ERROR: VPN route unavailable: 4 connections in a row did not work (Proton 1 (GL#4), Proton 2, ")
+            .And.Contain("The last one: No answer through the route within 10 seconds.").And.Contain("internet connection");
+    }
+
+    [Fact]
+    public async Task AConnectionThatWorksLeavesNoReasonToStop()
+    {
+        var (session, vpn, _, _) = Session(true, ("Proton 1", Gateway("one")), ("Proton 2", Gateway("two")));
+        vpn.Setup(v => v.CheckRouteHealthAsync("Proton 1", It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync("No answer.");
+
+        (await session.NextAsync(CancellationToken.None)).Should().Be("Proton 2");
+
+        session.GaveUp.Should().BeNull();
+    }
+
+    [Fact]
     public async Task AProtonConnectionThatWorkedTakesAnotherServerInsteadOfWaitingForABusyConnection()
     {
         var one = Gateway("one");

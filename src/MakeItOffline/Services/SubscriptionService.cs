@@ -284,7 +284,10 @@ public partial class SubscriptionService : ISubscriptionService
             await session.LeaveAsync(DownloadService.IsServerBlock(url, errorType), errorType.ToString(), cancellationToken);
         }
 
-        return last ?? new RunResult<VideoData>(false, [session.Problem ?? "ERROR: No route available for the check."], null!);
+        if (last == null)
+            return new RunResult<VideoData>(false, [session.GaveUp ?? "ERROR: No route available for the check."], null!);
+        // yt-dlp only says that its proxy refused it
+        return session.GaveUp == null ? last : new RunResult<VideoData>(false, [.. last.ErrorOutput, session.GaveUp], last.Data!);
     }
 
     /// <inheritdoc />
