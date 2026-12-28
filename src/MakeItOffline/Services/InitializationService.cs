@@ -207,14 +207,6 @@ public class InitializationService
             }
         }
 
-        // Load the video player engine in the background once startup is done, so the first video opens instantly
-        var playerLogger = _serviceProvider.GetService<ILoggerService>();
-        _ = Task.Run(async () =>
-        {
-            await Task.Delay(TimeSpan.FromSeconds(5));
-            await VideoPlayerService.WarmUpAsync(playerLogger);
-        });
-
         // The built-in download profiles; a profile only applies when one is chosen, so this changes no download
         var profiles = _serviceProvider.GetService<ProfilesService>();
         if (profiles != null)
@@ -255,40 +247,60 @@ public class InitializationService
             }
         }
 
-        // Videos without an upload date get one from their info file, so sort by upload date can place them
-        if (contextFactory != null)
-        {
-            _ = Task.Run(async () =>
-            {
-                await Task.Delay(TimeSpan.FromSeconds(8));
-                try
-                {
-                    using var activity = new LibraryActivity();
-                    await new Data.UploadDateBackfill(contextFactory).RunAsync();
-                }
-                catch (Exception ex)
-                {
-                    // Those videos sort last until their channel's next check gives them a date
-                    Log.Error(ex, "Could not fill in upload dates from info files");
-                }
-            });
-        }
-
         var credentialService = _serviceProvider.GetService<ICredentialService>();
         await Task.Run(() => PrepareSiteLoginsAsync(credentialService));
 
-        // The backup the backup mode asks for is made in the background, so it never delays the window
+        // The rest does not hold up the window. One after the other: each reads much of the disk, and together with the
+        // first look at the library they made one another slow.
+        var playerLogger = _serviceProvider.GetService<ILoggerService>();
+        var steps = new List<(string, Func<Task>)>
+        {
+            // First, so the first video opens instantly
+            ("load the video player", () => VideoPlayerService.WarmUpAsync(playerLogger))
+        };
         if (backupService != null)
         {
-            _ = Task.Run(async () =>
+            steps.Add(("back up the library", async () =>
             {
                 using var activity = new LibraryActivity();
                 var result = await backupService.RunScheduledBackupAsync();
                 if (result is { Success: false })
-                {
                     ShowBackupProblem(notificationService, Loc.T("Initialization.BackupFailed"), result.Message);
-                }
-            });
+            }
+            ));
+        }
+
+        if (contextFactory != null)
+        {
+            // Videos without an upload date get one from their info file, so sort by upload date can place them.
+            // Those it cannot fill in sort last until their channel's next check gives them a date.
+            steps.Add(("fill in upload dates from info files", async () =>
+            {
+                using var activity = new LibraryActivity();
+                await new Data.UploadDateBackfill(contextFactory).RunAsync();
+            }
+            ));
+        }
+
+        _ = Task.Run(() => RunAfterStartAsync(steps, TimeSpan.FromSeconds(5)));
+    }
+
+    /// <summary>Runs work that can wait until the window is there, one step after the other. A step that fails stops none.</summary>
+    internal static async Task RunAfterStartAsync(IReadOnlyList<(string What, Func<Task> Work)> steps, TimeSpan wait)
+    {
+        await Task.Delay(wait);
+        foreach (var (what, work) in steps)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                await work();
+                Log.Information("After the start: {Step} took {Elapsed} ms", what, watch.ElapsedMilliseconds);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "After the start: could not {Step}", what);
+            }
         }
     }
 

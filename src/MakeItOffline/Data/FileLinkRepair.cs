@@ -37,6 +37,14 @@ public sealed class SubscriptionFileCheck
     /// <summary>The old addresses of the videos this check gave another one, until their ended downloads are gone.</summary>
     internal List<string> ReplacedAddresses { get; } = [];
 
+    /// <summary>The addresses the check goes through, in their order; empty when it looks each one up by itself.</summary>
+    internal IReadOnlyList<string> Listed { get; init; } = [];
+
+    /// <summary>The downloaded videos of the addresses that come next, read together. See <see cref="KnownDownloads"/>.</summary>
+    internal KnownDownloads Known => _known ??= new KnownDownloads(Listed);
+
+    private KnownDownloads? _known;
+
     private readonly HashSet<int> _found = [];
 
     /// <summary>Whether the check finds this video for the first time: several lists can have it.</summary>

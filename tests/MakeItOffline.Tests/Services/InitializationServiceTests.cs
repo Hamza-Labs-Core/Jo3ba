@@ -41,6 +41,23 @@ public class InitializationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task WorkAfterTheStart_ShouldRunOneStepAfterTheOther_AndGoOnAfterAFailure()
+    {
+        var log = new System.Collections.Generic.List<string>();
+        Func<Task> Step(string name) => async () =>
+        {
+            log.Add($"{name} starts");
+            await Task.Delay(20);
+            log.Add($"{name} ends");
+        };
+
+        await InitializationService.RunAfterStartAsync(
+            [("a", Step("a")), ("fail", () => throw new InvalidOperationException("no")), ("b", Step("b"))], TimeSpan.Zero);
+
+        Assert.Equal(["a starts", "a ends", "b starts", "b ends"], log);
+    }
+
+    [Fact]
     public async Task InitializeAsync_WithMinimalServices_ShouldCompleteAllStepsAndUpdateSplash()
     {
         var splash = new SplashViewModel();

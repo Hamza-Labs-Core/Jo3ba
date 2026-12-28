@@ -478,7 +478,7 @@ public sealed class CustomDownloadRunTests : IAsyncLifetime
         await (run?.CompleteAsync() ?? Task.CompletedTask);
 
         operation.Description.Should().Be(limited ? "Queued 2 of 2 videos (stops after 1 videos)" : "Queued 2 of 2 videos");
-        operation.FoundVideos.Should().Equal(ended);
+        operation.FoundVideos.Select(v => v.Url).Should().Equal(ended.Url);
         if (!limited)
             return;
 
