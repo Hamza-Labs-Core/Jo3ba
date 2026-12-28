@@ -64,7 +64,6 @@ public partial class LibraryViewModel
             ShowResult(Loc.F("Library.CouldNotChangeTemporary", ex.Message), isError: true);
         }
 
-        await RefreshSystemViewCountsAsync();
-        await LoadPageAsync(CurrentPage);
+        await UpdateRowsAsync(ids);
     }
 }

@@ -264,15 +264,28 @@ public class LargeLibraryTests : IDisposable
                 await using var tx = (SqliteTransaction)await conn.BeginTransactionAsync();
                 await using var cmd = conn.CreateCommand();
                 cmd.Transaction = tx;
-                cmd.CommandText = """
+                // Every other column that needs a value gets 0, so a column added later does not break this test
+                const string given = "Id, Url, Title, Description, Uploader, Status, CreatedAt, DownloadedAt, ChannelId, FilePath, DurationSeconds, FileSizeBytes, IsFavorite";
+                cmd.CommandText = "SELECT name FROM pragma_table_info('Videos') WHERE \"notnull\" = 1 AND dflt_value IS NULL";
+                var others = new List<string>();
+                await using (var columns = await cmd.ExecuteReaderAsync())
+                {
+                    while (await columns.ReadAsync())
+                    {
+                        if (!given.Split(", ").Contains(columns.GetString(0)))
+                            others.Add(columns.GetString(0));
+                    }
+                }
+
+                cmd.CommandText = $"""
                     INSERT INTO "Videos" (
                         "Url", "Title", "Description", "Uploader", "Status",
-                        "CreatedAt", "DownloadedAt", "ChannelId", "FilePath", "DurationSeconds", "FileSizeBytes",
-                        "LiveStatus", "LiveRecording", "IsFavorite", "IsArchived", "IsNew", "IsWatchLater", "IsBookmarked", "IsMissing"
+                        "CreatedAt", "DownloadedAt", "ChannelId", "FilePath", "DurationSeconds", "FileSizeBytes", "IsFavorite"
+                        {string.Concat(others.Select(name => $", \"{name}\""))}
                     ) VALUES (
                         $url, $title, $desc, $uploader, 2,
-                        $created, $downloaded, $channelId, $filePath, $durationSec, $sizeBytes,
-                        0, 0, $fav, 0, 0, 0, 0, 0
+                        $created, $downloaded, $channelId, $filePath, $durationSec, $sizeBytes, $fav
+                        {string.Concat(others.Select(_ => ", 0"))}
                     )
                     """;
 

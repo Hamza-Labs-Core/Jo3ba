@@ -2980,6 +2980,11 @@ public partial class SubscriptionService : ISubscriptionService
         if ((status == VideoLiveStatus.NotLive && video.LiveStatus == VideoLiveStatus.NotLive) ||
             (status == video.LiveStatus && (startsAt == null || startsAt == video.LiveStartsAt)))
             return video;
+        // Lists often leave the status out. The watcher reads the video's own page, so it can tell a stream that is still
+        // on from one that has ended or a premiere that has aired
+        if (status == VideoLiveStatus.NotLive && _settings.Livestreams?.Watch == true && !video.DontCheck &&
+            (entry.LiveStatus == LiveStatus.None || video.LiveStatus != VideoLiveStatus.Upcoming))
+            return video;
 
         var update = await _videoRepository.UpdateLiveStatusAsync(video.Id, status, startsAt);
         if (update.Changed)

@@ -201,7 +201,7 @@ public partial class LibraryViewModel
                 ShowResult(Loc.F("Library.DeletedVideoFilesKept", videoCount, DiskSpace.Format(result.BytesFreed)));
             }
 
-            await LoadPageAsync(CurrentPage);
+            await UpdateRowsAsync(ids);
         }
         catch (Exception ex)
         {

@@ -100,7 +100,7 @@ public partial class LibraryViewModel
             result = (Loc.F("Descriptions.Failed", ex.Message), true);
         }
 
-        await LoadPageAsync(CurrentPage);
+        await UpdateRowsAsync();
         show(result.Message, result.IsError);
     }
 

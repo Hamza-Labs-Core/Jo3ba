@@ -895,7 +895,7 @@ public partial class MainWindowViewModel : ViewModelBase
             mirrorService: _mirrorService);
         _subscriptionsViewModel.LibraryFolderChanged += (_, _) => _ = _libraryViewModel.ReloadLibraryFoldersAsync();
         _subscriptionsViewModel.LibraryItemRenamed += (_, _) => _ = _libraryViewModel.ReloadAfterRenameAsync();
-        _subscriptionsViewModel.VideosMarked += (_, _) => _ = _libraryViewModel.RefreshCurrentPageAsync();
+        _subscriptionsViewModel.VideosMarked += (_, _) => _ = _libraryViewModel.UpdateRowsAsync();
         HookAutoDelete();
 
         // Wire up navigation events
@@ -1074,7 +1074,7 @@ public partial class MainWindowViewModel : ViewModelBase
             folderRepository: App.ServiceProvider?.GetService<IFolderRepository>());
         _subscriptionsViewModel.LibraryFolderChanged += (_, _) => _ = _libraryViewModel.ReloadLibraryFoldersAsync();
         _subscriptionsViewModel.LibraryItemRenamed += (_, _) => _ = _libraryViewModel.ReloadAfterRenameAsync();
-        _subscriptionsViewModel.VideosMarked += (_, _) => _ = _libraryViewModel.RefreshCurrentPageAsync();
+        _subscriptionsViewModel.VideosMarked += (_, _) => _ = _libraryViewModel.UpdateRowsAsync();
 
         // Wire up navigation events from subscriptions to library
         _subscriptionsViewModel.NavigateToChannelVideos += OnNavigateToChannelVideos;

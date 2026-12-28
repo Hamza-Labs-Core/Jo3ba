@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.54] - 2026-12-28
+
+### Fixed
+
+- A premiere downloads by itself once it has aired, like any new video of a channel or playlist with auto-download on. Sites
+  then report it as an ordinary video, so Jo3ba stopped watching it and never queued it.
+- A channel's list that leaves out whether a video is a stream no longer ends the watching of a stream that is still on.
+
+### Changed
+
+- The Library no longer reloads when you mark or edit videos: watched, new, favourite, **Watch later**, archived, tags,
+  collections, folders, names and more. Only their rows change, and videos that no longer belong to the view leave it. Your
+  place in the list stays.
+
 ## [1.0.0-beta.53] - 2026-12-28
 
 ### Changed

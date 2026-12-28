@@ -126,6 +126,91 @@ public sealed class LibraryPlayedRowsTests : IDisposable
         library.Videos.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MarkingAVideo_ChangesOnlyItsRow_AndKeepsTheRest(bool continuous)
+    {
+        var library = await OpenAsync(170, continuous);
+        if (continuous)
+            await library.LoadNextChunkAsync();
+        else
+            await library.GoToNextPageCommand.ExecuteAsync(null);
+        var before = library.Videos.ToList();
+        library.SelectedVideo = before[30];
+        library.SelectedVideos.Add(before[7]);
+        var reloaded = 0;
+        library.PageLoaded += (_, _) => reloaded++;
+
+        await library.MarkWatchedCommand.ExecuteAsync(before[30]);
+
+        reloaded.Should().Be(0);
+        library.Videos.Select(v => v.Id).Should().Equal(before.Select(v => v.Id));
+        library.Videos[30].IsWatched.Should().BeTrue();
+        library.SelectedVideo.Should().BeSameAs(library.Videos[30]);
+        library.SelectedVideos.Should().Equal(before[7]);
+        library.Videos.Where((_, i) => i != 30).Should().Equal(before.Where((_, i) => i != 30));
+        library.CurrentPage.Should().Be(continuous ? 1 : 2);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MarkingVideosWatched_InNew_TakesThemOutAndFillsTheListUp(bool continuous)
+    {
+        var library = await OpenAsync(120, continuous, LibraryShow.New);
+        library.SelectedVideo = library.Videos[3];
+        library.SelectedVideos.Add(library.Videos[3]);
+        library.SelectedVideos.Add(library.Videos[4]);
+        var reloaded = 0;
+        library.PageLoaded += (_, _) => reloaded++;
+
+        await library.MarkWatchedCommand.ExecuteAsync(null);
+
+        reloaded.Should().Be(0);
+        library.SelectedVideos.Should().BeEmpty();
+        library.SelectedVideo.Should().BeNull();
+        library.TotalCount.Should().Be(118);
+        library.SystemViewCounts.New.Should().Be(118);
+        library.Videos.Select(v => v.Title).Should().Equal(
+            Enumerable.Range(1, 52).Except([4, 5]).Select(n => $"video {n:000}"));
+
+        while (library.CanLoadMoreChunks)
+            await library.LoadNextChunkAsync();
+        library.Videos.Should().OnlyHaveUniqueItems(v => v.Id);
+        if (continuous)
+            library.Videos.Should().HaveCount(118);
+    }
+
+    [Fact]
+    public async Task MarkingTheLastVideoOfAPage_LeavesNoEmptyPage()
+    {
+        var library = await OpenAsync(51, continuous: false, show: LibraryShow.New);
+        await library.GoToNextPageCommand.ExecuteAsync(null);
+        library.Videos.Should().ContainSingle();
+
+        await library.MarkWatchedCommand.ExecuteAsync(library.Videos[0]);
+
+        library.CurrentPage.Should().Be(1);
+        library.TotalPages.Should().Be(1);
+        library.CanGoNext.Should().BeFalse();
+        library.Videos.Should().HaveCount(50);
+    }
+
+    [Fact]
+    public async Task MarkingWhileAnotherPageIsShown_ChangesTheRowWhenTheLibraryIsOpened()
+    {
+        var library = await OpenAsync(20, continuous: false);
+        library.IsShown = false;
+        await WatchAsync(library.Videos[2].Id);
+        await library.UpdateRowsAsync();
+        library.Videos[2].IsWatched.Should().BeFalse();
+
+        library.IsShown = true;
+        await TestWait.UntilAsync(() => library.Videos[2].IsWatched);
+        library.Videos.Should().HaveCount(20);
+    }
+
     [Fact]
     public async Task NothingPlayed_ChangesNoRow()
     {

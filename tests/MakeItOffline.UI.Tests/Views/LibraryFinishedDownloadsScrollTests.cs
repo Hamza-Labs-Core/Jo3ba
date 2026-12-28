@@ -197,6 +197,37 @@ public sealed class LibraryFinishedDownloadsScrollTests : IDisposable
     });
 
     [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public Task AfterMarking_TheListStaysInPlace(bool gallery, bool allRows) => WithViewAsync(gallery, async (library, view, _, rows) =>
+    {
+        var scroll = gallery ? view.FindControl<ScrollViewer>("GalleryScrollViewer")! : (ScrollViewer)((ListBox)rows).Scroll!;
+        var top = TopRow(rows, scroll);
+        var before = library.Videos.Single(v => v.Title == top.Title);
+        scroll.Offset.Y.Should().BeGreaterThan(0);
+        await using (var context = _factory.CreateDbContext())
+        {
+            context.WatchHistories.Add(new WatchHistory { VideoId = before.Id, IsWatched = true, PercentComplete = 100, LastWatchedAt = DateTime.UtcNow });
+            await context.SaveChangesAsync();
+        }
+
+        var smallest = library.Videos.Count;
+        library.Videos.CollectionChanged += (_, _) => smallest = Math.Min(smallest, library.Videos.Count);
+
+        await library.UpdateRowsAsync(allRows ? null : [before.Id]);
+        await SettleAsync(library);
+
+        smallest.Should().Be(100, "the list is never emptied");
+        library.Videos.Single(v => v.Id == before.Id).IsWatched.Should().BeTrue();
+        // What is on screen, not the offset: the list only estimates the height of the rows above
+        var after = TopRow(rows, scroll);
+        after.Title.Should().Be(top.Title);
+        after.Y.Should().BeApproximately(top.Y, 1);
+    });
+
+    [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
     public Task OpenMenu_StaysOpen_AndTheDownloadIsAddedWhenItCloses(bool gallery) => WithViewAsync(gallery, async (library, _, window, rows) =>
