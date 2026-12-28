@@ -65,6 +65,8 @@ public sealed class LivestreamDataTests : IDisposable
         {
             context.Videos.Add(Stream("old0000001", VideoLiveStatus.NotLive));
             await context.SaveChangesAsync();
+            await context.Database.ExecuteSqlRawAsync("DROP INDEX IF EXISTS IX_Videos_Pending");
+            await context.Database.ExecuteSqlRawAsync("DROP INDEX IF EXISTS IX_Videos_SystemViews");
             await context.Database.ExecuteSqlRawAsync("ALTER TABLE Videos DROP COLUMN LiveStatus");
             await context.Database.ExecuteSqlRawAsync("ALTER TABLE Videos DROP COLUMN LiveStartsAt");
             await context.Database.ExecuteSqlRawAsync("ALTER TABLE Videos DROP COLUMN LiveStatusChangedAt");

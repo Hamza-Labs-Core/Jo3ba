@@ -362,4 +362,31 @@ public sealed class VideoCommentsTests : IDisposable
         (await videos.GetByIdAsync(missing.Id))!.UploadDate.Should().BeNull();
         (await videos.GetByIdAsync(dated.Id))!.UploadDate.Should().Be(new DateTime(2001, 1, 1));
     }
+
+    [Fact]
+    public async Task UploadDateBackfill_ShouldReadAFolderOnce_AndGetPastVideosWithoutAnInfoFile()
+    {
+        var (videos, connection, factory) = Library();
+        using var _c = connection;
+        for (var i = 0; i < 30; i++)
+            await AddAsync(videos, $"none-{i}", Path.Combine(_folder, $"None {i}.mp4"));
+        await AddAsync(videos, "gone-folder", Path.Combine(_folder, "gone", "File.mp4"));
+        await File.WriteAllTextAsync(Path.Combine(_folder, "Last.info.json"), """{ "upload_date": "20110203" }""");
+        var last = await AddAsync(videos, "last", Path.Combine(_folder, "Last.mp4"));
+        var folders = new System.Collections.Generic.List<string>();
+        var backfill = new UploadDateBackfill(factory)
+        {
+            Limit = 5,
+            InfoFilesIn = folder =>
+            {
+                folders.Add(folder);
+                return Directory.EnumerateFiles(folder, "*.info.json");
+            }
+        };
+
+        (await backfill.RunAsync()).Should().Be(1, "only info files that are read count for the limit");
+
+        (await videos.GetByIdAsync(last.Id))!.UploadDate.Should().Be(new DateTime(2011, 2, 3));
+        folders.Should().BeEquivalentTo(_folder, Path.Combine(_folder, "gone"));
+    }
 }

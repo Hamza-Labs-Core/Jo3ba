@@ -1638,7 +1638,7 @@ public partial class SubscriptionService : ISubscriptionService
                                 addedCount++;
                             }
 
-                            if (newVideos.All(v => v.Id != video.Id))
+                            if (files.FoundFirst(video.Id))
                             {
                                 newVideos.Add(files.Switches.ForQueue(video, channel.LibraryFolderId));
                             }
@@ -1826,7 +1826,7 @@ public partial class SubscriptionService : ISubscriptionService
                 listOrder.Found(processed - 1, video, entry);
                 pictures.Add((video, entry));
                 older.Found(processed - 1, video);
-                if (result.NewVideos.All(v => v.Id != video.Id))
+                if (files.FoundFirst(video.Id))
                 {
                     result.NewVideos.Add(files.Switches.ForQueue(video, channel.LibraryFolderId));
                 }
@@ -2013,7 +2013,7 @@ public partial class SubscriptionService : ISubscriptionService
                 listOrder.Found(processed - 1, video, entry);
                 pictures.Add((video, entry));
                 older.Found(processed - 1, video);
-                if (result.NewVideos.All(v => v.Id != video.Id))
+                if (files.FoundFirst(video.Id))
                 {
                     result.NewVideos.Add(files.Switches.ForQueue(video, channel.LibraryFolderId));
                 }
@@ -2194,7 +2194,7 @@ public partial class SubscriptionService : ISubscriptionService
                             older.Found(index, video);
                         }
 
-                        if (isNewVideo && newVideos.All(v => v.Id != video.Id))
+                        if (isNewVideo && files.FoundFirst(video.Id))
                         {
                             newVideos.Add(files.Switches.ForQueue(video, playlist.LibraryFolderId));
                         }
@@ -2400,7 +2400,7 @@ public partial class SubscriptionService : ISubscriptionService
                     older.Found(processed - 1, video);
                 }
 
-                if (isNewVideo && result.NewVideos.All(v => v.Id != video.Id))
+                if (isNewVideo && files.FoundFirst(video.Id))
                 {
                     result.NewVideos.Add(files.Switches.ForQueue(video, playlist.LibraryFolderId));
                 }
@@ -2612,7 +2612,7 @@ public partial class SubscriptionService : ISubscriptionService
                     older.Found(processed - 1, video);
                 }
 
-                if (isNewVideo && result.NewVideos.All(v => v.Id != video.Id))
+                if (isNewVideo && files.FoundFirst(video.Id))
                 {
                     result.NewVideos.Add(files.Switches.ForQueue(video, playlist.LibraryFolderId));
                 }

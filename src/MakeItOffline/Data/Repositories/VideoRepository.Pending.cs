@@ -288,10 +288,12 @@ public partial class VideoRepository
         await using var context = await _contextFactory.CreateDbContextAsync();
         var blocked = (await FolderSwitches.LoadAsync(context)).NoDownloads;
         var pending = Pending(context, blocked);
+        // The pending videos are found first (IX_Videos_Pending); the other way around reads the row of every playlist entry
         var ids = playlists
-            ? pending.SelectMany(v => v.PlaylistVideos.Where(p => p.Playlist.IsSubscribed &&
-                    (p.Playlist.LibraryFolderId == null || !blocked.Contains(p.Playlist.LibraryFolderId.Value)))
-                .Select(p => p.PlaylistId))
+            ? context.PlaylistVideos.Where(p => p.Playlist.IsSubscribed &&
+                    (p.Playlist.LibraryFolderId == null || !blocked.Contains(p.Playlist.LibraryFolderId.Value)) &&
+                    pending.Select(v => v.Id).Contains(p.VideoId))
+                .Select(p => p.PlaylistId)
             : pending.Where(v => v.ChannelId != null && v.Channel != null && v.Channel.IsSubscribed &&
                     (v.Channel.LibraryFolderId == null || !blocked.Contains(v.Channel.LibraryFolderId.Value)))
                 .Select(v => v.ChannelId!.Value);

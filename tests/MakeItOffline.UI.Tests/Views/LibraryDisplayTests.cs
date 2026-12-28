@@ -53,6 +53,13 @@ public class LibraryDisplayTests : AvaloniaTestBase
     {
         _settings = new AppSettings();
         _viewModel = new LibraryViewModel(settings: _settings);
+        // The first load reads in the background and clears the list
+        for (var i = 0; i < 1000 && _viewModel.IsBusy; i++)
+        {
+            WaitForIdle();
+            Thread.Sleep(10);
+        }
+        _viewModel.IsBusy.Should().BeFalse();
         _viewModel.Videos.Add(Renamed);
         _viewModel.Videos.Add(Plain);
         if (gallery)

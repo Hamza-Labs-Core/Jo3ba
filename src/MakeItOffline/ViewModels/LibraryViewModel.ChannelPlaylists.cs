@@ -39,11 +39,14 @@ public partial class LibraryViewModel
 
         try
         {
-            await using var context = await _contextFactory.CreateDbContextAsync();
-            var found = await context.Playlists.AsNoTracking()
-                .Where(p => p.ChannelId == channelId)
-                .Select(p => new { Playlist = p, Count = context.PlaylistVideos.Count(v => v.PlaylistId == p.Id) })
-                .ToListAsync();
+            var found = await Services.UiThread.QueryAsync("channel playlists", async () =>
+            {
+                await using var context = await _contextFactory.CreateDbContextAsync();
+                return await context.Playlists.AsNoTracking()
+                    .Where(p => p.ChannelId == channelId)
+                    .Select(p => new { Playlist = p, Count = context.PlaylistVideos.Count(v => v.PlaylistId == p.Id) })
+                    .ToListAsync();
+            }, IsOnUiThread);
 
             // Another channel or playlist was chosen meanwhile, which loads its own
             if (PlaylistsOfChannelId != channelId || PlaylistFilter?.Id != shown)

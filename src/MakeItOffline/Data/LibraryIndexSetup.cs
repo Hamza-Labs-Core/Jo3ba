@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -151,6 +152,13 @@ public sealed partial class LibraryIndexSetup
         new("IX_Videos_IsNew_NewSince", "CREATE INDEX IF NOT EXISTS \"IX_Videos_IsNew_NewSince\" ON \"Videos\" (\"IsNew\", \"NewSince\")"),
         new("IX_Videos_IsWatchLater_WatchLaterSince", "CREATE INDEX IF NOT EXISTS \"IX_Videos_IsWatchLater_WatchLaterSince\" ON \"Videos\" (\"IsWatchLater\", \"WatchLaterSince\")"),
         new("IX_Videos_IsBookmarked_BookmarkedAt", "CREATE INDEX IF NOT EXISTS \"IX_Videos_IsBookmarked_BookmarkedAt\" ON \"Videos\" (\"IsBookmarked\", \"BookmarkedAt\")"),
+
+        // The counts read again after every check and download. Without these SQLite reads every video's whole row,
+        // description included. They hold every column the count uses, also those the WHERE already decides.
+        new("IX_Videos_NewByChannel", "CREATE INDEX IF NOT EXISTS \"IX_Videos_NewByChannel\" ON \"Videos\" (\"ChannelId\", \"IsNew\") WHERE \"IsNew\" AND \"ChannelId\" IS NOT NULL"),
+        new("IX_Videos_Pending", "CREATE INDEX IF NOT EXISTS \"IX_Videos_Pending\" ON \"Videos\" (\"ChannelId\", \"FolderId\", \"LiveStatus\", \"Status\", \"Url\", \"FilePath\", \"DontDownload\", \"IsMissing\") WHERE NOT \"DontDownload\" AND NOT \"IsMissing\" AND (\"FilePath\" IS NULL OR \"FilePath\" = '')"),
+        new("IX_Videos_DownloadedUrl", "CREATE INDEX IF NOT EXISTS \"IX_Videos_DownloadedUrl\" ON \"Videos\" (\"Url\") WHERE \"Status\" = 2 AND NOT \"IsMissing\" AND \"FilePath\" IS NOT NULL AND \"FilePath\" <> ''"),
+        new("IX_Videos_SystemViews", "CREATE INDEX IF NOT EXISTS \"IX_Videos_SystemViews\" ON \"Videos\" (\"ChannelId\", \"FolderId\", \"IsNew\", \"IsWatchLater\", \"IsBookmarked\", \"IsFavorite\", \"IsMissing\", \"IsArchived\", \"IsTemporary\", \"LiveStatus\", \"ClipOfVideoId\", \"DownloadedAt\", \"FoundAt\", (" + VideoRepository.NotDownloadedSql + "))"),
 
         // Advanced filters: length, size and upload date
         new("IX_Videos_DurationSeconds", "CREATE INDEX IF NOT EXISTS \"IX_Videos_DurationSeconds\" ON \"Videos\" (\"DurationSeconds\")"),

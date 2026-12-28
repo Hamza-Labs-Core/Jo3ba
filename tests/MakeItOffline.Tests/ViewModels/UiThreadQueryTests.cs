@@ -5,11 +5,13 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
+using MakeItOffline.Avalonia.Data;
 using MakeItOffline.Avalonia.Data.Repositories;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 using MakeItOffline.Avalonia.ViewModels;
+using Microsoft.EntityFrameworkCore;
 using Moq;
 using Xunit;
 
@@ -166,6 +168,68 @@ public sealed class UiThreadQueryTests
         library.Videos.Should().ContainSingle();
         countedOn.Should().NotBe(caller);
         pagedOn.Should().NotBe(caller);
+    }
+
+    [Fact]
+    public async Task Library_ManyDownloadsFinishingTogether_ShouldCountOnceMore_NotOnceEach()
+    {
+        var repository = new Mock<IVideoRepository>();
+        using var release = new ManualResetEventSlim(true);
+        var asked = 0;
+        repository.Setup(r => r.GetSystemViewCountsAsync(It.IsAny<LibraryFilter?>(), It.IsAny<DateTime?>())).Returns(() =>
+        {
+            var number = Interlocked.Increment(ref asked);
+            release.Wait(Blocked);
+            return Task.FromResult(new SystemViewCounts(number, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+        });
+        repository.Setup(r => r.GetNewCountsByChannelAsync()).ReturnsAsync(new Dictionary<int, int>());
+        var library = new LibraryViewModel(repository.Object);
+        await WaitUntilAsync(() => !library.IsLoading);
+        library.IsOnUiThread = () => true;
+        release.Reset();
+        var before = asked;
+
+        var refreshes = Enumerable.Range(0, 9).Select(_ => library.RefreshSystemViewCountsAsync()).ToList();
+        release.Set();
+        await Task.WhenAll(refreshes);
+
+        asked.Should().Be(before + 2, "the second count sees what all of them changed");
+        library.SystemViewCounts.All.Should().Be(asked, "the newest count is shown");
+    }
+
+    [Fact]
+    public async Task Library_Sidebar_IsReadOffTheUiThread()
+    {
+        using var connection = new Microsoft.Data.Sqlite.SqliteConnection("DataSource=:memory:");
+        connection.Open();
+        var options = new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(connection).Options;
+        await using (var context = new MakeItOfflineDbContext(options))
+        {
+            await context.Database.EnsureCreatedAsync();
+            context.Channels.Add(new Channel { Name = "Channel", Url = "https://example.com/c" });
+            await context.SaveChangesAsync();
+        }
+
+        var threads = new System.Collections.Concurrent.ConcurrentQueue<int>();
+        var factory = new Mock<IDbContextFactory<MakeItOfflineDbContext>>();
+        MakeItOfflineDbContext Create()
+        {
+            threads.Enqueue(Environment.CurrentManagedThreadId);
+            return new MakeItOfflineDbContext(options);
+        }
+
+        factory.Setup(f => f.CreateDbContext()).Returns(Create);
+        factory.Setup(f => f.CreateDbContextAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Create);
+        var library = new LibraryViewModel(new Mock<IVideoRepository>().Object, contextFactory: factory.Object);
+        await WaitUntilAsync(() => library.Channels.Count == 1 && !library.IsLoading);
+        library.IsOnUiThread = () => true;
+        threads.Clear();
+
+        var caller = Environment.CurrentManagedThreadId;
+        await library.LoadChannelsAsync();
+
+        library.Channels.Should().ContainSingle();
+        threads.Should().NotBeEmpty().And.NotContain(caller, "a query on the window's thread freezes the window");
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

@@ -365,10 +365,14 @@ public partial class SubscriptionsViewModel : ViewModelBase
         {
             var version = Interlocked.Increment(ref _rowsVersion);
             // Counting pending videos reads the whole videos table; only the rows are swapped in on the UI thread
-            var (channels, playlists, folders) = await UiThread.QueryAsync("subscription rows", async () => (
-                (await _subscriptionService.GetAllChannelSubscriptionsAsync()).ToList(),
-                (await _subscriptionService.GetAllPlaylistSubscriptionsAsync()).ToList(),
-                await ReadLibraryFoldersAsync()), IsOnUiThread);
+            var (channels, playlists, folders) = await UiThread.QueryAsync("subscription rows", async () =>
+            {
+                var channels = (await _subscriptionService.GetAllChannelSubscriptionsAsync()).ToList();
+                // Looks for the pictures here, not while the window draws the rows
+                foreach (var channel in channels)
+                    _ = channel.HasLocalPicture;
+                return (channels, (await _subscriptionService.GetAllPlaylistSubscriptionsAsync()).ToList(), await ReadLibraryFoldersAsync());
+            }, IsOnUiThread);
             if (version != Volatile.Read(ref _rowsVersion))
                 return;
             SyncCheckProfilesFromSettings();
@@ -390,37 +394,13 @@ public partial class SubscriptionsViewModel : ViewModelBase
 
     private void ApplySearchFilter()
     {
-        FilteredChannels.Clear();
-        FilteredPlaylists.Clear();
         FilterFolderRows();
-
         var query = SearchQuery?.Trim() ?? string.Empty;
+        SubscriptionRows.Show(FilteredChannels, Channels.Where(c => Matches(c.Name, c.DisplayName, c.Url)).ToList());
+        SubscriptionRows.Show(FilteredPlaylists, Playlists.Where(p => Matches(p.Name, p.DisplayName, p.Url)).ToList());
 
-        if (string.IsNullOrWhiteSpace(query))
-        {
-            foreach (var channel in Channels)
-                FilteredChannels.Add(channel);
-            foreach (var playlist in Playlists)
-                FilteredPlaylists.Add(playlist);
-        }
-        else
-        {
-            foreach (var channel in Channels.Where(c =>
-                (c.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                c.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                (c.Url?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)))
-            {
-                FilteredChannels.Add(channel);
-            }
-
-            foreach (var playlist in Playlists.Where(p =>
-                (p.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                p.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                (p.Url?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)))
-            {
-                FilteredPlaylists.Add(playlist);
-            }
-        }
+        bool Matches(params string?[] texts) =>
+            query.Length == 0 || texts.Any(text => text?.Contains(query, StringComparison.OrdinalIgnoreCase) == true);
     }
 
     private async Task LoadStatsAsync()

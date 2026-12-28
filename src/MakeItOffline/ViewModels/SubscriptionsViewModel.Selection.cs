@@ -73,8 +73,8 @@ public partial class SubscriptionsViewModel
         foreach (var row in Channels.Cast<ObservableObject>().Concat(Playlists))
             row.PropertyChanged -= RowChanged;
 
-        Channels = new(channels);
-        Playlists = new(playlists);
+        Channels = new(SubscriptionRows.KeepUnchanged(Channels, channels, c => c.Id));
+        Playlists = new(SubscriptionRows.KeepUnchanged(Playlists, playlists, p => p.Id));
         foreach (var channel in Channels)
             channel.IsCheckedForRun = channelIds.Contains(channel.Id);
         foreach (var playlist in Playlists)
