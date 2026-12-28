@@ -1231,7 +1231,7 @@ public partial class LibraryViewModel : ViewModelBase
         if (error != null)
             ShowResult(error, isError: true);
         else
-            await RefreshCurrentPageAsync();
+            await UpdatePlayedRowsAsync();
     }
 
     [RelayCommand]
@@ -2021,7 +2021,7 @@ public partial class LibraryViewModel : ViewModelBase
         await LoadPageAsync(CurrentPage);
     }
 
-    /// <summary>Loads the shown page again, e.g. after the player closed, so that watched marks are current.</summary>
+    /// <summary>Loads the shown page again. After playback, <see cref="UpdatePlayedRowsAsync"/> keeps the list instead.</summary>
     public Task RefreshCurrentPageAsync() => LoadPageAsync(CurrentPage);
 
     private void ShowResult(string message, bool isError = false)

@@ -1708,7 +1708,7 @@ public partial class MainWindowViewModel : ViewModelBase
         RunCustomDownloadCommand.Cancel();
     }
 
-    internal Task RefreshLibraryAfterPlaybackAsync() => _libraryViewModel.RefreshCurrentPageAsync();
+    internal Task RefreshLibraryAfterPlaybackAsync() => _libraryViewModel.UpdatePlayedRowsAsync();
 
     [RelayCommand]
     private void NavigateToLibrary()

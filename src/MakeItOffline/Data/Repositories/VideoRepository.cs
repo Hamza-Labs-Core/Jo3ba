@@ -1058,12 +1058,14 @@ public partial class VideoRepository : IVideoRepository
         }
 
         await using var context = await _contextFactory.CreateDbContextAsync();
-        return await context.Videos
+        var videos = await context.Videos
             .AsNoTracking()
             .Include(v => v.Channel)
             .Include(v => v.Tags)
             .Where(v => idList.Contains(v.Id))
             .ToListAsync();
+        await AddWatchStatesAsync(context, videos);
+        return videos;
     }
 
     public async Task UpdateTagsAsync(int videoId, IEnumerable<int> tagIds)

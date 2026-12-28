@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.50.
+This guide covers Jo3ba 1.0.0-beta.51.
 
 ## Contents
 
@@ -778,7 +778,9 @@ one after another.
 
 - **Speed**, **Audio** and **CC** menus choose the speed, the audio track (including dubbed tracks) and subtitles.
   Subtitles start off. Click **CC** or press `C` to turn them on.
-- Playback progress is saved. At 90% the video is marked watched and taken off Watch later.
+- Playback progress is saved. At 90% the video is marked watched and taken off Watch later. When the player
+  closes, the Library keeps its place: a video that no longer belongs to the open view stays until you change the view
+  or refresh.
 
 See [Keyboard shortcuts](#keyboard-shortcuts) for the player keys.
 
