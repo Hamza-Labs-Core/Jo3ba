@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.52.
+This guide covers Jo3ba 1.0.0-beta.53.
 
 ## Contents
 
@@ -776,6 +776,8 @@ and switch to the new video in the same window. If a stream is still loading, th
 that lookup. **Play All** and **Shuffle** in the Library header play the videos of the current view
 one after another.
 
+- When a video ends, the player stops there. Tick **Auto-play next** in the player to go on to the next video of the
+  view; Jo3ba remembers the choice. **Play All**, **Shuffle** and repeating all videos always go on.
 - **Speed**, **Audio** and **CC** menus choose the speed, the audio track (including dubbed tracks) and subtitles.
   Subtitles start off. Click **CC** or press `C` to turn them on.
 - Playback progress is saved. At 90% the video is marked watched and taken off Watch later. When the player

@@ -314,7 +314,7 @@ public sealed class PlaybackQueueTests : IDisposable
         var history = new Mock<IWatchHistoryRepository>();
         var (vm, player) = CreatePlayer(duration: 100, historyRepository: history);
 
-        await vm.LoadQueueAsync([v1, v2, v3], startIndex: 0, shuffle: false, autoplay: true);
+        await vm.LoadQueueAsync([v1, v2, v3], startIndex: 0, shuffle: false, autoplay: true, playAll: true);
 
         vm.HasQueue.Should().BeTrue();
         vm.VideoTitle.Should().Be("Episode 1");
@@ -374,7 +374,7 @@ public sealed class PlaybackQueueTests : IDisposable
         var v3 = MakeVideo(3, "Ep 3", Touch("e3.mp4"));
 
         var (vm, player) = CreatePlayer(duration: 100);
-        await vm.LoadQueueAsync([v1, v2, v3], startIndex: 0);
+        await vm.LoadQueueAsync([v1, v2, v3], startIndex: 0, playAll: true);
 
         player.Raise(p => p.PositionChanged += null, new PositionChangedEventArgs { PositionSeconds = 98, DurationSeconds = 100 });
         Flush();
@@ -390,14 +390,14 @@ public sealed class PlaybackQueueTests : IDisposable
     }
 
     [Fact]
-    public async Task VideoPlayerViewModel_WhenAutoPlayNextDisabled_DoesNotAdvanceOnEnd()
+    public async Task VideoPlayerViewModel_ByDefault_DoesNotAdvanceOnEnd()
     {
         var v1 = MakeVideo(1, "First", Touch("f1.mp4"));
         var v2 = MakeVideo(2, "Second", Touch("f2.mp4"));
         var (vm, player) = CreatePlayer(duration: 100);
 
         await vm.LoadQueueAsync([v1, v2], startIndex: 0);
-        vm.AutoPlayNext = false;
+        vm.AutoPlayNext.Should().BeFalse();
 
         player.Raise(p => p.PositionChanged += null, new PositionChangedEventArgs { PositionSeconds = 98, DurationSeconds = 100 });
         Flush();
@@ -409,6 +409,45 @@ public sealed class PlaybackQueueTests : IDisposable
 
         vm.VideoTitle.Should().Be("First");
         player.Verify(p => p.LoadMedia(v2.FilePath!), Times.Never);
+    }
+
+    [Fact]
+    public async Task VideoPlayerViewModel_RepeatAll_AdvancesWithoutAutoPlay()
+    {
+        var v1 = MakeVideo(1, "First", Touch("r1.mp4"));
+        var v2 = MakeVideo(2, "Second", Touch("r2.mp4"));
+        var (vm, player) = CreatePlayer(duration: 100);
+
+        await vm.LoadQueueAsync([v1, v2], startIndex: 0);
+        vm.CycleRepeatModeCommand.Execute(null); // Off -> All
+        player.Raise(p => p.EndReached += null, EventArgs.Empty);
+
+        await WaitUntilAsync(() => vm.VideoTitle == "Second");
+        vm.AutoPlayNext.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task VideoPlayerViewModel_RemembersAutoPlay_ButNotFromPlayAllOrShuffle()
+    {
+        Video[] videos = [MakeVideo(1, "First", Touch("m1.mp4")), MakeVideo(2, "Second", Touch("m2.mp4"))];
+        var settings = new AppSettings();
+        settings.AutoPlayNext.Should().BeFalse();
+        var (vm, _) = CreatePlayer(duration: 100, settings: settings);
+
+        await vm.LoadQueueAsync(videos, playAll: true);
+        vm.AutoPlayNext.Should().BeTrue();
+        await vm.LoadQueueAsync(videos, shuffle: true);
+        vm.AutoPlayNext.Should().BeTrue();
+        settings.AutoPlayNext.Should().BeFalse("Play All and Shuffle are not a choice for later videos");
+
+        await vm.LoadQueueAsync(videos);
+        vm.AutoPlayNext.Should().BeFalse();
+
+        vm.AutoPlayNext = true;
+        settings.AutoPlayNext.Should().BeTrue();
+        var (next, _) = CreatePlayer(duration: 100, settings: settings);
+        await next.LoadQueueAsync(videos);
+        next.AutoPlayNext.Should().BeTrue();
     }
 
     [Fact]
@@ -478,7 +517,8 @@ public sealed class PlaybackQueueTests : IDisposable
 
     private (VideoPlayerViewModel Vm, Mock<IVideoPlayerService> Player) CreatePlayer(
         double duration,
-        Mock<IWatchHistoryRepository>? historyRepository = null)
+        Mock<IWatchHistoryRepository>? historyRepository = null,
+        AppSettings? settings = null)
     {
         var player = new Mock<IVideoPlayerService>();
         player.SetupGet(p => p.Duration).Returns(duration);
@@ -486,7 +526,7 @@ public sealed class PlaybackQueueTests : IDisposable
         player.SetupGet(p => p.AudioTracks).Returns([]);
         player.SetupGet(p => p.SubtitleTracks).Returns([]);
         historyRepository ??= new Mock<IWatchHistoryRepository>();
-        var vm = new VideoPlayerViewModel(player.Object, historyRepository.Object, new Mock<ILogger<VideoPlayerViewModel>>().Object);
+        var vm = new VideoPlayerViewModel(player.Object, historyRepository.Object, new Mock<ILogger<VideoPlayerViewModel>>().Object, settings);
         _created.Add(vm);
         return (vm, player);
     }

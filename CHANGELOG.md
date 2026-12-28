@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.53] - 2026-12-28
+
+### Changed
+
+- The built-in player no longer goes on to the next video by itself. Tick **Auto-play next** in the player if you want
+  that; Jo3ba now remembers the choice. **Play All** and **Shuffle** still play one video after another, and so does
+  repeating all videos, which did nothing with **Auto-play next** off.
+
 ## [1.0.0-beta.52] - 2026-12-28
 
 ### Fixed
