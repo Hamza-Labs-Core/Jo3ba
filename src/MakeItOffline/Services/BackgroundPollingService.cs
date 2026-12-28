@@ -271,6 +271,7 @@ public class BackgroundPollingService : IDisposable
         using var session = DownloadSessionTracker.EnterCheck();
         var stopwatch = Stopwatch.StartNew();
         _logger.LogDebug("CheckAllSubscriptionsAsync started (background polling)");
+        var mayHaveAdded = true;
 
         try
         {
@@ -282,6 +283,7 @@ public class BackgroundPollingService : IDisposable
             // Convert IEnumerable to list to get count and reuse
             var newVideosList = new System.Collections.Generic.List<Models.Data.Video>(newVideos);
             var count = newVideosList.Count;
+            mayHaveAdded = count > 0;
 
             // Trigger auto-download for new videos from subscriptions with AutoDownload=true
             var queuedCount = 0;
@@ -329,6 +331,8 @@ public class BackgroundPollingService : IDisposable
         }
         finally
         {
+            if (mayHaveAdded)
+                ChannelCheckRunner.RaiseVideosAdded();
             // Only now: the downloads of what was found do not wait for them
             _ = _subscriptionService.RunAfterChecksAsync();
         }

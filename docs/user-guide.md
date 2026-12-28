@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.51.
+This guide covers Jo3ba 1.0.0-beta.52.
 
 ## Contents
 
@@ -378,9 +378,9 @@ The strip above the list switches views: **All videos**, **Not downloaded**, **N
   view shows the last … days** changes the days; 0 shows only the videos downloaded or found since the latest check or
   download started.
 
-Finished downloads appear in the Library by themselves, where the sort order puts them. If you have scrolled down, the
-rows you are reading stay in place. While a video's menu is open, the list waits until you close it. To see videos that
-a check just found, press `F5`.
+Finished downloads, and videos that a check finds, appear in the Library by themselves, where the sort order puts them. If you have scrolled down, the
+rows you are reading stay in place. While a video's menu is open, the list waits until you close it. With **Date
+downloaded**, videos that are not downloaded come after all others; sort by **Upload date** to see new ones first.
 
 Right-click a view for **Mark all videos as**, **Descriptions**, **Export…** and **Details…**. They work on the videos
 the view shows now, with the selected channel, the search and the filters.
@@ -437,8 +437,8 @@ word or a filter to make it faster.
 **Filters** narrows by uploader, length, file size, upload or download dates, quality, format and tag. **Find
 videos near date** finds videos within a number of days of a date. **Save search…** keeps the search and filters
 under a name. The sort list sorts by relevance, title, uploader, duration, file size, date downloaded, date
-created, upload date or database order (the order in which videos were added). The arrow next to it turns the order around: for upload date, newest or oldest first. The
-sort also applies in a channel's view, and **Upload date** also in a playlist's view (which otherwise keeps the
+created, upload date or database order (the order in which videos were added). The arrow next to it turns the order around: for upload date, newest or oldest first.
+Jo3ba remembers both for the next start. The sort also applies in a channel's view, and **Upload date** also in a playlist's view (which otherwise keeps the
 playlist's own order). Videos that are not downloaded are placed by the approximate date a check
 found, and equal ones follow the site's order. Videos without any date, such as YouTube Shorts that are not
 downloaded, come last either way. Jo3ba fills in missing upload dates from

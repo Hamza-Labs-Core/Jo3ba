@@ -312,6 +312,7 @@ public partial class LibraryViewModel : ViewModelBase
         _mirrorService = mirrorService
             ?? (settings != null ? new MirrorService(settings, _logger) : App.ServiceProvider?.GetService<IMirrorService>());
         InitializeContinuousScroll();
+        RestoreSort();
 
         // Library folders: the tree in the sidebar, which loads itself
         folderRepository ??= new FolderRepository(_contextFactory);
@@ -852,6 +853,7 @@ public partial class LibraryViewModel : ViewModelBase
         if (_isChangingSort)
             return;
 
+        RememberSort();
         // Reload data with new sort direction
         _ = LoadPageAsync(ContinuousScrollMode ? 1 : CurrentPage);
     }
@@ -862,6 +864,7 @@ public partial class LibraryViewModel : ViewModelBase
             return;
 
         _logger.LogInformation("Library sort changed to {SortBy}", value);
+        RememberSort();
         CurrentPage = 1;
         _ = LoadPageAsync(1);
     }
@@ -934,6 +937,7 @@ public partial class LibraryViewModel : ViewModelBase
             _isChangingSort = false;
         }
 
+        RememberSort();
         await LoadInitialDataAsync();
     }
 

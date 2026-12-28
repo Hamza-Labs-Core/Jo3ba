@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Threading;
 using MakeItOffline.Avalonia.Models.Data;
 using MakeItOffline.Avalonia.Services;
 
@@ -76,6 +77,31 @@ public partial class LibraryViewModel
         _missesDownloads = true;
         _finishedUrls.Add(url);
         _ = AddFinishedDownloadsAsync(_pause > GatherTime ? _pause : GatherTime);
+    }
+
+    /// <summary>
+    /// Shows the videos that checks add, like finished downloads. The checks do not keep a closed Library alive.
+    /// </summary>
+    internal void WatchChecks()
+    {
+        var library = new WeakReference<LibraryViewModel>(this);
+        ChannelCheckRunner.VideosAdded += OnVideosAdded;
+
+        void OnVideosAdded()
+        {
+            if (library.TryGetTarget(out var open))
+                Dispatcher.UIThread.Post(() => _ = open.ShowFoundVideosAsync());
+            else
+                ChannelCheckRunner.VideosAdded -= OnVideosAdded;
+        }
+    }
+
+    /// <summary>A check added videos: the list shows them in their place soon, or when the Library is opened.</summary>
+    internal async Task ShowFoundVideosAsync()
+    {
+        _missesDownloads = true;
+        _ = AddFinishedDownloadsAsync(_pause > GatherTime ? _pause : GatherTime);
+        await RefreshSystemViewCountsAsync();
     }
 
     private async Task AddFinishedDownloadsAsync(TimeSpan wait)

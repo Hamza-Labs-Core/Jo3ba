@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.52] - 2026-12-28
+
+### Fixed
+
+- Videos that a check finds appear in the open Library by themselves, like finished downloads, with the counts in the
+  sidebar. Until now the list showed them only after a refresh.
+
+### Changed
+
+- The Library remembers its sort order and direction. It went back to **Date downloaded** at every start, which puts videos
+  that are not downloaded, such as those a check just found, after all downloaded ones. With **Upload date** they come
+  first.
+
 ## [1.0.0-beta.51] - 2026-12-28
 
 ### Changed

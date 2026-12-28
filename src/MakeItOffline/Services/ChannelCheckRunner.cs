@@ -228,6 +228,8 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
             timeUp!.CancelAfter(left <= TimeSpan.Zero ? TimeSpan.Zero : left < LongestTimer ? left : LongestTimer);
         var checkToken = timeUp?.Token ?? cancellationToken;
         var finished = false;
+        // Also a check that ends early may have saved videos
+        var mayHaveAdded = true;
         try
         {
             void Write(string line)
@@ -239,6 +241,7 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
             }
 
             var result = await Task.Run(() => check(Write, countFound, checkToken), checkToken).ConfigureAwait(false);
+            mayHaveAdded = !result.Success || result.NewVideos.Count > 0;
 
             // Rules decide first: skipped videos are not offered, Download matches are queued below
             var applied = result.Success ? await ApplyRulesAsync(result, source, Write).ConfigureAwait(false) : null;
@@ -341,8 +344,26 @@ public sealed class ChannelCheckRunner : IChannelCheckRunner
         finally
         {
             finished = true;
+            if (mayHaveAdded)
+                RaiseVideosAdded();
             // Only now: what was found is handed over, and nothing waits for them. The run's time limit ends them too
             _ = _subscriptions.RunAfterChecksAsync().ContinueWith(_ => timeUp?.Dispose(), TaskScheduler.Default);
+        }
+    }
+
+    /// <summary>A check ended that may have added videos to the library, also one that failed or was cancelled.</summary>
+    public static event Action? VideosAdded;
+
+    /// <summary>Tells the open Library that a check may have added videos.</summary>
+    internal static void RaiseVideosAdded()
+    {
+        try
+        {
+            VideosAdded?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Error(ex, "Could not tell the Library about the videos a check added");
         }
     }
 

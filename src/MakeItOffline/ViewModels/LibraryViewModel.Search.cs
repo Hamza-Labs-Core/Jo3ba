@@ -125,6 +125,37 @@ public partial class LibraryViewModel
         }
     }
 
+    /// <summary>The Library opens with the sort it was last given.</summary>
+    private void RestoreSort()
+    {
+        if (CurrentSettings is not { } settings)
+            return;
+
+        var known = Enum.IsDefined(settings.LibrarySort) && settings.LibrarySort != VideoSortBy.Relevance;
+        _isChangingSort = true;
+        try
+        {
+            SelectedSort = known ? settings.LibrarySort : VideoSortBy.DateDownloaded;
+            SortDescending = settings.LibrarySortDescending;
+        }
+        finally
+        {
+            _isChangingSort = false;
+        }
+    }
+
+    private void RememberSort()
+    {
+        // Relevance belongs to a search, not to the Library
+        if (SelectedSort == VideoSortBy.Relevance || CurrentSettings is not { } settings ||
+            (settings.LibrarySort == SelectedSort && settings.LibrarySortDescending == SortDescending))
+            return;
+
+        settings.LibrarySort = SelectedSort;
+        settings.LibrarySortDescending = SortDescending;
+        _ = SaveSettingsAsync(settings);
+    }
+
     /// <summary>Changes the sort without loading; the search that changed it loads the list.</summary>
     private void SetSortQuietly(VideoSortBy sort)
     {

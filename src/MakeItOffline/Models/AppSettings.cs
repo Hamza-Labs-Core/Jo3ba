@@ -590,6 +590,14 @@ public partial class AppSettings : ShownObject
     [ObservableProperty]
     private CardSize _libraryCardSize = CardSize.Small;
 
+    /// <summary>What the Library was last sorted by. A search sorts by relevance without changing this.</summary>
+    [ObservableProperty]
+    private MakeItOffline.Avalonia.Data.Repositories.VideoSortBy _librarySort = MakeItOffline.Avalonia.Data.Repositories.VideoSortBy.DateDownloaded;
+
+    /// <summary>The direction of <see cref="LibrarySort"/>.</summary>
+    [ObservableProperty]
+    private bool _librarySortDescending = true;
+
     /// <summary>
     /// The Library's list and gallery show the names given to renamed videos (Tartube's nicknames); off shows the
     /// names the site has for them. On by default, like Tartube's catalogue.
