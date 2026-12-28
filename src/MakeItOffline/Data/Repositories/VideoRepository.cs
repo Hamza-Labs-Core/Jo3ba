@@ -1245,21 +1245,32 @@ public partial class VideoRepository : IVideoRepository
             var present = list.Where(v => stored.ContainsKey(v.VideoId)).ToList();
             var before = present.Select(v => stored[v.VideoId]).ToList();
             var after = Services.ChannelListOrder.Arrange(before, present.Select(v => v.Date).ToList(), DateTime.UtcNow.Ticks);
-            foreach (var (_, place) in before.Zip(after).Where(pair => pair.First != pair.Second))
-            {
-                changed += await context.Videos.Where(v => v.Id == place.VideoId)
-                    .ExecuteUpdateAsync(s => s
-                        // The list knows better than the date of the file
-                        .SetProperty(v => v.UploadDate, v => v.UploadDateFromFile && place.ListedDate != null ? null : v.UploadDate)
-                        .SetProperty(v => v.UploadDateFromFile, v => v.UploadDateFromFile && place.ListedDate == null)
-                        .SetProperty(v => v.ListedDate, place.ListedDate)
-                        .SetProperty(v => v.ListRank, place.ListRank)
-                        .SetProperty(v => v.CreatedAt, place.CreatedAt));
-            }
+            // One statement for many videos: other saves wait until the transaction ends
+            foreach (var places in before.Zip(after).Where(pair => pair.First != pair.Second).Select(pair => pair.Second).Chunk(200))
+                changed += await SavePlacesAsync(context, places);
         }
 
         await transaction.CommitAsync();
         return changed;
+    }
+
+    private static async Task<int> SavePlacesAsync(MakeItOfflineDbContext context, Services.ListPlace[] places)
+    {
+        var rows = string.Join(", ", places.Select((_, i) => $"(@id{i}, @listed{i}, @rank{i}, @created{i})"));
+        var parameters = places.SelectMany((place, i) => new object[]
+        {
+            new SqliteParameter($"@id{i}", place.VideoId),
+            new SqliteParameter($"@listed{i}", (object?)place.ListedDate ?? DBNull.Value),
+            new SqliteParameter($"@rank{i}", (object?)place.ListRank ?? DBNull.Value),
+            new SqliteParameter($"@created{i}", place.CreatedAt)
+        });
+        // The list knows better than the date of the file. column1 to column4 are SQLite's names for the VALUES.
+        var sql = "UPDATE \"Videos\" SET " +
+            "\"UploadDate\" = CASE WHEN \"UploadDateFromFile\" AND place.column2 IS NOT NULL THEN NULL ELSE \"UploadDate\" END, " +
+            "\"UploadDateFromFile\" = \"UploadDateFromFile\" AND place.column2 IS NULL, " +
+            "\"ListedDate\" = place.column2, \"ListRank\" = place.column3, \"CreatedAt\" = place.column4 " +
+            "FROM (VALUES " + rows + ") AS place WHERE \"Videos\".\"Id\" = place.column1";
+        return await context.Database.ExecuteSqlRawAsync(sql, parameters);
     }
 
     public async Task<int> SetListedDatesIfMissingAsync(IReadOnlyCollection<Services.ListedVideo> videos)

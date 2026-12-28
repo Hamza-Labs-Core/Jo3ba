@@ -1,6 +1,7 @@
 using System;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Models;
@@ -124,7 +125,7 @@ public partial class StatusBarViewModel : ViewModelBase
         ActiveJobs.CollectionChanged += (s, e) => UpdateStatusSummary();
 
         // Check network status periodically
-        StartNetworkStatusMonitoring();
+        _ = WatchNetworkAsync();
     }
 
     /// <summary>
@@ -323,23 +324,29 @@ public partial class StatusBarViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Starts monitoring network status
+    /// Follows whether the computer is online for as long as the app runs. A task and not "async void": this
+    /// never ends, and whoever waits for such calls to finish (the window tests do) would wait forever.
     /// </summary>
-    private async void StartNetworkStatusMonitoring()
+    private async Task WatchNetworkAsync()
     {
         while (true)
         {
-            await System.Threading.Tasks.Task.Delay(5000); // Check every 5 seconds
+            await Task.Delay(5000); // Check every 5 seconds
 
-            // Check network availability
+            bool online;
             try
             {
-                IsNetworkOnline = System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable();
-                OnPropertyChanged(nameof(NetworkStatus));
+                online = System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable();
             }
-            catch
+            catch (Exception ex)
             {
-                IsNetworkOnline = false;
+                Serilog.Log.Debug(ex, "Could not read whether the network is available");
+                online = false;
+            }
+
+            if (online != IsNetworkOnline)
+            {
+                IsNetworkOnline = online;
                 OnPropertyChanged(nameof(NetworkStatus));
             }
         }

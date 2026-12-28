@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.50] - 2026-12-27
+
+### Changed
+
+- A check of a channel or playlist that is already in the library asks the database for the downloaded videos in groups
+  of 200, no longer for each one, and saves the order of the list in groups too. In a test with 5,000 known videos the
+  first check took 3.2 seconds instead of 5.1, and the next ones 1.7 instead of 2.5. Reading the list from the site takes
+  as long as before.
+- Jo3ba uses less memory after checks. An operation kept the whole entry of every video it found, with its description,
+  until the app closed: about 100 MB for 24,000 videos, now about 20. It also kept its output twice.
+- Closed windows leave memory. The details of a video, the clip dialog, the import, the duplicates list and other windows
+  with a "working" bar stayed in memory with everything they showed until Jo3ba closed, once for each time they were
+  opened.
+- When no VPN connection works, a check says which ones it tried, why the last one failed and what to look at first. Until
+  now it named only the last one, or showed yt-dlp's message about its proxy.
+- The **Operations** list keeps the last 300 operations, and older ones only while they run or have videos to download.
+- After a start, the video player, the backup and the search for upload dates run one after the other instead of all at
+  once, from five seconds after the start. The database is analyzed only when its size or indexes changed, not at
+  every start.
+
 ## [1.0.0-beta.49] - 2026-12-27
 
 ### Fixed

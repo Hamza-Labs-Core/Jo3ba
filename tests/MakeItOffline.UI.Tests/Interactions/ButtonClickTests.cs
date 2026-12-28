@@ -149,7 +149,7 @@ public class ButtonClickTests : AvaloniaTestBase
     {
         // Arrange
         var viewModel = new MainWindowViewModel();
-        viewModel.CurrentView.Should().Be("Downloads"); // Default view
+        viewModel.CurrentView.Should().Be("Library"); // Default view
 
         // Act - Navigate to Channels
         RunOnUIThread(() => viewModel.NavigateToChannelsCommand.Execute(null));

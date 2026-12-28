@@ -292,7 +292,7 @@ public class ChannelCheckRunnerTests
         });
 
         (await queuer.QueueFoundAsync(entry, null)).Added.Should().Be(1);
-        entry.FoundVideos.Should().Equal(held);
+        entry.FoundVideos.Select(v => v.Url).Should().Equal(new[] { held }.Select(v => v.Url));
         queue.Verify(q => q.AddToQueueAsync(held.Url, DownloadPriority.Normal), Times.Never);
         (await queuer.QueueAsync(entry)).Should().Be(1);
         queue.Verify(q => q.AddToQueueAsync(held.Url, DownloadPriority.Normal), Times.Once);
@@ -499,7 +499,7 @@ public class ChannelCheckRunnerTests
 
         var run = await runner.CheckChannelAsync(7, CheckTrigger.User);
 
-        run.Operation.FoundVideos.Should().Equal(a);
+        run.Operation.FoundVideos.Select(v => v.Url).Should().Equal(new[] { a }.Select(v => v.Url));
         run.Result.NewVideos.Should().Equal(a);
         run.Result.SkippedByRules.Should().Be(1);
         run.Result.QueuedByRules.Should().Be(1);
@@ -545,7 +545,7 @@ public class ChannelCheckRunnerTests
 
         run.Result.NewVideos.Should().Equal(a, tutorial);
         run.Result.QueuedByRules.Should().Be(0);
-        run.Operation.FoundVideos.Should().Equal(a, tutorial);
+        run.Operation.FoundVideos.Select(v => v.Url).Should().Equal(new[] { a, tutorial }.Select(v => v.Url));
         run.Operation.OutputLines.Should().Contain(l => l.Contains(why));
         queue.Verify(q => q.AddToQueueAsync(It.IsAny<string>(), It.IsAny<DownloadPriority>(), It.IsAny<string?>()), Times.Never);
     }

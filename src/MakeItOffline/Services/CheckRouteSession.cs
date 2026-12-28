@@ -22,6 +22,7 @@ internal sealed class CheckRouteSession : IDisposable
     private readonly List<string> _rotating;
     private readonly List<string> _candidates;
     private RouteLease? _lease;
+    private readonly List<string> _failed = [];
     private int _tries;
 
     public CheckRouteSession(IVpnGatewayManager? manager, AppSettings settings, IEnumerable<string> routes, string url, ILoggerService logger)
@@ -44,6 +45,9 @@ internal sealed class CheckRouteSession : IDisposable
 
     /// <summary>Why the last connection could not be used, as an error line of yt-dlp's kind.</summary>
     public string? Problem { get; private set; }
+
+    /// <summary>Why the check has to stop, once no connection is left; null while there is one to use.</summary>
+    public string? GaveUp { get; private set; }
 
     /// <summary>Gives back the connection in use and takes the next one that works, or null when none is left.</summary>
     public async Task<string?> NextAsync(CancellationToken cancellationToken)
@@ -71,13 +75,26 @@ internal sealed class CheckRouteSession : IDisposable
             else if ((problem = await _manager.CheckRouteHealthAsync(Route, fresh: false, cancellationToken)) != null)
                 _logger.LogWarning("Check route does not answer: Route={Route}, URL={Url}, Error={Error}", Route, _url, problem);
             if (problem == null)
+            {
+                _failed.Clear();
                 return Route;
+            }
 
+            _failed.Add(NameWithServer(Route));
             Problem = $"ERROR: VPN route unavailable: '{Route}'. {problem}";
             await LeaveAsync(blocked: false, nameof(YtDlpErrorType.VpnRouteUnavailable), cancellationToken);
         }
 
         Release();
+        GaveUp = Problem;
+        if (_failed.Count > 1)
+        {
+            GaveUp = $"ERROR: VPN route unavailable: {_failed.Count} connections in a row did not work ({string.Join(", ", _failed)}). " +
+                $"The last one: {Problem!.Split(". ", 2)[1]} Check this computer's internet connection first. If it works, try again later or allow more countries in the VPN settings.";
+        }
+
+        if (GaveUp != null)
+            _logger.LogWarning("No VPN connection is left for the check: URL={Url}, Failed={Failed}", _url, string.Join(", ", _failed));
         return null;
     }
 

@@ -1,7 +1,10 @@
 using System;
-using System.Diagnostics;
+using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.ViewModels;
@@ -73,44 +76,6 @@ public class MemoryLeakTests : AvaloniaTestBase
     }
 
     [AvaloniaFact]
-    public async Task OpenCloseWindow100Times_ShouldNotLeakMemory()
-    {
-        // Arrange
-        var beforeMemory = GetCurrentMemoryUsage();
-
-        // Act - Create and dispose windows 100 times
-        for (int i = 0; i < 100; i++)
-        {
-            var window = RunOnUIThread(() => new MainWindow());
-            WaitForIdle();
-
-            // Simulate window close
-            RunOnUIThread(() =>
-            {
-                // In a real scenario, window would be closed
-                // For headless tests, we just let it be garbage collected
-            });
-            WaitForIdle();
-
-            // Force GC every 10 iterations
-            if (i % 10 == 0)
-            {
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-            }
-        }
-
-        var afterMemory = GetCurrentMemoryUsage();
-        var memoryIncreaseMB = (afterMemory - beforeMemory) / 1024.0 / 1024.0;
-
-        // Assert
-        memoryIncreaseMB.Should().BeLessThan(25,
-            $"Memory increased by {memoryIncreaseMB:F2}MB after 100 window cycles, should be < 25MB");
-
-        _output.WriteLine($"Memory increase after 100 window cycles: {memoryIncreaseMB:F2}MB");
-    }
-
-    [AvaloniaFact]
     public void UpdateProgress1000Times_ShouldNotLeakMemory()
     {
         // Arrange
@@ -157,48 +122,67 @@ public class MemoryLeakTests : AvaloniaTestBase
         _output.WriteLine($"Memory increase after 1000 progress updates: {memoryIncreaseMB:F2}MB");
     }
 
-    [AvaloniaFact]
-    public void BindUnbind100Times_ShouldNotLeakMemory()
+    /// <summary>
+    /// The endless animation of a "working" bar kept the closed dialog, its video and its pictures in memory until
+    /// the app ended. The main window is left out: it lives as long as the app.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(typeof(VideoInfoDialog))]
+    [InlineData(typeof(VideoCutDialog))]
+    [InlineData(typeof(ImportDataDialog))]
+    [InlineData(typeof(AutoDeleteConfirmDialog))]
+    [InlineData(typeof(ImportWizardView))]
+    [InlineData(typeof(TidyView))]
+    [InlineData(typeof(DuplicatesView))]
+    [InlineData(typeof(FileNameRefreshView))]
+    public async Task ClosedDialog_ShouldLeaveMemory(Type dialog)
     {
-        // Arrange
-        var beforeMemory = GetCurrentMemoryUsage();
+        var closed = await OpenAndCloseAsync(() => (Window)Activator.CreateInstance(dialog)!, hideBars: false);
 
-        // Act - Create and dispose ViewModels 100 times
-        for (int i = 0; i < 100; i++)
+        (await IsReleasedAsync(closed)).Should().BeTrue($"a closed {dialog.Name} is not needed any more");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ClosedWindow_WithAWorkingBar_ShouldLeaveMemory(bool hideBars)
+    {
+        var closed = await OpenAndCloseAsync(
+            () => new Window { Content = new ProgressBar { IsIndeterminate = true, Width = 100, Height = 4 } }, hideBars);
+
+        (await IsReleasedAsync(closed)).Should().BeTrue();
+    }
+
+    // Its own method, so that no local variable of the test keeps the window
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static async Task<WeakReference> OpenAndCloseAsync(Func<Window> make, bool hideBars)
+    {
+        var window = make();
+        window.Show();
+        WaitForIdle();
+        await Task.Delay(20);
+        if (hideBars)
         {
-            var viewModel = new MainWindowViewModel();
-
-            // Add some data
-            for (int j = 0; j < 10; j++)
-            {
-                viewModel.DownloadItems.Add(new DownloadItem
-                {
-                    Url = $"https://example.com/video{i}_{j}",
-                    Title = $"Test {i}_{j}",
-                    Status = DownloadStatus.Queued,
-                    Progress = 0,
-                    AddedDate = DateTime.UtcNow
-                });
-            }
-
-            // Let ViewModel be garbage collected
-            viewModel = null;
-
-            // Force GC every 10 iterations
-            if (i % 10 == 0)
-            {
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-            }
+            foreach (var bar in window.GetVisualDescendants().OfType<ProgressBar>().ToList())
+                bar.IsVisible = false;
+            WaitForIdle();
         }
 
-        var afterMemory = GetCurrentMemoryUsage();
-        var memoryIncreaseMB = (afterMemory - beforeMemory) / 1024.0 / 1024.0;
+        window.Close();
+        WaitForIdle();
+        return new WeakReference(window);
+    }
 
-        // Assert
-        memoryIncreaseMB.Should().BeLessThan(6,
-            $"Memory increased by {memoryIncreaseMB:F2}MB after 100 bind/unbind cycles, should be < 6MB");
+    private static async Task<bool> IsReleasedAsync(WeakReference window)
+    {
+        for (var i = 0; i < 40 && window.IsAlive; i++)
+        {
+            WaitForIdle();
+            await Task.Delay(25);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
 
-        _output.WriteLine($"Memory increase after 100 bind/unbind cycles: {memoryIncreaseMB:F2}MB");
+        return !window.IsAlive;
     }
 }

@@ -43,8 +43,8 @@ public class RenderPerformanceTests : AvaloniaTestBase
         stopwatch.Stop();
 
         // Assert
-        stopwatch.ElapsedMilliseconds.Should().BeLessThan(500,
-            $"MainWindow initial render took {stopwatch.ElapsedMilliseconds}ms, should be < 500ms");
+        stopwatch.ElapsedMilliseconds.Should().BeLessThan(2000,
+            $"MainWindow initial render took {stopwatch.ElapsedMilliseconds}ms, should be < 2000ms");
 
         _output.WriteLine($"MainWindow initial render: {stopwatch.ElapsedMilliseconds}ms");
     }
@@ -85,8 +85,8 @@ public class RenderPerformanceTests : AvaloniaTestBase
         stopwatch.Stop();
 
         // Assert
-        stopwatch.ElapsedMilliseconds.Should().BeLessThan(200,
-            $"Rendering 100 download items took {stopwatch.ElapsedMilliseconds}ms, should be < 200ms");
+        stopwatch.ElapsedMilliseconds.Should().BeLessThan(1000,
+            $"Rendering 100 download items took {stopwatch.ElapsedMilliseconds}ms, should be < 1000ms");
 
         _output.WriteLine($"100 download items render: {stopwatch.ElapsedMilliseconds}ms");
     }

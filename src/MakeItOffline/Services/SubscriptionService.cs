@@ -284,7 +284,10 @@ public partial class SubscriptionService : ISubscriptionService
             await session.LeaveAsync(DownloadService.IsServerBlock(url, errorType), errorType.ToString(), cancellationToken);
         }
 
-        return last ?? new RunResult<VideoData>(false, [session.Problem ?? "ERROR: No route available for the check."], null!);
+        if (last == null)
+            return new RunResult<VideoData>(false, [session.GaveUp ?? "ERROR: No route available for the check."], null!);
+        // yt-dlp only says that its proxy refused it
+        return session.GaveUp == null ? last : new RunResult<VideoData>(false, [.. last.ErrorOutput, session.GaveUp], last.Data!);
     }
 
     /// <inheritdoc />
@@ -1442,12 +1445,14 @@ public partial class SubscriptionService : ISubscriptionService
 
     #region Check for New Videos
 
-    private async Task<SubscriptionFileCheck> StartFileCheckAsync(Channel? channel = null, Playlist? playlist = null) => new()
-    {
-        Switches = await FolderSwitches.LoadAsync(_folders),
-        OtherSiteChannelId = channel?.AllUrls.Any(SubscriptionEntries.IsOtherSite) == true ? channel.Id : null,
-        OtherSitePlaylistId = SubscriptionEntries.IsOtherSite(playlist?.Url) ? playlist!.Id : null
-    };
+    private async Task<SubscriptionFileCheck> StartFileCheckAsync(
+        Channel? channel = null, Playlist? playlist = null, IReadOnlyList<VideoData>? listed = null) => new()
+        {
+            Listed = listed?.Select(entry => entry.WebpageUrl).Where(url => !string.IsNullOrEmpty(url)).ToList() ?? [],
+            Switches = await FolderSwitches.LoadAsync(_folders),
+            OtherSiteChannelId = channel?.AllUrls.Any(SubscriptionEntries.IsOtherSite) == true ? channel.Id : null,
+            OtherSitePlaylistId = SubscriptionEntries.IsOtherSite(playlist?.Url) ? playlist!.Id : null
+        };
 
     private static string DescribeSavedVideo(Video video, string id, SubscriptionFileCheck files)
     {
@@ -1601,7 +1606,7 @@ public partial class SubscriptionService : ISubscriptionService
                     var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts);
                     var index = -1;
                     string? stoppedBy = null;
-                    var files = await StartFileCheckAsync(channel);
+                    var files = await StartFileCheckAsync(channel, listed: entries);
                     var pictures = new List<(Video Video, VideoData Entry)>();
                     var nested = new NestedLists(this, entries, starts, limit, channel.VpnRoute,
                         () => ReachedMaxNew(PlaylistRange.For(channel), newVideos.Count, channel.Name), null, cancellationToken);
@@ -1784,7 +1789,7 @@ public partial class SubscriptionService : ISubscriptionService
             var limit = await StartLimitAsync(channel, starts);
             var older = new OlderVideoHold(channel.WholeListRead, PlaylistRange.For(channel), PlaylistOrders.For(channel), starts, entryList.Count);
             var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts);
-            var files = await StartFileCheckAsync(channel);
+            var files = await StartFileCheckAsync(channel, listed: entryList);
             var pictures = new List<(Video Video, VideoData Entry)>();
             var nested = new NestedLists(this, entryList, starts, limit, channel.VpnRoute,
                 () => ReachedMaxNew(PlaylistRange.For(channel), result.NewVideos.Count, channel.Name, result.ToolOutput.Add), result.ToolOutput.Add, default);
@@ -1970,7 +1975,7 @@ public partial class SubscriptionService : ISubscriptionService
             var limit = await StartLimitAsync(channel, starts);
             var older = new OlderVideoHold(channel.WholeListRead, PlaylistRange.For(channel), PlaylistOrders.For(channel), starts, entryList.Count);
             var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts);
-            var files = await StartFileCheckAsync(channel);
+            var files = await StartFileCheckAsync(channel, listed: entryList);
             var pictures = new List<(Video Video, VideoData Entry)>();
             var nested = new NestedLists(this, entryList, starts, limit, channel.VpnRoute,
                 () => ReachedMaxNew(PlaylistRange.For(channel), result.NewVideos.Count, channel.Name, Log), Log, cancellationToken);
@@ -2131,7 +2136,7 @@ public partial class SubscriptionService : ISubscriptionService
                 else
                 {
                     // Process each video entry from the playlist
-                    var files = await StartFileCheckAsync(playlist: playlist);
+                    var files = await StartFileCheckAsync(playlist: playlist, listed: entries);
                     var limit = await StartLimitAsync(playlist);
                     var older = new OlderVideoHold(playlist.WholeListRead, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), [0], entries.Length);
                     var index = -1;
@@ -2328,7 +2333,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             var playlistVideoIds = new List<int>();
             int processed = 0;
-            var files = await StartFileCheckAsync(playlist: playlist);
+            var files = await StartFileCheckAsync(playlist: playlist, listed: entryList);
             var pictures = new List<(Video Video, VideoData Entry)>();
             var limit = await StartLimitAsync(playlist);
             var older = new OlderVideoHold(playlist.WholeListRead, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), [0], entryList.Count);
@@ -2540,7 +2545,7 @@ public partial class SubscriptionService : ISubscriptionService
 
             int processed = 0;
             string? stoppedBy = null;
-            var files = await StartFileCheckAsync(playlist: playlist);
+            var files = await StartFileCheckAsync(playlist: playlist, listed: entryList);
             var limit = await StartLimitAsync(playlist);
             var older = new OlderVideoHold(playlist.WholeListRead, PlaylistRange.For(playlist), PlaylistOrders.For(playlist), [0], entryList.Count);
             var nested = new NestedLists(this, entryList, [0], limit, playlist.VpnRoute,

@@ -90,7 +90,7 @@ public partial class VideoRepository
         url ??= watchUrl + videoId;
         var videos = context.Videos.AsNoTracking();
         check ??= new SubscriptionFileCheck();
-        var primary = await videos.Where(v => v.Url == url)
+        var primary = await check.Known.TakeAsync(videos, url) ?? await videos.Where(v => v.Url == url)
             .OrderByDescending(v => v.Status == DownloadStatus.Complete).ThenBy(v => v.Id).FirstOrDefaultAsync();
         if (SubscriptionEntries.IsOtherSite(url))
         {
@@ -120,6 +120,9 @@ public partial class VideoRepository
         if (primary != null && check.SkipCheck(primary))
             return primary;
         var existing = await FileLinkRepair.CheckAsync(context, primary, check);
+        // The repair can change other videos too
+        if (!ReferenceEquals(existing, primary))
+            check.Known.Clear();
 
         if (existing is { IsDownloaded: true } or { IsMissing: true })
             return existing;

@@ -1,8 +1,5 @@
 using System;
 using System.Collections.ObjectModel;
-using System.Threading;
-using System.Threading.Tasks;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MakeItOffline.Avalonia.Models.Data;
 
@@ -58,25 +55,11 @@ public partial class OperationHistoryEntry : ShownObject
     private string _errorMessage = string.Empty;
 
     /// <summary>
-    /// Detailed tool output (e.g., yt-dlp stdout/stderr)
-    /// </summary>
-    [ObservableProperty]
-    private string _toolOutput = string.Empty;
-
-    /// <summary>
-    /// Individual output lines for display
+    /// The lines of tool output (e.g. yt-dlp stdout/stderr), which its terminal and Copy show
     /// </summary>
     public System.Collections.Generic.List<string> OutputLines { get; } = new();
 
-    /// <summary>How long lines are gathered before <see cref="ToolOutput"/> shows them at once.</summary>
-    internal static readonly TimeSpan PublishInterval = TimeSpan.FromMilliseconds(100);
-
-    private int _publishScheduled;
-
-    /// <summary>
-    /// Appends a line to the tool output (thread-safe). <see cref="ToolOutput"/> is updated at most once per
-    /// <see cref="PublishInterval"/> on the UI thread, so a busy operation does not post for every line.
-    /// </summary>
+    /// <summary>Appends a line to the tool output (thread-safe).</summary>
     public void AppendOutput(string line)
     {
         lock (OutputLines)
@@ -85,35 +68,14 @@ public partial class OperationHistoryEntry : ShownObject
             if (OutputLines.Count > MaxOutputLines)
                 OutputLines.RemoveRange(0, OutputLines.Count - MaxOutputLines);
         }
-
-        if (global::Avalonia.Application.Current == null)
-        {
-            PublishOutput();
-            return;
-        }
-        if (Interlocked.CompareExchange(ref _publishScheduled, 1, 0) != 0)
-            return;
-        _ = Task.Delay(PublishInterval).ContinueWith(_ => Dispatcher.UIThread.Post(PublishOutput), TaskScheduler.Default);
     }
 
-    /// <summary>All output kept so far, including lines <see cref="ToolOutput"/> does not show yet.</summary>
+    /// <summary>All output kept so far.</summary>
     public string GetOutput()
     {
         lock (OutputLines)
             return string.Join(Environment.NewLine, OutputLines);
     }
-
-    private void PublishOutput()
-    {
-        Volatile.Write(ref _publishScheduled, 0);
-        ToolOutput = GetOutput();
-        OnPropertyChanged(nameof(HasToolOutput));
-    }
-
-    /// <summary>
-    /// Whether there is any tool output to display
-    /// </summary>
-    public bool HasToolOutput => !string.IsNullOrWhiteSpace(ToolOutput);
 
     /// <summary>
     /// Videos found during a check operation that can be downloaded
@@ -126,17 +88,35 @@ public partial class OperationHistoryEntry : ShownObject
     public bool HasFoundVideos => FoundVideos.Count > 0;
 
     /// <summary>
-    /// Adds found videos and notifies UI
+    /// Adds found videos and notifies UI. Keeps only what queuing them needs: the operation stays in the list until the
+    /// app closes, and the descriptions of thousands of videos would stay in memory with it.
     /// </summary>
     public void AddFoundVideos(System.Collections.Generic.IEnumerable<Video> videos)
     {
         foreach (var video in videos)
         {
-            FoundVideos.Add(video);
+            FoundVideos.Add(ToDownload(video));
         }
         OnPropertyChanged(nameof(HasFoundVideos));
         OnPropertyChanged(nameof(FoundVideos));
     }
+
+    private static Video ToDownload(Video video) => new()
+    {
+        Id = video.Id,
+        Url = video.Url,
+        Title = video.Title,
+        Status = video.Status,
+        LiveStatus = video.LiveStatus,
+        LiveStartsAt = video.LiveStartsAt,
+        ChannelId = video.ChannelId,
+        DownloadProfileId = video.DownloadProfileId,
+        DontDownload = video.DontDownload,
+        FolderBlocksDownload = video.FolderBlocksDownload,
+        IsHeldOlderVideo = video.IsHeldOlderVideo,
+        CreatedAt = video.CreatedAt,
+        Unlisted = video.Unlisted
+    };
 
     /// <summary>
     /// Clears found videos and notifies UI

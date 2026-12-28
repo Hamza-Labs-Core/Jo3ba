@@ -402,6 +402,9 @@ public class LocalizationCoverageTests
         ],
         ["Services/InitializationService.cs"] =
         [
+            "back up the library",
+            "fill in upload dates from info files",
+            "load the video player",
             "yt-dlp update check",
         ],
         ["Services/LibraryExportService.cs"] =

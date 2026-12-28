@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.49.
+This guide covers Jo3ba 1.0.0-beta.50.
 
 ## Contents
 
@@ -193,7 +193,8 @@ The Queue has four tabs:
 - **Downloads**: what is downloading, waiting, finished or failed, with speed and progress. The toolbar has **Add
   URL**, **Add Multiple**, **Import File**, **Start**, **Stop**, **Pause All**, **Resume All**, **Retry Failed**,
   **Clear Done** and **Clear Queue**, and **Concurrent downloads**.
-- **Operations**: background work such as channel checks, scans, imports, metadata refreshes and auto-delete runs.
+- **Operations**: background work such as channel checks, scans, imports, metadata refreshes and auto-delete runs. The last 300
+  stay until Jo3ba closes; older ones only while they run or have videos to download.
   Each one says what it did. A check's operation has **Download All** for the new videos it found.
 - **Terminal**: the live output of yt-dlp and other tools, after the command that was run (passwords are hidden).
   Right-click for **Copy**, **Copy all** and **Select all**. The tab **Library changes** opens with the first change and

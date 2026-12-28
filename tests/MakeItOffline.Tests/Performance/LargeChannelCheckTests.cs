@@ -76,6 +76,11 @@ public sealed class LargeChannelCheckTests(ITestOutputHelper output)
             output.WriteLine($"{watch.Elapsed.TotalSeconds:F1} s for {Count} videos, {each:F2} ms each");
             result.ErrorMessage.Should().BeNull();
             result.ExistingVideosSkipped.Should().Be(Count * 4 / 5);
+
+            // The first check also gives every video its place in the list; the next ones find it there
+            watch.Restart();
+            await service.CheckChannelForNewVideosStreamingAsync(channel.Id, _ => { });
+            output.WriteLine($"The next check: {watch.Elapsed.TotalSeconds:F1} s, {watch.Elapsed.TotalMilliseconds / Count:F2} ms each");
             each.Should().BeLessThan(5);
         }
         finally

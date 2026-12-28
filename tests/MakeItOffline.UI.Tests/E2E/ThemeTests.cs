@@ -21,7 +21,7 @@ public class ThemeTests : AvaloniaTestBase
     {
         // Arrange
         var settings = new AppSettings { DarkMode = true };
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
 
         // Act
         var window = RunOnUIThread(() => new MainWindow
@@ -39,7 +39,7 @@ public class ThemeTests : AvaloniaTestBase
     public void Theme_ShouldToggleBetweenDarkAndLightMode()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
         var window = RunOnUIThread(() => new MainWindow
         {
             DataContext = viewModel
@@ -63,10 +63,11 @@ public class ThemeTests : AvaloniaTestBase
     public void Theme_DarkModeProperty_ShouldBeObservable()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
         var changedProperties = new List<string>();
 
-        viewModel.PropertyChanged += (s, e) =>
+        var settings = viewModel.Settings;
+        settings.PropertyChanged += (s, e) =>
         {
             if (e.PropertyName == nameof(AppSettings.DarkMode))
             {
@@ -75,7 +76,7 @@ public class ThemeTests : AvaloniaTestBase
         };
 
         // Act
-        RunOnUIThread(() => viewModel.Settings.DarkMode = !viewModel.Settings.DarkMode);
+        RunOnUIThread(() => settings.DarkMode = !settings.DarkMode);
         WaitForIdle();
 
         // Assert
@@ -87,7 +88,7 @@ public class ThemeTests : AvaloniaTestBase
     public void Theme_ShouldPersistAfterSettingsSave()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
         var originalDarkMode = viewModel.Settings.DarkMode;
 
         // Act - Change and save theme
@@ -106,7 +107,7 @@ public class ThemeTests : AvaloniaTestBase
     public void Theme_LightModeChangeCommand_ShouldWork()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
         var window = RunOnUIThread(() => new MainWindow
         {
             DataContext = viewModel
@@ -125,7 +126,7 @@ public class ThemeTests : AvaloniaTestBase
     public void Theme_MultipleThemeToggles_ShouldWorkCorrectly()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
         var window = RunOnUIThread(() => new MainWindow
         {
             DataContext = viewModel
@@ -152,7 +153,7 @@ public class ThemeTests : AvaloniaTestBase
     public void Theme_WindowShould_NotThrowOnRenderAfterThemeChange()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
         var window = RunOnUIThread(() => new MainWindow
         {
             DataContext = viewModel
@@ -179,7 +180,7 @@ public class ThemeTests : AvaloniaTestBase
     public void Theme_SettingsViewModel_ShouldReflectThemeChange()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
         var settingsWindow = RunOnUIThread(() =>
         {
             return new MainWindow { DataContext = viewModel };
@@ -202,7 +203,7 @@ public class ThemeTests : AvaloniaTestBase
     {
         // Arrange
         var settings = new AppSettings { DarkMode = true };
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
 
         // Act
         var exception = Record.Exception(() =>
@@ -226,7 +227,7 @@ public class ThemeTests : AvaloniaTestBase
     public void Theme_AllUIElements_ShouldLoadSuccessfullyWithLightMode()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
         RunOnUIThread(() => viewModel.Settings.DarkMode = false);
 
         // Act

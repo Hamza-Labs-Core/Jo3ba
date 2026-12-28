@@ -17,7 +17,23 @@ public class OperationsHistoryService : IOperationsHistoryService
 
     public ObservableCollection<OperationHistoryEntry> Operations { get; } = new();
 
+    /// <summary>
+    /// How many operations are kept. Past it the oldest ended ones go, except those with videos still to download.
+    /// </summary>
+    internal const int MaxOperations = 300;
+
     private OperationsHistoryService() { }
+
+    /// <summary>Shows the operation at the top and lets the oldest go. On the UI thread.</summary>
+    internal static void Insert(ObservableCollection<OperationHistoryEntry> operations, OperationHistoryEntry entry)
+    {
+        operations.Insert(0, entry);
+        for (var i = operations.Count - 1; i > 0 && operations.Count > MaxOperations; i--)
+        {
+            if (operations[i].Status != OperationStatus.InProgress && !operations[i].HasFoundVideos)
+                operations.RemoveAt(i);
+        }
+    }
 
     /// <summary>
     /// Adds a new operation to the history
@@ -33,7 +49,7 @@ public class OperationsHistoryService : IOperationsHistoryService
             StartTime = DateTime.Now
         };
 
-        Dispatcher.UIThread.Post(() => Operations.Insert(0, entry));
+        Dispatcher.UIThread.Post(() => Insert(Operations, entry));
         return entry;
     }
 
