@@ -126,7 +126,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     private int _selectedSubtitleTrack = -1;
 
     [ObservableProperty]
-    private bool _autoPlayNext = true;
+    private bool _autoPlayNext;
 
     [ObservableProperty]
     private bool _isShuffled;
@@ -173,9 +173,51 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         _watchHistoryRepository = watchHistoryRepository;
         _logger = logger;
         _settings = settings;
+        SetAutoPlayQuietly(false);
 
         AttachPlayerEvents();
         _watchHistoryUpdateTimer.Tick += async (_, _) => await UpdateWatchHistoryAsync();
+    }
+
+    private AppSettings? CurrentSettings => _settings ?? App.ServiceProvider?.GetService<AppSettings>();
+
+    private bool _isSettingAutoPlay;
+
+    /// <summary>Play All and Shuffle go on through the list; otherwise the last choice in the player counts.</summary>
+    private void SetAutoPlayQuietly(bool playAll)
+    {
+        _isSettingAutoPlay = true;
+        try
+        {
+            AutoPlayNext = playAll || CurrentSettings?.AutoPlayNext == true;
+        }
+        finally
+        {
+            _isSettingAutoPlay = false;
+        }
+    }
+
+    partial void OnAutoPlayNextChanged(bool value)
+    {
+        if (_isSettingAutoPlay || CurrentSettings is not { } settings || settings.AutoPlayNext == value)
+            return;
+
+        settings.AutoPlayNext = value;
+        _logger.LogInformation("Auto-play next changed: {AutoPlayNext}", value);
+        _ = SaveSettingsAsync(settings);
+    }
+
+    private async Task SaveSettingsAsync(AppSettings settings)
+    {
+        try
+        {
+            if (App.ServiceProvider?.GetService<ISettingsService>() is { } settingsService)
+                await settingsService.SaveSettingsAsync(settings);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not remember the auto-play choice");
+        }
     }
 
     partial void OnPlayerStateChanged(PlayerState value)
@@ -256,13 +298,18 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         }
     }
 
-    /// <summary>Loads an ordered playback queue and starts playing at <paramref name="startIndex"/>.</summary>
+    /// <summary>
+    /// Loads an ordered playback queue and starts playing at <paramref name="startIndex"/>. With
+    /// <paramref name="playAll"/> or <paramref name="shuffle"/> it plays on through the queue.
+    /// </summary>
     public async Task LoadQueueAsync(
         IReadOnlyList<Video> videos,
         int startIndex = 0,
         bool shuffle = false,
-        bool autoplay = false)
+        bool autoplay = false,
+        bool playAll = false)
     {
+        SetAutoPlayQuietly(playAll || shuffle);
         var previousRepeat = RepeatMode;
         _queue = new PlaybackQueue(videos, startIndex, shuffle)
         {
@@ -391,7 +438,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         // A click on the previous video must not pause or play this one
         CancelPendingVideoClick();
         var stopVersion = _stopVersion;
-        var downloadFolder = (_settings ?? App.ServiceProvider?.GetService<AppSettings>())?.DownloadFolder;
+        var downloadFolder = CurrentSettings?.DownloadFolder;
         var resolvedPath = VideoPlayerService.ResolveVideoFilePath(video.FilePath, downloadFolder);
 
         VideoTitle = video.Title;
@@ -958,7 +1005,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         if (_isClosing || _isDisposed || selection != _selectionVersion)
             return;
 
-        if (RepeatMode == RepeatMode.One || (AutoPlayNext && _queue.HasQueue))
+        if (RepeatMode == RepeatMode.One || ((AutoPlayNext || RepeatMode == RepeatMode.All) && _queue.HasQueue))
         {
             await AdvanceAfterEndAsync();
         }
@@ -986,7 +1033,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
                 return;
             }
 
-            var downloadFolder = (_settings ?? App.ServiceProvider?.GetService<AppSettings>())?.DownloadFolder;
+            var downloadFolder = CurrentSettings?.DownloadFolder;
             var attempts = Math.Max(1, _queue.Count);
             for (var i = 0; i < attempts; i++)
             {

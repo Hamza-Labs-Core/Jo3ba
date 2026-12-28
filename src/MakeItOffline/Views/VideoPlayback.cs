@@ -16,9 +16,9 @@ namespace MakeItOffline.Avalonia.Views;
 public static class VideoPlayback
 {
     /// <summary>
-    /// Plays <paramref name="videos"/> from <paramref name="startIndex"/>. The built-in player plays on through the
-    /// list; another program gets only the video at <paramref name="startIndex"/>, unless <paramref name="playAll"/>
-    /// or <paramref name="shuffle"/> is set. The built-in player is waited for until it closes; another program is
+    /// Plays <paramref name="videos"/> from <paramref name="startIndex"/>. The built-in player has the whole
+    /// list for Next and Previous; another program gets only the video at <paramref name="startIndex"/>. With
+    /// <paramref name="playAll"/> or <paramref name="shuffle"/> both play on through the list. The built-in player is waited for until it closes; another program is
     /// only started. A notice says when the video could not be played.
     /// </summary>
     public static async Task PlayAsync(Window owner, IReadOnlyList<Video> videos, int startIndex = 0, bool shuffle = false, bool playAll = false)
@@ -29,7 +29,7 @@ public static class VideoPlayback
         var launcher = CreateLauncher();
         if (launcher == null || launcher.UsesBuiltInPlayer)
         {
-            await PlayerWindow.ShowQueueAsync(owner, videos, startIndex, shuffle);
+            await PlayerWindow.ShowQueueAsync(owner, videos, startIndex, shuffle, playAll);
             return;
         }
 

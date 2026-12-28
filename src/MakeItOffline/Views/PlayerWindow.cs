@@ -24,15 +24,15 @@ public static class PlayerWindow
     public static Task ShowAsync(Window owner, Video video) =>
         ShowQueueAsync(owner, [video], startIndex: 0, shuffle: false);
 
-    /// <summary>Shows the player for a continuous/shuffled playback queue and waits until closed.</summary>
-    public static async Task ShowQueueAsync(Window owner, IReadOnlyList<Video> videos, int startIndex = 0, bool shuffle = false)
+    /// <summary>Shows the player for a playback queue and waits until closed. Play All and Shuffle play on through it.</summary>
+    public static async Task ShowQueueAsync(Window owner, IReadOnlyList<Video> videos, int startIndex = 0, bool shuffle = false, bool playAll = false)
     {
         if (videos.Count == 0)
             return;
 
         var clampedStart = Math.Clamp(startIndex, 0, videos.Count - 1);
         await ShowPlayerAsync(owner, videos[clampedStart].Title, player => videos.Count > 1 || shuffle
-            ? player.LoadQueueAsync(videos, clampedStart, shuffle, autoplay: true)
+            ? player.LoadQueueAsync(videos, clampedStart, shuffle, autoplay: true, playAll)
             : player.LoadVideoAsync(videos[clampedStart], autoplay: true));
     }
 

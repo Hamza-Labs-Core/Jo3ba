@@ -599,6 +599,13 @@ public partial class AppSettings : ShownObject
     private bool _librarySortDescending = true;
 
     /// <summary>
+    /// Whether the built-in player goes on to the next video when one ends, as last ticked in the player.
+    /// Off by default; Play All and Shuffle always go on.
+    /// </summary>
+    [ObservableProperty]
+    private bool _autoPlayNext;
+
+    /// <summary>
     /// The Library's list and gallery show the names given to renamed videos (Tartube's nicknames); off shows the
     /// names the site has for them. On by default, like Tartube's catalogue.
     /// </summary>
