@@ -225,6 +225,28 @@ public sealed class StoppedRecordingTests : IDisposable
     }
 
     [Fact]
+    public async Task AFailedJoin_ShouldLeaveNoEmptyFileWhenAnotherProgramHoldsItForAMoment()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        await File.WriteAllBytesAsync(PathOf("Talk.f299.mp4"), TransportStream(1));
+        await File.WriteAllBytesAsync(PathOf("Talk.f140.m4a"), TransportStream(2, 5));
+        var joiner = Mock.Get(Joiner(joins: false));
+        joiner.Setup(j => j.MuxAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string _, string _, string target, string? _, CancellationToken _) =>
+            {
+                var held = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None);
+                _ = Task.Delay(300).ContinueWith(_ => held.Dispose(), TaskScheduler.Default);
+                return new SplitMuxResult(false, "broken");
+            });
+
+        var joined = await LiveRecording.JoinAsync([PathOf("Talk.f299.mp4"), PathOf("Talk.f140.m4a")], joiner.Object, null, Mock.Of<ILoggerService>());
+
+        joined.Should().BeNull();
+        Files().Should().BeEquivalentTo("Talk.f299.mp4", "Talk.f140.m4a");
+    }
+
+    [Fact]
     public async Task ARecordingAfterACrash_ShouldFindTheEarlierFilesBesideTheExpectedName()
     {
         // Only the name expected before the run was saved

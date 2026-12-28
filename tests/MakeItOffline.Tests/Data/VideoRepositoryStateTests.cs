@@ -227,7 +227,7 @@ public sealed class VideoRepositoryStateTests : IDisposable
 public sealed class VideoStateUpgradeTests : IDisposable
 {
     private static readonly string[] NewColumns = ["IsNew", "NewSince", "IsWatchLater", "WatchLaterSince", "IsBookmarked", "BookmarkedAt"];
-    private static readonly string[] NewIndexes = ["IX_Videos_IsNew_NewSince", "IX_Videos_IsWatchLater_WatchLaterSince", "IX_Videos_IsBookmarked_BookmarkedAt"];
+    private static readonly string[] NewIndexes = ["IX_Videos_IsNew_NewSince", "IX_Videos_IsWatchLater_WatchLaterSince", "IX_Videos_IsBookmarked_BookmarkedAt", "IX_Videos_NewByChannel", "IX_Videos_SystemViews"];
 
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"states-{Guid.NewGuid():N}.db");
 

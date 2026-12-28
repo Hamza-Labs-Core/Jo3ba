@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.49] - 2026-12-27
+
+### Fixed
+
+- The window no longer stops for a second or more after each finished download while **Subscriptions** is open. Every
+  channel and playlist was drawn anew each time; now only the ones that changed are.
+- The Library's sidebar and a channel's playlists are read in the background, no longer by the window itself, which
+  could freeze it after a check.
+- The counts beside the Library views, the new videos of each channel and the videos still to download are found several
+  times faster in a large library. The first start after this update adds the database indexes for it, which can take
+  some seconds longer.
+- Downloads that finish at the same time make Jo3ba count the Library views once more, not once for each download.
+- Looking for upload dates after a start no longer asks the drive about the same 5,000 videos every time, which took
+  minutes on a slow drive and never got to the other videos. It reads each folder once.
+- A check that finds thousands of videos takes less time to sort out the ones it already found.
+- A live recording whose picture and sound cannot be joined no longer leaves an empty `.mkv` file when another program,
+  such as a virus scanner, held it for a moment.
+
 ## [1.0.0-beta.48] - 2026-12-27
 
 ### Changed

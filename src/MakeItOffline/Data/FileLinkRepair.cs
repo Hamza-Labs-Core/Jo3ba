@@ -37,6 +37,11 @@ public sealed class SubscriptionFileCheck
     /// <summary>The old addresses of the videos this check gave another one, until their ended downloads are gone.</summary>
     internal List<string> ReplacedAddresses { get; } = [];
 
+    private readonly HashSet<int> _found = [];
+
+    /// <summary>Whether the check finds this video for the first time: several lists can have it.</summary>
+    internal bool FoundFirst(int videoId) => _found.Add(videoId);
+
     /// <summary>The downloaded videos the check read.</summary>
     internal List<Video> Downloaded { get; } = [];
 

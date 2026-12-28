@@ -426,38 +426,11 @@ public partial class LibraryViewModel : ViewModelBase
         await LoadCollectionsAsync();
     }
 
-    private async Task LoadChannelsAsync()
+    internal async Task LoadChannelsAsync()
     {
         try
         {
-            await using var context = await _contextFactory.CreateDbContextAsync();
-            var channels = await context.Channels
-                .AsNoTracking()
-                .OrderBy(c => c.Name)
-                .ToListAsync();
-
-            var standalonePlaylists = await context.Playlists
-                .AsNoTracking()
-                .Where(p => p.ChannelId == null)
-                .OrderBy(p => p.Name)
-                .ToListAsync();
-
-            if (standalonePlaylists.Count > 0)
-            {
-                var playlistIds = standalonePlaylists.Select(p => p.Id).ToList();
-                var counts = await context.PlaylistVideos
-                    .AsNoTracking()
-                    .Where(pv => playlistIds.Contains(pv.PlaylistId))
-                    .GroupBy(pv => pv.PlaylistId)
-                    .Select(g => new { PlaylistId = g.Key, Count = g.Count() })
-                    .ToDictionaryAsync(x => x.PlaylistId, x => x.Count);
-
-                foreach (var playlist in standalonePlaylists)
-                {
-                    if (counts.TryGetValue(playlist.Id, out var count))
-                        playlist.VideoCount = count;
-                }
-            }
+            var (channels, standalonePlaylists) = await UiThread.QueryAsync("library sidebar", ReadSidebarAsync, IsOnUiThread);
 
             Channels.Clear();
             foreach (var channel in channels)
@@ -480,6 +453,40 @@ public partial class LibraryViewModel : ViewModelBase
         {
             _logger.LogError(ex, "Error loading channels");
         }
+    }
+
+    private async Task<(List<Channel> Channels, List<Playlist> Playlists)> ReadSidebarAsync()
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var channels = await context.Channels
+            .AsNoTracking()
+            .OrderBy(c => c.Name)
+            .ToListAsync();
+
+        var standalonePlaylists = await context.Playlists
+            .AsNoTracking()
+            .Where(p => p.ChannelId == null)
+            .OrderBy(p => p.Name)
+            .ToListAsync();
+
+        if (standalonePlaylists.Count > 0)
+        {
+            var playlistIds = standalonePlaylists.Select(p => p.Id).ToList();
+            var counts = await context.PlaylistVideos
+                .AsNoTracking()
+                .Where(pv => playlistIds.Contains(pv.PlaylistId))
+                .GroupBy(pv => pv.PlaylistId)
+                .Select(g => new { PlaylistId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.PlaylistId, x => x.Count);
+
+            foreach (var playlist in standalonePlaylists)
+            {
+                if (counts.TryGetValue(playlist.Id, out var count))
+                    playlist.VideoCount = count;
+            }
+        }
+
+        return (channels, standalonePlaylists);
     }
 
     partial void OnSelectedChannelChanged(Channel? value)

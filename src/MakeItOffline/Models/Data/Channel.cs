@@ -258,7 +258,14 @@ public partial class Channel : ShownObject
 
     /// <summary>True when its picture is saved on this computer; shown first, so it shows offline too.</summary>
     [NotMapped]
-    public bool HasLocalPicture => !string.IsNullOrWhiteSpace(ThumbnailFilePath) && System.IO.File.Exists(ThumbnailFilePath);
+    public bool HasLocalPicture => _hasLocalPicture ??= !string.IsNullOrWhiteSpace(ThumbnailFilePath) && System.IO.File.Exists(ThumbnailFilePath);
+
+    // A row asks several times, on the window's thread, and the drive can be slow
+    private bool? _hasLocalPicture;
+    private bool? _hasLocalBanner;
+
+    partial void OnThumbnailFilePathChanged(string? value) => _hasLocalPicture = null;
+    partial void OnBannerFilePathChanged(string? value) => _hasLocalBanner = null;
 
     /// <summary>True when its picture is only on the web and the channel is not explicitly pinned to a VPN route.</summary>
     [NotMapped]
@@ -276,7 +283,7 @@ public partial class Channel : ShownObject
 
     /// <summary>True when the channel's banner is saved locally on disk.</summary>
     [NotMapped]
-    public bool HasLocalBanner => !string.IsNullOrWhiteSpace(BannerFilePath) && System.IO.File.Exists(BannerFilePath);
+    public bool HasLocalBanner => _hasLocalBanner ??= !string.IsNullOrWhiteSpace(BannerFilePath) && System.IO.File.Exists(BannerFilePath);
 
     /// <summary>True when the channel's banner is only available via HTTP(S) URL and not pinned to a VPN route.</summary>
     [NotMapped]

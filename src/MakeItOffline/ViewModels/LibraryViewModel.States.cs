@@ -176,7 +176,8 @@ public partial class LibraryViewModel
         ChooseShow(show);
     }
 
-    private int _countsVersion;
+    private Task? _counting;
+    private bool _countAgain;
 
     /// <summary>
     /// Whether a load runs on the window's thread, so its database queries move to a background thread. Every finished
@@ -184,17 +185,41 @@ public partial class LibraryViewModel
     /// </summary>
     internal Func<bool> IsOnUiThread { get; set; } = () => UiThread.IsCurrent;
 
-    /// <summary>Counts the system views and the new videos of each channel again.</summary>
-    public async Task RefreshSystemViewCountsAsync()
+    /// <summary>
+    /// Counts the system views and the new videos of each channel again. Asked for again while it counts (downloads that
+    /// finish together), it counts once more afterwards, not once for each.
+    /// </summary>
+    public Task RefreshSystemViewCountsAsync()
+    {
+        if (_counting is { IsCompleted: false } counting)
+        {
+            _countAgain = true;
+            return counting;
+        }
+
+        return _counting = CountAsync();
+
+        async Task CountAsync()
+        {
+            do
+            {
+                _countAgain = false;
+                await CountSystemViewsAsync();
+            }
+            while (_countAgain);
+        }
+    }
+
+    private async Task CountSystemViewsAsync()
     {
         try
         {
-            var version = ++_countsVersion;
             var scope = LibraryShowFilter.Apply(CurrentFilter, LibraryShow.All, DateTime.UtcNow);
             var recentSince = RecentSince();
             var counts = await UiThread.QueryAsync("library view counts", () => _videoRepository.GetSystemViewCountsAsync(scope, recentSince),
                 IsOnUiThread) ?? SystemViewCounts.Empty;
-            if (version != _countsVersion)
+            // The filter may be another one by now
+            if (_countAgain)
                 return;
             SystemViewCounts = counts;
             foreach (var view in SystemViews)

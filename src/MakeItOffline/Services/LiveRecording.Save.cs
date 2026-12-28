@@ -71,24 +71,35 @@ public static partial class LiveRecording
         var joined = await joiner.MuxAsync(picture, sound, target, ffmpegPath);
         if (joined.Success && File.Exists(target) && new FileInfo(target).Length > 0)
         {
-            Delete(picture);
-            Delete(sound);
+            await DeleteAsync(picture);
+            await DeleteAsync(sound);
             return target;
         }
 
         logger.LogWarning("The picture and sound of the recording could not be joined; both files are kept: {Error}", joined.ErrorMessage ?? string.Empty);
-        Delete(target);
+        await DeleteAsync(target);
         return null;
 
-        void Delete(string file)
+        // A virus scanner can hold a file for a moment after it was written
+        async Task DeleteAsync(string file)
         {
-            try
+            for (var attempt = 1; ; attempt++)
             {
-                File.Delete(file);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                logger.LogWarning("Could not delete {File} after joining the recording: {Error}", file, ex.Message);
+                try
+                {
+                    File.Delete(file);
+                    return;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    if (attempt == 5)
+                    {
+                        logger.LogWarning("Could not delete {File} after joining the recording: {Error}", file, ex.Message);
+                        return;
+                    }
+                }
+
+                await Task.Delay(200);
             }
         }
     }

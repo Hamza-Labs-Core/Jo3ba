@@ -289,6 +289,7 @@ public class LocalizationCoverageTests
         ["Services/UiFreezeWatch.cs"] = [],
         ["Services/VideoStateService.cs"] = [],
         ["Services/VpnServerRanking.cs"] = [],
+        ["ViewModels/LibraryViewModel.ChannelPlaylists.cs"] = ["channel playlists"],
         ["ViewModels/LibraryViewModel.FinishedDownloads.cs"] = ["finished library downloads"],
         ["ViewModels/LibraryViewModel.SourceActions.cs"] = [],
         ["ViewModels/LibraryViewModel.States.cs"] = [],

@@ -857,10 +857,13 @@ public partial class VideoRepository : IVideoRepository
     /// The counts of the system views in one pass over the videos. The conditions match
     /// <see cref="Models.LibraryShowFilter"/> and <see cref="QueryAsync"/>; a test checks that they agree.
     /// </summary>
+    /// <summary>The not downloaded videos of the view counts, as <c>IX_Videos_SystemViews</c> holds it: SQLite only uses the same text.</summary>
+    internal const string NotDownloadedSql = "(\"Status\" <> 2 AND (\"FilePath\" IS NULL OR \"FilePath\" = '')) OR \"FileRemovedAt\" IS NOT NULL";
+
     private const string SystemViewCountsSql = """
         SELECT
             COUNT(*) AS "All",
-            COALESCE(SUM(CASE WHEN (v."Status" <> @complete AND (v."FilePath" IS NULL OR v."FilePath" = '')) OR v."FileRemovedAt" IS NOT NULL THEN 1 ELSE 0 END), 0) AS "NotDownloaded",
+            COALESCE(SUM((v."Status" <> 2 AND (v."FilePath" IS NULL OR v."FilePath" = '')) OR v."FileRemovedAt" IS NOT NULL), 0) AS "NotDownloaded",
             COALESCE(SUM(v."IsNew"), 0) AS "New",
             COALESCE(SUM(COALESCE(w."Started", 0)), 0) AS "ContinueWatching",
             COALESCE(SUM(v."IsWatchLater"), 0) AS "WatchLater",
@@ -912,11 +915,10 @@ public partial class VideoRepository : IVideoRepository
         }
 
         var recentSinceParameter = new SqliteParameter("@recentSince", since);
-        var complete = new SqliteParameter("@complete", (int)DownloadStatus.Complete);
         var upcoming = new SqliteParameter("@upcoming", (int)VideoLiveStatus.Upcoming);
         var live = new SqliteParameter("@live", (int)VideoLiveStatus.Live);
         var rows = await context.Database
-            .SqlQueryRaw<SystemViewCountsRow>(SystemViewCountsSql, recentSinceParameter, complete, upcoming, live)
+            .SqlQueryRaw<SystemViewCountsRow>(SystemViewCountsSql, recentSinceParameter, upcoming, live)
             .ToListAsync();
         var row = rows.Single();
         return new Models.SystemViewCounts(row.All, row.New, row.ContinueWatching, row.WatchLater, row.Bookmarks,

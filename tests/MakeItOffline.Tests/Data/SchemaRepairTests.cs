@@ -130,6 +130,7 @@ public sealed class SchemaRepairTests : IDisposable
             old.Videos.Add(new Video { Title = "Existing video", Url = "https://example.org/video", Folder = new Folder { Name = "Existing folder" } });
             await old.SaveChangesAsync();
             await old.Database.ExecuteSqlRawAsync("""
+                DROP INDEX IF EXISTS IX_Videos_Pending;
                 ALTER TABLE Videos DROP COLUMN DontCheck;
                 ALTER TABLE Videos DROP COLUMN DontDownload;
                 ALTER TABLE Folders DROP COLUMN DontCheck;
