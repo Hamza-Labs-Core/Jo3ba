@@ -13,6 +13,7 @@ namespace MakeItOffline.Avalonia.Data.Repositories;
 /// <summary>
 /// Sort options for video queries
 /// </summary>
+/// <remarks>Saved in the settings: add new ones at the end.</remarks>
 public enum VideoSortBy
 {
     DateDownloaded,

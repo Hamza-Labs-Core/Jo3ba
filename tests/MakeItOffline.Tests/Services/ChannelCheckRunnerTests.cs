@@ -411,6 +411,35 @@ public class ChannelCheckRunnerTests
         check.Result.Success.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData(true, 1, true)]
+    [InlineData(true, 0, false)]
+    [InlineData(false, 0, true)]
+    public async Task CheckChannel_ShouldTellTheLibrary_WhenItMayHaveAddedVideos(bool success, int found, bool told)
+    {
+        GivenChannel(7, "Seven", null, new ChannelCheckResult { Success = success, NewVideos = Enumerable.Range(0, found).Select(n => Found($"v{n}")).ToList() });
+        // Other tests check channels at the same time: only calls from this check count
+        var mine = new AsyncLocal<bool> { Value = true };
+        var calls = 0;
+        void Count()
+        {
+            if (mine.Value)
+                Interlocked.Increment(ref calls);
+        }
+
+        ChannelCheckRunner.VideosAdded += Count;
+        try
+        {
+            await _runner.CheckChannelAsync(7, CheckTrigger.User);
+        }
+        finally
+        {
+            ChannelCheckRunner.VideosAdded -= Count;
+        }
+
+        calls.Should().Be(told ? 1 : 0);
+    }
+
     [Fact]
     public async Task CancelledAfterTheListWasRead_ShouldOfferTheVideos_AndQueueNoneOfThem()
     {

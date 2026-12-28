@@ -988,6 +988,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _backgroundJobService = backgroundJobService;
         _backgroundJobService.TrackDownloads(downloadQueueManager, action => Dispatcher.UIThread.Post(action));
         _libraryViewModel.WatchDownloads(downloadQueueManager);
+        _libraryViewModel.WatchChecks();
         _statusBarViewModel = _backgroundJobService.StatusBarViewModel;
 
         // The status bar shows the download drive's free space when it gets low (read off the UI thread every minute)

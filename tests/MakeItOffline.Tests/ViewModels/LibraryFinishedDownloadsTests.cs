@@ -106,6 +106,53 @@ public sealed class LibraryFinishedDownloadsTests : IDisposable
     }
 
     [Fact]
+    public async Task VideoFoundByACheck_ShowsWithoutRefresh_WhereTheSortPutsIt()
+    {
+        await AddAsync(1, 3);
+        var library = await OpenAsync(new AppSettings { LibrarySort = VideoSortBy.UploadDate });
+        await using (var context = _factory.CreateDbContext())
+        {
+            context.Videos.Add(new Video
+            {
+                Url = Url(9),
+                Title = "video 009",
+                Status = DownloadStatus.Queued,
+                ListedDate = Start,
+                FoundAt = Start,
+                CreatedAt = Start
+            });
+            await context.SaveChangesAsync();
+        }
+
+        await library.ShowFoundVideosAsync();
+        await TestWait.ForIdleAsync(library);
+
+        library.Videos.Should().HaveCount(4);
+        library.Videos[0].Title.Should().Be("video 009", "it is the only one with an upload date");
+        library.TotalCount.Should().Be(4);
+        library.SystemViewCounts.All.Should().Be(4);
+    }
+
+    [Fact]
+    public async Task ChosenSort_IsKeptForTheNextStart_ButNotTheOneOfASearch()
+    {
+        await AddAsync(1, 3);
+        var settings = new AppSettings();
+        var library = await OpenAsync(settings);
+        library.SelectedSort = VideoSortBy.UploadDate;
+        library.SortDescending = false;
+        await TestWait.ForIdleAsync(library);
+        library.SearchQuery = "video";
+        await TestWait.ForIdleAsync(library);
+        library.SelectedSort.Should().Be(VideoSortBy.Relevance);
+
+        var next = await OpenAsync(settings);
+
+        next.SelectedSort.Should().Be(VideoSortBy.UploadDate);
+        next.SortDescending.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task FinishedDownload_KeepsRowsPageSelectionInspectorAndRename_AndDoesNotScroll()
     {
         await AddAsync(1, 60);
