@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.53.
+This guide covers Jo3ba 1.0.0-beta.54.
 
 ## Contents
 
@@ -1097,6 +1097,9 @@ auto-download or **Download All**.
 - **End a recording after** (**Settings → Subscriptions**) sets how many minutes a recording may receive nothing before it
   is ended and saved, like one whose stream ended. Waiting for a stream to start does not count.
 - **When a stream ends** decides whether the finished video is downloaded afterwards.
+- A premiere that has aired is an ordinary video. It downloads by itself like any new video when its channel or playlist
+  has auto-download on, whatever **When a stream ends** says. Off for that video under **Alerts and recording…** still
+  keeps it from downloading.
 - **Record from the beginning** works on some sites only (for example YouTube) and can use a lot of disk space.
 
 **Kick, Twitch and other live sites.** Recording goes through yt-dlp, which reads live streams from many sites,

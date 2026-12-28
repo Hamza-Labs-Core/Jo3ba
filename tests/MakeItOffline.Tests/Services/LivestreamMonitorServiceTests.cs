@@ -477,6 +477,75 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
         (await _videos.GetWatchedLivestreamsAsync(50)).Should().BeEmpty();
     }
 
+    private LivestreamMonitorService MonitorWithAutoDownload(ISubscriptionService check)
+    {
+        _subscriptions.Setup(s => s.GetChannelByIdAsync(It.IsAny<int>())).Returns((int id) => _channels.GetByIdAsync(id));
+        return new LivestreamMonitorService(_videos, check, _notifications.Object, _recorder.Object, _queue.Object, _settings,
+            () => _now, title => new RecordingLog(title, _operations), Browser(), null,
+            new AutoDownloadService(_subscriptions.Object, _queue.Object, Mock.Of<IPlaylistRepository>(), null, _settings));
+    }
+
+    private int TimesQueued(Video video) => _queue.Invocations.Count(i =>
+        i.Method.Name == nameof(IDownloadQueueManager.AddToQueueAsync) && Equals(i.Arguments[0], video.Url));
+
+    [Theory]
+    [InlineData(true, false, null, StreamEndAction.Automatic, 1)]
+    [InlineData(true, false, null, StreamEndAction.DoNothing, 1)]
+    [InlineData(false, false, null, StreamEndAction.Automatic, 0)]
+    [InlineData(false, false, null, StreamEndAction.DownloadFinished, 1)]
+    [InlineData(true, true, null, StreamEndAction.DownloadFinished, 0)]
+    [InlineData(true, false, false, StreamEndAction.Automatic, 0)]
+    [InlineData(false, false, true, StreamEndAction.DoNothing, 1)]
+    public async Task PremiereThatHasAired_DownloadsLikeANewVideo(bool autoDownload, bool dontDownload, bool? choice, StreamEndAction whenEnded, int queued)
+    {
+        _settings.Livestreams.WhenStreamEnds = whenEnded;
+        var video = await AddStreamAsync(VideoLiveStatus.Upcoming, "premiere001", autoDownload, dontDownload: dontDownload);
+        await _videos.SetLivestreamActionsAsync(video.Id, LivestreamActions.Default with { DownloadWhenEnded = choice });
+        Answer(video, LiveStatus.NotLive);
+        using var monitor = MonitorWithAutoDownload(_subscriptions.Object);
+
+        await monitor.CheckNowAsync();
+        await monitor.CheckNowAsync();
+
+        TimesQueued(video).Should().Be(queued);
+        (await ReloadAsync(video)).LiveStatus.Should().Be(VideoLiveStatus.NotLive);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ChannelCheckThatSeesTheAiredPremiereFirst_DownloadsItOnce(bool watch)
+    {
+        _settings.Livestreams.Watch = watch;
+        var video = await AddStreamAsync(VideoLiveStatus.Upcoming, "premiere002", autoDownload: true);
+        var check = CheckSeeing(video, LiveStatus.NotLive);
+        using var monitor = MonitorWithAutoDownload(check);
+
+        await check.CheckChannelForNewVideosAsync(video.ChannelId!.Value);
+        await monitor.LastChange;
+        await check.CheckChannelForNewVideosAsync(video.ChannelId!.Value);
+        await monitor.LastChange;
+
+        TimesQueued(video).Should().Be(1);
+        (await ReloadAsync(video)).LiveStatus.Should().Be(VideoLiveStatus.NotLive);
+    }
+
+    [Theory]
+    [InlineData(VideoLiveStatus.Upcoming)]
+    [InlineData(VideoLiveStatus.Live)]
+    public async Task ChannelListWithoutAStatus_LeavesTheStreamToTheWatcher(VideoLiveStatus status)
+    {
+        var video = await AddStreamAsync(status, "nostatus001", autoDownload: true);
+        var check = CheckSeeing(video, LiveStatus.None);
+        using var monitor = MonitorWithAutoDownload(check);
+
+        await check.CheckChannelForNewVideosAsync(video.ChannelId!.Value);
+        await monitor.LastChange;
+
+        (await ReloadAsync(video)).LiveStatus.Should().Be(status);
+        TimesQueued(video).Should().Be(0);
+    }
+
     [Fact]
     public async Task NotificationsOff_ShouldStillUpdateTheStatusButShowNothing()
     {

@@ -36,7 +36,7 @@ public partial class LibraryViewModel
             async (title, renameFile) =>
             {
                 var result = await CreateLibraryRename().RenameVideoAsync(video.Id, title, renameFile);
-                await RefreshCurrentPageAsync();
+                await UpdateRowsAsync([video.Id]);
                 ShowResult(result.FilesRenamed > 0
                     ? result.FilesRenamed == 1
                         ? Loc.F("Rename.RenamedWithOneFile", result.Title)

@@ -110,6 +110,6 @@ public partial class LibraryViewModel
         }
 
         await LoadTagsAsync();
-        await LoadPageAsync(CurrentPage);
+        await UpdateRowsAsync([choice.VideoId]);
     }
 }

@@ -29,6 +29,12 @@ public partial class LibraryViewModel
     /// <summary>The addresses of finished downloads whose rows still show them as they were.</summary>
     private readonly HashSet<string> _finishedUrls = [];
 
+    /// <summary>Videos that were marked or edited and whose rows still show them as they were.</summary>
+    private readonly HashSet<int> _changedIds = [];
+
+    /// <summary>Counts the readings: only the newest one changes the list.</summary>
+    private int _mergeVersion;
+
     /// <summary>Ends the pause before the next reading.</summary>
     private readonly SemaphoreSlim _readNow = new(0, 1);
 
@@ -104,6 +110,29 @@ public partial class LibraryViewModel
         await RefreshSystemViewCountsAsync();
     }
 
+    /// <summary>
+    /// Shows what marking or editing changed, without loading the list again: the rows of <paramref name="ids"/> (all
+    /// rows when not given) show their videos as they are saved now, and videos that no longer belong to the view leave
+    /// it. The other rows, the place in the list and the selection stay.
+    /// </summary>
+    internal async Task UpdateRowsAsync(IEnumerable<int>? ids = null)
+    {
+        if (IsLoading)
+        {
+            // The load that runs may have read the rows before the change
+            await LoadPageAsync(CurrentPage);
+            return;
+        }
+
+        _changedIds.UnionWith(ids ?? Videos.Select(v => v.Id));
+        _missesDownloads = true;
+        if (IsShown)
+            await MergePageAsync();
+        // The list was in use or changed meanwhile: the rows are updated as soon as that ends
+        AddWaitingDownloadsNow();
+        await RefreshSystemViewCountsAsync();
+    }
+
     private async Task AddFinishedDownloadsAsync(TimeSpan wait)
     {
         if (_isAddingDownloads)
@@ -142,6 +171,8 @@ public partial class LibraryViewModel
     {
         _missesDownloads = false;
         var finished = _finishedUrls.ToHashSet();
+        var changed = _changedIds.ToHashSet();
+        var version = ++_mergeVersion;
         try
         {
             var filter = CurrentFilter;
@@ -162,7 +193,7 @@ public partial class LibraryViewModel
                 return (total, rows, chosenId is { } id && rows.All(v => v.Id != id) ? await _videoRepository.GetByIdAsync(id) : null);
             }, IsOnUiThread);
 
-            if (IsBusyLoading || !IsShown || IsListInUse() || chosenId != SelectedVideo?.Id || generation != _feedGeneration || nextChunk != _nextChunkOffset || loaded != Videos.Count)
+            if (version != _mergeVersion || IsBusyLoading || !IsShown || IsListInUse() || chosenId != SelectedVideo?.Id || generation != _feedGeneration || nextChunk != _nextChunkOffset || loaded != Videos.Count)
             {
                 // The list changed or was taken in use while it was read
                 _missesDownloads = true;
@@ -177,12 +208,14 @@ public partial class LibraryViewModel
             }
 
             DownloadsAdding?.Invoke(this, EventArgs.Empty);
-            var moved = MergeRows(videos, chosen, finished);
+            var moved = MergeRows(videos, chosen, finished, changed);
             _finishedUrls.ExceptWith(finished);
+            _changedIds.ExceptWith(changed);
             DownloadsAdded?.Invoke(this, moved);
             TotalCount = count;
             TotalPages = Math.Max(1, (int)Math.Ceiling((double)count / pageSize));
             LoadedCount = Videos.Count;
+            UpdatePaginationCommands();
             UpdateSearchStopped(filter.SearchText);
             if (continuous)
             {
@@ -193,12 +226,12 @@ public partial class LibraryViewModel
             }
 
             NotifyContinuousScrollStateChanged();
-            _logger.LogInformation("Finished downloads added to the open Library: {Count} of {Total} videos on page {Page}",
-                Videos.Count, count, page);
+            _logger.LogInformation("Library rows updated in place: {Count} of {Total} videos on page {Page}, Finished={Finished}, Changed={Changed}",
+                Videos.Count, count, page, finished.Count, changed.Count);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Could not add finished downloads to the open Library");
+            _logger.LogError(ex, "Could not update the rows of the open Library");
         }
     }
 
@@ -206,9 +239,10 @@ public partial class LibraryViewModel
     /// Makes the list show <paramref name="videos"/>, keeping the rows it has already, except those of
     /// <paramref name="finished"/> downloads, which are new and go where the order puts them. The chosen video stays, as
     /// the last row, when it is not among them, so that the Inspector keeps showing it: <paramref name="chosenNow"/> is it
-    /// as it is saved now. Returns the videos of the finished rows.
+    /// as it is saved now. The rows of <paramref name="changed"/> videos are replaced where they are, or leave when the view no
+    /// longer has them, chosen or not. Returns the videos of the finished rows.
     /// </summary>
-    private HashSet<int> MergeRows(IReadOnlyList<Video> videos, Video? chosenNow, HashSet<string> finished)
+    private HashSet<int> MergeRows(IReadOnlyList<Video> videos, Video? chosenNow, HashSet<string> finished, HashSet<int> changed)
     {
         var chosen = SelectedVideo;
         var wanted = videos.ToDictionary(v => v.Id);
@@ -223,6 +257,18 @@ public partial class LibraryViewModel
                 var isFinished = finished.Contains(row.Url);
                 if (isFinished)
                     moved.Add(row.Id);
+                if (!isFinished && changed.Contains(row.Id))
+                {
+                    var isChosen = row.Id == chosen?.Id;
+                    if (wanted.TryGetValue(row.Id, out var now))
+                        Videos[i] = now;
+                    else
+                        Videos.RemoveAt(i);
+                    if (isChosen)
+                        chosen = now;
+                    continue;
+                }
+
                 if (!wanted.ContainsKey(row.Id) && row.Id == chosen?.Id)
                 {
                     if (isFinished && chosenNow != null)
@@ -251,7 +297,7 @@ public partial class LibraryViewModel
 
             for (var i = 0; i < SelectedVideos.Count; i++)
             {
-                if (finished.Contains(SelectedVideos[i].Url) && wanted.TryGetValue(SelectedVideos[i].Id, out var saved))
+                if ((finished.Contains(SelectedVideos[i].Url) || changed.Contains(SelectedVideos[i].Id)) && wanted.TryGetValue(SelectedVideos[i].Id, out var saved))
                     SelectedVideos[i] = saved;
             }
         }

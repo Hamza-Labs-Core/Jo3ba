@@ -111,7 +111,7 @@ public partial class LibraryViewModel
             return;
         }
 
-        await LoadPageAsync(CurrentPage);
+        await UpdateRowsAsync(fresh.Concat(waiting));
     }
 
     /// <summary>The selected videos with a file, in the order they were selected; says so when there are none.</summary>

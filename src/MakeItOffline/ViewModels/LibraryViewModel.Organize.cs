@@ -166,7 +166,7 @@ public partial class LibraryViewModel
         TagEditor = null;
         _logger.LogInformation("Tag editor closed");
         await LoadTagsAsync();
-        await LoadPageAsync(CurrentPage);
+        await UpdateRowsAsync();
     }
 
     /// <summary>Opens the Manage tags dialog: rename, recolour and delete tags.</summary>
@@ -178,7 +178,7 @@ public partial class LibraryViewModel
         manager.TagsChanged += async (_, _) =>
         {
             await LoadTagsAsync();
-            await LoadPageAsync(CurrentPage);
+            await UpdateRowsAsync();
         };
         TagManager = manager;
         _logger.LogInformation("Opened the tag manager with {Count} tags", manager.Tags.Count);
@@ -507,7 +507,7 @@ public partial class LibraryViewModel
         }
 
         await LoadCollectionsAsync();
-        await LoadPageAsync(CurrentPage);
+        await UpdateRowsAsync(ids);
     }
 
     private bool CanConfirmAddToCollection() => PickedCollection != null;
@@ -543,7 +543,7 @@ public partial class LibraryViewModel
         }
 
         await LoadCollectionsAsync();
-        await LoadPageAsync(CurrentPage);
+        await UpdateRowsAsync(ids);
     }
 
     private static string CountVideos(int count) => count == 1 ? Loc.T("Library.T1Video") : Loc.F("Library.CountVideos", count);

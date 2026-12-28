@@ -69,6 +69,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
     private readonly Func<DateTime> _utcNow;
     private readonly Func<string, IOperationLog> _operationLog;
     private readonly LivestreamBrowser _browser;
+    private readonly AutoDownloadService? _autoDownload;
     private readonly ILivestreamAlarm _alarm;
     private readonly ILoggerService _logger;
     private readonly SemaphoreSlim _tick = new(1, 1);
@@ -84,8 +85,9 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         IDownloadQueueManager queue,
         AppSettings settings,
         ILivestreamAlarm alarm,
-        LivestreamBrowser browser)
-        : this(videos, subscriptions, notifications, recorder, queue, settings, null, null, browser, alarm)
+        LivestreamBrowser browser,
+        AutoDownloadService autoDownload)
+        : this(videos, subscriptions, notifications, recorder, queue, settings, null, null, browser, alarm, autoDownload)
     {
     }
 
@@ -99,7 +101,8 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         Func<DateTime>? utcNow,
         Func<string, IOperationLog>? operationLog,
         LivestreamBrowser browser,
-        ILivestreamAlarm? alarm = null)
+        ILivestreamAlarm? alarm = null,
+        AutoDownloadService? autoDownload = null)
     {
         _videos = videos;
         _subscriptions = subscriptions;
@@ -110,6 +113,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         _utcNow = utcNow ?? (() => DateTime.UtcNow);
         _operationLog = operationLog ?? (title => QueueOperationLog.Start(title, OperationType.Check));
         _browser = browser;
+        _autoDownload = autoDownload;
         // Tests that give no alarm hear nothing
         _alarm = alarm ?? SilentAlarm.Instance;
         _logger = LoggerService.ForContext<LivestreamMonitorService>();
@@ -225,7 +229,9 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
     /// </summary>
     private async Task HandleChangeAsync(LivestreamChange change)
     {
-        if (!Settings.Watch)
+        // An aired premiere is an ordinary new video: it downloads also when streams are not watched
+        var premiereAired = change is { From: VideoLiveStatus.Upcoming, To: VideoLiveStatus.NotLive };
+        if (!Settings.Watch && !premiereAired)
             return;
 
         try
@@ -240,7 +246,9 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
                 }
 
                 var tick = new Tick();
-                if (change is { From: VideoLiveStatus.Upcoming, To: VideoLiveStatus.Live })
+                if (premiereAired)
+                    await PremiereAiredAsync(video, tick);
+                else if (change is { From: VideoLiveStatus.Upcoming, To: VideoLiveStatus.Live })
                     await StartedAsync(video, tick);
                 else if (change.From is VideoLiveStatus.Upcoming or VideoLiveStatus.Live && LiveStatusText.IsFinished(change.To))
                     await FinishedAsync(video, change.To, tick);
@@ -380,10 +388,8 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
 
                 break;
             case (VideoLiveStatus.Upcoming, VideoLiveStatus.NotLive):
-                await SaveStatusAsync(video, VideoLiveStatus.NotLive, null);
-                tick.GaveUp++;
-                tick.Lines.Add($"  NOT A STREAM: {video.Title}: no longer watched");
-                _logger.LogInformation("No longer a stream, watching stops: {Url}", video.Url);
+                if (await SaveStatusAsync(video, VideoLiveStatus.NotLive, null))
+                    await PremiereAiredAsync(video, tick);
                 break;
             default:
                 tick.Lines.Add($"  {LiveStatusText.CheckLabel(status, startsAt ?? video.LiveStartsAt) ?? status.ToString().ToUpperInvariant()}: {video.Title}");
@@ -391,6 +397,37 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
                     await SaveStatusAsync(video, video.LiveStatus, startsAt);
                 break;
         }
+    }
+
+    /// <summary>
+    /// A premiere has aired: sites then report an ordinary video, not a finished stream. It downloads like a video a
+    /// check just found, by the rules and the auto-download of its channel or playlist. A choice for this stream, and
+    /// "download the finished video" in Settings, go before that.
+    /// </summary>
+    private async Task PremiereAiredAsync(Video video, Tick tick)
+    {
+        tick.Ended++;
+        var download = video.LiveDownloadOverride ??
+                       (Settings.WhenStreamEnds == StreamEndAction.DownloadFinished && !video.SkipAutomaticDownload &&
+                        video.Channel is not { DontDownload: true } ? true : null);
+        var queued = 0;
+        if (video.LiveRecording is LiveRecordingState.Complete or LiveRecordingState.Recording)
+        {
+            tick.Lines.Add($"  AIRED: {video.Title}: it was recorded");
+        }
+        else if (download == true)
+        {
+            await _queue.AddToQueueAsync(video.Url, Models.DownloadPriority.Normal, video.Channel?.VpnRoute);
+            queued = 1;
+        }
+        else if (download == null && _autoDownload != null)
+        {
+            queued = await _autoDownload.QueueVideosForAutoDownloadAsync([video]);
+        }
+
+        tick.Queued += queued;
+        tick.Lines.Add(queued > 0 ? $"  QUEUED: {video.Title}: it has aired" : $"  AIRED: {video.Title}: now an ordinary video, not downloaded by itself");
+        _logger.LogInformation("Now an ordinary video, watching stops: {Url}, Queued={Queued}, Choice={Choice}", video.Url, queued, download);
     }
 
     private async Task StillUpcomingAsync(Video video, DateTime? startsAt, DateTime now, Tick tick)

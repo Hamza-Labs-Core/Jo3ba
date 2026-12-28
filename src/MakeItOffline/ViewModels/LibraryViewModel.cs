@@ -336,7 +336,7 @@ public partial class LibraryViewModel : ViewModelBase
         };
         FolderTreeViewModel.SelectedFolderChanged += OnLibraryFolderChosen;
         FolderTreeViewModel.SourceChosen += OnLibraryFolderSourceChosen;
-        FolderTreeViewModel.ContentChanged += (_, _) => _ = LoadPageAsync(CurrentPage);
+        FolderTreeViewModel.ContentChanged += (_, _) => _ = UpdateRowsAsync();
         FolderTreeViewModel.ExportRequested += (_, folder) => _ = ExportLibraryFolderAsync(folder);
         FolderTreeViewModel.ExportSourceRequested += (_, source) => _ = ExportLibraryFolderSourceAsync(source);
         FolderTreeViewModel.DetailsRequested += (_, folder) => _ = ShowLibraryFolderDetailsAsync(folder);
@@ -732,6 +732,7 @@ public partial class LibraryViewModel : ViewModelBase
         {
             Videos.Clear();
             _missesDownloads = false;
+            _changedIds.Clear();
             _finishedUrls.Clear();
             var skip = (effectivePage - 1) * PageSize;
 
@@ -1369,7 +1370,7 @@ public partial class LibraryViewModel : ViewModelBase
             if (tagsChanged || viewModel.Changed)
             {
                 await LoadTagsAsync();
-                await LoadPageAsync(CurrentPage);
+                await UpdateRowsAsync([video.Id]);
             }
 
             _logger.LogDebug("Showed details dialog for video: {Title}", video.Title);
@@ -1466,7 +1467,7 @@ public partial class LibraryViewModel : ViewModelBase
         if (!await new FavoriteContainers(_contextFactory).SetAsync(FavoriteContainerKind.Channel, channel.Id, next))
             return;
         channel.IsFavorite = next;
-        await LoadPageAsync(CurrentPage);
+        await UpdateRowsAsync();
     }
 
     [RelayCommand]
@@ -1901,7 +1902,7 @@ public partial class LibraryViewModel : ViewModelBase
 
         if (FolderTreeViewModel != null)
             await FolderTreeViewModel.RefreshCountsAsync();
-        await LoadPageAsync(CurrentPage);
+        await UpdateRowsAsync(videoIds);
     }
 
     /// <summary>"Show: Archived": only archived (kept) videos.</summary>
@@ -1943,7 +1944,7 @@ public partial class LibraryViewModel : ViewModelBase
             ShowResult(Loc.F("Library.CouldNotChangeTheArchive", ex.Message), isError: true);
         }
 
-        await LoadPageAsync(CurrentPage);
+        await UpdateRowsAsync(ids);
     }
 
     /// <summary>Marks one video (from its menu) or the selected videos (from the toolbar) as watched.</summary>
@@ -1972,7 +1973,7 @@ public partial class LibraryViewModel : ViewModelBase
         if (!await new FavoriteContainers(_contextFactory).SetAsync(FavoriteContainerKind.Playlist, playlist.Id, next))
             return;
         playlist.IsFavorite = next;
-        await LoadPageAsync(CurrentPage);
+        await UpdateRowsAsync();
     }
 
     private async Task SetDownloadedAsync(Video? video, bool downloaded)
@@ -1997,7 +1998,7 @@ public partial class LibraryViewModel : ViewModelBase
             ShowResult(Loc.F("Library.CouldNotMarkTheVideos", state, ex.Message), isError: true);
         }
 
-        await LoadPageAsync(CurrentPage);
+        await UpdateRowsAsync(ids);
     }
 
     private async Task SetWatchedAsync(Video? video, bool watched)
@@ -2022,7 +2023,7 @@ public partial class LibraryViewModel : ViewModelBase
             ShowResult(Loc.F("Library.CouldNotMarkTheVideos", state, ex.Message), isError: true);
         }
 
-        await LoadPageAsync(CurrentPage);
+        await UpdateRowsAsync(ids);
     }
 
     /// <summary>Loads the shown page again. After playback, <see cref="UpdatePlayedRowsAsync"/> keeps the list instead.</summary>

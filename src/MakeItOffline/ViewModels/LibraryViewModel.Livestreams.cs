@@ -159,7 +159,7 @@ public partial class LibraryViewModel
             _logger.LogInformation("All livestream alerts cancelled: Streams={Count}", count);
             ShowResult(count == 0 ? Loc.T("Library.NoStreamAlerts") : Loc.F("Library.StreamAlertsCancelled", count));
             if (count > 0)
-                await LoadPageAsync(CurrentPage);
+                await UpdateRowsAsync();
         }
         catch (Exception ex)
         {
@@ -217,7 +217,7 @@ public partial class LibraryViewModel
             ShowResult(Loc.F("Library.StreamChoicesNotSaved", ex.Message), isError: true);
         }
 
-        await LoadPageAsync(CurrentPage);
+        await UpdateRowsAsync(ids);
     }
 
     /// <summary>Keeps what an interrupted recording left as the video's file.</summary>
@@ -274,7 +274,7 @@ public partial class LibraryViewModel
         _logger.LogInformation("Finished {Kept} of {Count} selected recordings", kept, videos.Count);
         SelectedVideos.Clear();
         ShowResult(error ?? Loc.F("Library.RecordingsKept", kept, videos.Count), isError: error != null || kept == 0);
-        await LoadPageAsync(CurrentPage);
+        await UpdateRowsAsync(videos.Select(v => v.Id));
     }
 
     /// <summary>Shows the video as it is saved now in its row.</summary>
@@ -394,6 +394,6 @@ public partial class LibraryViewModel
             IsRefreshingMetadata = false;
         }
 
-        await LoadPageAsync(CurrentPage);
+        await UpdateRowsAsync(ids);
     }
 }

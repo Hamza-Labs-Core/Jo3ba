@@ -81,8 +81,7 @@ public partial class LibraryViewModel
             if (!viewModel.Changed)
                 return;
 
-            await RefreshCurrentPageAsync();
-            await RefreshSystemViewCountsAsync();
+            await UpdateRowsAsync([video.Id]);
             ShowResult(viewModel.StatusText);
         }
         catch (Exception ex)

@@ -383,7 +383,7 @@ public partial class LibraryViewModel
         await LoadPageAsync(1);
     }
 
-    /// <summary>Changes a mark on one video or the selected ones, shows what happened, and loads the page again.</summary>
+    /// <summary>Changes a mark on one video or the selected ones, shows what happened, and updates their rows.</summary>
     private async Task ChangeMarkAsync(Video? video, string state, Func<string, string> done, Func<IReadOnlyCollection<int>, Task<int>> change)
     {
         var ids = video != null ? [video.Id] : SelectedVideos.Select(v => v.Id).ToList();
@@ -408,6 +408,6 @@ public partial class LibraryViewModel
             ShowResult(Loc.F("Library.CouldNotMarkTheVideos", state, ex.Message), isError: true);
         }
 
-        await LoadPageAsync(CurrentPage);
+        await UpdateRowsAsync(ids);
     }
 }
