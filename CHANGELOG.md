@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.51] - 2026-12-28
+
+### Changed
+
+- The Library no longer reloads when the player closes. It emptied the list, read it again and went back to the top. Now
+  only the rows of the videos you played change, with the counts in the sidebar; the list, your place in it and the
+  selection stay. This also holds for **Play All**, **Shuffle**, another player, and videos played from the queue or the
+  duplicates list.
+- A video that no longer belongs to the open view after you watched it, such as in **New**, stays there, marked as
+  watched, until you change the view or refresh.
+
 ## [1.0.0-beta.50] - 2026-12-27
 
 ### Changed

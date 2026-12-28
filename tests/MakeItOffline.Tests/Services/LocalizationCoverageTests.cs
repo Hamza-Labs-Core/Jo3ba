@@ -291,6 +291,7 @@ public class LocalizationCoverageTests
         ["Services/VpnServerRanking.cs"] = [],
         ["ViewModels/LibraryViewModel.ChannelPlaylists.cs"] = ["channel playlists"],
         ["ViewModels/LibraryViewModel.FinishedDownloads.cs"] = ["finished library downloads"],
+        ["ViewModels/LibraryViewModel.Playback.cs"] = ["played library videos"],
         ["ViewModels/LibraryViewModel.SourceActions.cs"] = [],
         ["ViewModels/LibraryViewModel.States.cs"] = [],
         ["ViewModels/LibraryViewModel.cs"] = [],

@@ -121,7 +121,7 @@ public partial class LibraryView : UserControl
                     await VideoPlayback.PlayAsync(owner, queue, startIndex);
             }
             if (request == _playRequest)
-                await library.RefreshCurrentPageAsync();
+                await library.UpdatePlayedRowsAsync();
         }
         catch (Exception ex)
         {
@@ -180,7 +180,7 @@ public partial class LibraryView : UserControl
 
                 await VideoPlayback.PlayAsync(owner, queue, startIndex: 0, shuffle: shuffle, playAll: true);
                 if (request == _playRequest)
-                    await library.RefreshCurrentPageAsync();
+                    await library.UpdatePlayedRowsAsync();
             }
         }
         catch (Exception ex)
@@ -275,7 +275,7 @@ public partial class LibraryView : UserControl
             if (videos.Count > 0 && request == _playRequest)
                 await VideoPlayback.PlayAsync(owner, videos, playAll: true);
             if (request == _playRequest)
-                await library.RefreshCurrentPageAsync();
+                await library.UpdatePlayedRowsAsync();
         }
         catch (Exception ex)
         {
@@ -312,7 +312,7 @@ public partial class LibraryView : UserControl
             else if (start?.Downloaded is { } downloaded)
                 await PlayerWindow.ShowAsync(owner, downloaded);
             if (request == _playRequest)
-                await library.RefreshCurrentPageAsync();
+                await library.UpdatePlayedRowsAsync();
         }
         catch (Exception ex)
         {

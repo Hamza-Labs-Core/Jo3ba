@@ -164,6 +164,41 @@ public sealed class LibraryFinishedDownloadsScrollTests : IDisposable
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public Task AfterPlayback_OnlyTheRowChanges_AndTheListStaysInPlace(bool gallery) => WithViewAsync(gallery, async (library, view, _, rows) =>
+    {
+        var scroll = gallery ? view.FindControl<ScrollViewer>("GalleryScrollViewer")! : (ScrollViewer)((ListBox)rows).Scroll!;
+        var before = TopRow(rows, scroll);
+        var place = scroll.Offset;
+        place.Y.Should().BeGreaterThan(0);
+        // Played, then scrolled away from it
+        library.SelectedVideo = library.Videos[0];
+        await SettleAsync(library);
+        scroll.Offset = place;
+        await SettleAsync(library);
+        var playedId = library.Videos[0].Id;
+        await using (var context = _factory.CreateDbContext())
+        {
+            context.WatchHistories.Add(new WatchHistory { VideoId = playedId, IsWatched = true, PercentComplete = 100, LastWatchedAt = DateTime.UtcNow });
+            await context.SaveChangesAsync();
+        }
+        var others = library.Videos.Skip(1).ToList();
+        var smallest = library.Videos.Count;
+        library.Videos.CollectionChanged += (_, _) => smallest = Math.Min(smallest, library.Videos.Count);
+
+        await library.UpdatePlayedRowsAsync();
+        await SettleAsync(library);
+
+        smallest.Should().Be(100, "the list is never emptied");
+        library.Videos[0].IsWatched.Should().BeTrue();
+        library.SelectedVideo.Should().BeSameAs(library.Videos[0]);
+        library.Videos.Skip(1).Should().Equal(others);
+        scroll.Offset.Y.Should().BeApproximately(place.Y, 1);
+        TopRow(rows, scroll).Title.Should().Be(before.Title);
+    });
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public Task OpenMenu_StaysOpen_AndTheDownloadIsAddedWhenItCloses(bool gallery) => WithViewAsync(gallery, async (library, _, window, rows) =>
     {
         var owner = rows.GetVisualDescendants().OfType<Control>().Where(c => c.ContextMenu != null)
