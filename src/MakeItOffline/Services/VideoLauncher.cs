@@ -88,8 +88,7 @@ public sealed class VideoLauncher
         var length = 0;
         foreach (var video in order)
         {
-            var path = VideoPlayerService.ResolveVideoFilePath(video.FilePath, _settings.DownloadFolder);
-            if (path == null || !_fileExists(path))
+            if (VideoPlayerService.FindPlayableFile(video.FilePath, _settings.DownloadFolder, _fileExists) is not { } path)
                 continue;
             if (files.Count > 0 && (files.Count >= MaxFiles || length + path.Length + 3 > MaxCommandLength))
                 break;

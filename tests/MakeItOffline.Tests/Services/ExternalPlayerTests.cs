@@ -363,6 +363,27 @@ public class VideoLauncherTests
     }
 
     [Fact]
+    public void AFileConvertedElsewhere_ShouldBeFoundByItsName()
+    {
+        var folder = Directory.CreateTempSubdirectory("jo3ba-play-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "Talk.mkv"), "video");
+            File.WriteAllText(Path.Combine(folder, "Talk.jpg"), "picture");
+            File.WriteAllText(Path.Combine(folder, "Other.mp4"), "video");
+
+            VideoPlayerService.FindPlayableFile("Talk.mp4", folder).Should().Be(Path.Combine(folder, "Talk.mkv"));
+            VideoPlayerService.FindPlayableFile("Other.mp4", folder).Should().Be(Path.Combine(folder, "Other.mp4"));
+            VideoPlayerService.FindPlayableFile("Gone.mp4", folder).Should().BeNull();
+            VideoPlayerService.FindPlayableFile(null, folder).Should().BeNull();
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
     public async Task Play_ShouldSayWhenTheFileIsMissing()
     {
         (await Create(External()).PlayAsync([MakeVideo(9)])).Should().Contain("missing");

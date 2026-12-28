@@ -762,8 +762,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     }
 
     /// <summary>
-    /// Set by Pause all: new and queued downloads wait until the user resumes, instead of taking the slots the
-    /// paused downloads freed. Cleared by Resume all, Start queue, or resuming or retrying a download.
+    /// Set by Pause all and Stop queue: new and queued downloads wait until the user resumes, instead of starting the
+    /// queue again or taking the slots the paused downloads freed. Cleared by Resume all, Start queue, or resuming or retrying a download.
     /// </summary>
     private volatile bool _pausedByUser;
 
@@ -815,6 +815,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
 
     public async Task StopQueueAsync()
     {
+        // Also when nothing runs: a video that a check finds later must not start the queue
+        _pausedByUser = true;
         if (!_isProcessing)
             return;
 

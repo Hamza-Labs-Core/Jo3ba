@@ -16,6 +16,8 @@ public sealed record TartubeFolderNode(int DbId, string Name, int? ParentDbId, i
     public bool DontDownload { get; init; }
     public bool AlwaysSimulate { get; init; }
     public bool DontAddVideos { get; init; }
+    public bool IsFavorite { get; init; }
+    public bool IsHidden { get; init; }
 }
 
 /// <summary>
@@ -119,7 +121,7 @@ public sealed class TartubeFolderTree
             if (item.IsFolder)
             {
                 var name = string.IsNullOrWhiteSpace(item.Name) ? item.Nickname ?? string.Empty : item.Name;
-                var isSkipped = insideSkipped || skip.Contains(name) || string.IsNullOrWhiteSpace(name);
+                var isSkipped = insideSkipped || skip.Contains(name) || string.IsNullOrWhiteSpace(name) || IsSystemFolder(item);
                 _containers.TryAdd(item.DbId, item);
                 if (diskParents.Count > 0)
                     _diskParents.TryAdd(item.DbId, diskParents);
@@ -138,7 +140,9 @@ public sealed class TartubeFolderTree
                         DontCheck = item.DownloadDisabled == true,
                         DontDownload = item.DownloadDisabled == true || item.DlSimFlag == true,
                         AlwaysSimulate = item.DlSimFlag == true,
-                        DontAddVideos = item.DontAddVideos
+                        DontAddVideos = item.DontAddVideos,
+                        IsFavorite = item.FavFlag == true,
+                        IsHidden = item.HiddenFlag == true
                     });
                     parentForChildren = item.DbId;
                 }
@@ -164,6 +168,13 @@ public sealed class TartubeFolderTree
                 _videoFolders.TryAdd(item.DbId, videoFolder);
         }
     }
+
+    /// <summary>
+    /// One of Tartube's own folders that are not imported, whatever its name: Tartube translates the names. Only its views
+    /// of other videos are fixed and private; its folder of temporary videos is fixed and temporary.
+    /// </summary>
+    private static bool IsSystemFolder(TartubeMediaObject folder) =>
+        folder.FixedFlag == true && (folder.PrivFlag == true || folder.TempFlag == true);
 
     /// <summary>The names of the folders, for the log.</summary>
     public override string ToString() => string.Join(", ", Folders.Select(f => f.Name));

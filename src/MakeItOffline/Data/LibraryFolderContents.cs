@@ -23,9 +23,10 @@ internal sealed record LibraryFolderContents(int FolderId, IReadOnlyList<int> Su
         var channels = await context.Channels.Where(c => c.LibraryFolderId != null && ids.Contains(c.LibraryFolderId.Value)).Select(c => c.Id).ToListAsync(cancellationToken);
         var playlists = await context.Playlists.Where(p => p.LibraryFolderId != null && ids.Contains(p.LibraryFolderId.Value)).Select(p => p.Id).ToListAsync(cancellationToken);
         var direct = await context.Videos.Where(v => v.FolderId != null && ids.Contains(v.FolderId.Value)).Select(v => v.Id).ToListAsync(cancellationToken);
-        // A playlist's videos stay while they belong to a channel or playlist outside the folder
+        // Videos stay while they are in a playlist outside the folder, and a playlist's also while they belong to a channel outside it
         var videos = await context.Videos.CountAsync(v => (v.FolderId != null && ids.Contains(v.FolderId.Value))
-            || (v.ChannelId != null && channels.Contains(v.ChannelId.Value))
+            || (v.ChannelId != null && channels.Contains(v.ChannelId.Value)
+                && !context.PlaylistVideos.Any(pv => pv.VideoId == v.Id && !playlists.Contains(pv.PlaylistId)))
             || (v.ChannelId == null && context.PlaylistVideos.Any(pv => pv.VideoId == v.Id)
                 && !context.PlaylistVideos.Any(pv => pv.VideoId == v.Id && !playlists.Contains(pv.PlaylistId))), cancellationToken);
         return new LibraryFolderContents(folderId, ids.Where(id => id != folderId).ToList(), channels, playlists, direct, videos);

@@ -644,14 +644,14 @@ public partial class VideoRepository : IVideoRepository
         RememberStopped(filter.SearchText, stopped);
 
         IQueryable<Video> ordered;
-        if (filter.PlaylistId is { } playlistId && sortBy is not (VideoSortBy.UploadDate or VideoSortBy.DatabaseOrder))
+        if (filter.PlaylistId is { } playlistId && sortBy == VideoSortBy.PlaylistOrder)
         {
-            // A playlist has an order of its own, unless the sort says otherwise
-            ordered = query
-                .OrderBy(v => context.PlaylistVideos
-                    .Where(pv => pv.PlaylistId == playlistId && pv.VideoId == v.Id)
-                    .Min(pv => pv.Position))
-                .ThenBy(v => v.Id);
+            System.Linq.Expressions.Expression<Func<Video, int?>> position = v => context.PlaylistVideos
+                .Where(pv => pv.PlaylistId == playlistId && pv.VideoId == v.Id)
+                .Min(pv => (int?)pv.Position);
+            ordered = descending
+                ? query.OrderByDescending(position).ThenByDescending(v => v.Id)
+                : query.OrderBy(position).ThenBy(v => v.Id);
         }
         else if (filter.WatchLaterOnly)
         {
@@ -817,7 +817,7 @@ public partial class VideoRepository : IVideoRepository
 
         if (filter.UnsortedOnly)
         {
-            query = query.Where(v => v.ChannelId == null && v.FolderId == null);
+            query = query.Where(v => v.ChannelId == null && v.FolderId == null && !v.PlaylistVideos.Any());
         }
 
         if (filter.MissingOnly)
@@ -871,7 +871,8 @@ public partial class VideoRepository : IVideoRepository
             COALESCE(SUM(v."IsFavorite"), 0) AS "Favorites",
             COALESCE(SUM(CASE WHEN COALESCE(w."Watched", 0) = 0 THEN 1 ELSE 0 END), 0) AS "Unwatched",
             COALESCE(SUM(CASE WHEN v."DownloadedAt" >= @recentSince OR v."FoundAt" >= @recentSince THEN 1 ELSE 0 END), 0) AS "Recent",
-            COALESCE(SUM(CASE WHEN v."ChannelId" IS NULL AND v."FolderId" IS NULL THEN 1 ELSE 0 END), 0) AS "Unsorted",
+            COALESCE(SUM(CASE WHEN v."ChannelId" IS NULL AND v."FolderId" IS NULL
+                AND NOT EXISTS (SELECT 1 FROM "PlaylistVideos" AS pv WHERE pv."VideoId" = v."Id") THEN 1 ELSE 0 END), 0) AS "Unsorted",
             COALESCE(SUM(v."IsMissing"), 0) AS "Missing",
             COALESCE(SUM(v."IsArchived"), 0) AS "Archived",
             COALESCE(SUM(CASE WHEN v."LiveStatus" IN (@upcoming, @live) THEN 1 ELSE 0 END), 0) AS "Livestreams",
@@ -904,7 +905,7 @@ public partial class VideoRepository : IVideoRepository
                 g.Count(v => v.IsFavorite),
                 g.Count(v => !context.WatchHistories.Any(w => w.VideoId == v.Id && w.IsWatched)),
                 g.Count(v => v.DownloadedAt >= since || v.FoundAt >= since),
-                g.Count(v => v.ChannelId == null && v.FolderId == null),
+                g.Count(v => v.ChannelId == null && v.FolderId == null && !context.PlaylistVideos.Any(pv => pv.VideoId == v.Id)),
                 g.Count(v => v.IsMissing),
                 g.Count(v => (v.Status != DownloadStatus.Complete && string.IsNullOrEmpty(v.FilePath)) || v.FileRemovedAt != null),
                 g.Count(v => v.IsArchived),

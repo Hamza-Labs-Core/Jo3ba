@@ -128,9 +128,18 @@ public sealed class UploadDateSortTests : IDisposable
         (await TitlesAsync(new LibraryFilter { PlaylistId = _playlistId }, descending: false)).Should().Equal("old", "new", "undated-a");
         (await TitlesAsync(new LibraryFilter { PlaylistId = _playlistId }, descending: true)).Should().Equal("new", "old", "undated-a");
 
-        // Any other sort keeps the playlist's own order
-        var own = await _repository.GetPageAsync(new LibraryFilter { PlaylistId = _playlistId }, VideoSortBy.Title, false, 0, 100);
-        own.Select(v => v.Title).Should().Equal("new", "undated-a", "old");
+    }
+
+    [Fact]
+    public async Task PlaylistView_ShouldHaveItsOwnOrder_ItsReverse_AndEveryOtherSort()
+    {
+        async Task<IEnumerable<string>> Titles(VideoSortBy sort, bool descending) =>
+            (await _repository.GetPageAsync(new LibraryFilter { PlaylistId = _playlistId }, sort, descending, 0, 100)).Select(v => v.Title);
+
+        (await Titles(VideoSortBy.PlaylistOrder, false)).Should().Equal("new", "undated-a", "old");
+        (await Titles(VideoSortBy.PlaylistOrder, true)).Should().Equal("old", "undated-a", "new");
+        (await Titles(VideoSortBy.Title, false)).Should().Equal("new", "old", "undated-a");
+        (await Titles(VideoSortBy.Title, true)).Should().Equal("undated-a", "old", "new");
     }
 
     [Fact]

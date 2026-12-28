@@ -160,6 +160,22 @@ public sealed class VideoRepositoryStateTests : IDisposable
     }
 
     [Fact]
+    public async Task Unsorted_ShouldLeaveOutVideosOfAPlaylist()
+    {
+        await using (var context = _factory.CreateDbContext())
+        {
+            var video = await context.Videos.SingleAsync(v => v.Title == "three");
+            var playlist = new Playlist { Url = "https://example.com/list", Name = "List", CreatedAt = _now };
+            context.PlaylistVideos.Add(new PlaylistVideo { Playlist = playlist, Video = video, AddedAt = _now });
+            await context.SaveChangesAsync();
+        }
+
+        (await TitlesAsync(Show(LibraryShow.Unsorted))).Should().BeEmpty();
+        (await _repository.GetSystemViewCountsAsync()).Unsorted.Should().Be(0);
+        (await _repository.GetSystemViewCountsAsync(new LibraryFilter { SearchText = "three" })).Unsorted.Should().Be(0);
+    }
+
+    [Fact]
     public void Apply_ShouldClearTheOtherShowPartsAndKeepTheSource()
     {
         var filter = new LibraryFilter { ChannelId = 3, SearchText = "x", FavoritesOnly = true, Status = DownloadStatus.Failed };

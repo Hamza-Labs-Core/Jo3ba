@@ -60,7 +60,7 @@ public sealed class MarkAllSetBasedTests : IDisposable
         var channel = new Channel { Url = "https://www.youtube.com/@many", Name = "Many", CreatedAt = DateTime.UtcNow };
         context.Channels.Add(channel);
         for (var i = 0; i < 1200; i++)
-            context.Videos.Add(new Video { Url = $"https://example.com/{i}", Title = $"Video {i}", CreatedAt = DateTime.UtcNow, Channel = channel });
+            context.Videos.Add(new Video { Url = $"https://example.com/{i}", Title = $"Video {i}", CreatedAt = DateTime.UtcNow, Channel = channel, Status = DownloadStatus.Complete });
         context.SaveChanges();
     }
 
@@ -174,7 +174,13 @@ public sealed class MarkAllSetBasedTests : IDisposable
         var service = new VideoStateService(_factory);
         int[] ids;
         await using (var context = _factory.CreateDbContext())
-            ids = await context.Videos.Where(v => v.ChannelId == one).Select(v => v.Id).ToArrayAsync();
+        {
+            // Only downloaded videos become new or archived when all are marked
+            var downloadedOnly = on && mark is (VideoMark.New or VideoMark.Archived);
+            ids = await context.Videos.Where(v => v.ChannelId == one && (!downloadedOnly || v.Status == DownloadStatus.Complete))
+                .Select(v => v.Id).ToArrayAsync();
+        }
+
         var expected = mark switch
         {
             VideoMark.Downloaded => await service.SetDownloadedAsync(ids, on),
@@ -184,7 +190,7 @@ public sealed class MarkAllSetBasedTests : IDisposable
             VideoMark.WatchLater => await service.SetWatchLaterAsync(ids, on),
             VideoMark.Bookmarked => await service.SetBookmarkedAsync(ids, on),
             VideoMark.Missing => await service.SetMissingAsync(ids, on),
-            _ => on ? 8 : 1 // Archived is only marked for all at once
+            _ => on ? 2 : 1 // Archived is only marked for all at once
         };
 
         (await service.MarkAllAsync(new LibraryFilter { ChannelId = all }, mark, on)).Should().Be(expected);

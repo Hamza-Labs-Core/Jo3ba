@@ -57,6 +57,8 @@ public class TartubeDataMapper
             AlwaysSimulate = source.DlSimFlag == true,
             DontAddVideos = source.DontAddVideos,
             DownloadFolder = GetContainerFolder(source, tartubeDownloadsPath, parentFolders, tree),
+            // New videos of a favourite are favourites too, in both apps
+            IsFavorite = source.FavFlag == true,
             CreatedAt = DateTime.UtcNow
         };
         channel.FeedUrl = OwnFeed(source.Rss, LivestreamFeedReader.DefaultFeed(channel));
@@ -84,6 +86,7 @@ public class TartubeDataMapper
             AlwaysSimulate = source.DlSimFlag == true,
             DontAddVideos = source.DontAddVideos,
             DownloadFolder = GetContainerFolder(source, tartubeDownloadsPath, parentFolders, tree),
+            IsFavorite = source.FavFlag == true,
             CreatedAt = DateTime.UtcNow
         };
         playlist.FeedUrl = OwnFeed(source.Rss, LivestreamFeedReader.DefaultFeed(playlist));

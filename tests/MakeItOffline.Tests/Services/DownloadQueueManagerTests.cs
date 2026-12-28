@@ -931,6 +931,22 @@ public class DownloadQueueManagerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task StopQueue_ShouldKeepTheQueueStopped_WhenAVideoIsAddedLater()
+    {
+        // Pressed while nothing runs, too
+        await _queueManager.StopQueueAsync();
+        Assert.True(_queueManager.IsPausedByUser);
+
+        await _queueManager.AddToQueueAsync("https://example.com/found-while-stopped");
+        // Something that must not happen has no signal to wait for: give a wrongly started download time to show
+        await Task.Delay(300);
+        Assert.Equal(DownloadStatus.Queued, _queueManager.QueueItems.Single().Status);
+
+        await _queueManager.StartQueueAsync();
+        Assert.False(_queueManager.IsPausedByUser);
+    }
+
+    [Fact]
     public async Task AFullDrive_ShouldPauseTheQueueOnce_AndResumeAllShouldCheckThoseDownloadsAgain()
     {
         await _queueManager.AddToQueueAsync("https://example.com/full-1");

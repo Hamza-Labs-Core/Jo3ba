@@ -48,27 +48,33 @@ public sealed class LibraryRemoval
         _logger = logger;
     }
 
-    /// <summary>Removes the channel and every video entry of it. Returns how many video entries went.</summary>
+    /// <summary>
+    /// Removes the channel and its video entries. Videos that are in a playlist too stay with it, without the channel.
+    /// Returns how many video entries went.
+    /// </summary>
     public async Task<int> RemoveChannelAsync(int channelId, CancellationToken cancellationToken = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken);
         await RemovedVideoDownloads.LeaveQueueAsync(_contextFactory,
-            await context.Videos.Where(v => v.ChannelId == channelId).Select(v => v.Id).ToListAsync(cancellationToken),
+            await ExclusiveVideos(context, isChannel: true, channelId).ToListAsync(cancellationToken),
             _leaveQueue, cancellationToken);
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var name = await context.Channels.Where(c => c.Id == channelId).Select(c => c.Name).FirstOrDefaultAsync(cancellationToken);
         if (name == null)
             return 0;
 
-        var videos = await context.Videos.Where(v => v.ChannelId == channelId).ExecuteDeleteAsync(cancellationToken);
+        var onlyHere = ExclusiveVideos(context, isChannel: true, channelId);
+        var videos = await context.Videos.Where(v => onlyHere.Contains(v.Id)).ExecuteDeleteAsync(cancellationToken);
+        var kept = await context.Videos.Where(v => v.ChannelId == channelId).ExecuteUpdateAsync(
+            setters => setters.SetProperty(v => v.ChannelId, (int?)null), cancellationToken);
         await context.ChannelPlaylists.Where(cp => cp.ChannelId == channelId).ExecuteDeleteAsync(cancellationToken);
         await context.Playlists.Where(p => p.ChannelId == channelId).ExecuteUpdateAsync(
             setters => setters.SetProperty(p => p.ChannelId, (int?)null), cancellationToken);
         await context.Channels.Where(c => c.Id == channelId).ExecuteDeleteAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        _logger.LogInformation("Removed channel from library: ChannelId={ChannelId}, Name={Name}, VideoEntries={Videos} (files kept)",
-            channelId, name, videos);
+        _logger.LogInformation("Removed channel from library: ChannelId={ChannelId}, Name={Name}, VideoEntries={Videos} (files kept), KeptInPlaylists={Kept}",
+            channelId, name, videos, kept);
         return videos;
     }
 

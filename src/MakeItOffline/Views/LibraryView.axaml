@@ -947,6 +947,8 @@
           <ComboBoxItem Content="{DynamicResource Loc.Library.DatabaseOrder}" Tag="{x:Static repositories:VideoSortBy.DatabaseOrder}" />
           <ComboBoxItem Content="{DynamicResource Loc.Library.Relevance}" Tag="{x:Static repositories:VideoSortBy.Relevance}"
                         IsVisible="{Binding HasSearchText}" />
+          <ComboBoxItem Content="{DynamicResource Loc.Library.PlaylistOrder}" Tag="{x:Static repositories:VideoSortBy.PlaylistOrder}"
+                        IsVisible="{Binding IsPlaylistShown}" />
         </ComboBox>
         <ToggleButton Classes="TwoState"
                       IsChecked="{Binding SortDescending}"

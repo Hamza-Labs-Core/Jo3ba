@@ -153,6 +153,63 @@ public sealed class LibraryFinishedDownloadsTests : IDisposable
     }
 
     [Fact]
+    public async Task APlaylist_HasASortOfItsOwn_AndTheLibrarysComesBack()
+    {
+        await AddAsync(1, 3);
+        Playlist playlist;
+        await using (var context = _factory.CreateDbContext())
+        {
+            playlist = new Playlist { Url = "https://example.com/list", Name = "List", CreatedAt = Start };
+            var videos = context.Videos.OrderBy(v => v.Id).ToList();
+            foreach (var (index, position) in new[] { (1, 0), (2, 1), (0, 2) })
+                context.PlaylistVideos.Add(new PlaylistVideo { Playlist = playlist, Video = videos[index], Position = position, AddedAt = Start });
+            await context.SaveChangesAsync();
+        }
+
+        var settings = new AppSettings { LibrarySort = VideoSortBy.Title, LibrarySortDescending = false };
+        var library = await OpenAsync(settings);
+        async Task ShowAsync(Playlist? shown)
+        {
+            library.PlaylistFilter = shown;
+            await library.RefreshCommand.ExecuteAsync(null);
+            await TestWait.ForIdleAsync(library);
+        }
+
+        await ShowAsync(playlist);
+        (library.SelectedSort, library.IsPlaylistShown).Should().Be((VideoSortBy.PlaylistOrder, true));
+        Shown(library).Should().Equal(2, 3, 1);
+
+        library.SelectedSort = VideoSortBy.Title;
+        library.SortDescending = true;
+        await TestWait.ForIdleAsync(library);
+        Shown(library).Should().Equal(3, 2, 1);
+
+        await ShowAsync(null);
+        (library.SelectedSort, library.SortDescending).Should().Be((VideoSortBy.Title, false), "the Library keeps its own");
+        (settings.LibrarySort, settings.LibrarySortDescending).Should().Be((VideoSortBy.Title, false));
+
+        // Opened during a search: relevance stays, and the playlist's sort comes when the search ends
+        library.SearchQuery = "video";
+        await TestWait.ForIdleAsync(library);
+        await ShowAsync(playlist);
+        library.SelectedSort.Should().Be(VideoSortBy.Relevance);
+        library.SearchQuery = "";
+        await TestWait.ForIdleAsync(library);
+        (library.SelectedSort, library.SortDescending).Should().Be((VideoSortBy.Title, true));
+    }
+
+    [Theory]
+    [InlineData(VideoSortBy.UploadDate, VideoSortBy.UploadDate)]
+    [InlineData(VideoSortBy.Duration, VideoSortBy.PlaylistOrder)]
+    public async Task APlaylist_WithoutAChosenSort_IsSortedAsBefore(VideoSortBy library, VideoSortBy playlist)
+    {
+        var shown = await OpenAsync(new AppSettings { LibrarySort = library });
+        shown.PlaylistFilter = new Playlist { Id = 5, Name = "List", Url = "https://example.com/list" };
+        shown.SelectedSort.Should().Be(playlist);
+        shown.SortDescending.Should().Be(playlist == library);
+    }
+
+    [Fact]
     public async Task FinishedDownload_KeepsRowsPageSelectionInspectorAndRename_AndDoesNotScroll()
     {
         await AddAsync(1, 60);

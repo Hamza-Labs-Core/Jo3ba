@@ -41,6 +41,8 @@ public static class SettingsDefaults
                 settings.LibraryCardSize = defaults.LibraryCardSize;
                 settings.LibrarySort = defaults.LibrarySort;
                 settings.LibrarySortDescending = defaults.LibrarySortDescending;
+                settings.PlaylistSort = defaults.PlaylistSort;
+                settings.PlaylistSortDescending = defaults.PlaylistSortDescending;
                 settings.AutoPlayNext = defaults.AutoPlayNext;
                 settings.ShowNicknames = defaults.ShowNicknames;
                 settings.LibraryShowFrames = defaults.LibraryShowFrames;
