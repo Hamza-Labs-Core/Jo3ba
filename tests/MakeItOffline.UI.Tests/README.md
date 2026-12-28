@@ -15,12 +15,13 @@ dotnet test tests/MakeItOffline.UI.Tests
 # One class
 dotnet test tests/MakeItOffline.UI.Tests --filter "FullyQualifiedName~MainWindowTests"
 
-# What CI runs (.github/workflows/build.yml and pr.yml)
+# The part most likely to break; CI runs a longer list (.github/workflows/build.yml and pr.yml)
 dotnet test tests/MakeItOffline.UI.Tests \
   --filter "FullyQualifiedName~MakeItOffline.UI.Tests.ViewModels|FullyQualifiedName~MakeItOffline.UI.Tests.Helpers"
 ```
 
-CI runs only the `ViewModels` and `Helpers` folders. Run the rest locally before changing views.
+CI runs part of the folders. The whole project takes about two minutes. Run it locally before changing views. Never start
+an endless loop as `async void`: xUnit waits for such calls, so the test and all after it never end.
 
 ## Layout
 

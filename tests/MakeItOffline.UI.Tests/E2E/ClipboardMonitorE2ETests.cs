@@ -20,7 +20,7 @@ public class ClipboardMonitorE2ETests : AvaloniaTestBase
     public void ClipboardMonitor_SettingsShouldBeConfigurable()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
         var window = RunOnUIThread(() => new MainWindow
         {
             DataContext = viewModel
@@ -45,7 +45,7 @@ public class ClipboardMonitorE2ETests : AvaloniaTestBase
     public void ClipboardMonitor_PollingIntervalShouldBeConfigurable()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
         var originalInterval = viewModel.Settings.ClipboardMonitor.PollingIntervalSeconds;
 
         // Act
@@ -64,7 +64,7 @@ public class ClipboardMonitorE2ETests : AvaloniaTestBase
     public void ClipboardMonitor_AutoAddToQueueShouldBeConfigurable()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
         var initialState = viewModel.Settings.ClipboardMonitor.AutoAddToQueue;
 
         // Act
@@ -83,7 +83,7 @@ public class ClipboardMonitorE2ETests : AvaloniaTestBase
     public void ClipboardMonitor_IgnoreDuplicatesShouldBeConfigurable()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
         var initialState = viewModel.Settings.ClipboardMonitor.IgnoreDuplicates;
 
         // Act
@@ -102,7 +102,7 @@ public class ClipboardMonitorE2ETests : AvaloniaTestBase
     public void ClipboardMonitor_ContinuousMonitoringShouldBeConfigurable()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
         var initialState = viewModel.Settings.ClipboardMonitor.ContinuousMonitoring;
 
         // Act
@@ -156,7 +156,7 @@ public class ClipboardMonitorE2ETests : AvaloniaTestBase
     public void ClipboardMonitor_SettingsOverlay_ShouldDisplayClipboardMonitorSettings()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
         var window = RunOnUIThread(() => new MainWindow
         {
             DataContext = viewModel
@@ -179,7 +179,7 @@ public class ClipboardMonitorE2ETests : AvaloniaTestBase
     public void ClipboardMonitor_SettingsPropertyShouldBeObservable()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
         var changedProperties = new List<string>();
 
         viewModel.Settings.ClipboardMonitor.PropertyChanged += (s, e) =>
@@ -203,7 +203,7 @@ public class ClipboardMonitorE2ETests : AvaloniaTestBase
     public void ClipboardMonitor_MultipleSettingChanges_ShouldWorkCorrectly()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
         var clipboard = viewModel.Settings.ClipboardMonitor;
         var changeCount = 0;
 
@@ -230,7 +230,7 @@ public class ClipboardMonitorE2ETests : AvaloniaTestBase
     public void ClipboardMonitor_SettingsIntegrationWithMainViewModel_ShouldWork()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
 
         // Act
         var clipboardSettings = viewModel.Settings.ClipboardMonitor;
@@ -244,7 +244,7 @@ public class ClipboardMonitorE2ETests : AvaloniaTestBase
     public void ClipboardMonitor_PollingIntervalBoundaries_ShouldAcceptValidValues()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
         var clipboard = viewModel.Settings.ClipboardMonitor;
 
         // Act & Assert - Test various intervals
@@ -261,7 +261,7 @@ public class ClipboardMonitorE2ETests : AvaloniaTestBase
     public void ClipboardMonitor_WindowShouldNotThrowOnSettingsChange()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
         var window = RunOnUIThread(() => new MainWindow
         {
             DataContext = viewModel
@@ -291,7 +291,7 @@ public class ClipboardMonitorE2ETests : AvaloniaTestBase
     public void ClipboardMonitor_SettingsConistencyAcrossViews_ShouldBeMaintained()
     {
         // Arrange
-        var viewModel = RunOnUIThread(() => new MainWindowViewModel());
+        var viewModel = LoadedViewModel();
         var originalEnabled = viewModel.Settings.ClipboardMonitor.Enabled;
 
         // Act - Change setting and navigate

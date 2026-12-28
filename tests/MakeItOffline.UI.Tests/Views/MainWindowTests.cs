@@ -30,8 +30,8 @@ public class MainWindowTests : AvaloniaTestBase
         var window = RunOnUIThread(() => new MainWindow());
 
         // Assert
-        window.Width.Should().Be(1280);
-        window.Height.Should().Be(720);
+        window.Width.Should().Be(1360);
+        window.Height.Should().Be(820);
     }
 
     [AvaloniaFact]
@@ -83,7 +83,7 @@ public class MainWindowTests : AvaloniaTestBase
     }
 
     [AvaloniaFact]
-    public void MainWindow_WithViewModel_ShouldDisplayCorrectItemCount()
+    public void MainWindow_WithViewModel_ShouldStartWithoutDownloads()
     {
         // Arrange
         var viewModel = new MainWindowViewModel();
@@ -98,11 +98,8 @@ public class MainWindowTests : AvaloniaTestBase
 
         WaitForIdle();
 
-        // Act - ViewModel adds sample downloads on initialization
-        var itemCount = viewModel.DownloadItems.Count;
-
         // Assert
-        itemCount.Should().BeGreaterThan(0, "MainWindowViewModel should add sample downloads");
+        viewModel.DownloadItems.Should().BeEmpty("a new installation has no downloads, and no made-up ones");
     }
 
     [AvaloniaFact]

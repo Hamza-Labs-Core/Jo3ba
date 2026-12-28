@@ -263,7 +263,7 @@ public class NavigationTests : AvaloniaTestBase
         // Act - Navigate to different view
         RunOnUIThread(() =>
         {
-            viewModel.NavigateToLibraryCommand?.Execute(null);
+            viewModel.NavigateToChannelsCommand?.Execute(null);
         });
         WaitForIdle();
 

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
+using MakeItOffline.Avalonia.ViewModels;
 
 namespace MakeItOffline.UI.Tests.Helpers;
 
@@ -54,5 +55,21 @@ public abstract class AvaloniaTestBase
     protected static void WaitForIdle()
     {
         Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>
+    /// The saved settings replace the first ones a moment after the start; a change made before that is lost.
+    /// </summary>
+    protected static MainWindowViewModel LoadedViewModel()
+    {
+        var viewModel = new MainWindowViewModel();
+        var first = viewModel.Settings;
+        for (var i = 0; i < 100 && ReferenceEquals(viewModel.Settings, first); i++)
+        {
+            System.Threading.Thread.Sleep(10);
+            WaitForIdle();
+        }
+
+        return viewModel;
     }
 }

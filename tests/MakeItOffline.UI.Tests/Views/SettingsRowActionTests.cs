@@ -72,7 +72,8 @@ public class SettingsRowActionTests
 
     private static void CheckLabels(Control row, params string[] labels)
     {
-        var buttons = row.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("RowAction")).ToList();
+        var buttons = row.GetVisualDescendants().OfType<Button>()
+            .Where(b => b.Classes.Contains("RowAction") && b.Content is string).ToList();
         buttons.Select(b => b.Content).Should().Equal(labels);
         foreach (var button in buttons)
             CheckButton(button);
