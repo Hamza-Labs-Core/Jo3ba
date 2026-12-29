@@ -168,7 +168,7 @@ public partial class LibraryViewModel : ViewModelBase
     private bool _isChangingSource;
 
     [ObservableProperty]
-    private VideoSortBy _selectedSort = VideoSortBy.DateDownloaded;
+    private VideoSortBy _selectedSort = VideoSortBy.UploadDate;
 
     [ObservableProperty]
     private bool _sortDescending = true;

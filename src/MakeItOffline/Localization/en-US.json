@@ -5476,5 +5476,10 @@
   "CheckRoute.NoneLeft": "VPN: {0} stopped answering, and no other connection works.",
   "CheckRoute.SameServer": "VPN: {0} stopped answering; continuing at the same place after connecting again.",
   "CheckRoute.OtherConnection": "VPN: {0} stopped answering; continuing at the same place on {1}.",
-  "Check.ListProgress": "Reading the list: page {0}, about {1:N0} videos so far"
+  "Check.ListProgress": "Reading the list: page {0}, about {1:N0} videos so far",
+  "Queue.SelectTip": "Tick to act on several downloads together",
+  "Queue.SelectFormat": "Select {0}",
+  "Queue.SameSource": "Same channel or playlist",
+  "Queue.SelectSource": "Select all of {0} ({1})",
+  "Queue.CancelSource": "Cancel all of {0} ({1})"
 }

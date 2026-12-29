@@ -385,6 +385,7 @@ public partial class QueueViewModel : ViewModelBase
             foreach (DownloadItem item in e.NewItems)
                 item.PropertyChanged += OnQueueItemPropertyChanged;
         }
+        CountSelection();
         NotifyQueueActionStates();
         RefreshErrorEntries();
     }
@@ -415,6 +416,8 @@ public partial class QueueViewModel : ViewModelBase
 
     private void OnQueueItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(DownloadItem.IsSelected))
+            CountSelection();
         if (e.PropertyName is nameof(DownloadItem.Status) or nameof(DownloadItem.ErrorMessage))
         {
             NotifyQueueActionStates();

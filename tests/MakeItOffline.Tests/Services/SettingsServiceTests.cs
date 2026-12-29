@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Models;
@@ -40,6 +41,37 @@ public class SettingsServiceTests : IDisposable
                 // Ignore cleanup errors
             }
         }
+    }
+
+    [Theory]
+    // The first sort of older versions, never chosen or never changed
+    [InlineData("DateDownloaded", true, "UploadDate", null)]
+    // Choices stay; a playlist followed these two of them
+    [InlineData("DateDownloaded", false, "DateDownloaded", null)]
+    [InlineData("Title", true, "Title", null)]
+    [InlineData("UploadDate", true, "UploadDate", "UploadDate")]
+    public async Task LoadSettings_OfAnOlderVersion_ShouldOpenTheLibraryByUploadDate_Once(string sort, bool descending, string expected, string? playlists)
+    {
+        static MakeItOffline.Avalonia.Data.Repositories.VideoSortBy Sort(string name) =>
+            Enum.Parse<MakeItOffline.Avalonia.Data.Repositories.VideoSortBy>(name);
+        var service = new SettingsService(_testSettingsPath);
+        await service.SaveSettingsAsync(new AppSettings { LibrarySort = Sort(sort), LibrarySortDescending = descending });
+        var file = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(_testSettingsPath))!.AsObject();
+        var flag = file.Single(p => p.Key.Equals(nameof(AppSettings.LibrarySortDefaultApplied), StringComparison.OrdinalIgnoreCase)).Key;
+        file.Remove(flag);
+        await File.WriteAllTextAsync(_testSettingsPath, file.ToJsonString());
+
+        var loaded = await service.LoadSettingsAsync();
+
+        loaded.LibrarySort.Should().Be(Sort(expected));
+        loaded.LibrarySortDescending.Should().Be(descending);
+        loaded.PlaylistSort.Should().Be(playlists == null ? null : Sort(playlists));
+
+        // Chosen again afterwards, it stays
+        loaded.LibrarySort = MakeItOffline.Avalonia.Data.Repositories.VideoSortBy.DateDownloaded;
+        loaded.LibrarySortDescending = true;
+        await service.SaveSettingsAsync(loaded);
+        (await service.LoadSettingsAsync()).LibrarySort.Should().Be(MakeItOffline.Avalonia.Data.Repositories.VideoSortBy.DateDownloaded);
     }
 
     [Fact]

@@ -219,6 +219,11 @@ public class SettingsService : ISettingsService
                 string.Join(",", settings.Subtitle.PreferredLanguages), wasSaving ?? false);
         }
 
+        // Older files, or no choice at all: a file without the sort was read with the new default already
+        if (!HasSetting(json, nameof(AppSettings.LibrarySortDefaultApplied)) && HasSetting(json, nameof(AppSettings.LibrarySort)) &&
+            settings.MigrateLibrarySort())
+            _logger.LogInformation("The Library opens by upload date now, instead of by download date");
+
         // One box was used for both lists before subtitles got their own
         if (settings.Download is { SubtitleListingArguments: null } download)
             download.SubtitleListingArguments = download.FormatListingArguments ?? string.Empty;

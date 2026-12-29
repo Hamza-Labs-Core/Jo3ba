@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.57.
+This guide covers Jo3ba 1.0.0-beta.58.
 
 ## Contents
 
@@ -208,8 +208,12 @@ The Queue has four tabs:
 Right-click a download for **Pause**, **Resume**, **Retry**, **Cancel**, **Set Priority** (High, Normal, Low),
 **Move Up**, **Move Down**, **Move to Top**, **Move to Bottom**, **Copy URL**, **Open output folder**, **Open URL in
 browser**, **Open on** (a mirror), **Download outside the library…**, **Show in library**, **Open terminal**,
-**Details…** and **Remove**. A finished download also has **Play** and **Convert format…**; others have **Download and
+**Details…** and **Remove**. **Same channel or playlist** selects or cancels every download of the video's channel or
+playlist; a recording in progress is left alone. A finished download also has **Play** and **Convert format…**; others have **Download and
 watch**, which puts the download first and plays it.
+
+Tick downloads, or click **Select all**, to act on several at once: **Pause**, **Resume**, **Retry**, **Move to Top**,
+**Cancel**, **Remove** and **Select none** appear in the toolbar. Each works on the ticked downloads it fits.
 
 The queue is kept when you close the app. **Settings → Downloads → Resume unfinished downloads when the app
 starts** continues downloads that were running.
@@ -384,8 +388,8 @@ The strip above the list switches views: **All videos**, **Not downloaded**, **N
   download started.
 
 Finished downloads, and videos that a check finds, appear in the Library by themselves, where the sort order puts them. If you have scrolled down, the
-rows you are reading stay in place. While a video's menu is open, the list waits until you close it. With **Date
-downloaded**, videos that are not downloaded come after all others; sort by **Upload date** to see new ones first.
+rows you are reading stay in place. While a video's menu is open, the list waits until you close it. The Library sorts by
+**Upload date** at first, newest first. With **Date downloaded**, videos that are not downloaded come after all others.
 
 Right-click a view for **Mark all videos as**, **Descriptions**, **Export…** and **Details…**. They work on the videos
 the view shows now, with the selected channel, the search and the filters.
@@ -1089,6 +1093,7 @@ auto-download or **Download All**.
 - Library **Tools → Cancel all livestream alerts** turns all of these off for every upcoming and live stream in the
   library now. Streams found later follow Settings. Recordings already in the queue stay there.
 - Around a stream's announced start (from one minute before to 30 minutes after), Jo3ba looks every minute.
+- A stream that was removed, made private or limited to members is no longer watched once that has lasted three hours.
 - When a site reports a stream wrongly, choose **Livestream → Not a livestream**: the video is no longer watched and can be
   downloaded. **It is a livestream after all** takes that back.
 - After each check, Jo3ba reads the RSS feed of the channel or playlist for upcoming and live streams that the check did
@@ -1194,7 +1199,9 @@ On **Settings → Subtitles**: turn on **Save subtitles**, choose **All language
 optionally **Include auto-generated** and **Include live chat**. **Subtitle format** asks the site for SRT, VTT or
 ASS. In **Own format list**, write formats in order with a slash between, such as `srt/vtt/best`: the first one the site
 has is used. **Convert to this format** converts when the site lacks it. **Embed in video file** also puts them in the
-video. Converting and embedding need FFmpeg. Subtitles are saved next to the video as `Title.language.ext`. A
+video. With **All languages** and **Include auto-generated**, Jo3ba saves every language the creator made and the
+auto-generated subtitles of the spoken language, not YouTube's machine translations. For a translation, use **Chosen
+languages** and choose its language. Converting and embedding need FFmpeg. Subtitles are saved next to the video as `Title.language.ext`. A
 download profile can follow these settings, save no subtitles, or choose its own.
 
 ### SponsorBlock

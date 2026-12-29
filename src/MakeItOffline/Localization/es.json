@@ -5476,5 +5476,10 @@
   "CheckRoute.NoneLeft": "VPN: {0} dejó de responder y no funciona ninguna otra conexión.",
   "CheckRoute.SameServer": "VPN: {0} dejó de responder; se continúa en el mismo punto tras volver a conectar.",
   "CheckRoute.OtherConnection": "VPN: {0} dejó de responder; se continúa en el mismo punto con {1}.",
-  "Check.ListProgress": "Leyendo la lista: página {0}, unos {1:N0} vídeos hasta ahora"
+  "Check.ListProgress": "Leyendo la lista: página {0}, unos {1:N0} vídeos hasta ahora",
+  "Queue.SelectTip": "Márcala para actuar sobre varias descargas a la vez",
+  "Queue.SelectFormat": "Seleccionar {0}",
+  "Queue.SameSource": "Mismo canal o lista de reproducción",
+  "Queue.SelectSource": "Seleccionar todo de {0} ({1})",
+  "Queue.CancelSource": "Cancelar todo de {0} ({1})"
 }

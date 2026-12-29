@@ -1241,6 +1241,8 @@ public partial class DownloadService
             if (!onlyOwnOptions && profile is { AudioOnly: true } && AudioQuality.AllowMoreForOpus(options, profile, videoData) is { } raised)
                 _logger.LogInformation("Opus at {Rate}: every sound format of the video has at least two channels. DownloadId={DownloadId}", raised, downloadId);
 
+            NameSubtitleLanguages(options, videoData);
+
             // Settings → Downloads → Audio tracks: every language, or the chosen ones, merged into the video. A format
             // picked in Add Download or written in the profile is the user's own choice and is left as it is
             var mergedAudio = 0;
@@ -1821,6 +1823,7 @@ public partial class DownloadService
                 }
                 else
                 {
+                    NameSubtitleLanguages(mirrorOptions, mirrorMetadata?.Data);
                     downloadStartUtc = DateTime.UtcNow;
                     mirrorResult = await RunDownloadAsync(mirrorDownloadUrl, mirrorOptions);
                 }
@@ -3996,6 +3999,14 @@ public partial class DownloadService
         options.AddCustomOption("--no-playlist", true);
         options.AddCustomOption("--no-quiet", true);
         return options;
+    }
+
+    /// <summary>All languages with auto-generated subtitles: asks for the ones made and spoken, not for every translation.</summary>
+    private void NameSubtitleLanguages(OptionSet options, VideoData? video)
+    {
+        if (OriginalSubtitles.Apply(options, video) is { } languages)
+            _logger.LogInformation("Subtitles of all languages without YouTube's machine translations: {Languages}, Auto={Auto}",
+                languages, options.WriteAutoSubs);
     }
 
     /// <summary>

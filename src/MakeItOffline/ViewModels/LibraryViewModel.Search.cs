@@ -137,17 +137,13 @@ public partial class LibraryViewModel
     private static VideoSortBy LibrarySortOf(AppSettings settings) =>
         Enum.IsDefined(settings.LibrarySort) && settings.LibrarySort is not (VideoSortBy.Relevance or VideoSortBy.PlaylistOrder)
             ? settings.LibrarySort
-            : VideoSortBy.DateDownloaded;
+            : VideoSortBy.UploadDate;
 
     /// <summary>The sort of a playlist's videos: the one last chosen in a playlist, else the playlist's own order.</summary>
-    private static (VideoSortBy Sort, bool Descending) PlaylistSortOf(AppSettings settings)
-    {
-        if (settings.PlaylistSort is { } chosen && Enum.IsDefined(chosen) && chosen != VideoSortBy.Relevance)
-            return (chosen, settings.PlaylistSortDescending);
-        return LibrarySortOf(settings) is var sort and (VideoSortBy.UploadDate or VideoSortBy.DatabaseOrder)
-            ? (sort, settings.LibrarySortDescending)
+    private static (VideoSortBy Sort, bool Descending) PlaylistSortOf(AppSettings settings) =>
+        settings.PlaylistSort is { } chosen && Enum.IsDefined(chosen) && chosen != VideoSortBy.Relevance
+            ? (chosen, settings.PlaylistSortDescending)
             : (VideoSortBy.PlaylistOrder, false);
-    }
 
     /// <summary>The sort of the videos outside playlists, kept here for a Library without settings.</summary>
     private (VideoSortBy Sort, bool Descending)? _sortOutsidePlaylists;

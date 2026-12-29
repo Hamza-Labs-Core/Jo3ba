@@ -590,17 +590,48 @@ public partial class AppSettings : ShownObject
     [ObservableProperty]
     private CardSize _libraryCardSize = CardSize.Small;
 
-    /// <summary>What the Library was last sorted by. A search sorts by relevance without changing this.</summary>
+    /// <summary>
+    /// What the Library was last sorted by. By upload date at first, so new videos come first whether they are downloaded
+    /// or not. A search sorts by relevance without changing this.
+    /// </summary>
     [ObservableProperty]
-    private MakeItOffline.Avalonia.Data.Repositories.VideoSortBy _librarySort = MakeItOffline.Avalonia.Data.Repositories.VideoSortBy.DateDownloaded;
+    private MakeItOffline.Avalonia.Data.Repositories.VideoSortBy _librarySort = MakeItOffline.Avalonia.Data.Repositories.VideoSortBy.UploadDate;
 
     /// <summary>The direction of <see cref="LibrarySort"/>.</summary>
     [ObservableProperty]
     private bool _librarySortDescending = true;
 
     /// <summary>
-    /// What a playlist's videos were last sorted by. Null until it is chosen in a playlist: the playlist's own order, or
-    /// <see cref="LibrarySort"/> when that is a sort playlists always followed (upload date, database order).
+    /// Whether the settings were saved by a version whose Library opens by upload date. Settings files without it are
+    /// changed once by <see cref="MigrateLibrarySort"/>.
+    /// </summary>
+    public bool LibrarySortDefaultApplied { get; set; } = true;
+
+    /// <summary>
+    /// For settings of an older version: the old first sort, newest download first, put every video that is not
+    /// downloaded last, so it becomes upload date. A playlist had no sort of its own and followed two of the Library's;
+    /// a choice of one of them is kept for playlists. Returns whether the Library's sort changed.
+    /// </summary>
+    internal bool MigrateLibrarySort()
+    {
+        LibrarySortDefaultApplied = true;
+        if (LibrarySort is MakeItOffline.Avalonia.Data.Repositories.VideoSortBy.UploadDate or MakeItOffline.Avalonia.Data.Repositories.VideoSortBy.DatabaseOrder)
+        {
+            if (PlaylistSort == null)
+            {
+                PlaylistSort = LibrarySort;
+                PlaylistSortDescending = LibrarySortDescending;
+            }
+            return false;
+        }
+        if (LibrarySort != MakeItOffline.Avalonia.Data.Repositories.VideoSortBy.DateDownloaded || !LibrarySortDescending)
+            return false;
+        LibrarySort = MakeItOffline.Avalonia.Data.Repositories.VideoSortBy.UploadDate;
+        return true;
+    }
+
+    /// <summary>
+    /// What a playlist's videos were last sorted by. Null until it is chosen in a playlist: the playlist's own order.
     /// </summary>
     [ObservableProperty]
     private MakeItOffline.Avalonia.Data.Repositories.VideoSortBy? _playlistSort;

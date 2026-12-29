@@ -477,6 +477,48 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
         (await _videos.GetWatchedLivestreamsAsync(50)).Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(VideoLiveStatus.Upcoming, VideoLiveStatus.NotLive, "ERROR: [youtube] x: Private video. Sign in if you've been granted access to this video")]
+    [InlineData(VideoLiveStatus.Live, VideoLiveStatus.WasLive, "ERROR: [youtube] x: Video unavailable. This video has been removed by the uploader")]
+    public async Task StreamThatIsGone_ShouldStopBeingWatchedAfterAWhile(VideoLiveStatus was, VideoLiveStatus becomes, string error)
+    {
+        var video = await AddStreamAsync(was, "gone001", autoDownload: true, startsAt: _now);
+        _answers[video.Url] = () => new RunResult<VideoData>(false, [error], null!);
+        var monitor = Monitor();
+
+        (await monitor.CheckNowAsync()).Should().Match<LivestreamCheckResult>(r => r.Failed == 1 && r.GaveUp == 0);
+        _now += LivestreamMonitorService.GoneLimit;
+        (await monitor.CheckNowAsync()).Should().Match<LivestreamCheckResult>(r => r.Failed == 0 && r.GaveUp == 1);
+
+        (await ReloadAsync(video)).LiveStatus.Should().Be(becomes);
+        _queue.Invocations.Should().NotContain(i => i.Method.Name == nameof(IDownloadQueueManager.AddToQueueAsync), "there is nothing left to download");
+        _shown.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task StreamThatComesBack_OrOnlyFailsForTheNetwork_ShouldStayWatched()
+    {
+        var video = await AddStreamAsync(VideoLiveStatus.Live, "back001");
+        var monitor = Monitor();
+        void Fail(string error) => _answers[video.Url] = () => new RunResult<VideoData>(false, [error], null!);
+
+        Fail("ERROR: [youtube] x: Video unavailable");
+        await monitor.CheckNowAsync();
+        _now += TimeSpan.FromHours(2);
+        Answer(video, LiveStatus.IsLive);
+        await monitor.CheckNowAsync();
+        _now += TimeSpan.FromHours(2);
+        Fail("ERROR: [youtube] x: Video unavailable");
+        (await monitor.CheckNowAsync()).GaveUp.Should().Be(0, "it was there in between");
+
+        Fail("ERROR: [youtube] x: Unable to download webpage: getaddrinfo failed");
+        _now += TimeSpan.FromHours(1);
+        await monitor.CheckNowAsync();
+        _now += TimeSpan.FromDays(2);
+        (await monitor.CheckNowAsync()).GaveUp.Should().Be(0);
+        (await ReloadAsync(video)).LiveStatus.Should().Be(VideoLiveStatus.Live);
+    }
+
     private LivestreamMonitorService MonitorWithAutoDownload(ISubscriptionService check)
     {
         _subscriptions.Setup(s => s.GetChannelByIdAsync(It.IsAny<int>())).Returns((int id) => _channels.GetByIdAsync(id));
