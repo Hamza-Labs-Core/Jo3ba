@@ -1385,7 +1385,8 @@ Files already downloaded stay where they are.
   videos, the size per channel, and how many videos, channels, playlists and folders the library has.
 - **Warn below** N GB free (4 by default, 0 is off): the status bar and a notification say so, and downloads go on.
 - **Pause downloads below** N GB free (2 by default, 0 is off): the queue pauses when a drive gets too full. Free
-  space, then **Resume All**.
+  space, then **Resume All**. Running downloads may finish, but they pause too once only half of that space is left. A
+  live recording stops then, and what was recorded is saved.
 - **Auto-delete** deletes old downloaded files every day. It is off by default and needs two switches: the master
   switch here, and **Auto-delete…** on each channel, playlist or library folder it should apply to. Both ask before
   they turn on. Set **Older than** N days, **Only if watched** and **Keep favourites**; an item can have its own

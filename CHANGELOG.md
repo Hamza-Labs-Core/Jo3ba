@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Running downloads no longer fill the drive. Jo3ba looks at the free space every minute and pauses them when half of
+  **Pause downloads below** is left; a recording stops and is saved. Before, only new downloads were held back.
+
 ## [1.0.0-beta.59] - 2026-12-29
 
 ### Fixed
