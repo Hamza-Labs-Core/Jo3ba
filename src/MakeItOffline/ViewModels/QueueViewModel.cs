@@ -716,8 +716,7 @@ public partial class QueueViewModel : ViewModelBase
             _logger.LogInformation("User chose to download anyway despite duplicates: {Url}", trimmedUrl);
 
             // Nothing would happen: say so instead of closing as if it was added
-            if (_queueManager.QueueItems.ToList().Any(q => q.Url == trimmedUrl &&
-                    q.Status is DownloadStatus.Queued or DownloadStatus.Downloading or DownloadStatus.Paused))
+            if (_queueManager.IsInQueue(trimmedUrl))
             {
                 _logger.LogInformation("Already in the queue: {Url}", trimmedUrl);
                 DuplicateWarningMessage = Loc.T("Queue.AlreadyInTheQueue");

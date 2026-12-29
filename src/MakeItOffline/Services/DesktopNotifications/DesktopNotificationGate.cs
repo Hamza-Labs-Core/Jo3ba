@@ -170,7 +170,10 @@ public sealed class DesktopNotificationGate
                 notifier.Show(notification, () =>
                 {
                     Log.Information("OS notification clicked: {Title}", notification.Title);
-                    Activated?.Invoke(notification.Screen);
+                    if (notification.OnClick is { } click)
+                        click();
+                    else
+                        Activated?.Invoke(notification.Screen);
                 });
             }
             catch (Exception ex)

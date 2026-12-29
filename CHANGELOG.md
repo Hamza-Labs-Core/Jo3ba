@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.62] - 2026-12-29
+
+### Added
+
+- **Mark as new** in the menu of one downloaded video, as it was for selected videos.
+
+### Changed
+
+- A click on the system notification that a stream is live opens the stream in the browser. It opened the Library before.
+
+### Fixed
+
+- A link that is already waiting in the queue is no longer dropped without a word. Drop zones, **Add Multiple**, and
+  **Add Download** outside the library or as a clip now say that it is there; Add Multiple keeps it in the list.
+
 ## [1.0.0-beta.61] - 2026-12-29
 
 ### Added

@@ -99,10 +99,17 @@ public partial class MainWindowViewModel
             _logger.LogWarning("Drop zone {Zone}: its profile {ProfileId} is gone; queueing with Settings", zone.Name, zone.ProfileId);
         var folder = string.IsNullOrWhiteSpace(zone.Folder) ? null : zone.Folder.Trim();
         var queued = 0;
+        var there = 0;
         foreach (var url in urls)
         {
             try
             {
+                if (_downloadQueueManager.IsInQueue(url))
+                {
+                    there++;
+                    continue;
+                }
+
                 await _downloadQueueManager.RemoveEndedAsync(url);
                 await _downloadQueueManager.AddToQueueAsync(url, DownloadPriority.Normal, null, profileId, null, false, folder);
                 queued++;
@@ -113,9 +120,13 @@ public partial class MainWindowViewModel
             }
         }
 
-        _logger.LogInformation("Drop zone {Zone}: queued {Queued} of {Count} links, Profile={ProfileId}, Folder={Folder}",
-            zone.Name, queued, urls.Count, profileId?.ToString() ?? "settings", folder ?? "(download folder)");
-        DropZoneMessage = Loc.F("DropZones.Queued", queued, zone.Name);
+        _logger.LogInformation("Drop zone {Zone}: queued {Queued} of {Count} links, {There} were in the queue, Profile={ProfileId}, Folder={Folder}",
+            zone.Name, queued, urls.Count, there, profileId?.ToString() ?? "settings", folder ?? "(download folder)");
+        DropZoneMessage = Loc.Join(" ", new[]
+        {
+            queued > 0 || there == 0 ? Loc.F("DropZones.Queued", queued, zone.Name) + (there > 0 ? "." : string.Empty) : null,
+            there == 1 && queued == 0 ? Loc.T("Queue.AlreadyInTheQueue") : there > 0 ? Loc.F("CustomDownloads.AlreadyQueued", there) : null
+        }.OfType<string>());
         NavigateToQueue();
         return queued;
     }

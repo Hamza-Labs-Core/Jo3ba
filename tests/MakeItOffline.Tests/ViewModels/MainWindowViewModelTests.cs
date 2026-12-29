@@ -885,6 +885,45 @@ public class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task DropZone_WithALinkThatIsInTheQueue_ShouldSaySo()
+    {
+        const string waiting = "https://www.youtube.com/watch?v=a", fresh = "https://www.youtube.com/watch?v=b";
+        _mockQueueManager.SetupGet(m => m.QueueItems).Returns([new DownloadItem { Url = waiting, Status = DownloadStatus.Queued }]);
+        var viewModel = CreateViewModel();
+        viewModel.Settings.Download.DropZones.Add(new DropZone { Name = "Music" });
+        viewModel.RefreshDropZones();
+        var zone = viewModel.DropZoneRows.Single();
+
+        (await viewModel.DropOnZoneAsync([waiting], zone.Id)).Should().Be(0);
+        viewModel.DropZoneMessage.Should().Be(Loc.T("Queue.AlreadyInTheQueue"));
+
+        (await viewModel.DropOnZoneAsync([waiting, fresh], zone.Id)).Should().Be(1);
+        viewModel.DropZoneMessage.Should().Contain("Music").And.EndWith(Loc.F("CustomDownloads.AlreadyQueued", 1));
+        _mockQueueManager.Verify(m => m.AddToQueueAsync(waiting, It.IsAny<DownloadPriority>(), It.IsAny<string?>(),
+            It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<string?>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AddDownload_OutsideTheLibraryOrAsAClip_OfALinkInTheQueue_ShouldStayOpenAndSaySo(bool outside)
+    {
+        const string waiting = "https://example.org/waiting";
+        _mockQueueManager.SetupGet(m => m.QueueItems).Returns([new DownloadItem { Url = waiting, Status = DownloadStatus.Paused }]);
+        var viewModel = CreateViewModel();
+        viewModel.OpenAddDownloadWithUrl(waiting);
+        viewModel.SkipLibrary = outside;
+        if (!outside)
+            (viewModel.ClipStartTime, viewModel.ClipEndTime) = ("0:10", "0:20");
+
+        await viewModel.AddDownloadCommand.ExecuteAsync(null);
+
+        viewModel.IsAddDownloadDialogOpen.Should().BeTrue();
+        viewModel.AddDownloadError.Should().Be(Loc.T("Queue.AlreadyInTheQueue"));
+        viewModel.NewDownloadUrl.Should().Be(waiting);
+    }
+
+    [Fact]
     public async Task DropZone_ThatWasRemoved_ShouldQueueNothing()
     {
         var viewModel = CreateViewModel();

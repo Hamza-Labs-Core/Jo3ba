@@ -31,5 +31,8 @@ public enum AppEvent
     OperationEnded
 }
 
-/// <summary>An operating-system notification: its text, and the screen a click on it shows.</summary>
-public sealed record DesktopNotification(AppEvent Event, string Title, string Body, string? Screen = null);
+/// <summary>
+/// An operating-system notification: its text, and what a click on it does: <paramref name="OnClick"/> when set, else the
+/// window opens on <paramref name="Screen"/>.
+/// </summary>
+public sealed record DesktopNotification(AppEvent Event, string Title, string Body, string? Screen = null, System.Action? OnClick = null);

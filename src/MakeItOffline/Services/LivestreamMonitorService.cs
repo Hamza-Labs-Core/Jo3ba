@@ -535,7 +535,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
 
         if (video.LiveNotifyOverride ?? Settings.NotifyOnStart)
         {
-            // The toast, and an OS notification when those are on; a click on that shows the Library
+            // The toast, and an OS notification when those are on; a click on that opens the stream, as in Tartube
             var notice = new AppNotification
             {
                 Type = NotificationType.Info,
@@ -543,6 +543,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
                 Message = record ? Loc.T("LivestreamMonitor.RecordingItAsSettingsSubscriptions") : video.Title,
                 ActionText = Loc.T("Common.OpenInBrowser"),
                 OnAction = () => _browser.Open(video),
+                OnDesktopClick = () => _browser.Open(video),
                 SecondaryActionText = record || video.LiveRecording == LiveRecordingState.Recording ? null : Loc.T("Common.Record"),
                 OnSecondaryAction = () => _ = RecordFromNotificationAsync(video),
                 AutoDismissSeconds = 0

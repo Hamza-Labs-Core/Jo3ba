@@ -1660,6 +1660,11 @@
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MarkUnwatchedCommand}"
                               CommandParameter="{Binding}"
                               IsEnabled="{Binding IsWatched}" />
+                    <MenuItem Header="{DynamicResource Loc.Library.MarkAsNew}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MarkNewCommand}"
+                              CommandParameter="{Binding}"
+                              IsVisible="{Binding !IsNew}"
+                              IsEnabled="{Binding IsDownloaded}" />
                     <MenuItem Header="{DynamicResource Loc.Library.MarkAsNotNew}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).MarkNotNewCommand}"
                               CommandParameter="{Binding}"
@@ -2333,6 +2338,11 @@
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).MarkUnwatchedCommand}"
                                 CommandParameter="{Binding}"
                                 IsEnabled="{Binding IsWatched}" />
+                      <MenuItem Header="{DynamicResource Loc.Library.MarkAsNew}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).MarkNewCommand}"
+                                CommandParameter="{Binding}"
+                                IsVisible="{Binding !IsNew}"
+                                IsEnabled="{Binding IsDownloaded}" />
                       <MenuItem Header="{DynamicResource Loc.Library.MarkAsNotNew}"
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).MarkNotNewCommand}"
                                 CommandParameter="{Binding}"

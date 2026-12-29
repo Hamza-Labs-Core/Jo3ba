@@ -144,6 +144,8 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
         _opened.Should().BeEmpty("automatic opening is off by default");
         shown.OnAction!();
         _opened.Should().Equal(video.Url);
+        shown.OnDesktopClick!();
+        _opened.Should().Equal(video.Url, video.Url);
         shown.SecondaryActionText.Should().Be("Record");
         _events.Should().ContainSingle("the start is also an OS notification, when those are on")
             .Which.Should().Be((AppEvent.LivestreamStarted, "Library"));

@@ -86,6 +86,11 @@ public partial class AppNotification : ShownObject
     public Action? OnAction { get; set; }
 
     /// <summary>
+    /// What a click on the operating-system notification does; null shows the app's window
+    /// </summary>
+    public Action? OnDesktopClick { get; set; }
+
+    /// <summary>
     /// Seconds before auto-dismiss (0 = no auto-dismiss)
     /// </summary>
     [ObservableProperty]

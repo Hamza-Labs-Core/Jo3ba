@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Collections.ObjectModel;
 using System.Threading.Tasks;
 using MakeItOffline.Avalonia.Models;
@@ -156,6 +157,19 @@ public interface IDownloadQueueManager
         add { }
         remove { }
     }
+}
+
+/// <summary>Questions the dialogs ask about the queue before they add to it.</summary>
+public static class DownloadQueueQuestions
+{
+    /// <summary>
+    /// Whether this address waits, runs or is paused in the queue, so adding it again changes nothing. One that waits only
+    /// to be added to the library does not count: a download takes its place.
+    /// </summary>
+    public static bool IsInQueue(this IDownloadQueueManager queue, string url) =>
+        queue.QueueItems?.ToList().Any(q => q.Url == url &&
+            q.Status is Models.DownloadStatus.Queued or Models.DownloadStatus.Downloading or Models.DownloadStatus.Paused &&
+            (!q.CheckOnly || q.Status == Models.DownloadStatus.Downloading)) == true;
 }
 
 /// <summary>

@@ -1543,6 +1543,15 @@ public partial class MainWindowViewModel : ViewModelBase
             // Leave the normal destination unset so the library can organise a video by its source.
             if (!skipLibrary && saveFolder == DownloadService.AppDownloadFolder(Settings))
                 saveFolder = null;
+
+            // For these the queue's dialog does not ask about duplicates, and nothing would be added
+            if ((skipLibrary || downloadSections != null) && _downloadQueueManager.IsInQueue(url))
+            {
+                _logger.LogInformation("Add download: already in the queue: {Url}", url);
+                AddDownloadError = Loc.T("Queue.AlreadyInTheQueue");
+                return;
+            }
+
             var entered = (Folder: SaveFolder, Profile: SelectedProfile, Route: SelectedVpnRoute, Clip: (ClipStartTime, ClipEndTime),
                 Format: DownloadFormatString, FileName: DownloadFileName, Temporary: TemporaryDownload);
             CancelFormatListing();
