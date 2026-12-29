@@ -83,6 +83,16 @@ public interface IVideoRepository
     Task<IReadOnlyList<Models.PendingDownload>> GetPendingOfFoldersAsync(IReadOnlyCollection<int>? folderIds);
 
     /// <summary>
+    /// The same for a custom download (null for none, <paramref name="set"/> with filters as in
+    /// <see cref="GetPendingDownloadsAsync(int?, int?, Models.CustomDownload, DateTime)"/>) or for a schedule.
+    /// </summary>
+    /// <param name="automatic">
+    /// Nobody asked for it now, so leave out videos the user cancelled, those that are gone from their site, and those
+    /// whose download failed less than a day ago.
+    /// </param>
+    Task<IReadOnlyList<Models.PendingDownload>> GetPendingOfFoldersAsync(IReadOnlyCollection<int>? folderIds, Models.CustomDownload? set, bool automatic, DateTime utcNow);
+
+    /// <summary>
     /// The pending videos for a custom download with filters: says which of them it left out before, and has the live
     /// streams it left out that are due for another look.
     /// </summary>

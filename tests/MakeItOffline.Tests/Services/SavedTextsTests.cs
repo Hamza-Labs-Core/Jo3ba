@@ -294,7 +294,7 @@ public sealed class SavedTextsTests : IDisposable
     [Fact]
     public void WhatIsSavedIsEnglishWhateverTheLanguageIs() => WithGermanNumbers(_ =>
     {
-        Assert.Equal("Skipped: downloads were still running or waiting", Loc.Saved("Schedule.SkippedBusy"));
+        Assert.Equal("Waiting: downloads are still running or waiting", Loc.Saved("Schedule.SkippedBusy"));
         // A reason in the interface language inside it, too
         Assert.Equal("The video was not fully cut into clips: Intro: it ends before it starts",
             Loc.Saved("Clips.SplitProblem", Loc.Together("Intro", ": ", Loc.T("Clips.ClipIsEmpty"))));

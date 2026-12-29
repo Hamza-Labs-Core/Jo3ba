@@ -131,18 +131,32 @@ public class SchedulerService : IDisposable
             schedules.Count, schedules.Count(s => s.StartDelayMinutes > 0));
         var ran = 0;
         var stop = StopToken;
+        // One that cannot run yet comes back a cycle later, so a delayed one does not wait for it
+        var waiting = new PriorityQueue<(ScheduledDownload Schedule, bool Again), (DateTime Due, int Order)>();
+        var order = 0;
         foreach (var schedule in schedules)
+            waiting.Enqueue((schedule, false), (started.AddMinutes(Math.Max(0, schedule.StartDelayMinutes)), order++));
+        while (waiting.TryDequeue(out var next, out var at))
         {
+            var schedule = next.Schedule;
             try
             {
-                if (schedule.StartDelayMinutes > 0)
+                if (next.Again || schedule.StartDelayMinutes > 0)
                 {
-                    var due = started.AddMinutes(schedule.StartDelayMinutes) - _utcNow();
+                    var due = at.Due - _utcNow();
                     if (due > TimeSpan.Zero)
                     {
-                        _logger.LogInformation("At-startup schedule {ScheduleName} waits {Minutes} minute(s) after startup",
-                            schedule.Name, schedule.StartDelayMinutes);
+                        if (!next.Again)
+                            _logger.LogInformation("At-startup schedule {ScheduleName} waits {Minutes} minute(s) after startup",
+                                schedule.Name, schedule.StartDelayMinutes);
+                        var stopsWaiting = StopToken;
                         await wait(due, cancellationToken);
+                        if (next.Again && stopsWaiting.IsCancellationRequested)
+                        {
+                            _logger.LogInformation("At-startup schedule {ScheduleName} does not run: checks were stopped while it waited", schedule.Name);
+                            continue;
+                        }
+
                         stop = StopToken;
                     }
 
@@ -155,7 +169,10 @@ public class SchedulerService : IDisposable
                     }
                 }
 
-                if (await ExecuteScheduleAsync(schedule.Id, false, CheckTrigger.Startup, stop) != null)
+                var result = await ExecuteScheduleAsync(schedule.Id, false, CheckTrigger.Startup, stop);
+                if (result == WaitingForUpdate || result == WaitingForDownloads)
+                    waiting.Enqueue((schedule, true), (_utcNow().AddSeconds(CheckIntervalSeconds), order++));
+                else if (result != null)
                     ran++;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -252,21 +269,9 @@ public class SchedulerService : IDisposable
 
             var plan = ScheduleOverlap.Plan(dueSchedules);
             _logger.LogInformation("Processing {Count} due schedule(s): {Order}", scheduleCount,
-                string.Join(", ", plan.Run.Select(s => $"{s.Name} ({s.Priority}{(s.Exclusive ? ", exclusive" : "")})")));
-            foreach (var waiting in plan.Skipped)
-            {
-                try
-                {
-                    await SkipRunAsync(waiting, Loc.Saved("Schedule.SkippedExclusive"));
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Could not move schedule {ScheduleName} to its next time", waiting.Name);
-                }
-            }
-
+                string.Join(", ", plan.Select(s => $"{s.Name} ({s.Priority}{(s.Exclusive ? ", exclusive" : "")})")));
             var stop = StopToken;
-            foreach (var schedule in plan.Run)
+            foreach (var schedule in plan)
             {
                 try
                 {
@@ -329,6 +334,9 @@ public class SchedulerService : IDisposable
     /// <summary>What a schedule run says when yt-dlp was being updated. It runs in the next cycle.</summary>
     public const string WaitingForUpdate = "Waiting: yt-dlp is being updated";
 
+    /// <summary>What a schedule run says when it waits for the downloads. It runs in a later cycle, once they are done.</summary>
+    internal static string WaitingForDownloads => Loc.Saved("Schedule.SkippedBusy");
+
     /// <summary>
     /// Run a schedule: a channel schedule checks the channel as its own operation and queues what it finds on the
     /// channel's route; a URL schedule queues the URL. Then the next run is set to its next time in the future, so a
@@ -370,9 +378,16 @@ public class SchedulerService : IDisposable
 
         if (schedule.SkipWhenBusy && !runNow && ScheduleOverlap.IsQueueBusy(_queueManager.QueueItems.ToList()))
         {
-            var skipped = Loc.Saved("Schedule.SkippedBusy");
-            await SkipRunAsync(schedule, skipped);
-            return skipped;
+            // It stays due, as in Tartube: a cycle after the downloads are done runs it
+            var waits = WaitingForDownloads;
+            if (schedule.LastResult != waits)
+            {
+                schedule.LastResult = waits;
+                await _repository.UpdateLastResultAsync(schedule.Id, waits);
+                _logger.LogInformation("Schedule {ScheduleName} (ID: {ScheduleId}) waits until no downloads run or wait", schedule.Name, scheduleId);
+            }
+
+            return waits;
         }
 
         try
@@ -382,7 +397,12 @@ public class SchedulerService : IDisposable
 
             string result;
             var stops = new ScheduleStops(this, schedule);
-            if (schedule.EffectiveTargetKind == ScheduleTargetKind.Url)
+            if (schedule.EffectiveTargetKind == ScheduleTargetKind.Url && SubscriptionUrls.IsListPage(schedule.Url))
+            {
+                result = Loc.Saved("Queue.CannotAddAList");
+                _logger.LogWarning("Schedule {ScheduleName}: {Url} is a channel or playlist, not a video; nothing is queued", schedule.Name, schedule.Url ?? "");
+            }
+            else if (schedule.EffectiveTargetKind == ScheduleTargetKind.Url)
             {
                 var limits = LimitsFor(schedule);
                 if (limits.IsOff)
@@ -395,7 +415,8 @@ public class SchedulerService : IDisposable
             else
             {
                 var targets = await ResolveTargetsAsync(schedule);
-                if (targets.Count == 0 && schedule.EffectiveTargetKind == ScheduleTargetKind.Chosen)
+                var ownFolders = await ResolveVideoFoldersAsync(schedule);
+                if (targets.Count == 0 && ownFolders == null && schedule.EffectiveTargetKind == ScheduleTargetKind.Chosen)
                 {
                     // Removing a channel removes it from its schedules; checking nothing every minute helps no one
                     schedule.IsEnabled = false;
@@ -407,7 +428,7 @@ public class SchedulerService : IDisposable
 
                 result = schedule.Mode == ScheduleMode.CustomDownload
                     ? await RunCustomDownloadAsync(schedule, targets, trigger, stops, stop)
-                    : await CheckTargetsAsync(schedule, targets, trigger, stops, stop);
+                    : await CheckTargetsAsync(schedule, targets, trigger, stops, stop, ownFolders);
             }
 
             var now = _utcNow();
@@ -547,6 +568,70 @@ public class SchedulerService : IDisposable
     }
 
     /// <summary>
+    /// The schedule's library folders with their subfolders, whose own videos it downloads too, without those with "Don't
+    /// check" on. Null when it has none, or they were all removed.
+    /// </summary>
+    private async Task<IReadOnlyCollection<int>?> ResolveVideoFoldersAsync(ScheduledDownload schedule)
+    {
+        if (_folders == null || _subscriptions == null || schedule.EffectiveTargetKind != ScheduleTargetKind.Chosen || schedule.ChosenFolders.Count == 0)
+            return null;
+
+        var rows = (await _folders.GetAllAsync()).ToList();
+        var ids = LibraryFolderTree.SubtreeIds(rows.Select(f => (f.Id, f.ParentFolderId)).ToList(), schedule.ChosenFolders);
+        if (ids.Count == 0)
+            return null;
+        var switches = new FolderSwitches(rows);
+        return ids.Where(id => !switches.SkipCheck(id)).ToList();
+    }
+
+    /// <summary>
+    /// Queues the videos that are in the schedule's folders by themselves and not downloaded yet, in the run's batch when
+    /// it has limits. Those already in the queue are left alone.
+    /// </summary>
+    /// <returns>How many were queued.</returns>
+    private async Task<int> QueueFolderVideosAsync(ScheduledDownload schedule, IReadOnlyCollection<int> folderIds, LimitedRun? limited, CancellationToken stop)
+    {
+        var active = (_queueManager.QueueItems?.ToList() ?? [])
+            .Where(q => !q.CheckOnly && q.Status is Models.DownloadStatus.Queued or Models.DownloadStatus.Downloading or Models.DownloadStatus.Paused)
+            .Select(q => q.Url).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var videos = (await _subscriptions!.GetPendingOfFoldersAsync(folderIds, null, true) ?? []).Where(v => !active.Contains(v.Url)).ToList();
+        if (videos.Count == 0)
+            return 0;
+
+        foreach (var video in videos)
+        {
+            stop.ThrowIfCancellationRequested();
+            await _queueManager.RemoveEndedAsync(video.Url);
+        }
+
+        var added = 0;
+        if (limited is { Limits.IsOff: false })
+        {
+            (_, added) = await limited.QueueAsync(_queueManager, videos);
+        }
+        else
+        {
+            foreach (var video in videos)
+            {
+                stop.ThrowIfCancellationRequested();
+                try
+                {
+                    await _queueManager.AddToQueueAsync(video.Url, Models.DownloadPriority.Normal, video.VpnRoute, video.ProfileId);
+                    added++;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogError(ex, "Schedule {ScheduleName} could not queue {Url}", schedule.Name, video.Url);
+                }
+            }
+        }
+
+        _logger.LogInformation("Schedule {ScheduleName} queued {Queued} of {Count} video(s) that are in its library folders by themselves",
+            schedule.Name, added, videos.Count);
+        return added;
+    }
+
+    /// <summary>
     /// The batch limits of the schedule's downloads: its own, over the Settings default; with its own number at once,
     /// speed limit and priority.
     /// </summary>
@@ -578,21 +663,6 @@ public class SchedulerService : IDisposable
     }
 
     /// <summary>
-    /// The schedule does not run now: it waits for its next time, and says why. A one-time schedule stays due, so it
-    /// runs in a later cycle once nothing holds it back.
-    /// </summary>
-    private async Task SkipRunAsync(ScheduledDownload schedule, string why)
-    {
-        var now = _utcNow();
-        schedule.LastResult = why;
-        if (schedule.ScheduleType != ScheduleType.Once)
-            SetNextRun(schedule, now);
-        await _repository.UpdateAsync(schedule);
-        _logger.LogInformation("Schedule {ScheduleName} (ID: {ScheduleId}) skipped: {Why}. Next run: {NextRunTime}",
-            schedule.Name, schedule.Id, why, schedule.NextRunTime);
-    }
-
-    /// <summary>
     /// Runs the schedule's custom download on its channels and playlists, with the schedule's limits. When the custom
     /// download was removed from Settings, the schedule checks and downloads as usual (as in Tartube) and says so.
     /// </summary>
@@ -602,7 +672,7 @@ public class SchedulerService : IDisposable
         {
             _logger.LogWarning("Schedule {ScheduleName}: its custom download {CustomDownloadId} was removed; it checks and downloads as usual",
                 schedule.Name, schedule.CustomDownloadId ?? "(none)");
-            return Loc.Saved("Schedule.CustomDownloadRemoved", await CheckTargetsAsync(schedule, targets, trigger, stops, stop));
+            return Loc.Saved("Schedule.CustomDownloadRemoved", await CheckTargetsAsync(schedule, targets, trigger, stops, stop, await ResolveVideoFoldersAsync(schedule)));
         }
 
         if (CustomDownloads.Problem(set) is { } problem)
@@ -624,7 +694,11 @@ public class SchedulerService : IDisposable
             var outcome = await runner.RunAsync(set,
                 new CustomDownloadTargets(
                     targets.Where(t => t.ChannelId != null).Select(t => t.ChannelId!.Value).ToList(),
-                    targets.Where(t => t.PlaylistId != null).Select(t => t.PlaylistId!.Value).ToList(), []),
+                    targets.Where(t => t.PlaylistId != null).Select(t => t.PlaylistId!.Value).ToList(),
+                    schedule.EffectiveTargetKind == ScheduleTargetKind.Chosen ? schedule.ChosenFolders : [])
+                {
+                    IncludesOtherVideos = schedule.EffectiveTargetKind == ScheduleTargetKind.All
+                },
                 stop,
                 options: new CustomDownloadRunOptions
                 {
@@ -650,11 +724,14 @@ public class SchedulerService : IDisposable
     /// <summary>
     /// Checks each channel and playlist as its own operation, one after another, never at once. Check and download
     /// queues what each found on its route, all as one batch; check only leaves the videos on the operations. Nothing
-    /// more is checked once the run reached a limit.
+    /// more is checked once the run reached a limit. Last, check and download queues the videos that are in
+    /// <paramref name="ownFolders"/> by themselves.
     /// </summary>
-    private async Task<string> CheckTargetsAsync(ScheduledDownload schedule, IReadOnlyList<Target> targets, CheckTrigger trigger, ScheduleStops stops, CancellationToken stop)
+    private async Task<string> CheckTargetsAsync(ScheduledDownload schedule, IReadOnlyList<Target> targets, CheckTrigger trigger, ScheduleStops stops, CancellationToken stop,
+        IReadOnlyCollection<int>? ownFolders = null)
     {
-        if (targets.Count == 0)
+        var takesFolderVideos = ownFolders is { Count: > 0 } && schedule.Mode != ScheduleMode.CheckOnly;
+        if (targets.Count == 0 && !takesFolderVideos)
         {
             _logger.LogInformation("Schedule {ScheduleName} has nothing to check: no subscriptions", schedule.Name);
             return "Nothing to check: no subscriptions";
@@ -666,7 +743,7 @@ public class SchedulerService : IDisposable
         if (targets.Any(t => t.DontCheck))
         {
             targets = targets.Where(t => !t.DontCheck).ToList();
-            if (targets.Count == 0)
+            if (targets.Count == 0 && !takesFolderVideos)
                 return Loc.Saved("Subscriptions.NothingToCheckAllSkippedShort");
         }
 
@@ -680,7 +757,7 @@ public class SchedulerService : IDisposable
 
         // One session for all of them, so the Recent view keeps what the first of them found
         using var session = DownloadSessionTracker.EnterCheck();
-        int found = 0, queued = 0, failed = 0, checkedCount = 0;
+        int found = 0, queued = 0, failed = 0, checkedCount = 0, ofFolders = 0;
         string? lastError = null;
         try
         {
@@ -731,6 +808,9 @@ public class SchedulerService : IDisposable
                 _logger.LogInformation("Schedule {ScheduleName} queued {Queued} of {Found} video(s) of {Target}",
                     schedule.Name, result.Added, newVideos, target.Name);
             }
+
+            if (takesFolderVideos && !_disposed && !stop.IsCancellationRequested && limited?.Reached == null)
+                ofFolders = await QueueFolderVideosAsync(schedule, ownFolders!, limited, stop);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
@@ -747,21 +827,29 @@ public class SchedulerService : IDisposable
             return Loc.Saved("Schedule.Stopped", checkedCount, targets.Count);
         }
 
-        if (targets.Count == 1 && checkedCount == 1)
-        {
-            if (failed == 1)
-                return $"Check failed: {lastError}";
-            if (found == 0)
-                return "No new videos";
-            return checkOnly
-                ? $"Found {found} new videos: Download All on its check"
-                : $"Queued {queued} of {found} videos";
-        }
+        if (targets.Count == 0)
+            return Loc.Saved("Schedule.OnlyFolderVideos", ofFolders);
+        var checks = DescribeChecks();
+        return ofFolders == 0 ? checks : Loc.Saved("Schedule.FolderVideos", checks, ofFolders);
 
-        var summary = $"Checked {checkedCount - failed} of {targets.Count}: " + (found == 0
-            ? "no new videos"
-            : checkOnly ? $"{found} new videos wait for Download All on their checks" : $"queued {queued} of {found} videos");
-        return failed > 0 ? $"{summary}; {failed} failed ({lastError})" : summary;
+        string DescribeChecks()
+        {
+            if (targets.Count == 1 && checkedCount == 1)
+            {
+                if (failed == 1)
+                    return $"Check failed: {lastError}";
+                if (found == 0)
+                    return "No new videos";
+                return checkOnly
+                    ? $"Found {found} new videos: Download All on its check"
+                    : $"Queued {queued} of {found} videos";
+            }
+
+            var summary = $"Checked {checkedCount - failed} of {targets.Count}: " + (found == 0
+                ? "no new videos"
+                : checkOnly ? $"{found} new videos wait for Download All on their checks" : $"queued {queued} of {found} videos");
+            return failed > 0 ? $"{summary}; {failed} failed ({lastError})" : summary;
+        }
     }
 
     /// <summary>

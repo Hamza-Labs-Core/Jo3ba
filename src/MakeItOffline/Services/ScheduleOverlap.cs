@@ -5,15 +5,10 @@ using MakeItOffline.Avalonia.Models.Data;
 
 namespace MakeItOffline.Avalonia.Services;
 
-/// <summary>Which of the schedules due together run, in what order, and which wait for their next time.</summary>
-/// <param name="Run">The schedules to run, the highest priority first.</param>
-/// <param name="Skipped">Exclusive schedules that wait, because another exclusive one runs.</param>
-public sealed record ScheduleRunPlan(IReadOnlyList<ScheduledDownload> Run, IReadOnlyList<ScheduledDownload> Skipped);
-
 /// <summary>
-/// What happens when several schedules are due at once (Tartube's scheduled download priorities): they run from the
-/// highest priority down, the earliest first; of the exclusive ones only the first runs. The downloads they queue keep
-/// their schedule's priority, so a high priority schedule's downloads start before a normal one's.
+/// What happens when several schedules are due at once (Tartube's scheduled download priorities): they run one after
+/// another, those that run alone first, then from the highest priority down, the earliest first. None loses its run. The
+/// downloads they queue keep their schedule's priority, so a high priority schedule's downloads start before a normal one's.
 /// </summary>
 public static class ScheduleOverlap
 {
@@ -33,33 +28,15 @@ public static class ScheduleOverlap
         _ => Models.DownloadPriority.Normal
     };
 
-    /// <summary>Orders the due schedules and leaves out all exclusive ones but the first.</summary>
-    public static ScheduleRunPlan Plan(IEnumerable<ScheduledDownload> due)
-    {
-        var ordered = due
-            .OrderByDescending(s => Rank(s.Priority))
-            .ThenBy(s => s.NextRunTime)
-            .ThenBy(s => s.Id)
-            .ToList();
-        var run = new List<ScheduledDownload>();
-        var skipped = new List<ScheduledDownload>();
-        var exclusiveRuns = false;
-        foreach (var schedule in ordered)
-        {
-            if (schedule.Exclusive && exclusiveRuns)
-            {
-                skipped.Add(schedule);
-                continue;
-            }
+    /// <summary>The due schedules in the order they run.</summary>
+    public static IReadOnlyList<ScheduledDownload> Plan(IEnumerable<ScheduledDownload> due) => due
+        .OrderByDescending(s => s.Exclusive)
+        .ThenByDescending(s => Rank(s.Priority))
+        .ThenBy(s => s.NextRunTime)
+        .ThenBy(s => s.Id)
+        .ToList();
 
-            exclusiveRuns |= schedule.Exclusive;
-            run.Add(schedule);
-        }
-
-        return new ScheduleRunPlan(run, skipped);
-    }
-
-    /// <summary>Whether the queue is busy: downloads run or wait in it (a schedule that skips when busy waits).</summary>
+    /// <summary>Whether the queue is busy: downloads run or wait in it (a schedule can wait for them).</summary>
     public static bool IsQueueBusy(IEnumerable<Models.DownloadItem> queue) =>
         queue.Any(i => i.Status is Models.DownloadStatus.Queued or Models.DownloadStatus.Downloading);
 }

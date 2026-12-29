@@ -396,6 +396,25 @@ public class MainWindowViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task AddDownloadCommand_OnAChannelsPage_ShouldOpenAddInSubscriptions()
+    {
+        const string channel = "https://www.youtube.com/@someone";
+        var vm = CreateViewModel();
+        vm.ShowAddDownloadDialogCommand.Execute(null);
+        vm.NewDownloadUrl = channel;
+        vm.SelectedVpnRoute = VpnRoutes.Direct;
+
+        await vm.AddDownloadCommand.ExecuteAsync(null);
+
+        vm.IsAddDownloadDialogOpen.Should().BeFalse();
+        var subscriptions = vm.CurrentContentViewModel.Should().BeOfType<SubscriptionsViewModel>().Subject;
+        subscriptions.IsAddSubscriptionDialogOpen.Should().BeTrue();
+        subscriptions.NewSubscriptionUrl.Should().Be(channel);
+        subscriptions.SelectedVpnRoute.Should().Be(VpnRoutes.Direct);
+        _mockQueueManager.Verify(q => q.AddToQueueAsync(channel, It.IsAny<DownloadPriority>(), It.IsAny<string?>()), Times.Never);
+    }
+
+    [Fact]
     public async Task AddDownloadCommand_WithDirectRoute_ShouldPassTheSelectionToTheQueue()
     {
         var viewModel = CreateViewModel();

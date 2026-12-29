@@ -435,6 +435,18 @@ public partial class SubscriptionsViewModel : ViewModelBase
         IsAddSubscriptionDialogOpen = true;
     }
 
+    /// <summary>Opens + Add with an address, VPN route and profile entered elsewhere (a channel's page in Add Download).</summary>
+    internal async Task OpenAddSubscriptionAsync(string url, string? vpnRoute, int? profileId)
+    {
+        ShowAddSubscriptionDialog();
+        NewSubscriptionUrl = url;
+        if (vpnRoute != null)
+            SelectedVpnRoute = vpnRoute;
+        await ProfileChoicesLoaded;
+        if (profileId != null && IsAddSubscriptionDialogOpen && NewSubscriptionUrl == url)
+            NewSubscriptionProfile = AvailableProfiles.FirstOrDefault(p => p.Id == profileId) ?? NewSubscriptionProfile;
+    }
+
     [RelayCommand]
     private void CloseAddSubscriptionDialog()
     {

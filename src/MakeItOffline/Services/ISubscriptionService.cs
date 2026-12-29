@@ -27,6 +27,16 @@ public interface ISubscriptionService
     Task<IReadOnlyList<PendingDownload>> GetPendingOfFoldersAsync(IReadOnlyCollection<int>? folderIds);
 
     /// <summary>
+    /// The same for a custom download (null for none, <paramref name="set"/> with filters as in
+    /// <see cref="GetPendingDownloadsAsync(int?, int?, CustomDownload)"/>) or for a schedule.
+    /// </summary>
+    /// <param name="automatic">
+    /// Nobody asked for it now, so leave out videos the user cancelled, those that are gone from their site, and those
+    /// whose download failed less than a day ago.
+    /// </param>
+    Task<IReadOnlyList<PendingDownload>> GetPendingOfFoldersAsync(IReadOnlyCollection<int>? folderIds, CustomDownload? set, bool automatic);
+
+    /// <summary>
     /// The same for a custom download with filters: says which of them it left out before
     /// (<see cref="PendingDownload.LeftOutBefore"/>), and has the live streams it left out that are due for another look.
     /// </summary>

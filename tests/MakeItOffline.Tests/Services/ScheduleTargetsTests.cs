@@ -52,11 +52,27 @@ public sealed class ScheduleTargetsTests : IDisposable
         _connection.Dispose();
     }
 
-    private SchedulerService Scheduler() => new(_repository, _queue.Object, _runner.Object, () => false, () => _now, action =>
+    private SchedulerService Scheduler(IFolderRepository? folders = null, Func<bool>? updating = null) => new(_repository, _queue.Object, _runner.Object, updating ?? (() => false), () => _now, action =>
     {
         action();
         return Task.CompletedTask;
-    }, _subscriptions.Object, _settings);
+    }, _subscriptions.Object, _settings, folders: folders);
+
+    private FolderRepository Folders() => new(new TestDbContextFactory(
+        new DbContextOptionsBuilder<MakeItOfflineDbContext>().UseSqlite(_connection.ConnectionString).Options));
+
+    private async Task<Folder> AddFolderAsync(string name, Action<Folder>? configure = null)
+    {
+        var folder = new Folder { Name = name, CreatedAt = DateTime.UtcNow };
+        configure?.Invoke(folder);
+        _context.Folders.Add(folder);
+        await _context.SaveChangesAsync();
+        return folder;
+    }
+
+    private void GivenDownloads(params MakeItOffline.Avalonia.Models.DownloadStatus[] statuses) =>
+        _queue.SetupGet(q => q.QueueItems).Returns(new System.Collections.ObjectModel.ObservableCollection<DownloadItem>(
+            statuses.Select((status, i) => new DownloadItem { Url = $"https://www.youtube.com/watch?v=running{i}", Status = status })));
 
     private async Task<Channel> AddChannelAsync(string name)
     {
@@ -688,14 +704,11 @@ public sealed class ScheduleTargetsTests : IDisposable
     }
 
     [Fact]
-    public async Task SkipWhenBusy_ShouldSkipTheRunWhileDownloadsRun_ButNotWhenRunNow()
+    public async Task SkipWhenBusy_ShouldWaitForTheDownloads_ButNotWhenRunNow()
     {
         GivenChecksFind(0);
         var channel = await AddChannelAsync("Busy");
-        _queue.SetupGet(q => q.QueueItems).Returns(new System.Collections.ObjectModel.ObservableCollection<DownloadItem>
-        {
-            new() { Url = "https://www.youtube.com/watch?v=running", Status = MakeItOffline.Avalonia.Models.DownloadStatus.Downloading }
-        });
+        GivenDownloads(MakeItOffline.Avalonia.Models.DownloadStatus.Downloading);
         var schedule = await AddScheduleAsync(s =>
         {
             s.Targets = [new ScheduledDownloadTarget { ChannelId = channel.Id }];
@@ -704,14 +717,203 @@ public sealed class ScheduleTargetsTests : IDisposable
 
         var result = await Scheduler().ExecuteScheduleAsync(schedule.Id);
 
-        result.Should().Be("Skipped: downloads were still running or waiting");
+        result.Should().Be("Waiting: downloads are still running or waiting");
         _checked.Should().BeEmpty();
         var saved = await _repository.GetByIdAsync(schedule.Id);
         saved!.LastResult.Should().Be(result);
-        saved.NextRunTime.Should().BeAfter(_now, "it waits for its next run");
+        saved.NextRunTime.Should().BeBefore(_now, "it is still due");
+        saved.LastRunTime.Should().BeNull();
 
         await Scheduler().ExecuteScheduleAsync(schedule.Id, runNow: true);
         _checked.Should().Equal($"channel{channel.Id}");
+
+        GivenDownloads(MakeItOffline.Avalonia.Models.DownloadStatus.Complete);
+        await Scheduler().ProcessSchedulesAsync();
+        _checked.Should().HaveCount(2, "the downloads are done, so the run that waited starts");
+        (await _repository.GetByIdAsync(schedule.Id))!.NextRunTime.Should().BeAfter(_now);
+    }
+
+    [Fact]
+    public async Task UrlSchedule_OfAChannel_ShouldSayItIsNoVideo_AndQueueNothing()
+    {
+        var schedule = await AddScheduleAsync(s =>
+        {
+            s.TargetKind = ScheduleTargetKind.Url;
+            s.Url = "https://www.youtube.com/@someone";
+        });
+
+        (await Scheduler().ExecuteScheduleAsync(schedule.Id)).Should().Contain("Add it in Subscriptions");
+
+        _queue.Invocations.Where(i => i.Method.Name.StartsWith("Add")).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task RunAlone_ShouldRunFirst_AndNoScheduleShouldLoseItsRun()
+    {
+        GivenChecksFind(0);
+        foreach (var (name, alone) in new[] { ("Usual", false), ("First alone", true), ("Second alone", true) })
+        {
+            var channel = await AddChannelAsync(name);
+            await AddScheduleAsync(s =>
+            {
+                s.Name = name;
+                s.Exclusive = alone;
+                s.Targets = [new ScheduledDownloadTarget { ChannelId = channel.Id }];
+            });
+        }
+
+        await Scheduler().ProcessSchedulesAsync();
+
+        _checked.Should().Equal("channel2", "channel3", "channel1");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AtStartup_ThatCannotStartYet_ShouldRunLater_AndNotHoldUpTheOthers(bool ytDlpIsUpdated)
+    {
+        GivenChecksFind(0, CheckTrigger.Startup);
+        var waits = await AddChannelAsync("Waits");
+        var updating = ytDlpIsUpdated;
+        if (!ytDlpIsUpdated)
+            GivenDownloads(MakeItOffline.Avalonia.Models.DownloadStatus.Queued);
+        await AddScheduleAsync(s =>
+        {
+            s.ScheduleType = ScheduleType.AtStartup;
+            s.SkipWhenBusy = true;
+            s.Targets = [new ScheduledDownloadTarget { ChannelId = waits.Id }];
+        });
+        var cycles = 0;
+
+        var ran = await Scheduler(updating: () => updating).RunStartupSchedulesAsync((time, _) =>
+        {
+            time.Should().BePositive().And.BeLessThan(TimeSpan.FromMinutes(5));
+            _checked.Should().BeEmpty();
+            _now += time;
+            if (++cycles == 3)
+            {
+                updating = false;
+                GivenDownloads();
+            }
+
+            return Task.CompletedTask;
+        });
+
+        ran.Should().Be(1);
+        cycles.Should().Be(3);
+        _checked.Should().Equal($"channel{waits.Id}");
+    }
+
+    [Fact]
+    public async Task AtStartup_ThatWaits_ShouldNotRun_WhenChecksAreStopped()
+    {
+        GivenChecksFind(0, CheckTrigger.Startup);
+        GivenDownloads(MakeItOffline.Avalonia.Models.DownloadStatus.Queued);
+        var channel = await AddChannelAsync("Stopped");
+        await AddScheduleAsync(s =>
+        {
+            s.ScheduleType = ScheduleType.AtStartup;
+            s.SkipWhenBusy = true;
+            s.Targets = [new ScheduledDownloadTarget { ChannelId = channel.Id }];
+        });
+        var scheduler = Scheduler();
+
+        var ran = await scheduler.RunStartupSchedulesAsync((_, _) =>
+        {
+            scheduler.StopChecks();
+            GivenDownloads();
+            return Task.CompletedTask;
+        });
+
+        ran.Should().Be(0);
+        _checked.Should().BeEmpty();
+    }
+
+    // ===== Videos that are in a library folder by themselves =====
+
+    private void GivenFolderVideos(int folderId, params string[] urls) =>
+        _subscriptions.Setup(s => s.GetPendingOfFoldersAsync(It.Is<IReadOnlyCollection<int>?>(ids => ids != null && ids.Contains(folderId)), It.IsAny<CustomDownload?>(), true))
+            .ReturnsAsync(urls.Select(url => new PendingDownload(url, "route", 4)).ToList());
+
+    [Theory]
+    [InlineData(ScheduleMode.CheckAndDownload, true)]
+    [InlineData(ScheduleMode.CheckOnly, false)]
+    public async Task LibraryFolder_ShouldDownloadTheVideosInItByThemselves(ScheduleMode mode, bool downloads)
+    {
+        var folder = await AddFolderAsync("Only videos");
+        GivenFolderVideos(folder.Id, "https://y/one", "https://y/two", "https://www.youtube.com/watch?v=running0");
+        GivenDownloads(MakeItOffline.Avalonia.Models.DownloadStatus.Queued);
+        var schedule = await AddScheduleAsync(s =>
+        {
+            s.Mode = mode;
+            s.Targets = [new ScheduledDownloadTarget { FolderId = folder.Id }];
+        });
+
+        var result = await Scheduler(Folders()).ExecuteScheduleAsync(schedule.Id);
+
+        result.Should().Be(downloads ? "Queued from its folders: 2" : "Nothing to check: no subscriptions");
+        foreach (var url in new[] { "https://y/one", "https://y/two" })
+            _queue.Verify(q => q.AddToQueueAsync(url, DownloadPriority.Normal, "route", 4), downloads ? Times.Once() : Times.Never());
+        _queue.Verify(q => q.AddToQueueAsync("https://www.youtube.com/watch?v=running0", It.IsAny<DownloadPriority>(), It.IsAny<string?>(), It.IsAny<int?>()), Times.Never());
+        (await _repository.GetByIdAsync(schedule.Id))!.IsEnabled.Should().BeTrue("its folder still exists");
+    }
+
+    [Fact]
+    public async Task LibraryFolder_WithLimits_ShouldQueueItsVideosInTheBatchOfTheRun()
+    {
+        GivenChecksFind(1);
+        var folder = await AddFolderAsync("Mixed");
+        var channel = await AddChannelAsync("Inside");
+        channel.LibraryFolderId = folder.Id;
+        _subscriptions.Setup(s => s.GetAllChannelSubscriptionsAsync()).ReturnsAsync([channel]);
+        _subscriptions.Setup(s => s.GetAllPlaylistSubscriptionsAsync()).ReturnsAsync([]);
+        GivenFolderVideos(folder.Id, "https://y/one");
+        var added = new List<PendingDownload>();
+        var batches = GivenBatches(added);
+        var schedule = await AddScheduleAsync(s =>
+        {
+            s.LimitVideos = 5;
+            s.Targets = [new ScheduledDownloadTarget { FolderId = folder.Id }];
+        });
+
+        var result = await Scheduler(Folders()).ExecuteScheduleAsync(schedule.Id);
+
+        result.Should().Be("Queued 1 of 1 videos. Queued from its folders: 1");
+        batches.Should().ContainSingle();
+        added.Should().HaveCount(2).And.Contain(i => i.Url == "https://y/one" && i.VpnRoute == "route" && i.ProfileId == 4);
+    }
+
+    [Fact]
+    public async Task LibraryFolder_WithDontCheck_ShouldLeaveOutItsVideos()
+    {
+        var folder = await AddFolderAsync("Off", f => f.DontCheck = true);
+        GivenFolderVideos(folder.Id, "https://y/one");
+        var schedule = await AddScheduleAsync(s => s.Targets = [new ScheduledDownloadTarget { FolderId = folder.Id }]);
+
+        await Scheduler(Folders()).ExecuteScheduleAsync(schedule.Id);
+
+        _queue.Verify(q => q.AddToQueueAsync("https://y/one", It.IsAny<DownloadPriority>(), It.IsAny<string?>(), It.IsAny<int?>()), Times.Never());
+    }
+
+    [Fact]
+    public async Task CustomDownload_OnALibraryFolder_ShouldTakeTheVideosInItByThemselves()
+    {
+        GivenCustomDownloadsRunOn([], []);
+        var folder = await AddFolderAsync("Only videos");
+        GivenFolderVideos(folder.Id, "https://y/one");
+        var set = new CustomDownload { Name = "Slow", ProfileId = 3 };
+        _settings.CustomDownloads.Add(set);
+        var schedule = await AddScheduleAsync(s =>
+        {
+            s.Mode = ScheduleMode.CustomDownload;
+            s.CustomDownloadId = set.Id;
+            s.Targets = [new ScheduledDownloadTarget { FolderId = folder.Id }];
+        });
+
+        var result = await Scheduler(Folders()).ExecuteScheduleAsync(schedule.Id);
+
+        _queued.Should().Equal(("https://y/one", 3, set.Id));
+        result.Should().Be("Queued 1 of 1 video(s) with \"Slow\".");
     }
 
     [Fact]

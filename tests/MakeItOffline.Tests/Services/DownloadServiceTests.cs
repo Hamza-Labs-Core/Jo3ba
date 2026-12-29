@@ -1403,6 +1403,28 @@ public class DownloadServiceTests : IDisposable
         return runner.DownloadCalls[0].Options!;
     }
 
+    [Theory]
+    [InlineData("https://www.youtube.com/@someone", false, false)]
+    [InlineData("https://www.youtube.com/playlist?list=PL1", false, false)]
+    [InlineData("https://www.youtube.com/@someone", true, true)]
+    public async Task Download_OfAChannelOrPlaylistPage_ShouldNotMakeItAVideoOfTheLibrary(string url, bool outsideLibrary, bool downloads)
+    {
+        var runner = new FakeYtDlpRunner();
+        var repository = CreateDefaultVideoRepositoryMock(ExistingVideo(65));
+        repository.Setup(r => r.GetByUrlAsync(url)).ReturnsAsync((Video?)null);
+        var item = new DownloadItem { Url = url, Title = "List", SkipLibrary = outsideLibrary };
+
+        await CreateService(videoRepository: repository.Object, runner: runner).DownloadVideoAsync(item);
+
+        runner.DownloadCalls.Should().HaveCount(downloads ? 1 : 0);
+        repository.Verify(r => r.AddAsync(It.IsAny<Video>()), Times.Never());
+        if (!downloads)
+        {
+            item.Status.Should().Be(MakeItOffline.Avalonia.Models.DownloadStatus.Failed);
+            item.ErrorMessage.Should().Contain("Add it in Subscriptions");
+        }
+    }
+
     [Fact]
     public async Task Download_ShouldUseInheritedOptionsWithoutPinningTheFolderProfileToTheVideo()
     {
