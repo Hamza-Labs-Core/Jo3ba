@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.65] - 2026-12-29
+
 ### Added
 
 - **Library → Filters → Status** shows only downloaded, or only not downloaded, videos in any view, channel or folder, for
