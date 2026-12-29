@@ -1899,6 +1899,8 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Import favourites, bookmarks, watch-later and archive marks", "off");
         await DoAsync("set", "Import folders (as library folders)", "off");
         await DoAsync("set", "Import folders (as library folders)", "on");
+        await DoAsync("set", "Import schedules (switched off)", "off");
+        await DoAsync("set", "Import schedules (switched off)", "on");
         await LookAsync();
         await DoAsync("set", "Import favourites, bookmarks, watch-later and archive marks", "on");
 

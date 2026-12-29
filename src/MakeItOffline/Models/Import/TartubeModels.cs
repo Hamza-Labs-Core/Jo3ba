@@ -36,6 +36,93 @@ public class TartubeExport
     /// <summary>What names the items that could not be read, written by convert_tartube_db.py and added to when the file is read.</summary>
     [JsonPropertyName("skipped_items")]
     public List<string>? SkippedItems { get; set; }
+
+    /// <summary>Tartube's scheduled downloads, written by convert_tartube_db.py; Tartube's own exports have none.</summary>
+    [JsonPropertyName("scheduled_list")]
+    public List<TartubeSchedule>? Schedules { get; set; }
+}
+
+/// <summary>A scheduled download of Tartube (media.Scheduled).</summary>
+public class TartubeSchedule
+{
+    [JsonPropertyName("name")]
+    public string? Name { get; set; }
+
+    /// <summary>"sim" (check), "real" (check and download) or "custom_real".</summary>
+    [JsonPropertyName("dl_mode")]
+    public string? DlMode { get; set; }
+
+    /// <summary>"disabled", "start", "start_after", "repeat" or "timetable".</summary>
+    [JsonPropertyName("start_mode")]
+    public string? StartMode { get; set; }
+
+    [JsonPropertyName("wait_value")]
+    public double? WaitValue { get; set; }
+
+    [JsonPropertyName("wait_unit")]
+    public string? WaitUnit { get; set; }
+
+    /// <summary>Pairs of a day ("every_day", "weekdays", "monday") and a time ("14:30").</summary>
+    [JsonPropertyName("timetable_list")]
+    public List<List<string>>? Timetable { get; set; }
+
+    /// <summary>What to do while downloads run: "join", "priority" or "skip".</summary>
+    [JsonPropertyName("join_mode")]
+    public string? JoinMode { get; set; }
+
+    [JsonPropertyName("exclusive_flag")]
+    public bool? ExclusiveFlag { get; set; }
+
+    [JsonPropertyName("autostop_time_flag")]
+    public bool? AutostopTimeFlag { get; set; }
+
+    [JsonPropertyName("autostop_time_value")]
+    public double? AutostopTimeValue { get; set; }
+
+    [JsonPropertyName("autostop_time_unit")]
+    public string? AutostopTimeUnit { get; set; }
+
+    [JsonPropertyName("autostop_videos_flag")]
+    public bool? AutostopVideosFlag { get; set; }
+
+    [JsonPropertyName("autostop_videos_value")]
+    public double? AutostopVideosValue { get; set; }
+
+    [JsonPropertyName("autostop_size_flag")]
+    public bool? AutostopSizeFlag { get; set; }
+
+    [JsonPropertyName("autostop_size_value")]
+    public double? AutostopSizeValue { get; set; }
+
+    [JsonPropertyName("autostop_size_unit")]
+    public string? AutostopSizeUnit { get; set; }
+
+    [JsonPropertyName("shutdown_flag")]
+    public bool? ShutdownFlag { get; set; }
+
+    [JsonPropertyName("ignore_limits_flag")]
+    public bool? IgnoreLimitsFlag { get; set; }
+
+    [JsonPropertyName("scheduled_num_worker")]
+    public double? Workers { get; set; }
+
+    [JsonPropertyName("scheduled_num_worker_apply_flag")]
+    public bool? WorkersFlag { get; set; }
+
+    /// <summary>In KiB/s.</summary>
+    [JsonPropertyName("scheduled_bandwidth")]
+    public double? Bandwidth { get; set; }
+
+    [JsonPropertyName("scheduled_bandwidth_apply_flag")]
+    public bool? BandwidthFlag { get; set; }
+
+    /// <summary>It checks everything; <see cref="MediaList"/> is not used then.</summary>
+    [JsonPropertyName("all_flag")]
+    public bool? AllFlag { get; set; }
+
+    /// <summary>The dbids of its channels, playlists and folders.</summary>
+    [JsonPropertyName("media_list")]
+    public List<int>? MediaList { get; set; }
 }
 
 /// <summary>

@@ -214,6 +214,9 @@ public partial class TartubeImportService : ITartubeImportService
             stats.TotalFolders = TartubeFolderTree.Build(data.Export.DbDict, options.SystemFoldersToSkip).Folders.Count;
         }
 
+        if (options.ImportSchedules)
+            stats.TotalSchedules = data.Export.Schedules?.Count ?? 0;
+
         _logger?.LogInformation("Preview: {Videos} videos, {Channels} channels, {Playlists} playlists",
             stats.TotalVideos, stats.TotalChannels, stats.TotalPlaylists);
 
@@ -369,6 +372,10 @@ public partial class TartubeImportService : ITartubeImportService
             {
                 await PutInLibraryFoldersAsync(folderTree, allChannels, allPlaylists, allVideos, options, stats, idMapping);
             }
+
+            // Last: they name channels, playlists and folders
+            if (options.ImportSchedules && data.Export.Schedules is { Count: > 0 } schedules)
+                await ImportSchedulesAsync(schedules, stats, idMapping);
 
             // No transaction commit needed - each item commits immediately
             stopwatch.Stop();

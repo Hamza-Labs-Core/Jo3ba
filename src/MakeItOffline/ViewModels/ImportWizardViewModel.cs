@@ -60,6 +60,10 @@ public partial class ImportWizardViewModel : ViewModelBase
     [ObservableProperty]
     private bool _importFolders = true;
 
+    /// <summary>Tartube's scheduled downloads become schedules, switched off.</summary>
+    [ObservableProperty]
+    private bool _importSchedules = true;
+
     [ObservableProperty]
     private ImportStatistics? _previewStatistics;
 
@@ -425,7 +429,8 @@ public partial class ImportWizardViewModel : ViewModelBase
             ImportPlaylists = ImportPlaylists,
             ImportVideos = ImportVideos,
             ImportUserMarks = ImportUserMarks,
-            ImportFolders = ImportFolders
+            ImportFolders = ImportFolders,
+            ImportSchedules = ImportSchedules
         };
     }
 

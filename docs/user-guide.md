@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.66.
+This guide covers Jo3ba 1.0.0-beta.67.
 
 ## Contents
 
@@ -1152,8 +1152,8 @@ Click **Import** in the top bar (or **Import Tartube library** on the welcome sc
 1. Choose your `tartube.db` with **Browse...**, or click **Auto-Detect**. Tartube usually keeps it in
    `~/tartube-data/tartube.db`.
 2. Review what will be imported and the options: skip duplicates, mark channels as subscribed, keep auto-download
-   settings, import playlists, videos, marks (favourite, bookmark, watch later, archive) and folders (as library
-   folders). Set **Tartube Downloads Folder** so the app can find the downloaded files.
+   settings, import playlists, videos, marks (favourite, bookmark, watch later, archive), folders (as library
+   folders) and schedules. Set **Tartube Downloads Folder** so the app can find the downloaded files.
 3. Click **Start Import**. You can hide the window; progress shows in the main window.
 
 Files on disk are not moved. Jo3ba looks for them in the folder of the chosen `tartube.db`; change **Tartube Downloads
@@ -1161,8 +1161,12 @@ Folder** if they are somewhere else. A video goes in every playlist that holds i
 Tartube are not queued for download.
 
 Favourite channels, playlists and folders stay favourites, and hidden folders stay hidden. Tartube's download options,
-scheduled downloads, custom downloads and FFmpeg options are not imported: a channel that Tartube saved as audio, for
-example, downloads as your settings say until you give it a download profile.
+custom downloads and FFmpeg options are not imported: a channel that Tartube saved as audio, for example, downloads as
+your settings say until you give it a download profile.
+
+Tartube's scheduled downloads become schedules that are **switched off**, so nothing starts by itself. Switch on the ones
+you want under **Subscriptions → Schedules**. A timetable with several times gives one schedule for each time, and one
+that ran a custom download checks and downloads as usual. A schedule whose name you already have is left as it is.
 
 A Tartube import never turns on auto-delete. If you use auto-delete, the days of imported videos count from the import,
 not from the day Tartube downloaded them. Videos imported with an older version of Jo3ba count this way after you import
