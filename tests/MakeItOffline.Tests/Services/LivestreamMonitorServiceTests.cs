@@ -151,6 +151,58 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
             .Which.Should().Contain("1 went live");
     }
 
+    [Theory]
+    [InlineData("ended")]
+    [InlineData("not a livestream")]
+    [InlineData("deleted")]
+    public async Task LivePopup_StaysWhileTheStreamIsLiveAndHidesOnceItIsNot(string how)
+    {
+        var video = await AddStreamAsync(VideoLiveStatus.Upcoming, "popup000001");
+        var other = await AddStreamAsync(VideoLiveStatus.Upcoming, "popup000002");
+        Answer(video, LiveStatus.IsLive);
+        Answer(other, LiveStatus.IsLive);
+        using var monitor = Monitor();
+        await monitor.CheckNowAsync();
+        await monitor.HideEndedNoticesAsync();
+        _notifications.Verify(n => n.Dismiss(It.IsAny<Guid>()), Times.Never, "both are still live");
+        var popup = _shown.Single(n => n.Title.EndsWith(video.Title, StringComparison.Ordinal));
+
+        if (how == "ended")
+        {
+            Answer(video, LiveStatus.PostLive);
+            await monitor.CheckNowAsync();
+        }
+        else if (how == "deleted")
+        {
+            await _videos.DeleteAsync(video.Id);
+        }
+        else
+        {
+            await _videos.UpdateLiveStatusAsync(video.Id, VideoLiveStatus.NotLive, null);
+        }
+
+        await monitor.HideEndedNoticesAsync();
+        await monitor.HideEndedNoticesAsync();
+
+        _notifications.Verify(n => n.Dismiss(popup.Id), Times.Once);
+        _notifications.Verify(n => n.Dismiss(It.IsAny<Guid>()), Times.Once, "the other stream is still live");
+    }
+
+    [Fact]
+    public async Task LivePopup_ClosedByTheUser_IsNotHiddenAgain()
+    {
+        var video = await AddStreamAsync(VideoLiveStatus.Upcoming, "popup000003");
+        Answer(video, LiveStatus.IsLive);
+        using var monitor = Monitor();
+        await monitor.CheckNowAsync();
+        _notifications.Raise(n => n.NotificationDismissed += null, _notifications.Object, _shown.Single().Id);
+
+        await _videos.UpdateLiveStatusAsync(video.Id, VideoLiveStatus.WasLive, null);
+        await monitor.HideEndedNoticesAsync();
+
+        _notifications.Verify(n => n.Dismiss(It.IsAny<Guid>()), Times.Never);
+    }
+
     [Fact]
     public async Task OpenOnStart_OpensOnlyNewStartsOnceEvenWithoutNotifications()
     {

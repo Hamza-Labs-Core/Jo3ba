@@ -7,8 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.59] - 2026-12-29
+
 ### Fixed
 
+- The popup that says a channel is live closes by itself once the stream has ended. It stayed until you closed it.
 - On Linux and macOS, downloads for a folder on a disk that is not connected no longer go to the system disk. The
   download fails and says to connect the disk.
 - A download says so when the drive of the main download folder is not connected, not only for a channel's or

@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.58.
+This guide covers Jo3ba 1.0.0-beta.59.
 
 ## Contents
 
@@ -1092,6 +1092,7 @@ auto-download or **Download All**.
   video enabled.
 - Library **Tools → Cancel all livestream alerts** turns all of these off for every upcoming and live stream in the
   library now. Streams found later follow Settings. Recordings already in the queue stay there.
+- The popup that says a stream is live closes when the stream ends, or when you close it.
 - Around a stream's announced start (from one minute before to 30 minutes after), Jo3ba looks every minute.
 - A stream that was removed, made private or limited to members is no longer watched once that has lasted three hours.
 - When a site reports a stream wrongly, choose **Livestream → Not a livestream**: the video is no longer watched and can be
