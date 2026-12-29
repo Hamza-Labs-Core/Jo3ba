@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.61.
+This guide covers Jo3ba 1.0.0-beta.62.
 
 ## Contents
 
@@ -373,7 +373,7 @@ The strip above the list switches views: **All videos**, **Not downloaded**, **N
 **Livestreams**, **Archived**, **Video clips** and **Temporary**. Each view shows how many videos it has.
 
 - **Unsorted** lists videos that are in no channel, playlist or library folder.
-- A downloaded video is **New** until you watch it. **Mark all as not new** clears the mark for the list.
+- A downloaded video is **New** until you watch it. **Mark as new** in its menu sets the mark again. **Mark all as not new** clears the mark for the list.
 - **Not downloaded** lists videos without a file, including those whose file was deleted with **Delete video file
   only** or by auto-delete.
 - **Missing** lists videos whose file is gone from disk or that were removed from the site. **Check missing
@@ -1096,6 +1096,8 @@ auto-download or **Download All**.
   video enabled.
 - Library **Tools → Cancel all livestream alerts** turns all of these off for every upcoming and live stream in the
   library now. Streams found later follow Settings. Recordings already in the queue stay there.
+- A click on the system notification that a stream is live opens the stream in the browser. When several notices arrive
+  together as one, a click shows Jo3ba.
 - The popup that says a stream is live closes when the stream ends, or when you close it.
 - Around a stream's announced start (from one minute before to 30 minutes after), Jo3ba looks every minute.
 - A stream that was removed, made private or limited to members is no longer watched once that has lasted three hours.

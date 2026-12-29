@@ -131,6 +131,25 @@ public sealed class DesktopNotificationTests
     }
 
     [Fact]
+    public void AClick_ShouldDoWhatTheNoticeAsks_ElseShowItsScreen()
+    {
+        var opened = 0;
+        var screens = new List<string?>();
+        var gate = Gate();
+        gate.Activated += screens.Add;
+
+        gate.ShowNow(new DesktopNotification(AppEvent.LivestreamStarted, "Live", "Talk", "Library", () => opened++));
+        _notifier.LastClick!();
+        opened.Should().Be(1);
+        screens.Should().BeEmpty();
+
+        gate.ShowNow(Finished());
+        _notifier.LastClick!();
+        opened.Should().Be(1);
+        screens.Should().Equal("Queue");
+    }
+
+    [Fact]
     public void Offer_WhileTheWindowIsInFront_ShouldNotNotifyUnlessAskedTo()
     {
         Gate(foreground: true).Offer(Finished()).Should().BeFalse();

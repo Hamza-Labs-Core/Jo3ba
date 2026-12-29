@@ -122,7 +122,7 @@ public class NotificationService : INotificationService
         var body = notification.Type == NotificationType.Error
             ? Loc.F("Saved.OpenJo3baForDetails", notification.Message)
             : notification.Message;
-        Desktop?.Offer(new DesktopNotifications.DesktopNotification(appEvent, notification.Title, body, screen));
+        Desktop?.Offer(new DesktopNotifications.DesktopNotification(appEvent, notification.Title, body, screen, notification.OnDesktopClick));
     }
 
     /// <inheritdoc />

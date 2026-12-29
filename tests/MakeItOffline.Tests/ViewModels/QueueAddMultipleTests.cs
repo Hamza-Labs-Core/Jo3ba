@@ -157,6 +157,33 @@ public sealed class QueueAddMultipleTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task AddressesInTheQueue_ShouldStayWhileTheRestIsAdded(bool outside)
+    {
+        _queue.SetupGet(q => q.QueueItems).Returns([new DownloadItem { Url = One, Status = DownloadStatus.Queued },
+            new DownloadItem { Url = Two, Status = DownloadStatus.Queued, CheckOnly = true }]);
+        _viewModel.OpenAddMultiple([], skipLibrary: outside);
+        _viewModel.MultipleUrls = One + "\n" + Two;
+
+        await _viewModel.AddMultipleCommand.ExecuteAsync(null);
+
+        if (outside)
+        {
+            VerifyOutside(Two, _settings.DownloadFolder, Times.Once());
+            VerifyOutside(One, _settings.DownloadFolder, Times.Never());
+        }
+        else
+        {
+            _queue.Verify(q => q.AddBatchToQueueAsync(It.Is<IEnumerable<string>>(u => u.Single() == Two), QueueDownloadPriority.Normal), Times.Once);
+        }
+
+        _viewModel.IsAddMultipleDialogOpen.Should().BeTrue();
+        _viewModel.MultipleUrls.Should().Be(One);
+        _viewModel.AddMultipleError.Should().Be(Loc.F("Queue.AlreadyThereStay", 1));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task ADownloadProfile_ShouldGoWithEveryUrl(bool outside)
     {
         _viewModel.OpenAddMultiple([One, Two], skipLibrary: outside);

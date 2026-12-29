@@ -216,7 +216,9 @@ public partial class QueueViewModel
             }
             else if (!MultipleSkipLibrary)
             {
-                await QueueBatchOnRouteAsync(urls, route, profileId);
+                present = TakeQueued(urls);
+                if (urls.Count > 0)
+                    await QueueBatchOnRouteAsync(urls, route, profileId);
             }
             else
             {
@@ -227,6 +229,7 @@ public partial class QueueViewModel
                     return;
                 }
 
+                present = TakeQueued(urls);
                 foreach (var url in urls.ToList())
                 {
                     await _queueManager.RemoveEndedAsync(url);
@@ -255,9 +258,17 @@ public partial class QueueViewModel
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to add multiple URLs to queue");
-            MultipleUrls = string.Join(Environment.NewLine, urls.Concat(others));
+            MultipleUrls = string.Join(Environment.NewLine, urls.Concat(present).Concat(others));
             AddMultipleError = Loc.F("AddDownload.CouldNotAdd", ex.Message);
         }
+    }
+
+    /// <summary>Takes the addresses that are in the queue already out of <paramref name="urls"/>, and returns them.</summary>
+    private List<string> TakeQueued(List<string> urls)
+    {
+        var queued = urls.Where(_queueManager.IsInQueue).ToList();
+        urls.RemoveAll(queued.Contains);
+        return queued;
     }
 
     /// <summary>

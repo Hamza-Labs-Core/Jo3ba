@@ -94,6 +94,18 @@ public sealed class LibraryViewModelStatesTests : IDisposable
     }
 
     [Fact]
+    public async Task MarkAsNew_OfOneVideo_ShouldMarkOnlyThatVideo()
+    {
+        await SeedAsync();
+        var library = await CreateAsync();
+
+        await library.MarkNewCommand.ExecuteAsync(library.Videos.Single(v => v.Title == "plain"));
+
+        await using var context = _factory.CreateDbContext();
+        (await context.Videos.Where(v => v.IsNew).Select(v => v.Title).OrderBy(t => t).ToListAsync()).Should().Equal("fresh", "plain");
+    }
+
+    [Fact]
     public async Task SystemViews_ShouldBeCountedOnLoad()
     {
         await SeedAsync();
