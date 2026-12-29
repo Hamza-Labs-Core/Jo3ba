@@ -22,6 +22,16 @@
 
   <StackPanel x:Name="LibraryFilters" Spacing="12">
     <WrapPanel Orientation="Horizontal">
+      <!-- Downloaded or not -->
+      <StackPanel Margin="0,0,16,8">
+        <TextBlock Classes="FilterLabel" Text="{DynamicResource Loc.Library.Status}" />
+        <ComboBox x:Name="FilterDownloaded"
+                  AutomationProperties.Name="{DynamicResource Loc.Library.Status}"
+                  Width="170"
+                  ItemsSource="{Binding DownloadedChoices}"
+                  SelectedValue="{Binding DownloadedChoice}" SelectedValueBinding="{Binding Value}" />
+      </StackPanel>
+
       <!-- Uploader -->
       <StackPanel Margin="0,0,16,8">
         <TextBlock Classes="FilterLabel" Text="{DynamicResource Loc.Common.Uploader}" />

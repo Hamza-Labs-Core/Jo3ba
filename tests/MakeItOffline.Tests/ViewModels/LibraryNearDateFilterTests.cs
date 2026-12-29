@@ -7,6 +7,27 @@ namespace MakeItOffline.Tests.ViewModels;
 
 public class LibraryNearDateFilterTests
 {
+    [Theory]
+    [InlineData("All", null, 0)]
+    [InlineData("Downloaded", true, 1)]
+    [InlineData("NotDownloaded", false, 1)]
+    public void DownloadedChoice_AppliesWithTheViewsOwnFilter_AndComesBackFromASavedSearch(string choice, bool? expected, int count)
+    {
+        var vm = new LibraryFiltersViewModel { DownloadedChoice = choice };
+        vm.ApplyCommand.Execute(null);
+
+        var filter = vm.ApplyTo(new MakeItOffline.Avalonia.Models.LibraryFilter { FavoritesOnly = true, Downloaded = false });
+        filter.IsDownloaded.Should().Be(expected);
+        filter.FavoritesOnly.Should().BeTrue();
+        filter.Downloaded.Should().BeFalse("the view keeps its own");
+        vm.ActiveCount.Should().Be(count);
+
+        vm.ResetCommand.Execute(null);
+        vm.DownloadedChoice.Should().Be("All");
+        vm.Load(filter);
+        vm.DownloadedChoice.Should().Be(choice);
+    }
+
     [Fact]
     public void ApplyNearDate_Uploaded_SetsUploadedWindowAndRaisesFiltersChanged()
     {

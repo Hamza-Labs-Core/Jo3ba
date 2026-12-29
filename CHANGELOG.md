@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Library → Filters → Status** shows only downloaded, or only not downloaded, videos in any view, channel or folder, for
+  example favorites that are not downloaded yet. Saved searches keep it. Videos marked as downloaded count as downloaded.
+
 ## [1.0.0-beta.64] - 2026-12-29
 
 ### Added

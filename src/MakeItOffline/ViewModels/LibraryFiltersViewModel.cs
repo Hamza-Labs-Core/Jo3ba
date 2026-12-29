@@ -8,7 +8,7 @@ using MakeItOffline.Avalonia.Services;
 namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>
-/// The Library's advanced filters: uploader, length, file size, download and upload dates, quality and format. What is
+/// The Library's advanced filters: downloaded or not, uploader, length, file size, download and upload dates, quality and format. What is
 /// typed takes effect on <b>Apply</b>; every filter runs in SQL, so it works with paging on any library size.
 /// </summary>
 public partial class LibraryFiltersViewModel : ViewModelBase
@@ -33,6 +33,15 @@ public partial class LibraryFiltersViewModel : ViewModelBase
     /// <summary>Whether the panel is shown above the list.</summary>
     [ObservableProperty]
     private bool _isOpen;
+
+    /// <summary>"All videos", "Downloaded" or "Not downloaded", within any view.</summary>
+    [ObservableProperty]
+    private string _downloadedChoice = AnyDownloaded;
+
+    private const string AnyDownloaded = "All", OnlyDownloaded = "Downloaded", NotDownloaded = "NotDownloaded";
+
+    public static IReadOnlyList<FormChoice<string>> DownloadedChoices { get; } =
+        [new(AnyDownloaded, Loc.T("SystemViewItem.AllVideos")), new(OnlyDownloaded, Loc.T("Common.Downloaded")), new(NotDownloaded, Loc.T("Duplicates.NotDownloaded"))];
 
     [ObservableProperty]
     private string? _uploader;
@@ -121,6 +130,7 @@ public partial class LibraryFiltersViewModel : ViewModelBase
     /// <summary>The filter with the advanced filters in effect added.</summary>
     public LibraryFilter ApplyTo(LibraryFilter filter) => filter with
     {
+        IsDownloaded = Applied.IsDownloaded,
         Uploader = Applied.Uploader,
         MinDurationSeconds = Applied.MinDurationSeconds,
         MaxDurationSeconds = Applied.MaxDurationSeconds,
@@ -139,6 +149,7 @@ public partial class LibraryFiltersViewModel : ViewModelBase
     /// <summary>Shows and puts in effect the advanced filters of <paramref name="filter"/>, as a saved search has them.</summary>
     public void Load(LibraryFilter filter)
     {
+        DownloadedChoice = filter.IsDownloaded switch { true => OnlyDownloaded, false => NotDownloaded, _ => AnyDownloaded };
         Uploader = filter.Uploader;
         MinDurationMinutes = ToMinutes(filter.MinDurationSeconds);
         MaxDurationMinutes = ToMinutes(filter.MaxDurationSeconds);
@@ -222,6 +233,7 @@ public partial class LibraryFiltersViewModel : ViewModelBase
 
     private LibraryFilter Build() => new()
     {
+        IsDownloaded = DownloadedChoice switch { OnlyDownloaded => true, NotDownloaded => false, _ => null },
         Uploader = Text(Uploader),
         MinDurationSeconds = ToSeconds(MinDurationMinutes),
         MaxDurationSeconds = ToSeconds(MaxDurationMinutes),
@@ -236,7 +248,8 @@ public partial class LibraryFiltersViewModel : ViewModelBase
     };
 
     private static int Count(LibraryFilter f) =>
-        (f.Uploader != null ? 1 : 0)
+        (f.IsDownloaded != null ? 1 : 0)
+        + (f.Uploader != null ? 1 : 0)
         + (f.MinDurationSeconds != null || f.MaxDurationSeconds != null ? 1 : 0)
         + (f.MinFileSizeBytes != null || f.MaxFileSizeBytes != null ? 1 : 0)
         + (f.DownloadedAfter != null || f.DownloadedBefore != null ? 1 : 0)
