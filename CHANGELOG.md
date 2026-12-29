@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- On Linux and macOS, downloads for a folder on a disk that is not connected no longer go to the system disk. The
+  download fails and says to connect the disk.
+- A download says so when the drive of the main download folder is not connected, not only for a channel's or
+  playlist's own folder.
+
 ## [1.0.0-beta.58] - 2026-12-29
 
 ### Added

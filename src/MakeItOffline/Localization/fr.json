@@ -5481,5 +5481,6 @@
   "Queue.SelectFormat": "Sélectionner {0}",
   "Queue.SameSource": "Même chaîne ou playlist",
   "Queue.SelectSource": "Tout sélectionner de {0} ({1})",
-  "Queue.CancelSource": "Tout annuler de {0} ({1})"
+  "Queue.CancelSource": "Tout annuler de {0} ({1})",
+  "Saved.DriveNotConnected": "Le disque du dossier {0} n'est pas connecté. Connectez-le et réessayez."
 }

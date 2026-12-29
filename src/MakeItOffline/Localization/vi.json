@@ -5481,5 +5481,6 @@
   "Queue.SelectFormat": "Chọn {0}",
   "Queue.SameSource": "Cùng kênh hoặc danh sách phát",
   "Queue.SelectSource": "Chọn tất cả của {0} ({1})",
-  "Queue.CancelSource": "Hủy tất cả của {0} ({1})"
+  "Queue.CancelSource": "Hủy tất cả của {0} ({1})",
+  "Saved.DriveNotConnected": "Ổ đĩa chứa thư mục {0} chưa được kết nối. Hãy kết nối rồi thử lại."
 }

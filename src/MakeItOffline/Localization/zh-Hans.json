@@ -5481,5 +5481,6 @@
   "Queue.SelectFormat": "选择 {0}",
   "Queue.SameSource": "同一频道或播放列表",
   "Queue.SelectSource": "选择 {0} 的全部下载（{1}）",
-  "Queue.CancelSource": "取消 {0} 的全部下载（{1}）"
+  "Queue.CancelSource": "取消 {0} 的全部下载（{1}）",
+  "Saved.DriveNotConnected": "文件夹 {0} 所在的驱动器未连接。请连接后重试。"
 }

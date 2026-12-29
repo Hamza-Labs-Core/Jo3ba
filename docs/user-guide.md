@@ -1521,6 +1521,11 @@ Otherwise right-click it and choose **Cancel**, then **Retry**. The queue is kep
 
 A drive is below the **Pause downloads below** limit. Free space or lower the limit, then **Resume All**.
 
+### "The drive of the folder … is not connected"
+
+Connect the drive, then **Retry** the download. Jo3ba does not save the video on another disk instead. On Linux this is
+known for drives your desktop mounts (`/media`, `/run/media`) and for those in `/etc/fstab`; on macOS for `/Volumes`.
+
 ### Videos and audio are separate files, or SponsorBlock, chapters and subtitles are missing
 
 FFmpeg is missing. Install it (see [Updates](#updates)). Use **Library → Tools → Repair Split** for downloads that

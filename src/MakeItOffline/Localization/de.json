@@ -5481,5 +5481,6 @@
   "Queue.SelectFormat": "{0} auswählen",
   "Queue.SameSource": "Gleicher Kanal oder gleiche Playlist",
   "Queue.SelectSource": "Alle von {0} auswählen ({1})",
-  "Queue.CancelSource": "Alle von {0} abbrechen ({1})"
+  "Queue.CancelSource": "Alle von {0} abbrechen ({1})",
+  "Saved.DriveNotConnected": "Das Laufwerk des Ordners {0} ist nicht angeschlossen. Schließe es an und versuche es erneut."
 }

@@ -5481,5 +5481,6 @@
   "Queue.SelectFormat": "{0} を選択",
   "Queue.SameSource": "同じチャンネルまたは再生リスト",
   "Queue.SelectSource": "{0} をすべて選択 ({1})",
-  "Queue.CancelSource": "{0} をすべてキャンセル ({1})"
+  "Queue.CancelSource": "{0} をすべてキャンセル ({1})",
+  "Saved.DriveNotConnected": "フォルダー{0}のあるドライブが接続されていません。接続してから、もう一度お試しください。"
 }

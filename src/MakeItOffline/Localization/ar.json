@@ -5481,5 +5481,6 @@
   "Queue.SelectFormat": "تحديد {0}‏",
   "Queue.SameSource": "القناة أو قائمة التشغيل نفسها",
   "Queue.SelectSource": "تحديد كل ما في {0} ({1})‏",
-  "Queue.CancelSource": "إلغاء كل ما في {0} ({1})‏"
+  "Queue.CancelSource": "إلغاء كل ما في {0} ({1})‏",
+  "Saved.DriveNotConnected": "القرص الذي عليه المجلد {0} غير متصل. صِله وحاول مجددًا."
 }

@@ -5481,5 +5481,6 @@
   "Queue.SelectFormat": "{0} selecteren",
   "Queue.SameSource": "Zelfde kanaal of afspeellijst",
   "Queue.SelectSource": "Alles van {0} selecteren ({1})",
-  "Queue.CancelSource": "Alles van {0} annuleren ({1})"
+  "Queue.CancelSource": "Alles van {0} annuleren ({1})",
+  "Saved.DriveNotConnected": "De schijf van de map {0} is niet aangesloten. Sluit de schijf aan en probeer het opnieuw."
 }
