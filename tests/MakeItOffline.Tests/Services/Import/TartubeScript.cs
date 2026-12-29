@@ -15,6 +15,7 @@ internal static class TartubeScript
         media = types.ModuleType('media')
         sys.modules['media'] = media
         registry = {}
+        scheduled = []
 
         def media_class(name):
             cls = type(name, (object,), {})
@@ -57,11 +58,25 @@ internal static class TartubeScript
                 error_list=[], warning_list=[], dummy_flag=False, dummy_dir=None, dummy_path=None, dummy_format=None,
                 dummy_sblock_flag=False)
             return make(Video, dbid, name, parent, defaults, fields)
+
+        Scheduled = media_class('Scheduled')
+
+        def schedule(name, dl_mode, start_mode, **fields):
+            defaults = dict(name=name, dl_mode=dl_mode, custom_dl_uid=None, start_mode=start_mode, wait_value=2, wait_unit='hours',
+                timetable_list=[], timetable_window=300, last_time=0, only_time=0, exclusive_flag=False, join_mode='skip',
+                autostop_time_flag=False, autostop_time_value=1, autostop_time_unit='hours', autostop_videos_flag=False,
+                autostop_videos_value=100, autostop_size_flag=False, autostop_size_value=1, autostop_size_unit='GiB',
+                shutdown_flag=False, ignore_limits_flag=False, scheduled_num_worker=2, scheduled_num_worker_apply_flag=False,
+                scheduled_bandwidth=500, scheduled_bandwidth_apply_flag=False, all_flag=True, media_list=[])
+            assert not set(fields) - set(defaults), 'not an attribute of media.Scheduled: %s' % fields
+            obj = Scheduled()
+            obj.__dict__.update(defaults, **fields)
+            scheduled.append(obj)
         """;
 
     private const string End = """
         with open(sys.argv[1], 'wb') as f:
             pickle.dump(dict(script_name='tartube', script_version='2.5.0', save_date='2026-12-15', save_time='12:00:00',
-                file_type='db', media_reg_dict=registry, media_top_level_list=[i for i in registry if getattr(registry[i], 'parent_obj', None) is None]), f)
+                file_type='db', media_reg_dict=registry, scheduled_list=scheduled, media_top_level_list=[i for i in registry if getattr(registry[i], 'parent_obj', None) is None]), f)
         """;
 }

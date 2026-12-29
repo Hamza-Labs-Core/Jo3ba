@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.67] - 2026-12-29
+
+### Added
+
+- The Tartube import brings over **scheduled downloads**: their times, days, limits and what they check. They arrive
+  switched off, so nothing starts by itself. Switch on the ones you want under Subscriptions → Schedules.
+
 ## [1.0.0-beta.66] - 2026-12-29
 
 ### Added

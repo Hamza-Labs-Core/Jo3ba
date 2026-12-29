@@ -116,6 +116,9 @@ public class ImportOptions
     /// </summary>
     public bool ImportFolders { get; set; } = true;
 
+    /// <summary>If true, Tartube's scheduled downloads become schedules, switched off.</summary>
+    public bool ImportSchedules { get; set; } = true;
+
     /// <summary>
     /// Tartube's own folders that are not imported: they are virtual or hold copies of videos kept elsewhere.
     /// </summary>
@@ -199,6 +202,15 @@ public class ImportStatistics
     public int SkippedFolders { get; set; }
 
     public int FailedFolders { get; set; }
+
+    /// <summary>Tartube's scheduled downloads.</summary>
+    public int TotalSchedules { get; set; }
+
+    /// <summary>Schedules made from them; one with several times in its timetable makes several.</summary>
+    public int ImportedSchedules { get; set; }
+
+    /// <summary>Those left out: a schedule has their name, or nothing they check is in the library.</summary>
+    public int SkippedSchedules { get; set; }
 
     /// <summary>Channels, playlists and videos put in a library folder by the import.</summary>
     public int ItemsPutInFolders { get; set; }

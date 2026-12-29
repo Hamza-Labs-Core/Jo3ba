@@ -226,7 +226,7 @@ class TartubeConverter:
             print(f"DEBUG: Media registry has {len(media_reg)} items")
 
             if self.single_file:
-                self._create_single_file(media_reg)
+                self._create_single_file(media_reg, self._convert_schedules(db_dict.get('scheduled_list')))
             else:
                 # Convert to individual channel files (memory efficient)
                 self._create_channel_files(media_reg)
@@ -274,7 +274,24 @@ class TartubeConverter:
             'db_dict': {}
         }
 
-    def _create_single_file(self, media_reg: Dict[int, Any]):
+    @staticmethod
+    def _convert_schedules(scheduled_list: Any) -> list:
+        """Tartube's scheduled downloads (media.Scheduled), with only values of the expected kinds"""
+        schedules = []
+        for obj in scheduled_list if isinstance(scheduled_list, (list, tuple)) else []:
+            fields = getattr(obj, '__dict__', None)
+            if not isinstance(fields, dict) or 'start_mode' not in fields:
+                continue
+            schedule = {_text(key): _plain(value) for key, value in fields.items()
+                        if isinstance(key, str) and (value is None or isinstance(value, (str, bool, int, float)))}
+            media_list, timetable = fields.get('media_list'), fields.get('timetable_list')
+            schedule['media_list'] = [i for i in media_list if type(i) is int and abs(i) < 2 ** 31] if isinstance(media_list, (list, tuple)) else []
+            schedule['timetable_list'] = [[_text(part) for part in entry] for entry in (timetable if isinstance(timetable, (list, tuple)) else [])
+                                          if isinstance(entry, (list, tuple)) and all(isinstance(part, str) for part in entry)]
+            schedules.append(schedule)
+        return schedules
+
+    def _create_single_file(self, media_reg: Dict[int, Any], schedules: list):
         """
         Write one JSON file shaped like Tartube's own export: top-level objects in db_dict, and every other
         object in the db_dict of its parent (folder, channel or playlist).
@@ -303,6 +320,7 @@ class TartubeConverter:
 
         export = self._new_export()
         export['skipped_items'] = self.skipped
+        export['scheduled_list'] = schedules
         for dbid, (obj_dict, parent_dbid) in converted.items():
             if self._has_converted_ancestry(dbid, converted):
                 converted[parent_dbid][0]['db_dict'][_key(dbid)] = obj_dict
