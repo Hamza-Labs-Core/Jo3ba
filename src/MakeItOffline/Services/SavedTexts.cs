@@ -20,7 +20,7 @@ internal static class SavedTexts
         // Saved with the queue, the videos and the schedules; older versions saved them in the interface language
         "Queue.CheckedOnly", "Queue.Skipped", "Queue.ListSkipped", "Download.ProxyList", "Download.SwitchingTo",
         "Download.EveryProxy", "Download.OnlyProxyFailed", "Download.NoProxyWorked", "Download.LastError", "Download.TemporaryHasFile",
-        "Download.ClipNeedsYtDlp", "Subscriptions.NothingToCheckAllSkippedShort", "Schedule.Skipped", "Schedule.Stopped", "Schedule.CustomDownload",
+        "Download.ClipNeedsYtDlp", "Subscriptions.NothingToCheckAllSkippedShort", "Schedule.SkippedBusy", "Schedule.FolderVideos", "Schedule.OnlyFolderVideos", "Schedule.Stopped", "Schedule.CustomDownload",
         "CustomDownloads.CannotRun", "CustomDownloads.NothingToRunOn", "CustomDownloads.Queued", "CustomDownloads.AlreadyQueued",
         "CustomDownloads.DontDownloadSkipped", "CustomDownloads.LeftOut", "CustomDownloads.NotStarted", "CustomDownloads.Stopped", "CustomDownloads.ChecksFailed", "CustomDownloads.NeedsName",
         "SettingsValidator.WaitRange", "SettingsValidator.LongestWait", "SettingsValidator.Stall",
@@ -74,6 +74,7 @@ internal static class SavedTexts
         ["Saved.Failed2"] = [0],
         ["Schedule.CustomDownloadRemoved"] = [0],
         ["Schedule.CustomDownloadNotRun"] = [1],
+        ["Schedule.FolderVideos"] = [0],
         ["Saved.CheckedOf"] = [2],
     };
 

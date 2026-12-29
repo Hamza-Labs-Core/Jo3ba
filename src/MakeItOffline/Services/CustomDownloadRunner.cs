@@ -10,7 +10,10 @@ using VideoLiveStatus = MakeItOffline.Avalonia.Models.Data.VideoLiveStatus;
 
 namespace MakeItOffline.Avalonia.Services;
 
-/// <summary>What a custom download runs on: channels, playlists and library folders (with their subfolders).</summary>
+/// <summary>
+/// What a custom download runs on: channels, playlists and library folders (with their subfolders, and the videos that
+/// are in them by themselves).
+/// </summary>
 public sealed record CustomDownloadTargets(IReadOnlyList<int> ChannelIds, IReadOnlyList<int> PlaylistIds, IReadOnlyList<int> FolderIds)
 {
     /// <summary>Single videos, downloaded or not: the person chose each of them.</summary>
@@ -21,6 +24,9 @@ public sealed record CustomDownloadTargets(IReadOnlyList<int> ChannelIds, IReadO
     /// pending: one with "Don't check" is not checked, one with "Don't download" is checked and nothing of it is queued.
     /// </summary>
     public bool IsAll { get; init; }
+
+    /// <summary>Also the videos of no channel and no playlist, as with <see cref="IsAll"/>.</summary>
+    public bool IncludesOtherVideos { get; init; }
 
     public static CustomDownloadTargets All { get; } = new([], [], []) { IsAll = true };
 
@@ -44,7 +50,7 @@ public sealed record CustomDownloadTargets(IReadOnlyList<int> ChannelIds, IReadO
 /// <param name="NotDownloaded">Channels and playlists left out because "Don't download" is on.</param>
 public sealed record CustomDownloadOutcome(int Sources, int Checked, int Queued, int AlreadyQueued, int NotDownloaded)
 {
-    /// <summary>How many single videos it ran on.</summary>
+    /// <summary>How many single videos it ran on: chosen ones, and those in its library folders by themselves.</summary>
     public int Videos { get; init; }
 
     /// <summary>Channels and playlists skipped because "Don't check" is on (<see cref="CustomDownloadRunOptions.SkipDontCheck"/>).</summary>
@@ -66,7 +72,7 @@ public sealed record CustomDownloadOutcome(int Sources, int Checked, int Queued,
     {
         if (Sources + Videos == 0)
             return NotChecked > 0 ? Loc.T("Subscriptions.NothingToCheckAllSkippedShort") : Loc.T("CustomDownloads.NothingToRunOn");
-        var text = Videos > 0
+        var text = Sources == 0
             ? Loc.F("CustomDownloads.QueuedVideos", Queued, Videos, set.Name)
             : Loc.F("CustomDownloads.Queued", Queued, Sources, set.Name);
         if (AlreadyQueued > 0)
@@ -89,7 +95,10 @@ public sealed record CustomDownloadRunOptions
     /// <summary>Shown in the titles of its checks.</summary>
     public CheckTrigger Trigger { get; init; } = CheckTrigger.User;
 
-    /// <summary>Skip a channel or playlist with "Don't check" on, as schedules do; otherwise its known videos are queued.</summary>
+    /// <summary>
+    /// Skip a channel, playlist or folder with "Don't check" on, as schedules do; otherwise its known videos are queued.
+    /// Then the run is one nobody asked for now, so it does not try again what failed today or was cancelled.
+    /// </summary>
     public bool SkipDontCheck { get; init; }
 
     /// <summary>Check a channel or playlist with "Don't download" on, as Check All and schedules do; none of its videos is queued.</summary>
@@ -144,7 +153,7 @@ public sealed class CustomDownloadRunner
             set.CheckFirst, set.ProfileId?.ToString() ?? "(own)", set.FromMirror, set.MirrorId ?? "(active)", set.MinWaitSeconds ?? 0,
             set.MaxWaitSeconds ?? 0, set.OnlyWithSubtitles, set.SubtitleLanguages ?? "any", set.Livestreams);
 
-        var sources = await ResolveAsync(targets).ConfigureAwait(false);
+        var (sources, folderIds) = await ResolveAsync(targets, options.SkipDontCheck).ConfigureAwait(false);
         var skipped = options.SkipDontCheck ? sources.Where(s => s.DontCheck).ToList() : [];
         foreach (var source in skipped)
             _logger.LogInformation("Custom download {Name} skips {Source}: Don't check is on", set.Name, source.Name);
@@ -250,6 +259,25 @@ public sealed class CustomDownloadRunner
             await QueueAsync(streams, unlisted.Concat(pending), operation).ConfigureAwait(false);
         }
 
+        // Videos in the library folders by themselves, after those of the channels and playlists, which know their profile
+        // and route. A stream is recorded with its channel or when it is chosen.
+        var single = 0;
+        if (set.Livestreams != CustomDownloadLivestreams.OnlyBroadcasting && limited?.Reached == null && options.ShouldStop?.Invoke() != true)
+        {
+            List<PendingDownload> inFolders = [];
+            if (folderIds.Count > 0)
+                inFolders.AddRange(await _subscriptions.GetPendingOfFoldersAsync(folderIds, set, options.SkipDontCheck).ConfigureAwait(false) ?? []);
+            if (targets.IsAll || targets.IncludesOtherVideos)
+                inFolders.AddRange(await _subscriptions.GetPendingOfFoldersAsync(null, set, options.SkipDontCheck).ConfigureAwait(false) ?? []);
+            inFolders = inFolders.Where(v => !seen.Contains(v.Url)).DistinctBy(v => v.Url, StringComparer.OrdinalIgnoreCase).ToList();
+            single = inFolders.Count;
+            if (single > 0)
+            {
+                _logger.LogInformation("Custom download {Name} takes {Count} video(s) that are in no channel or playlist of the run", set.Name, single);
+                await QueueAsync([], inFolders, null).ConfigureAwait(false);
+            }
+        }
+
         // Chosen videos: a stream that is live is recorded, as an ordinary download of it would fail
         var notStarted = targets.Videos.Count(v => v.LiveStatus == VideoLiveStatus.Upcoming);
         var liveChosen = targets.Videos.Where(v => v.LiveStatus == VideoLiveStatus.Live).ToList();
@@ -265,7 +293,7 @@ public sealed class CustomDownloadRunner
 
         var outcome = new CustomDownloadOutcome(sources.Count, checkedCount, queued, already, notDownloaded)
         {
-            Videos = targets.Videos.Count,
+            Videos = targets.Videos.Count + single,
             LeftOut = leftOut,
             NotStarted = notStarted,
             NotChecked = skipped.Count,
@@ -384,9 +412,9 @@ public sealed class CustomDownloadRunner
 
     /// <summary>
     /// The channels and playlists to run on: those chosen, then those in the chosen library folders and their
-    /// subfolders, each once. Removed ones are left out.
+    /// subfolders, each once. Removed ones are left out. With them the folders whose own videos it takes.
     /// </summary>
-    private async Task<IReadOnlyList<Source>> ResolveAsync(CustomDownloadTargets targets)
+    private async Task<(IReadOnlyList<Source> Sources, IReadOnlyCollection<int> FolderIds)> ResolveAsync(CustomDownloadTargets targets, bool skipDontCheck)
     {
         var channels = (await _subscriptions.GetAllChannelSubscriptionsAsync().ConfigureAwait(false)).ToList();
         var playlists = (await _subscriptions.GetAllPlaylistSubscriptionsAsync().ConfigureAwait(false)).ToList();
@@ -425,6 +453,6 @@ public sealed class CustomDownloadRunner
         var missing = targets.ChannelIds.Count(id => channels.All(c => c.Id != id)) + targets.PlaylistIds.Count(id => playlists.All(p => p.Id != id));
         if (missing > 0)
             _logger.LogInformation("Custom download: {Missing} chosen channel(s) or playlist(s) are gone and are left out", missing);
-        return sources;
+        return (sources, folderIds.Where(id => !skipDontCheck || !switches.SkipCheck(id)).ToList());
     }
 }

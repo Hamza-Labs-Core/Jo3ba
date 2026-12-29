@@ -36,12 +36,11 @@ public class ScheduleOverlapTests
             Schedule(4, minutesLate: 10)
         ]);
 
-        plan.Run.Select(s => s.Id).Should().Equal(3, 4, 2, 1);
-        plan.Skipped.Should().BeEmpty();
+        plan.Select(s => s.Id).Should().Equal(3, 4, 2, 1);
     }
 
     [Fact]
-    public void Plan_ShouldRunOnlyTheFirstOfTheSchedulesThatRunAlone()
+    public void Plan_ShouldRunThoseThatRunAloneFirst_AndLoseNone()
     {
         var plan = ScheduleOverlap.Plan([
             Schedule(1, exclusive: true),
@@ -50,8 +49,7 @@ public class ScheduleOverlapTests
             Schedule(4, SchedulePriority.Low, exclusive: true)
         ]);
 
-        plan.Run.Select(s => s.Id).Should().Equal(2, 3);
-        plan.Skipped.Select(s => s.Id).Should().Equal(1, 4);
+        plan.Select(s => s.Id).Should().Equal(2, 1, 4, 3);
     }
 
     [Theory]

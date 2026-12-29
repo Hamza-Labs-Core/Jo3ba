@@ -161,8 +161,8 @@ your computer. Extra arguments that could reach your files, logins or other serv
 them. The imported set gets a numbered name if the old name is taken. Existing queued downloads don't change.
 
 To run one, choose **Custom download…** in the menu of a channel, a playlist or a library folder (a folder takes its
-subfolders too), or tick channels and playlists in Subscriptions and click **Custom download…** above the list. **Custom
-download all…** takes every channel and playlist; those with **Don't check** on are not checked. Pick the custom
+subfolders and the videos you moved into it by themselves too), or tick channels and playlists in Subscriptions and click **Custom download…** above the list. **Custom
+download all…** takes every channel and playlist, and the videos that belong to none; those with **Don't check** on are not checked. Pick the custom
 download and click **Run custom download**. **Stop** ends a run; videos already in the queue stay there. Each video is queued as a download of its own. A video that the
 subtitle or livestream choice leaves out shows **Skipped by its custom download** in the queue and stays not
 downloaded. Videos without subtitles and streams that had not ended are looked at again after a day, the others when you
@@ -1000,7 +1000,9 @@ downloading" and "Don't add videos to the database".
 **Schedules → + Add schedule** runs checks at set times, in your computer's local time.
 
 - **What it checks**: chosen channels, playlists and library folders (a folder checks the channels and playlists in
-  it and its subfolders), all of them, or a URL to download.
+  it and its subfolders), all of them, or a URL to download. **Check and download** on a folder also downloads the videos
+  you moved into it by themselves. It leaves out videos you cancelled, videos that are gone from their site, and those
+  whose download failed less than a day ago.
 - **What it does**: **Check and download**, or **Check only** (new videos wait on the check's operation for
   **Download All**), or **Custom download** and which one. If you delete that custom download later, the schedule checks
   and downloads as usual until you choose another.
@@ -1010,9 +1012,9 @@ downloading" and "Don't add videos to the database".
 - **Limits** stops a run after a number of videos, megabytes or minutes, counted over all its channels and playlists
   together (see [Stop limits](#stop-limits)). It also sets how its downloads run: a
   speed limit (instead of the one in Settings → Network), how many run at once, and a **Priority**. Schedules due
-  together run highest priority first, and their downloads go ahead in the queue. **Skip when downloads are running**
-  skips a run while downloads still run or wait; **Run alone** lets only one such schedule run when several are due
-  at once. A skipped run says why in the schedule's last result.
+  together run highest priority first, and their downloads go ahead in the queue. **Wait while downloads are
+  running** starts a run only once no downloads run or wait; the schedule's last result says that it waits. **Run alone**
+  runs before the other schedules that are due at the same time, which start when its checks are done.
 - **Advanced → Quit Jo3ba when this run finishes** closes Jo3ba once the run is over and nothing else is
   downloading. A notice gives you 30 seconds to click **Stay open**. Jo3ba never shuts down the computer.
 

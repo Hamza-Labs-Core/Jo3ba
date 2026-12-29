@@ -20,6 +20,7 @@ using YoutubeDLSharp;
 using YoutubeDLSharp.Metadata;
 using DownloadPriority = MakeItOffline.Avalonia.Models.DownloadPriority;
 using DownloadStatus = MakeItOffline.Avalonia.Models.DownloadStatus;
+using LibraryStatus = MakeItOffline.Avalonia.Models.Data.DownloadStatus;
 
 namespace MakeItOffline.Tests.Services;
 
@@ -73,7 +74,7 @@ public sealed class CustomDownloadRunTests : IAsyncLifetime
     }
 
     private CustomDownloadRunner Runner(IChannelCheckRunner? checks = null) =>
-        new(_subscriptions, checks, _queue, null, new TestLoggerService(), new LivestreamRecorder(_queue, _videos));
+        new(_subscriptions, checks, _queue, new FolderRepository(_factory), new TestLoggerService(), new LivestreamRecorder(_queue, _videos));
 
     private static string Url(string id) => $"https://www.youtube.com/watch?v={id}";
 
@@ -106,6 +107,56 @@ public sealed class CustomDownloadRunTests : IAsyncLifetime
     {
         foreach (var item in _queue.QueueItems.Where(q => q.Status == DownloadStatus.Queued).ToList())
             await _downloads.DownloadVideoAsync(item, null);
+    }
+
+    // ===== Videos in a library folder by themselves, and those of no channel or playlist =====
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FolderVideos_ShouldBeQueued_ButAScheduleShouldLeaveOutWhatFailedTodayOrWasCancelled(bool scheduled)
+    {
+        int parent, child;
+        await using (var db = _factory.CreateDbContext())
+        {
+            var folder = new Folder { Name = "Parent", CreatedAt = DateTime.UtcNow };
+            db.Folders.Add(folder);
+            await db.SaveChangesAsync();
+            var sub = new Folder { Name = "Child", ParentFolderId = folder.Id, CreatedAt = DateTime.UtcNow };
+            db.Folders.Add(sub);
+            await db.SaveChangesAsync();
+            (parent, child) = (folder.Id, sub.Id);
+            Video In(string id, int? folderId, LibraryStatus status = LibraryStatus.Queued, string? error = null) =>
+                new() { Url = Url(id), Title = id, FolderId = folderId, Status = status, ErrorMessage = error, CreatedAt = DateTime.UtcNow };
+            db.Videos.AddRange(In("in-parent", parent), In("in-child", child), In("elsewhere", null),
+                In("cancelled", child, LibraryStatus.Cancelled), In("gone", child, LibraryStatus.Failed, "[VideoUnavailable] gone"),
+                In("failed-now", child, LibraryStatus.Failed), In("failed-before", child, LibraryStatus.Failed));
+            db.DownloadQueue.AddRange(
+                new DownloadQueueItem { QueueId = Guid.NewGuid(), Url = Url("failed-now"), Status = LibraryStatus.Failed, QueuedDate = DateTime.UtcNow.AddDays(-9), CompletedDate = DateTime.UtcNow.AddHours(-1) },
+                new DownloadQueueItem { QueueId = Guid.NewGuid(), Url = Url("failed-before"), Status = LibraryStatus.Failed, QueuedDate = DateTime.UtcNow.AddDays(-9), CompletedDate = DateTime.UtcNow.AddDays(-2) });
+            await db.SaveChangesAsync();
+        }
+
+        await Runner().RunAsync(Set(CustomDownloadLivestreams.All), CustomDownloadTargets.Folder(parent), options: new CustomDownloadRunOptions { SkipDontCheck = scheduled });
+
+        string[] expected = scheduled
+            ? ["in-parent", "in-child", "failed-before"]
+            : ["in-parent", "in-child", "failed-before", "failed-now", "cancelled", "gone"];
+        _queue.QueueItems.Where(q => q.Status == DownloadStatus.Queued || q.Status == DownloadStatus.Paused).Select(q => q.Url)
+            .Should().BeEquivalentTo(expected.Select(Url));
+    }
+
+    [Fact]
+    public async Task All_ShouldTakeTheVideosOfNoChannelOrPlaylist_Once()
+    {
+        await AddVideoAsync("of-channel");
+        await _videos.AddAsync(new Video { Url = Url("alone"), Title = "alone", Status = LibraryStatus.Queued, CreatedAt = DateTime.UtcNow });
+
+        var outcome = await Runner().RunAsync(Set(CustomDownloadLivestreams.All), CustomDownloadTargets.All);
+
+        outcome.Queued.Should().Be(2);
+        outcome.Videos.Should().Be(1);
+        _queue.QueueItems.Select(q => q.Url).Should().BeEquivalentTo([Url("of-channel"), Url("alone")]);
     }
 
     private async Task<int> AddProfileAsync()
