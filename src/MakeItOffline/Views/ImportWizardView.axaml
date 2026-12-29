@@ -168,7 +168,7 @@
                             IsVisible="{Binding PreviewStatistics, Converter={x:Static ObjectConverters.IsNotNull}}">
                         <StackPanel Spacing="8">
                             <TextBlock Text="{DynamicResource Loc.ImportWizard.WhatWillBeImported}" FontWeight="SemiBold"/>
-                            <Grid ColumnDefinitions="200,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+                            <Grid ColumnDefinitions="200,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
                                 <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Loc.ImportWizard.Channels}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
                                 <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding PreviewStatistics.TotalChannels}" Margin="0,2"/>
 
@@ -193,6 +193,8 @@
                                 <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding PreviewStatistics.TotalFolders}" Margin="0,2"/>
                                 <TextBlock Grid.Row="7" Grid.Column="0" Text="{DynamicResource Loc.ImportWizard.Schedules}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
                                 <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding PreviewStatistics.TotalSchedules}" Margin="0,2"/>
+                                <TextBlock Grid.Row="8" Grid.Column="0" Text="{DynamicResource Loc.ImportWizard.DownloadOptions}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
+                                <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding PreviewStatistics.TotalProfiles}" Margin="0,2"/>
                             </Grid>
                         </StackPanel>
                     </Border>
@@ -239,6 +241,9 @@
                         <CheckBox Content="{DynamicResource Loc.ImportWizard.ImportSchedules}"
                                   IsChecked="{Binding ImportSchedules}"
                                   ToolTip.Tip="{DynamicResource Loc.ImportWizard.ImportSchedulesTip}"/>
+                        <CheckBox Content="{DynamicResource Loc.ImportWizard.ImportProfiles}"
+                                  IsChecked="{Binding ImportProfiles}"
+                                  ToolTip.Tip="{DynamicResource Loc.ImportWizard.ImportProfilesTip}"/>
                     </StackPanel>
 
                     <!-- Warnings -->
@@ -413,6 +418,10 @@
                                        TextWrapping="Wrap"
                                        Foreground="{DynamicResource TextSecondaryBrush}"
                                        IsVisible="{Binding ImportResult.ImportedSchedules, Converter={StaticResource GreaterThanZeroConverter}, FallbackValue=False}"/>
+                            <TextBlock Text="{Binding ImportResult.ImportedProfiles, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=ImportWizard.ProfilesImportedFormat}"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       IsVisible="{Binding ImportResult.ImportedProfiles, Converter={StaticResource GreaterThanZeroConverter}, FallbackValue=False}"/>
                         </StackPanel>
                     </Border>
 

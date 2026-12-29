@@ -473,7 +473,7 @@ public static partial class ProfileValidator
         return index >= 0 && index == flag.Length - 1;
     }
 
-    private static string Quoted(string value) =>
+    internal static string Quoted(string value) =>
         value.Contains('"') ? $"'{value}'" : value.Length == 0 || value.Contains('\'') || value.Any(char.IsWhiteSpace) ? $"\"{value}\"" : value;
 
     private static bool IsUnsafeFromAFile(string flag, string? value)

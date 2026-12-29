@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.67.
+This guide covers Jo3ba 1.0.0-beta.68.
 
 ## Contents
 
@@ -1153,16 +1153,24 @@ Click **Import** in the top bar (or **Import Tartube library** on the welcome sc
    `~/tartube-data/tartube.db`.
 2. Review what will be imported and the options: skip duplicates, mark channels as subscribed, keep auto-download
    settings, import playlists, videos, marks (favourite, bookmark, watch later, archive), folders (as library
-   folders) and schedules. Set **Tartube Downloads Folder** so the app can find the downloaded files.
+   folders), schedules and download options. Set **Tartube Downloads Folder** so the app can find the downloaded files.
 3. Click **Start Import**. You can hide the window; progress shows in the main window.
 
 Files on disk are not moved. Jo3ba looks for them in the folder of the chosen `tartube.db`; change **Tartube Downloads
 Folder** if they are somewhere else. A video goes in every playlist that holds it, in Tartube's order. Videos waiting in
 Tartube are not queued for download.
 
-Favourite channels, playlists and folders stay favourites, and hidden folders stay hidden. Tartube's download options,
-custom downloads and FFmpeg options are not imported: a channel that Tartube saved as audio, for example, downloads as
-your settings say until you give it a download profile.
+Favourite channels, playlists and folders stay favourites, and hidden folders stay hidden. Tartube's custom downloads
+and FFmpeg options are not imported.
+
+Tartube's **download options** become download profiles (**Settings → Quality & formats**), and the channels, playlists,
+folders and videos that had them get the profile: a channel that Tartube saved as MP3 is saved as MP3 by Jo3ba. Options
+that download the same way become one profile. A channel that already has a profile keeps it. What you left at Tartube's
+default follows your settings in Jo3ba, except that the picture quality is the best there is and that only what Tartube
+embedded in the file (thumbnail, details) is embedded. Tartube's general options, if you changed them, become the profile **Tartube**, which nothing uses until you choose it. Options that a
+profile cannot have, such as filters by title or date, are named in the result; set them under Settings or
+**Subscriptions → Rules**. Passwords, cookies and proxies stay in Tartube's file: enter them again under
+**Settings → Network**.
 
 Tartube's scheduled downloads become schedules that are **switched off**, so nothing starts by itself. Switch on the ones
 you want under **Subscriptions → Schedules**. A timetable with several times gives one schedule for each time, and one

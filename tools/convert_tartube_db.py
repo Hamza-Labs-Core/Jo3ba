@@ -34,6 +34,7 @@ import json
 import math
 import os
 import pickle
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -169,6 +170,38 @@ def _write_json(path: Path, export: Dict[str, Any]):
         f.write(json.dumps(export, ensure_ascii=False, allow_nan=False))
 
 
+# The download options that are written, by Tartube's names
+OPTIONS = '''
+    live_from_start wait_for_video_min socket_timeout source_address force_ipv4 force_ipv6
+    geo_bypass no_geo_bypass geo_bypass_country geo_bypass_ip_block
+    playlist_start playlist_end playlist_items max_downloads min_filesize max_filesize date date_before date_after
+    min_views max_views match_filter age_limit match_title_list reject_title_list
+    retries abort_on_unavailable_fragment playlist_reverse playlist_random hls_prefer_ffmpeg external_downloader
+    restrict_filenames nomtime prefer_insecure user_agent referer min_sleep_interval max_sleep_interval
+    prefer_free_formats yt_skip_dash merge_output_format video_format_list video_format_mode
+    write_subs write_auto_subs write_all_subs subs_format subs_lang_list
+    extract_audio audio_format audio_quality recode_video pp_args keep_video embed_subs embed_thumbnail add_metadata
+    fixup_policy output_format_list output_path_list extractor_args_list break_on_existing break_on_reject
+    skip_playlist_after_errors concurrent_fragments throttled_rate windows_filenames trim_filenames no_overwrites
+    force_overwrites write_playlist_metafiles no_clean_info_json write_link write_url_link write_webloc_link
+    write_desktop_link force_write_archive sleep_requests sleep_subtitles video_multistreams audio_multistreams
+    check_formats allow_unplayable_formats remux_video embed_metadata convert_thumbnails split_chapters
+    extractor_retries no_allow_dynamic_mpd hls_split_discontinuity output_format output_template extra_cmd_string
+    direct_cmd_flag direct_url_flag move_description move_info move_thumbnail keep_description keep_info keep_thumbnail
+    check_fetch_comments dl_fetch_comments downloader_config
+'''.split()
+
+# Those that hold a login, or may: a proxy's address can have one, and so can a downloader's arguments
+PRIVATE_OPTIONS = '''
+    username password two_factor net_rc video_password ap_mso ap_username ap_password cookies_path cookies_from_browser
+    proxy geo_verification_proxy external_arg_string
+'''.split()
+
+# The same among yt-dlp's arguments, also joined (-xp), shortened (--passw) or in quotes
+PRIVATE_ARGUMENT = re.compile(
+    r'''(?:^|[\s"'])(?:-[A-Za-z46]*[upn2]|--(?:user(?!-)|pas|video-p|ap-|tw|netrc|cookies|client-c|add-h|proxy|geo-v|cn-v))''')
+
+
 class TartubeConverter:
     """Converts Tartube pickle database to JSON format"""
 
@@ -226,7 +259,8 @@ class TartubeConverter:
             print(f"DEBUG: Media registry has {len(media_reg)} items")
 
             if self.single_file:
-                self._create_single_file(media_reg, self._convert_schedules(db_dict.get('scheduled_list')))
+                self._create_single_file(media_reg, self._convert_schedules(db_dict.get('scheduled_list')),
+                                         self._convert_options(media_reg, db_dict.get('general_options_obj')))
             else:
                 # Convert to individual channel files (memory efficient)
                 self._create_channel_files(media_reg)
@@ -291,7 +325,44 @@ class TartubeConverter:
             schedules.append(schedule)
         return schedules
 
-    def _create_single_file(self, media_reg: Dict[int, Any], schedules: list):
+    @staticmethod
+    def _convert_options(media_reg: Dict[int, Any], general: Any) -> list:
+        """
+        Tartube's sets of download options (options.OptionsManager): the general one, and those applied to something.
+        Only the options of OPTIONS are written. Logins, cookies and proxies are only named, when they are set.
+        """
+        users = {}
+        for obj in media_reg.values():
+            manager, dbid = getattr(obj, 'options_obj', None), getattr(obj, 'dbid', None)
+            if manager is not None and type(dbid) is int and abs(dbid) < 2 ** 31:
+                users.setdefault(id(manager), (manager, []))[1].append(dbid)
+        if general is not None:
+            users.setdefault(id(general), (general, []))
+
+        converted = []
+        for manager, dbids in users.values():
+            options = getattr(manager, 'options_dict', None)
+            if not isinstance(options, dict):
+                continue
+            left_out = [name for name in PRIVATE_OPTIONS if options.get(name)]
+            values = {name: _plain(options[name]) for name in OPTIONS if name in options}
+            # The user's own arguments may hold a login as well
+            extra = values.get('extra_cmd_string')
+            if isinstance(extra, str) and PRIVATE_ARGUMENT.search(extra):
+                del values['extra_cmd_string']
+                left_out.append('extra_cmd_string')
+            name, descrip = getattr(manager, 'name', None), getattr(manager, 'descrip', None)
+            converted.append({
+                'name': _text(name) if isinstance(name, str) else None,
+                'descrip': _text(descrip) if isinstance(descrip, str) else None,
+                'general': manager is general,
+                'used_by': dbids,
+                'options': values,
+                'left_out': left_out
+            })
+        return converted
+
+    def _create_single_file(self, media_reg: Dict[int, Any], schedules: list, options: list):
         """
         Write one JSON file shaped like Tartube's own export: top-level objects in db_dict, and every other
         object in the db_dict of its parent (folder, channel or playlist).
@@ -321,6 +392,7 @@ class TartubeConverter:
         export = self._new_export()
         export['skipped_items'] = self.skipped
         export['scheduled_list'] = schedules
+        export['download_options'] = options
         for dbid, (obj_dict, parent_dbid) in converted.items():
             if self._has_converted_ancestry(dbid, converted):
                 converted[parent_dbid][0]['db_dict'][_key(dbid)] = obj_dict

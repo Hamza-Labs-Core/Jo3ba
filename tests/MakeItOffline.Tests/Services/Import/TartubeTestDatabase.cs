@@ -74,6 +74,14 @@ internal sealed class TartubeTestDatabase : IDisposable
         return result.Data!;
     }
 
+    /// <summary>What the import makes of the database before it reads it.</summary>
+    public string ConvertToJson()
+    {
+        var json = Path.Combine(_folder, "converted.json");
+        Run(Path.Combine(AppContext.BaseDirectory, "tools", "convert_tartube_db.py"), DatabasePath, json);
+        return File.ReadAllText(json);
+    }
+
     private TartubeImportCoordinator Coordinator(MakeItOfflineDbContext context) => new(new TartubeImportService(
         context, new ChannelRepository(Factory), new PlaylistRepository(Factory), new VideoRepository(Factory), new TartubeDataMapper()),
         settingsService: Settings);
