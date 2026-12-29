@@ -339,6 +339,22 @@ public sealed class AppFixture : IAsyncLifetime
     }
 
     /// <summary>
+    /// Puts a video that is already in the library into a new channel.
+    /// </summary>
+    public async Task SeedChannelOfVideoAsync(string url, string channelName)
+    {
+        await using var context = OpenDatabase();
+        context.Videos.Single(v => v.Url == url).Channel = new Channel
+        {
+            Url = $"https://www.youtube.com/@{Guid.NewGuid():N}",
+            Name = channelName,
+            LastChecked = DateTime.UtcNow,
+            CreatedAt = DateTime.UtcNow
+        };
+        await context.SaveChangesAsync();
+    }
+
+    /// <summary>
     /// A channel whose two videos are in the library but not marked downloaded, with its folder holding one of them
     /// finished (found by the ID in its .info.json) and the other only half downloaded. Returns the finished file.
     /// </summary>
