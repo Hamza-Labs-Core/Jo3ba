@@ -165,6 +165,13 @@
                             ToolTip.Tip="{DynamicResource Loc.Settings.Library.CleanOrphanedLinksReclaimUnused}"/>
                 </StackPanel>
             </settings:SettingRow>
+            <settings:SettingRow Title="{DynamicResource Loc.DeletedVideos.Title}"
+                                 Description="{DynamicResource Loc.DeletedVideos.Description}"
+                                 Keywords="deleted removed videos checks download again undo">
+                <Button Content="{DynamicResource Loc.DeletedVideos.FindAgain}" Classes="SecondaryButton"
+                        Command="{Binding FindDeletedAgainCommand}"
+                        AutomationProperties.Name="{DynamicResource Loc.DeletedVideos.FindAgain}"/>
+            </settings:SettingRow>
             <settings:SettingRow Title="{DynamicResource Loc.SavedDetails.Descriptions}"
                                  Description="{DynamicResource Loc.SavedDetails.DescriptionsDescription}"
                                  Keywords="descriptions description files info.json metadata all videos update clear">

@@ -77,6 +77,12 @@ public interface IVideoRepository
     Task<IReadOnlyList<Models.PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId);
 
     /// <summary>
+    /// The videos not downloaded yet that are in one of these library folders by themselves, or, without folders, those
+    /// of no channel and no playlist. Videos of a channel with "Don't download" on are left out.
+    /// </summary>
+    Task<IReadOnlyList<Models.PendingDownload>> GetPendingOfFoldersAsync(IReadOnlyCollection<int>? folderIds);
+
+    /// <summary>
     /// The pending videos for a custom download with filters: says which of them it left out before, and has the live
     /// streams it left out that are due for another look.
     /// </summary>
@@ -169,6 +175,15 @@ public interface IVideoRepository
 
     /// <summary>Remembers a finished download that got no library row, so the next check leaves it out.</summary>
     Task AddUnlistedDownloadAsync(string url, Models.UnlistedSource source);
+
+    /// <summary>Remembers videos the user removed with their files, so that checks do not add them again.</summary>
+    Task RememberDeletedAsync(IEnumerable<string> urls);
+
+    /// <summary>The keys (<see cref="Services.SubscriptionEntries.KeyOf"/>) of the videos remembered so.</summary>
+    Task<IReadOnlySet<string>> GetDeletedKeysAsync();
+
+    /// <summary>Lets checks add all of them again. Returns how many there were.</summary>
+    Task<int> ForgetDeletedAsync();
 
     /// <summary>
     /// Whether "Always simulate" is on for the video at this URL: its own switch, or that of its channel, one of its

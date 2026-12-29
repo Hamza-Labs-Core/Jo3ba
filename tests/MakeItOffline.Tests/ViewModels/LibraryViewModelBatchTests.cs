@@ -262,6 +262,7 @@ public class LibraryViewModelBatchTests : IDisposable, IAsyncLifetime
             first.FilePath = Make("First.mp4", 2048);
             Make("First.info.json", 1024);
             var second = CreateTestVideo("Second");
+            second.IsTemporary = true;
             second.FilePath = Make("Second.mp4", 1024);
             var kept = Make("Other.mp4", 10);
             first = await _videoRepository.AddAsync(first);
@@ -286,7 +287,10 @@ public class LibraryViewModelBatchTests : IDisposable, IAsyncLifetime
             (await _videoRepository.GetByIdAsync(first.Id)).Should().BeNull();
             trash.Trashed.Should().HaveCount(3);
             System.IO.File.Exists(kept).Should().BeTrue();
-            _viewModel.ActionResult.Should().Contain("Removed 2 videos and 3 files");
+            _viewModel.ActionResult.Should().Contain("Removed 2 videos and 3 files")
+                .And.EndWith(". Checks won’t download what you deleted again.");
+            // A temporary video goes without a trace
+            (await _videoRepository.GetDeletedKeysAsync()).Should().Equal(SubscriptionEntries.KeyOf(first.Url));
         }
         finally
         {

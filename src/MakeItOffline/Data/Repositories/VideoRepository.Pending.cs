@@ -335,6 +335,22 @@ public partial class VideoRepository
     public Task<IReadOnlyList<PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId, Models.CustomDownload set, DateTime utcNow) =>
         GetPendingAsync(channelId, playlistId, set, utcNow);
 
+    public async Task<IReadOnlyList<PendingDownload>> GetPendingOfFoldersAsync(IReadOnlyCollection<int>? folderIds)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var blocked = (await FolderSwitches.LoadAsync(context)).NoDownloads;
+        var pending = Pending(context, blocked);
+        pending = folderIds == null
+            ? pending.Where(v => v.ChannelId == null && !v.PlaylistVideos.Any())
+            : pending.Where(v => v.FolderId != null && folderIds.Contains(v.FolderId.Value) && (v.Channel == null || !v.Channel.DontDownload));
+        return (await pending.OrderByDescending(v => v.CreatedAt)
+                .Select(v => new PendingDownload(v.Url, v.Channel == null ? null : v.Channel.VpnRoute,
+                    v.Channel == null ? null : v.Channel.DownloadProfileId, null)
+                { LiveStatus = v.LiveStatus })
+                .ToListAsync())
+            .DistinctBy(item => item.Url).ToList();
+    }
+
     private async Task<IReadOnlyList<PendingDownload>> GetPendingAsync(int? channelId, int? playlistId, Models.CustomDownload? set, DateTime utcNow)
     {
         if (channelId != null && playlistId != null)

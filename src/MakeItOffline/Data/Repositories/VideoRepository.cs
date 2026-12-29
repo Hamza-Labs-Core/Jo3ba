@@ -422,6 +422,7 @@ public partial class VideoRepository : IVideoRepository
         }
 
         context.Videos.Add(video);
+        await ForgetDeletedAsync(context, [video]);
         await context.SaveChangesAsync();
 
         return video;
@@ -459,6 +460,7 @@ public partial class VideoRepository : IVideoRepository
         }
 
         context.Videos.AddRange(videoList);
+        await ForgetDeletedAsync(context, videoList);
         var count = await context.SaveChangesAsync();
 
         return count;

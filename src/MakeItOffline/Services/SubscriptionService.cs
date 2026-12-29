@@ -1450,6 +1450,7 @@ public partial class SubscriptionService : ISubscriptionService
         {
             Listed = listed?.Select(entry => entry.WebpageUrl).Where(url => !string.IsNullOrEmpty(url)).ToList() ?? [],
             Switches = await FolderSwitches.LoadAsync(_folders),
+            DeletedKeys = await _videoRepository.GetDeletedKeysAsync() ?? new HashSet<string>(),
             OtherSiteChannelId = channel?.AllUrls.Any(SubscriptionEntries.IsOtherSite) == true ? channel.Id : null,
             OtherSitePlaylistId = SubscriptionEntries.IsOtherSite(playlist?.Url) ? playlist!.Id : null
         };
@@ -1499,6 +1500,13 @@ public partial class SubscriptionService : ISubscriptionService
         }
 
         files.ReplacedAddresses.Clear();
+        if (existing == null && files.DeletedKeys.Contains(SubscriptionEntries.KeyOf(entry.WebpageUrl)))
+        {
+            log?.Invoke($"  Deleted from the library, skipped video: {entry.ID}");
+            _logger.LogDebug("Video skipped, it was removed with its files: Url={Url}", entry.WebpageUrl);
+            return (null, true);
+        }
+
         if (existing != null && files.SkipCheck(existing))
         {
             playlistVideoIds?.Add(existing.Id);
@@ -2820,6 +2828,9 @@ public partial class SubscriptionService : ISubscriptionService
 
     public Task<IReadOnlyList<PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId) =>
         _videoRepository.GetPendingDownloadsAsync(channelId, playlistId);
+
+    public Task<IReadOnlyList<PendingDownload>> GetPendingOfFoldersAsync(IReadOnlyCollection<int>? folderIds) =>
+        _videoRepository.GetPendingOfFoldersAsync(folderIds);
 
     public Task<IReadOnlyList<PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId, CustomDownload set) =>
         _videoRepository.GetPendingDownloadsAsync(channelId, playlistId, set, DateTime.UtcNow);

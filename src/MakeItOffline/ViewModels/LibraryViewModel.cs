@@ -347,7 +347,7 @@ public partial class LibraryViewModel : ViewModelBase
         FolderTreeViewModel.ScheduleRequested += (_, folder) => _ = ScheduleLibraryFolderAsync(folder);
         FolderTreeViewModel.HistoryRequested += (_, folder) => _ = ShowLibraryFolderHistoryAsync(folder);
         FolderTreeViewModel.TidyRequested += scope => _ = OpenTidyAsync(scope);
-        FolderTreeViewModel.RunRequested += (folder, download) => _ = RunLibraryFolderAsync(folder, download);
+        FolderTreeViewModel.RunRequested += (folder, run) => _ = RunLibraryFolderAsync(folder, run);
         FolderTreeViewModel.MarkAllRequested += request => _ = MarkAllAsync(request);
         FolderTreeViewModel.DescriptionsRequested += request => _ = DescriptionsAsync(request);
         FolderTreeViewModel.EmptyRequested += folder => _ = RequestEmptyFolderAsync(folder);

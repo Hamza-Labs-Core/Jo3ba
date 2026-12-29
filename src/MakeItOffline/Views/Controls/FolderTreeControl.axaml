@@ -111,6 +111,10 @@
                               ToolTip.Tip="{DynamicResource Loc.FolderTree.CheckTip}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).CheckFolderCommand}"
                               CommandParameter="{Binding}" />
+                    <MenuItem Header="{DynamicResource Loc.Library.CheckAndDownload}"
+                              ToolTip.Tip="{DynamicResource Loc.FolderTree.CheckAndDownloadTip}"
+                              Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).CheckAndDownloadFolderCommand}"
+                              CommandParameter="{Binding}" />
                     <MenuItem Header="{DynamicResource Loc.Library.DownloadPendingVideos}"
                               ToolTip.Tip="{DynamicResource Loc.FolderTree.DownloadTip}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).DownloadFolderCommand}"
@@ -228,6 +232,9 @@
                   <ContextMenu>
                     <MenuItem Header="{DynamicResource Loc.Common.CheckForNewVideos}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).SubscriptionActions.Check}"
+                              CommandParameter="{Binding Entry}" />
+                    <MenuItem Header="{DynamicResource Loc.Library.CheckAndDownload}"
+                              Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).SubscriptionActions.CheckAndDownload}"
                               CommandParameter="{Binding Entry}" />
                     <MenuItem Header="{DynamicResource Loc.Library.DownloadPendingVideos}"
                               Command="{Binding $parent[TreeView].((vm:FolderTreeViewModel)DataContext).SubscriptionActions.DownloadPending}"

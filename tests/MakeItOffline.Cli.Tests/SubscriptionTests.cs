@@ -457,6 +457,26 @@ public sealed class SubscriptionTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CheckAndDownload_ShouldDownloadWhatTheCheckFinds()
+    {
+        await SubscribeAsync("https://www.youtube.com/@checkload", "Fake checkload");
+        try
+        {
+            await app.RunAsync("menu", "row:Fake checkload", "Check and download");
+
+            for (var i = 1; i <= 3; i++)
+                File.Exists(await SingleFileAsync($"0checkload{i}")).Should().BeTrue();
+        }
+        finally
+        {
+            await app.RunAsync("open", "queue");
+            await app.RunAsync("vm", "run", "Queue.ClearAll");
+            await app.RunAsync("open", "subscriptions");
+            await app.ForgetChannelAsync("Fake checkload");
+        }
+    }
+
+    [Fact]
     public async Task DontAddVideos_ShouldDownloadTheFilesAndAddNoVideos()
     {
         const string more = "row:Fake filesonly >> More actions for Fake filesonly";

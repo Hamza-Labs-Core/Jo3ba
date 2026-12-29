@@ -17,6 +17,7 @@ public sealed class LibrarySubscriptionActions
     public IAsyncRelayCommand Scan { get; }
     public IAsyncRelayCommand Details { get; }
     public IAsyncRelayCommand OpenBrowser { get; }
+    public IAsyncRelayCommand CheckAndDownload { get; }
     public IAsyncRelayCommand CopyUrl { get; }
     public IAsyncRelayCommand ToggleAutoDownload { get; }
     public IAsyncRelayCommand EditProfile { get; }
@@ -51,6 +52,7 @@ public sealed class LibrarySubscriptionActions
         HasSchedules = vm.HasSchedules;
         Check = Route(vm.CheckChannelForVideosCommand, vm.CheckPlaylistForVideosCommand, reload: true, refresh: true);
         DownloadPending = Route(vm.DownloadPendingCommand, show: true);
+        CheckAndDownload = Route(vm.CheckAndDownloadCommand, show: true, reload: true);
         Scan = Route(vm.ScanChannelFilesCommand, vm.ScanPlaylistFilesCommand, show: true, refresh: true);
         // The Library hosts the same details panel, so Details stays here and closing it returns here
         Details = Route(vm.ShowChannelDetailsCommand, vm.ShowPlaylistDetailsCommand);
@@ -119,10 +121,10 @@ public sealed class LibrarySubscriptionActions
         await Subscriptions.ScheduleFolderAsync(folderId, folderName);
     }
 
-    /// <summary>Check for new videos, or download the pending ones, of a library folder; Subscriptions shows the progress.</summary>
-    public async Task RunFolderAsync(int folderId, string folderName, bool download)
+    /// <summary>Checks a library folder, downloads its pending videos, or both; Subscriptions shows the progress.</summary>
+    public async Task RunFolderAsync(int folderId, string folderName, LibraryFolderRun run)
     {
         _openSubscriptions();
-        await Subscriptions.RunLibraryFolderAsync(folderId, folderName, download);
+        await Subscriptions.RunLibraryFolderAsync(folderId, folderName, run);
     }
 }

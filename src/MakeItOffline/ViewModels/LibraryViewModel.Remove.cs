@@ -286,6 +286,14 @@ public partial class LibraryViewModel
             var remover = VideoRemover;
             var result = await Task.Run(() => remover.RemoveAsync(ids, deleteFiles, progress));
             var removed = result.RemovedIds.ToHashSet();
+            // A temporary video was never meant to stay; everything else deleted here must not come back with a check
+            var deleted = deleteFiles ? videos.Where(v => removed.Contains(v.Id) && !v.IsTemporary).ToList() : [];
+            if (deleted.Count > 0)
+            {
+                await _videoRepository.RememberDeletedAsync(deleted.Select(v => v.Url));
+                _logger.LogInformation("Checks leave out {Count} videos removed with their files", deleted.Count);
+            }
+
             var shown = Videos.Where(v => removed.Contains(v.Id)).ToList();
             foreach (var video in shown)
                 Videos.Remove(video);
@@ -325,7 +333,8 @@ public partial class LibraryViewModel
                             result.FilesTrashed, result.FilesDeleted);
                 var videoCount = removed.Count == 1 ? Loc.T("Library.T1Video") : Loc.F("Library.CountVideos", removed.Count);
                 var fileCount = files == 1 ? Loc.T("Library.CountOneFile") : Loc.F("Library.CountFiles", files);
-                ShowResult(Loc.F("Library.RemovedVideosAndFiles", videoCount, fileCount, DiskSpace.Format(result.BytesFreed), where));
+                var text = Loc.F("Library.RemovedVideosAndFiles", videoCount, fileCount, DiskSpace.Format(result.BytesFreed), where);
+                ShowResult(deleted.Count > 0 ? Loc.Join(" ", [text, Loc.T("Library.ChecksLeaveOutDeleted")]) : text);
             }
             else if (several)
             {

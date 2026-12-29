@@ -19,21 +19,25 @@ public partial class DatabaseMaintenanceViewModel : ViewModelBase
     private readonly Func<Task<DatabaseIntegrityReport>> _check;
     private readonly Func<Task<DatabaseTidyResult>> _tidy;
     private readonly SavedDetailsMaintenance? _details;
+    private readonly Func<Task<int>>? _forgetDeleted;
     private readonly ILoggerService _logger;
 
     public DatabaseMaintenanceViewModel(IDbContextFactory<MakeItOfflineDbContext> contextFactory)
         : this(
             () => new DatabaseMaintenanceService(contextFactory).CheckIntegrityAsync(),
             () => new DatabaseMaintenanceService(contextFactory).TidyAndVacuumAsync(),
-            new SavedDetailsMaintenance(contextFactory, () => App.ServiceProvider?.GetService<CommentSearchIndex>() ?? new CommentSearchIndex(contextFactory)))
+            new SavedDetailsMaintenance(contextFactory, () => App.ServiceProvider?.GetService<CommentSearchIndex>() ?? new CommentSearchIndex(contextFactory)),
+            () => new Data.Repositories.VideoRepository(contextFactory).ForgetDeletedAsync())
     {
     }
 
     internal DatabaseMaintenanceViewModel(
         Func<Task<DatabaseIntegrityReport>> check,
         Func<Task<DatabaseTidyResult>> tidy,
-        SavedDetailsMaintenance? details = null)
+        SavedDetailsMaintenance? details = null,
+        Func<Task<int>>? forgetDeleted = null)
     {
+        _forgetDeleted = forgetDeleted;
         _details = details;
         _check = check;
         _tidy = tidy;
@@ -50,6 +54,7 @@ public partial class DatabaseMaintenanceViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(CheckDatabaseCommand))]
     [NotifyCanExecuteChangedFor(nameof(TidyDatabaseCommand))]
     [NotifyCanExecuteChangedFor(nameof(AskSavedDetailsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FindDeletedAgainCommand))]
     private bool _isBusy;
 
     [RelayCommand(CanExecute = nameof(CanRun))]
@@ -122,6 +127,33 @@ public partial class DatabaseMaintenanceViewModel : ViewModelBase
             IsError = true;
             StatusText = Loc.F("DatabaseMaintenance.CouldNotTidyTheDatabase", ex.Message);
             _logger.LogError(ex, "Could not tidy the database");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>Lets checks add the videos again that were removed with their files.</summary>
+    [RelayCommand(CanExecute = nameof(CanRun))]
+    private async Task FindDeletedAgainAsync()
+    {
+        if (_forgetDeleted == null)
+            return;
+
+        IsBusy = true;
+        IsError = false;
+        try
+        {
+            var count = await Task.Run(_forgetDeleted);
+            StatusText = count == 0 ? Loc.T("DeletedVideos.None") : Loc.F("DeletedVideos.FoundAgain", count);
+            _logger.LogInformation("Checks may add {Count} deleted videos again, chosen in Settings", count);
+        }
+        catch (Exception ex)
+        {
+            IsError = true;
+            StatusText = Loc.F("DeletedVideos.Failed", ex.Message);
+            _logger.LogError(ex, "Could not forget the deleted videos");
         }
         finally
         {

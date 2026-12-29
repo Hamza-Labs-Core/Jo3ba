@@ -222,6 +222,9 @@
                       <ContextMenu>
                         <MenuItem Header="{DynamicResource Loc.Common.CheckForNewVideos}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Check}" CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.Library.CheckAndDownload}"
+                                  IsVisible="{Binding IsSubscribed}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.CheckAndDownload}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Library.DownloadPendingVideos}"
                                   IsVisible="{Binding IsSubscribed}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.DownloadPending}" CommandParameter="{Binding}" />
@@ -429,6 +432,9 @@
                       <ContextMenu>
                         <MenuItem Header="{DynamicResource Loc.Common.CheckForNewVideos}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.Check}" CommandParameter="{Binding}" />
+                        <MenuItem Header="{DynamicResource Loc.Library.CheckAndDownload}"
+                                  IsVisible="{Binding IsSubscribed}"
+                                  Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.CheckAndDownload}" CommandParameter="{Binding}" />
                         <MenuItem Header="{DynamicResource Loc.Library.DownloadPendingVideos}"
                                   IsVisible="{Binding IsSubscribed}"
                                   Command="{Binding #LibrariesListBox.((vm:LibraryViewModel)DataContext).SubscriptionActions.DownloadPending}" CommandParameter="{Binding}" />

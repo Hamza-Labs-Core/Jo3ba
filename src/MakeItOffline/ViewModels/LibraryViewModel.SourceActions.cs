@@ -93,8 +93,8 @@ public partial class LibraryViewModel
         videoCommand: VideoCommand,
         clearDescriptions: ClearDescriptions);
 
-    /// <summary>Check for new videos, or download the pending ones, of everything in a library folder.</summary>
-    private async Task RunLibraryFolderAsync(FolderViewModel folder, bool download)
+    /// <summary>Checks everything in a library folder, downloads its pending videos, or both.</summary>
+    private async Task RunLibraryFolderAsync(FolderViewModel folder, LibraryFolderRun run)
     {
         if (SubscriptionActions is not { } actions)
         {
@@ -102,7 +102,7 @@ public partial class LibraryViewModel
             return;
         }
 
-        await actions.RunFolderAsync(folder.Id, folder.Name, download);
+        await actions.RunFolderAsync(folder.Id, folder.Name, run);
     }
 
     /// <summary>The videos a menu (one) or the selection toolbar (the selected ones) means.</summary>
