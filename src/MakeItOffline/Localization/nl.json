@@ -5206,6 +5206,7 @@
   "Queue.LibraryFolderForURLs": "Bibliotheekmap voor deze video's",
   "Queue.LibraryFolderForURLsTip": "De video's komen in deze bibliotheekmap en gebruiken het profiel en de VPN-route ervan. Een video die al in de bibliotheek staat, blijft waar die is.",
   "Queue.AddURLsWithoutDownloadingTip": "Haalt alleen de details van de video's op en vermeldt ze als niet gedownload. Download ze vanuit de bibliotheek wanneer je wilt.",
+  "Queue.NotAddressesStay": "Geen webadres, dus niet toegevoegd: {0}. Ze blijven in de lijst.",
   "Queue.AlreadyThereStay": "Al in de bibliotheek of de wachtrij, dus niet opnieuw toegevoegd: {0}. Ze blijven in de lijst staan.",
   "Queue.SaveFolderForURLs": "Map voor deze downloads",
   "Queue.RememberPendingUrls": "URL's onthouden die ik niet heb toegevoegd",

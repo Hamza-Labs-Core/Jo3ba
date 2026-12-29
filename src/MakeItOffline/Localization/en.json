@@ -5206,6 +5206,7 @@
   "Queue.LibraryFolderForURLs": "Library folder for these videos",
   "Queue.LibraryFolderForURLsTip": "The videos go into this library folder and use its profile and VPN route. A video already in the library stays where it is.",
   "Queue.AddURLsWithoutDownloadingTip": "Only fetches the videos' details and lists them as not downloaded. Download them from the library when you like.",
+  "Queue.NotAddressesStay": "Not a web address, so not added: {0}. They stay in the list.",
   "Queue.AlreadyThereStay": "Already in the library or the queue, so not added again: {0}. They stay in the list.",
   "Queue.SaveFolderForURLs": "Folder for these downloads",
   "Queue.RememberPendingUrls": "Remember URLs I haven’t added",

@@ -124,6 +124,58 @@ public sealed class QueueAddMultipleTests
         videos.Verify(v => v.GetByUrlAsync(It.IsAny<string>()), Times.Never);
     }
 
+    [Theory]
+    [InlineData(One + " " + Two, new[] { One, Two }, new string[0])]
+    [InlineData("Watch this: " + One + "\r\n" + One, new[] { One }, new string[0])]
+    [InlineData("www.youtube.com/watch?v=abc\nytsearch5:cats and dogs", new[] { "https://www.youtube.com/watch?v=abc", "ytsearch5:cats and dogs" }, new string[0])]
+    [InlineData("just text\nftp://example.com/a\n" + Two, new[] { Two }, new[] { "just text", "ftp://example.com/a" })]
+    public void ReadAddresses_ShouldFindEveryAddress(string text, string[] urls, string[] others)
+    {
+        var read = QueueViewModel.ReadAddresses(text);
+
+        read.Urls.Should().Equal(urls);
+        read.Others.Should().Equal(others);
+    }
+
+    [Fact]
+    public async Task LinesWithoutAnAddress_ShouldStayWhileTheRestIsAdded()
+    {
+        _viewModel.OpenAddMultiple([], skipLibrary: false);
+        _viewModel.MultipleUrls = One + "\nnot a link";
+
+        await _viewModel.AddMultipleCommand.ExecuteAsync(null);
+
+        _queue.Verify(q => q.AddBatchToQueueAsync(It.Is<IEnumerable<string>>(u => u.Single() == One), QueueDownloadPriority.Normal), Times.Once);
+        _viewModel.IsAddMultipleDialogOpen.Should().BeTrue();
+        _viewModel.MultipleUrls.Should().Be("not a link");
+        _viewModel.AddMultipleError.Should().Be(Loc.F("Queue.NotAddressesStay", 1));
+
+        await _viewModel.AddMultipleCommand.ExecuteAsync(null);
+        _queue.Verify(q => q.AddBatchToQueueAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<QueueDownloadPriority>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADownloadProfile_ShouldGoWithEveryUrl(bool outside)
+    {
+        _viewModel.OpenAddMultiple([One, Two], skipLibrary: outside);
+        await _viewModel.ProfileChoicesLoaded;
+        _viewModel.SelectedProfile!.Id.Should().BeNull();
+        _viewModel.MultipleSaveFolder = string.Empty;
+        _viewModel.SelectedProfile = new ProfileChoice(7, "Music");
+
+        await _viewModel.AddMultipleCommand.ExecuteAsync(null);
+
+        foreach (var url in new[] { One, Two })
+        {
+            if (outside)
+                _queue.Verify(q => q.AddToQueueAsync(url, QueueDownloadPriority.Normal, It.IsAny<string?>(), 7, null, true, null), Times.Once);
+            else
+                _queue.Verify(q => q.AddToQueueAsync(url, QueueDownloadPriority.Normal, It.IsAny<string?>(), 7), Times.Once);
+        }
+    }
+
     [Fact]
     public async Task ImportFile_ShouldOpenTheDialogWithItsUrls()
     {

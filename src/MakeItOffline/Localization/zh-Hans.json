@@ -5206,6 +5206,7 @@
   "Queue.LibraryFolderForURLs": "这些视频的库文件夹",
   "Queue.LibraryFolderForURLsTip": "视频会放入此库文件夹，并使用其配置和 VPN 线路。已在媒体库中的视频保持原位。",
   "Queue.AddURLsWithoutDownloadingTip": "仅获取视频的详细信息，并将其列为未下载。你可以随时从媒体库下载。",
+  "Queue.NotAddressesStay": "不是网址，因此未添加：{0} 个。它们仍在列表中。",
   "Queue.AlreadyThereStay": "已在媒体库或队列中，因此没有重复添加：{0} 个。它们会留在列表中。",
   "Queue.SaveFolderForURLs": "这些下载的文件夹",
   "Queue.RememberPendingUrls": "记住我尚未添加的网址",

@@ -5206,6 +5206,7 @@
   "Queue.LibraryFolderForURLs": "Bu videolar için kitaplık klasörü",
   "Queue.LibraryFolderForURLsTip": "Videolar bu kitaplık klasörüne gider, onun profilini ve VPN rotasını kullanır. Zaten kitaplıkta olan bir video olduğu yerde kalır.",
   "Queue.AddURLsWithoutDownloadingTip": "Yalnızca videoların ayrıntılarını alır ve onları indirilmemiş olarak listeler. İstediğinizde kitaplıktan indirin.",
+  "Queue.NotAddressesStay": "Web adresi olmadığı için eklenmedi: {0}. Listede kalıyorlar.",
   "Queue.AlreadyThereStay": "Zaten kitaplıkta veya kuyrukta olduğu için yeniden eklenmedi: {0}. Listede kalırlar.",
   "Queue.SaveFolderForURLs": "Bu indirmeler için klasör",
   "Queue.RememberPendingUrls": "Eklemediğim URL'leri hatırla",
