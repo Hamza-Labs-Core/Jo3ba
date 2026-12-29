@@ -7,12 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.61] - 2026-12-29
+
 ### Added
 
 - Choose a **Download profile** in the Queue's **Add Multiple**.
 
 ### Changed
 
+- Downloads outside the library (**Classic mode**) save only the video, without its thumbnail, description, details and
+  comments files. A download profile can still add them with its extra arguments.
 - **Add Multiple** finds every address in what you paste, also several on one line or with text around them. Lines
   without an address stay in the list and are named, instead of failing in the queue.
 
