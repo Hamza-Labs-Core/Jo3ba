@@ -273,6 +273,8 @@ internal sealed record ExternalDownloader(string Executable, string? Arguments, 
 
             await process.WaitForExitAsync(ct);
             await stderrTask;
+            // Pausing, cancelling and quitting end the process, which can look like the end of the stream (exit 0)
+            ct.ThrowIfCancellationRequested();
             if ((process.ExitCode != 0 && !end.IsCancellationRequested) || new FileInfo(partial).Length == 0)
             {
                 string[] errors;

@@ -2313,6 +2313,8 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("type", "File-name template", "%(nosuchfield)s.%(ext)s");
         await LookAsync();
         await DoAsync("click", "button:Channel - Title");
+        await DoAsync("set", "Part to add", "Resolution");
+        await DoAsync("click", "button:Add to name");
         await DoAsync("check", "Only plain letters, digits, - and _ (no spaces or accents)");
         await DoAsync("check", "Names that also work on Windows");
         await DoAsync("set", "Maximum file-name length", "80");

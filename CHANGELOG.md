@@ -7,10 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.60] - 2026-12-29
+
+### Added
+
+- Build a file name from a list of parts, such as length, quality, playlist or views, with **Add to name** in the
+  file-name settings.
+
 ### Fixed
 
 - Running downloads no longer fill the drive. Jo3ba looks at the free space every minute and pauses them when half of
   **Pause downloads below** is left; a recording stops and is saved. Before, only new downloads were held back.
+- A Streamlink recording you pause or cancel, or that is running when Jo3ba closes, is no longer taken for a finished
+  one now and then.
 
 ## [1.0.0-beta.59] - 2026-12-29
 
