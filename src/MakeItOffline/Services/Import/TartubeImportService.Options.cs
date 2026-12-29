@@ -21,8 +21,13 @@ public partial class TartubeImportService
     private static IEnumerable<TartubeOptions> OptionsToImport(TartubeExport export) =>
         (export.Options ?? []).Where(o => o.UsedBy is { Count: > 0 } || (o.IsGeneral == true && !IsDefault(o)));
 
-    private static bool IsDefault(TartubeOptions options) => ProfilePortabilityService.SameOptions(
-        TartubeOptionsMapper.Map(options, GeneralOptionsName).Profile, new DownloadProfile { Name = GeneralOptionsName });
+    private static bool IsDefault(TartubeOptions options)
+    {
+        var profile = TartubeOptionsMapper.Map(options, GeneralOptionsName).Profile;
+        // On by default in a database from Windows, which may be imported on another system
+        profile.WindowsFileNames = false;
+        return ProfilePortabilityService.SameOptions(profile, new DownloadProfile { Name = GeneralOptionsName });
+    }
 
     private async Task ImportOptionsAsync(TartubeExport export, ImportStatistics stats, TartubeIdMapping idMapping)
     {
