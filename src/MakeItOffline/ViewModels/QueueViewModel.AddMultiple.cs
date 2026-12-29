@@ -108,6 +108,39 @@ public partial class QueueViewModel
     private static List<string> Lines(string urls) =>
         urls.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
 
+    /// <summary>
+    /// The addresses in the text, once each, and the lines without one. Like Tartube, several addresses may share a line
+    /// and text beside an address is passed over. yt-dlp's own searches ("ytsearch5:cats") are kept as they are.
+    /// </summary>
+    internal static (List<string> Urls, List<string> Others) ReadAddresses(string text)
+    {
+        var urls = new List<string>();
+        var others = new List<string>();
+        foreach (var line in Lines(text))
+        {
+            var found = SearchRegex().IsMatch(line) ? [line] : line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(Address).OfType<string>().ToList();
+            if (found.Count == 0)
+                others.Add(line);
+            urls.AddRange(found);
+        }
+
+        return (urls.Distinct(StringComparer.Ordinal).ToList(), others);
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(\w*search\w*:|:\w)", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex SearchRegex();
+
+    // "www.youtube.com/watch?v=..." as copied from an address bar
+    [System.Text.RegularExpressions.GeneratedRegex(@"^([a-z0-9-]+\.)+[a-z]{2,}/\S", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex NoSchemeRegex();
+
+    private static string? Address(string word)
+    {
+        if (NoSchemeRegex().IsMatch(word))
+            word = "https://" + word;
+        return Uri.TryCreate(word, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" && uri.Host.Length > 0 ? word : null;
+    }
+
     [RelayCommand]
     private void ShowAddMultipleDialog() => OpenAddMultiple([], skipLibrary: false);
 
@@ -127,6 +160,7 @@ public partial class QueueViewModel
             MultipleSaveFolder = _settings == null ? string.Empty : DownloadService.AppDownloadFolder(_settings);
             MultipleSkipLibrary = skipLibrary;
             MultipleAddOnly = false;
+            ProfileChoicesLoaded = LoadProfileChoicesAsync();
             _ = LoadMultipleFoldersAsync();
         }
         else
@@ -162,30 +196,27 @@ public partial class QueueViewModel
     [RelayCommand]
     private async Task AddMultipleAsync()
     {
-        var urls = Lines(MultipleUrls);
+        var (urls, others) = ReadAddresses(MultipleUrls);
         if (urls.Count == 0)
         {
-            _logger.LogWarning("Attempted to add empty URLs");
+            _logger.LogWarning("Add multiple URLs: no address in {Lines} lines", others.Count);
+            AddMultipleError = others.Count > 0 ? Loc.F("Queue.NotAddressesStay", others.Count) : null;
             return;
         }
 
         AddMultipleError = null;
         var route = VpnRoutes.Selection(SelectedVpnRoute);
+        var profileId = SelectedProfile?.Id;
+        IReadOnlyList<string> present = [];
         try
         {
             if (!MultipleSkipLibrary && (MultipleAddOnly || MultipleFolder?.Id != null))
             {
-                var present = await AddToFolderAsync(urls, route);
-                if (present.Count > 0)
-                {
-                    MultipleUrls = string.Join(Environment.NewLine, present);
-                    AddMultipleError = Loc.F("Queue.AlreadyThereStay", present.Count);
-                    return;
-                }
+                present = await AddToFolderAsync(urls, route, MultipleAddOnly ? null : profileId);
             }
             else if (!MultipleSkipLibrary)
             {
-                await QueueBatchOnRouteAsync(urls, route);
+                await QueueBatchOnRouteAsync(urls, route, profileId);
             }
             else
             {
@@ -199,20 +230,32 @@ public partial class QueueViewModel
                 foreach (var url in urls.ToList())
                 {
                     await _queueManager.RemoveEndedAsync(url);
-                    await _queueManager.AddToQueueAsync(url, DownloadPriority.Normal, route, null, null, true, folder);
+                    await _queueManager.AddToQueueAsync(url, DownloadPriority.Normal, route, profileId, null, true, folder);
                     // One that fails leaves only the rest in the dialog, so nothing is queued twice
                     urls.Remove(url);
                 }
             }
 
-            _logger.LogInformation("Added the URLs to the queue: SkipLibrary={SkipLibrary}", MultipleSkipLibrary);
+            _logger.LogInformation("Added the URLs to the queue: SkipLibrary={SkipLibrary}, Profile={Profile}, AlreadyThere={AlreadyThere}, NotAddresses={Others}",
+                MultipleSkipLibrary, profileId?.ToString() ?? "none", present.Count, others.Count);
+            if (present.Count + others.Count > 0)
+            {
+                MultipleUrls = string.Join(Environment.NewLine, present.Concat(others));
+                AddMultipleError = string.Join(Environment.NewLine, new[]
+                {
+                    present.Count > 0 ? Loc.F("Queue.AlreadyThereStay", present.Count) : null,
+                    others.Count > 0 ? Loc.F("Queue.NotAddressesStay", others.Count) : null
+                }.OfType<string>());
+                return;
+            }
+
             IsAddMultipleDialogOpen = false;
             MultipleUrls = string.Empty;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to add multiple URLs to queue");
-            MultipleUrls = string.Join(Environment.NewLine, urls);
+            MultipleUrls = string.Join(Environment.NewLine, urls.Concat(others));
             AddMultipleError = Loc.F("AddDownload.CouldNotAdd", ex.Message);
         }
     }
@@ -221,7 +264,7 @@ public partial class QueueViewModel
     /// Queues each URL for the chosen library folder, to be downloaded or only added with its details, and takes it out of
     /// <paramref name="urls"/>. As in Tartube, a video that is already there is not added again: those are returned.
     /// </summary>
-    private async Task<IReadOnlyList<string>> AddToFolderAsync(List<string> urls, string? route)
+    private async Task<IReadOnlyList<string>> AddToFolderAsync(List<string> urls, string? route, int? profileId)
     {
         var choices = new DownloadChoices(CheckOnly: MultipleAddOnly) { LibraryFolderId = MultipleFolder?.Id };
         var there = MultipleAddOnly && _duplicateDetectionService != null ? await _duplicateDetectionService.FindPresentAsync(urls) : [];
@@ -229,7 +272,7 @@ public partial class QueueViewModel
         foreach (var url in urls.Except(present).ToList())
         {
             await _queueManager.RemoveEndedAsync(url);
-            await _queueManager.AddToQueueAsync(url, DownloadPriority.Normal, route, null, null, false, null, choices);
+            await _queueManager.AddToQueueAsync(url, DownloadPriority.Normal, route, profileId, null, false, null, choices);
             urls.Remove(url);
         }
 

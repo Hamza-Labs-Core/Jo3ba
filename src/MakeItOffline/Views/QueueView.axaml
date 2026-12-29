@@ -1111,7 +1111,7 @@
                IsVisible="{Binding IsAddMultipleDialogOpen}">
             <Border Classes="Dialog"
                    Width="540"
-                   Height="560">
+                   Height="620">
                 <Grid RowDefinitions="Auto,*,Auto">
                     <!-- Dialog Header -->
                     <StackPanel Grid.Row="0" Margin="0,0,0,12">
@@ -1140,6 +1140,9 @@
                         <TextBlock Text="{DynamicResource Loc.Download.Route}" Classes="SectionHeader"/>
                         <ComboBox AutomationProperties.Name="{DynamicResource Loc.Download.Route}"
                                   ItemsSource="{Binding AvailableVpnRoutes}" SelectedValue="{Binding SelectedVpnRoute}" SelectedValueBinding="{Binding Value}"/>
+                        <TextBlock Text="{DynamicResource Loc.Download.Profile}" Classes="SectionHeader"/>
+                        <ComboBox AutomationProperties.Name="{DynamicResource Loc.Download.Profile}" HorizontalAlignment="Stretch"
+                                  ItemsSource="{Binding AvailableProfiles}" SelectedItem="{Binding SelectedProfile}"/>
                         <StackPanel Spacing="4" IsEnabled="{Binding !MultipleSkipLibrary}">
                             <TextBlock Text="{DynamicResource Loc.Queue.LibraryFolderForURLs}" Classes="SectionHeader"/>
                             <ComboBox AutomationProperties.Name="{DynamicResource Loc.Queue.LibraryFolderForURLs}"

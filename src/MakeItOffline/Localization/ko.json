@@ -5206,6 +5206,7 @@
   "Queue.LibraryFolderForURLs": "이 동영상의 라이브러리 폴더",
   "Queue.LibraryFolderForURLsTip": "동영상을 이 라이브러리 폴더에 넣고 폴더의 프로필과 VPN 경로를 사용합니다. 이미 라이브러리에 있는 동영상은 원래 위치에 남습니다.",
   "Queue.AddURLsWithoutDownloadingTip": "동영상의 세부 정보만 가져와 다운로드 안 됨으로 나열합니다. 원할 때 라이브러리에서 다운로드하세요.",
+  "Queue.NotAddressesStay": "웹 주소가 아니어서 추가하지 않음: {0}개. 목록에 그대로 남아 있습니다.",
   "Queue.AlreadyThereStay": "이미 라이브러리나 대기열에 있어 다시 추가하지 않았습니다: {0}개. 목록에는 그대로 남습니다.",
   "Queue.SaveFolderForURLs": "이 다운로드의 폴더",
   "Queue.RememberPendingUrls": "추가하지 않은 URL 기억",

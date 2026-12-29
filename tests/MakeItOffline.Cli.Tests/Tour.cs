@@ -1262,6 +1262,8 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("set", "Library folder for these videos", "Tour list folder");
         await DoAsync("check", "checkbox:Add to the library without downloading");
         await DoAsync("type", "textbox:URLs", "https://www.youtube.com/watch?v=intofolder1");
+        await DoAsync("set", "Download profile", "720p");
+        await DoAsync("set", "Download profile", "Use settings (no profile)");
         await LookAsync();
         await DoAsync("click", "button:Add All");
         await DuplicateWarningAsync();

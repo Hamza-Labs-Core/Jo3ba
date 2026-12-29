@@ -2505,6 +2505,22 @@ public class DownloadServiceTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DownloadVideoAsync_OutsideTheLibrary_ShouldSaveOnlyTheVideo(bool outside)
+    {
+        _testSettings.Download.WriteComments = true;
+        var runner = new FakeYtDlpRunner();
+        var service = CreateService(runner: runner);
+
+        await service.DownloadVideoAsync(new DownloadItem { Url = "https://www.youtube.com/watch?v=classic0001", SkipLibrary = outside });
+
+        var options = runner.DownloadCalls.First().Options!.ToString();
+        foreach (var option in new[] { "--write-thumbnail", "--write-info-json", "--write-description", "--write-comments" })
+            options.Contains(option).Should().Be(!outside, option);
+    }
+
     [Fact]
     public async Task DownloadVideoAsync_WhenTheOutputDriveIsBelowTheLimit_ShouldFailWithDiskSpaceBeforeYtDlpRuns()
     {

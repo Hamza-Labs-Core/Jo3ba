@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.60.
+This guide covers Jo3ba 1.0.0-beta.61.
 
 ## Contents
 
@@ -121,9 +121,11 @@ away.
 
 ### Other ways to add downloads
 
-- **Queue → Add URL**, **Add Multiple** (one URL per line) or **Import File** (a text file of URLs).
-- **Add Multiple** has two more choices. **Classic mode (don't add to library)** saves the files to the folder you
-  choose, without library entries. **Remember URLs I haven't added** keeps what you typed for the next time, also after
+- **Queue → Add URL**, **Add Multiple** or **Import File** (a text file of URLs).
+- In **Add Multiple**, put URLs on lines of their own or several on one line. Text beside a URL is ignored. Lines without
+  a URL stay in the list and are not added. **Download profile** applies to all of them.
+- **Add Multiple** has more choices. **Classic mode (don't add to library)** saves the videos to the folder you
+  choose, without library entries. Only the video is saved there, without the thumbnail, description and details files. **Remember URLs I haven't added** keeps what you typed for the next time, also after
   Jo3ba closes.
 - **Add Multiple** and **Import File** can also put the videos into a library folder, and **Add to the library without
   downloading** only lists them as not downloaded. Videos that are there already stay in the list.

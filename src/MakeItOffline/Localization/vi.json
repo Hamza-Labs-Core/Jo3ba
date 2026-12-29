@@ -5206,6 +5206,7 @@
   "Queue.LibraryFolderForURLs": "Thư mục thư viện cho các video này",
   "Queue.LibraryFolderForURLsTip": "Các video được đưa vào thư mục thư viện này và dùng hồ sơ cùng tuyến VPN của nó. Video đã có trong thư viện vẫn ở nguyên chỗ cũ.",
   "Queue.AddURLsWithoutDownloadingTip": "Chỉ lấy chi tiết của các video và liệt kê chúng là chưa tải xuống. Bạn có thể tải xuống từ thư viện khi muốn.",
+  "Queue.NotAddressesStay": "Không phải địa chỉ web nên không được thêm: {0}. Chúng vẫn ở trong danh sách.",
   "Queue.AlreadyThereStay": "Đã có trong thư viện hoặc hàng đợi nên không được thêm lại: {0}. Chúng vẫn ở trong danh sách.",
   "Queue.SaveFolderForURLs": "Thư mục cho các lượt tải xuống này",
   "Queue.RememberPendingUrls": "Ghi nhớ các URL tôi chưa thêm",

@@ -5206,6 +5206,7 @@
   "Queue.LibraryFolderForURLs": "Carpeta de biblioteca para estos vídeos",
   "Queue.LibraryFolderForURLsTip": "Los vídeos van a esta carpeta de biblioteca y usan su perfil y su ruta VPN. Un vídeo que ya está en la biblioteca se queda donde está.",
   "Queue.AddURLsWithoutDownloadingTip": "Solo obtiene los datos de los vídeos y los muestra como no descargados. Descárgalos desde la biblioteca cuando quieras.",
+  "Queue.NotAddressesStay": "No son direcciones web, así que no se añadieron: {0}. Siguen en la lista.",
   "Queue.AlreadyThereStay": "Ya están en la biblioteca o en la cola y no se añaden otra vez: {0}. Se quedan en la lista.",
   "Queue.SaveFolderForURLs": "Carpeta para estas descargas",
   "Queue.RememberPendingUrls": "Recordar las URL que no he añadido",

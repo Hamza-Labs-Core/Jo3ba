@@ -969,7 +969,9 @@ public partial class DownloadService
             }
 
             var fileNames = FileNameTemplate.Resolve(subscriptionFileNames, profile?.GetFileNameRules(), _settings.Download?.FileNames).Rules;
-            var options = BuildDownloadOptions(profile, !DownloadArchive.AppliesTo(_settings.Download, item), external, subscriptionFileNames, playlistPlace);
+            var options = BuildDownloadOptions(profile, !DownloadArchive.AppliesTo(_settings.Download, item), external, subscriptionFileNames, playlistPlace,
+                // Outside the library only the video is saved, as in Tartube's Classic Mode; a profile can still ask for more
+                companionFiles: !item.SkipLibrary || item.Unlisted != null);
             ApplyPickedChoices(options, item, _logger);
             if (!onlyOwnOptions)
                 ApplyOwnSpeedLimit(options, item, _settings, _logger);
@@ -2390,7 +2392,8 @@ public partial class DownloadService
         bool skipArchive,
         ExternalDownloader? external,
         FileNameRules? subscriptionFileNames = null,
-        PlaylistPlace? playlist = null)
+        PlaylistPlace? playlist = null,
+        bool companionFiles = true)
     {
         var options = new OptionSet
         {
@@ -2414,23 +2417,23 @@ public partial class DownloadService
 
         // Companion files next to the video, laid out like Tartube's: Title.info.json, Title.description,
         // Title.jpg and Title.<lang>.vtt
-        if (_settings.Download?.WriteThumbnail ?? true)
+        if (companionFiles && (_settings.Download?.WriteThumbnail ?? true))
         {
             options.WriteThumbnail = true;
             options.ConvertThumbnails = "jpg";
         }
 
-        if (_settings.Download?.WriteInfoJson ?? true)
+        if (companionFiles && (_settings.Download?.WriteInfoJson ?? true))
         {
             options.WriteInfoJson = true;
         }
 
-        if (_settings.Download?.WriteDescription ?? true)
+        if (companionFiles && (_settings.Download?.WriteDescription ?? true))
         {
             options.WriteDescription = true;
         }
 
-        if (_settings.Download?.WriteComments == true)
+        if (companionFiles && _settings.Download?.WriteComments == true)
             VideoComments.AddCommentOptions(options, _settings.Download.MaxComments);
 
         if (!skipArchive)

@@ -5206,6 +5206,7 @@
   "Queue.LibraryFolderForURLs": "これらの動画のライブラリフォルダー",
   "Queue.LibraryFolderForURLsTip": "動画はこのライブラリフォルダーに入り、そのプロファイルとVPNルートを使います。すでにライブラリにある動画は元の場所に残ります。",
   "Queue.AddURLsWithoutDownloadingTip": "動画の詳細だけを取得し、未ダウンロードとして一覧に加えます。ライブラリからいつでもダウンロードできます。",
+  "Queue.NotAddressesStay": "ウェブアドレスではないため追加しませんでした: {0} 件。一覧に残っています。",
   "Queue.AlreadyThereStay": "すでにライブラリまたはキューにあるため、追加しませんでした：{0}件。リストには残ります。",
   "Queue.SaveFolderForURLs": "これらのダウンロードのフォルダー",
   "Queue.RememberPendingUrls": "追加していないURLを記憶",
