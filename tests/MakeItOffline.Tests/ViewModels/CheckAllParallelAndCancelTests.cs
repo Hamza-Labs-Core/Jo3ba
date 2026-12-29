@@ -198,6 +198,45 @@ public class CheckAllParallelAndCancelTests : IDisposable
         runner.StartedCount.Should().BeGreaterThan(0);
         foreach (var channel in channels)
             subService.Verify(s => s.GetPendingDownloadsAsync(channel.Id, null), stop ? Times.Never() : Times.Once());
+        // Those of no channel or playlist too
+        subService.Verify(s => s.GetPendingOfFoldersAsync(null), stop ? Times.Never() : Times.Once());
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    public async Task CheckAndDownload_ShouldCheckTheOneRow_ThenLookForWhatIsPending(bool playlist, bool stop, bool dontDownload)
+    {
+        var subService = new Mock<ISubscriptionService>();
+        subService.Setup(s => s.GetAllChannelSubscriptionsAsync()).ReturnsAsync([]);
+        subService.Setup(s => s.GetAllPlaylistSubscriptionsAsync()).ReturnsAsync([]);
+        subService.Setup(s => s.GetSubscriptionStatsAsync()).ReturnsAsync(new SubscriptionStats());
+        subService.Setup(s => s.GetPendingDownloadsAsync(It.IsAny<int?>(), It.IsAny<int?>())).ReturnsAsync([]);
+        SubscriptionsViewModel vm = null!;
+        var runner = new ParallelTrackingRunner((id, ct) =>
+        {
+            if (stop)
+                vm.StopChecks();
+            ct.ThrowIfCancellationRequested();
+            return Task.FromResult(new ChannelCheckRun(
+                new OperationHistoryEntry { OperationType = OperationType.Check, Title = $"Check {id}" },
+                new ChannelCheckResult { Success = true }));
+        });
+        var settings = new AppSettings();
+        vm = new SubscriptionsViewModel(subService.Object, new BackgroundPollingService(subService.Object, settings), settings,
+            runner, queue: Mock.Of<IDownloadQueueManager>());
+        object row = playlist
+            ? new Playlist { Id = 7, Name = "List", Url = "https://youtube.com/playlist?list=PL7", DontDownload = dontDownload }
+            : new Channel { Id = 7, Name = "Channel", Url = "https://youtube.com/@c7", DontDownload = dontDownload };
+
+        await vm.CheckAndDownloadCommand.ExecuteAsync(row);
+
+        runner.StartedCount.Should().Be(dontDownload ? 0 : 1);
+        subService.Verify(s => s.GetPendingDownloadsAsync(playlist ? null : 7, playlist ? 7 : null), stop || dontDownload ? Times.Never() : Times.Once());
+        if (dontDownload)
+            vm.CheckStatusMessage.Should().Contain("Channel");
     }
 
     [Fact]

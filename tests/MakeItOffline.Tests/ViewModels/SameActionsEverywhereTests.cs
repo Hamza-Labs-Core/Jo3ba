@@ -425,11 +425,24 @@ public sealed class SameActionsEverywhereTests : IDisposable
         subscriptions.Channels.Add(new Channel { Id = 99, Name = "No download", Url = "x", LibraryFolderId = folderId, DontDownload = true });
         subscriptions.Playlists.Add(playlist);
 
-        await library.SubscriptionActions!.RunFolderAsync(folderId, "Talks", download: true);
+        await library.SubscriptionActions!.RunFolderAsync(folderId, "Talks", LibraryFolderRun.DownloadPending);
 
         _queue.Verify(q => q.AddToQueueAsync("https://y/shared", DownloadPriority.Normal, "West", 4), Times.Once);
         _queue.Verify(q => q.AddToQueueAsync("https://y/own", DownloadPriority.Normal, null, null), Times.Once);
         _queue.Verify(q => q.AddToQueueAsync("https://y/refused", It.IsAny<DownloadPriority>(), It.IsAny<string?>(), It.IsAny<int?>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DownloadPending_OfAFolderWithOnlyVideosInIt_ShouldQueueThem()
+    {
+        var (_, _, folderId) = await SeedAsync();
+        _service.Setup(s => s.GetPendingOfFoldersAsync(It.Is<IReadOnlyCollection<int>>(ids => ids.Contains(folderId))))
+            .ReturnsAsync([new("https://y/filed", null, null)]);
+        var subscriptions = Attach(await LibraryAsync());
+
+        await subscriptions.RunLibraryFolderAsync(folderId, "Talks", LibraryFolderRun.DownloadPending);
+
+        _queue.Verify(q => q.AddToQueueAsync("https://y/filed", DownloadPriority.Normal, null, null), Times.Once);
     }
 
     [Fact]
@@ -438,7 +451,7 @@ public sealed class SameActionsEverywhereTests : IDisposable
         var (_, _, folderId) = await SeedAsync();
         var subscriptions = Attach(await LibraryAsync());
 
-        await subscriptions.RunLibraryFolderAsync(folderId, "Talks", download: false);
+        await subscriptions.RunLibraryFolderAsync(folderId, "Talks", LibraryFolderRun.Check);
 
         subscriptions.CheckStatusMessage.Should().Contain("\"Talks\" has no channels or playlists");
     }

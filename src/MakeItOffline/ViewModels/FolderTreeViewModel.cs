@@ -310,8 +310,8 @@ public partial class FolderTreeViewModel : ViewModelBase
 
     public LibraryDownloadOptionsViewModel? DownloadOptions { get; init; }
 
-    /// <summary>Raised by Check for new videos (false) and Download pending videos (true) in a library folder's menu.</summary>
-    public event Action<FolderViewModel, bool>? RunRequested;
+    /// <summary>Raised by Check for new videos, Check and download, and Download pending videos in a library folder's menu.</summary>
+    public event Action<FolderViewModel, LibraryFolderRun>? RunRequested;
 
     /// <summary>Raised by Mark all videos as, in the menu of a library folder or of a channel or playlist in it.</summary>
     public event Action<VideoMarkRequest>? MarkAllRequested;
@@ -321,15 +321,23 @@ public partial class FolderTreeViewModel : ViewModelBase
     private void CheckFolder(FolderViewModel? folder)
     {
         if ((folder ?? SelectedFolder) is { } chosen)
-            RunRequested?.Invoke(chosen, false);
+            RunRequested?.Invoke(chosen, LibraryFolderRun.Check);
     }
 
-    /// <summary>Queues the videos not downloaded yet of the channels and playlists of the folder and its subfolders.</summary>
+    /// <summary>Queues the videos not downloaded yet of the folder and its subfolders.</summary>
     [RelayCommand]
     private void DownloadFolder(FolderViewModel? folder)
     {
         if ((folder ?? SelectedFolder) is { } chosen)
-            RunRequested?.Invoke(chosen, true);
+            RunRequested?.Invoke(chosen, LibraryFolderRun.DownloadPending);
+    }
+
+    /// <summary>Checks the folder and its subfolders first, then queues everything in them that is not downloaded yet.</summary>
+    [RelayCommand]
+    private void CheckAndDownloadFolder(FolderViewModel? folder)
+    {
+        if ((folder ?? SelectedFolder) is { } chosen)
+            RunRequested?.Invoke(chosen, LibraryFolderRun.CheckAndDownload);
     }
 
     [RelayCommand]

@@ -77,6 +77,12 @@ public interface IVideoRepository
     Task<IReadOnlyList<Models.PendingDownload>> GetPendingDownloadsAsync(int? channelId, int? playlistId);
 
     /// <summary>
+    /// The videos not downloaded yet that are in one of these library folders by themselves, or, without folders, those
+    /// of no channel and no playlist. Videos of a channel with "Don't download" on are left out.
+    /// </summary>
+    Task<IReadOnlyList<Models.PendingDownload>> GetPendingOfFoldersAsync(IReadOnlyCollection<int>? folderIds);
+
+    /// <summary>
     /// The pending videos for a custom download with filters: says which of them it left out before, and has the live
     /// streams it left out that are due for another look.
     /// </summary>

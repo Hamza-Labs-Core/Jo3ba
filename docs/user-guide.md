@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.55.
+This guide covers Jo3ba 1.0.0-beta.56.
 
 ## Contents
 
@@ -350,7 +350,8 @@ channel or playlist with **Download profile…** → **Its own file names** in i
 
 The Library lists the videos in your library. The left sidebar lists your channels and playlists, with
 **Filter libraries…** and **All Videos** at the top. Right-click a channel or playlist there for its actions,
-such as **Check for new videos**, **Download pending videos**, **Scan**, **Rename…**, **Repair split downloads…**,
+such as **Check for new videos**, **Check and download** (looks for new videos first, then downloads everything not
+downloaded yet), **Download pending videos** (only what Jo3ba already knows), **Scan**, **Rename…**, **Repair split downloads…**,
 **Rename files to the file-name format…** and **Auto-delete…**.
 
 A channel's page lists the channel's **Playlists** above its videos. Click one to see its videos, and click it again to
@@ -922,8 +923,8 @@ check sets. A playlist has only one address, so a channel's extra addresses are 
 them. If the other list already has this address, the two are merged: it keeps its own settings and takes over those it
 did not have. Pause the downloads and wait for checks to finish first.
 
-A library folder's menu has **Check for new videos** and **Download pending videos**, for every channel and playlist in
-it and its subfolders.
+A library folder's menu has **Check for new videos**, **Check and download** and **Download pending videos**, for every
+channel and playlist in it and its subfolders. The two downloads include videos you moved into the folder by themselves.
 
 **Remove from library…** keeps downloaded files on disk. To delete files too, right-click a channel or playlist
 in **Subscriptions** or the **Library** sidebar and choose **Remove and delete files…**. Check the video count,

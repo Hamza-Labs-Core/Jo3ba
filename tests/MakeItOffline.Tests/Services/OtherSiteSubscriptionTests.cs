@@ -213,6 +213,37 @@ public sealed class OtherSiteSubscriptionTests : IDisposable
     }
 
     [Fact]
+    public async Task PendingOfFolders_ShouldBeTheVideosInThemselves_AndWithoutFoldersThoseOfNothing()
+    {
+        int folder, other;
+        await using (var context = _factory.CreateDbContext())
+        {
+            var folders = new[] { new Folder { Name = "Talks" }, new Folder { Name = "Other" } };
+            context.Folders.AddRange(folders);
+            await context.SaveChangesAsync();
+            (folder, other) = (folders[0].Id, folders[1].Id);
+            var channel = new Channel { Url = VimeoList, Name = "Gone", IsSubscribed = false, VpnRoute = "West" };
+            var refused = new Channel { Url = VimeoList + "2", Name = "Refused", IsSubscribed = true, DontDownload = true };
+            var list = new Playlist { Url = VimeoList + "/list", Name = "List" };
+            Video New(string name, int? inFolder = null, Channel? of = null, DownloadStatus status = DownloadStatus.Queued) =>
+                new() { Url = "https://example.org/" + name, Title = name, FolderId = inFolder, Channel = of, Status = status };
+            var listed = New("listed");
+            context.AddRange(New("filed", folder), New("filed-of-channel", folder, channel), New("refused", folder, refused),
+                New("done", folder, status: DownloadStatus.Complete), New("elsewhere", other), New("alone"), New("of-channel", null, channel),
+                listed, new PlaylistVideo { Playlist = list, Video = listed });
+            await context.SaveChangesAsync();
+        }
+
+        (await _videos.GetPendingOfFoldersAsync([folder])).Select(p => (p.Url, p.VpnRoute)).Should().BeEquivalentTo(new (string, string?)[]
+        {
+            ("https://example.org/filed", null), ("https://example.org/filed-of-channel", "West")
+        });
+        // Never what is left of a channel the user unsubscribed from
+        (await _videos.GetPendingOfFoldersAsync(null)).Select(p => p.Url).Should().BeEquivalentTo(
+            "https://example.org/filed", "https://example.org/elsewhere", "https://example.org/alone");
+    }
+
+    [Fact]
     public async Task ADeletedVideo_ShouldBeForgotten_WhenAnImportBringsItBack()
     {
         await _videos.RememberDeletedAsync(["https://vimeo.com/76979871", "https://vimeo.com/22439234"]);

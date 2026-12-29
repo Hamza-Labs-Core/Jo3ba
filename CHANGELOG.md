@@ -7,11 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.56] - 2026-12-29
+
+### Added
+
+- **Check and download** in the menus of channels, playlists and library folders looks for new videos, then downloads
+  everything not downloaded yet. **Download pending videos** still takes only what Jo3ba already knows.
+
 ### Fixed
 
 - A video you remove with **Remove and delete files** stays away. The next check of its channel or playlist added it again,
   and downloaded it again with auto-download on. Adding its address gets it back, and **Settings → Library & storage →
   Deleted videos** lets checks find all of them again.
+- Downloading a library folder includes the videos you moved into it by themselves, not only its channels and playlists.
+  The tray's **Download all** includes videos that belong to no channel or playlist.
 
 ## [1.0.0-beta.55] - 2026-12-28
 
