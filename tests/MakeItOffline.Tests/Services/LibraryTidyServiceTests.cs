@@ -58,11 +58,12 @@ public sealed class LibraryTidyServiceTests : IDisposable
     {
         public HashSet<string> Broken { get; } = new(StringComparer.OrdinalIgnoreCase);
         public List<string> Probed { get; } = [];
+        public bool ReadsNothing { get; set; }
 
         public Task<MediaProbeDetail?> ProbeAsync(string filePath, double tailFromSeconds, CancellationToken cancellationToken)
         {
             Probed.Add(filePath);
-            return Task.FromResult(Broken.Contains(filePath)
+            return Task.FromResult(ReadsNothing || Broken.Contains(filePath)
                 ? null
                 : new MediaProbeDetail([new ProbedStream("video", false, 10), new ProbedStream("audio", false, 10)], 10, []));
         }
@@ -104,6 +105,89 @@ public sealed class LibraryTidyServiceTests : IDisposable
         await using var context = _factory.CreateDbContext();
         context.Channels.Add(new Channel { Name = "Lectures", Url = "https://www.youtube.com/@lectures", DownloadFolder = _channelFolder, CreatedAt = DateTime.UtcNow });
         await context.SaveChangesAsync();
+    }
+
+    private async Task<(string Good, int GoodId, string Bad, int BadId)> AddGoodAndBadAsync()
+    {
+        var good = Write(Path.Combine(_library, "Good.mp4"));
+        var bad = Write(Path.Combine(_library, "Bad.mp4"));
+        Write(Path.Combine(_library, "Bad.jpg"));
+        _probe.Broken.Add(bad);
+        return (good, await AddVideoAsync("Good", good), bad, await AddVideoAsync("Bad", bad));
+    }
+
+    private static readonly TidyOptions Unplayable = new() { CheckPlayable = true, DeleteUnplayable = true, CheckThumbnails = false, CheckMetadata = false };
+
+    [Fact]
+    public async Task DeleteUnplayable_ShouldDeleteOnlyThatVideoFile_AndKeepTheVideoAsNotDownloaded()
+    {
+        var (good, goodId, bad, badId) = await AddGoodAndBadAsync();
+        var dialog = new TidyViewModel(Service()) { CheckThumbnails = false, CheckMetadata = false, DeleteUnplayable = true };
+        dialog.CanDeleteUnplayable.Should().BeFalse();
+        dialog.Options.DeleteUnplayable.Should().BeFalse("the files are not checked");
+        dialog.CheckPlayable = true;
+        dialog.CanDeleteUnplayable.Should().BeTrue();
+
+        await dialog.ScanCommand.ExecuteAsync(null);
+        dialog.Rows.Should().ContainSingle().Which.Item.Should().Match<TidyItem>(i => i.Kind == TidyItemKind.DeleteUnplayable && i.VideoId == badId);
+        File.Exists(bad).Should().BeTrue("a scan changes nothing");
+        dialog.ApplyCommand.Execute(null);
+        dialog.ConfirmText.Should().Be(Loc.F("Tidy.ConfirmUnplayable", 1));
+        await dialog.ConfirmApplyCommand.ExecuteAsync(null);
+
+        File.Exists(bad).Should().BeFalse();
+        File.Exists(good).Should().BeTrue();
+        File.Exists(Path.Combine(_library, "Bad.jpg")).Should().BeTrue();
+        dialog.StatusText.Should().Be(Loc.F("Tidy.Applied", 1, 0));
+        await using var context = _factory.CreateDbContext();
+        (await context.Videos.SingleAsync(v => v.Id == badId)).Should().Match<Video>(v => v.FilePath == null && v.IsFileRemoved && v.ThumbnailFilePath == null);
+        (await context.Videos.SingleAsync(v => v.Id == goodId)).FilePath.Should().Be(good);
+    }
+
+    [Theory]
+    [InlineData("playable now")]
+    [InlineData("ffprobe broken")]
+    [InlineData("ffprobe gone")]
+    [InlineData("in use")]
+    [InlineData("other file")]
+    public async Task DeleteUnplayable_ShouldLeaveTheFile_WhenTheSecondCheckDoesNotConfirmIt(string change)
+    {
+        if (change == "in use" && !OperatingSystem.IsWindows())
+            return;
+        var (_, _, bad, badId) = await AddGoodAndBadAsync();
+        var available = true;
+        var service = Service(() => available);
+        var plan = await service.ScanAsync(Unplayable);
+        FileStream? held = null;
+        switch (change)
+        {
+            case "playable now":
+                _probe.Broken.Clear();
+                break;
+            case "ffprobe broken":
+                _probe.ReadsNothing = true;
+                break;
+            case "ffprobe gone":
+                available = false;
+                break;
+            case "in use":
+                held = new FileStream(bad, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                break;
+            default:
+                await using (var context = _factory.CreateDbContext())
+                    await context.Videos.Where(v => v.Id == badId).ExecuteUpdateAsync(s => s.SetProperty(v => v.FilePath, Path.Combine(_library, "Good.mp4")));
+                break;
+        }
+
+        TidyResult result;
+        using (held)
+            result = await service.ApplyAsync(plan.Items);
+
+        result.Deleted.Should().Be(0);
+        result.Problems.Should().Equal(Loc.F("Tidy.ProblemUnplayable", bad));
+        File.Exists(bad).Should().BeTrue();
+        await using var after = _factory.CreateDbContext();
+        (await after.Videos.SingleAsync(v => v.Id == badId)).FilePath.Should().NotBeNull();
     }
 
     [Fact]

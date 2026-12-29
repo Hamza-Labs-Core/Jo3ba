@@ -141,6 +141,116 @@ public sealed partial class LibraryTidyService
         .ToList();
 
     /// <summary>
+    /// Deletes the video files that cannot be played and shows the videos as not downloaded, as Tartube does. Nothing goes on
+    /// the scan's word: ffprobe must first read a sound file made for the purpose (a broken ffprobe reads nothing), and
+    /// each file must be readable at both ends, inside the library's folders, still this video's file and
+    /// still not playable.
+    /// </summary>
+    private async Task<int> DeleteUnplayableAsync(IReadOnlyCollection<TidyItem> items, TidyScope? scope, IReadOnlyList<string> folders,
+        List<string> problems, CancellationToken cancellationToken)
+    {
+        if (items.Count == 0)
+            return 0;
+
+        var probe = CanCheckPlayable && await ProbeWorksAsync(_probe!, cancellationToken).ConfigureAwait(false) ? _probe : null;
+        if (probe == null)
+            _logger.LogWarning("Tidy files: ffprobe does not work now, so no file that cannot be played is deleted");
+        var delete = new List<int>();
+        await using (var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
+        {
+            var others = await LoadOthersAsync(context, scope, cancellationToken).ConfigureAwait(false);
+            var own = (await (await VideosOfAsync(context, scope, cancellationToken).ConfigureAwait(false))
+                .Select(v => new { v.Id, v.FilePath, v.DurationSeconds }).ToListAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(v => v.Id);
+            foreach (var item in items)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (probe != null && own.TryGetValue(item.VideoId, out var video) && AppPaths.SameStoredPath(FullPath(video.FilePath), item.Path) &&
+                    IsInLibrary(item.Path, folders) && others?.Use(item.Path) != true && await Task.Run(() => CanRead(item.Path), cancellationToken).ConfigureAwait(false) &&
+                    !await IsPlayableAsync(probe, item.Path, video.DurationSeconds, cancellationToken).ConfigureAwait(false))
+                {
+                    delete.Add(item.VideoId);
+                    continue;
+                }
+
+                problems.Add(Loc.F("Tidy.ProblemUnplayable", item.Path));
+                _logger.LogWarning("Tidy files: left {File} alone, a second check did not confirm that it cannot be played", item.Path);
+            }
+        }
+
+        if (delete.Count == 0)
+            return 0;
+        var result = await new LibraryVideoRemover(_contextFactory, _trash, _logger, _downloadFolder)
+            .DeleteVideoFilesAsync(delete, cancellationToken: cancellationToken).ConfigureAwait(false);
+        problems.AddRange(result.Problems);
+        return result.FilesTrashed + result.FilesDeleted;
+    }
+
+    /// <summary>Whether the file can be read: a drive or a program in the way is no reason to call it unplayable.</summary>
+    private static bool CanRead(string path)
+    {
+        try
+        {
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            if (file.Length == 0)
+                return true;
+            _ = file.ReadByte();
+            file.Seek(-1, SeekOrigin.End);
+            return file.ReadByte() >= 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Whether ffprobe reads a tenth of a second of silence, made here.</summary>
+    private async Task<bool> ProbeWorksAsync(IMediaDetailProbe probe, CancellationToken cancellationToken)
+    {
+        const int rate = 8000, bytes = rate / 10;
+        var path = Path.Combine(Path.GetTempPath(), $"jo3ba-probe-{Guid.NewGuid():N}.wav");
+        try
+        {
+            await using (var writer = new BinaryWriter(File.Create(path)))
+            {
+                writer.Write("RIFF"u8);
+                writer.Write(36 + bytes);
+                writer.Write("WAVEfmt "u8);
+                writer.Write(16);
+                writer.Write((short)1);
+                writer.Write((short)1);
+                writer.Write(rate);
+                writer.Write(rate);
+                writer.Write((short)1);
+                writer.Write((short)8);
+                writer.Write("data"u8);
+                writer.Write(bytes);
+                writer.Write(Enumerable.Repeat((byte)128, bytes).ToArray());
+            }
+
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            limit.CancelAfter(TimeSpan.FromSeconds(30));
+            return IsPlayable(await probe.ProbeAsync(path, 0, limit.Token).ConfigureAwait(false));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException ||
+                                   (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            _logger.LogWarning("Tidy files: ffprobe could not be tried: {Error}", ex.Message);
+            return false;
+        }
+        finally
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.LogDebug("Could not delete {File}: {Error}", path, ex.Message);
+            }
+        }
+    }
+
+    /// <summary>
     /// Takes the chosen videos out of the library, their files stay. Only those that are still in the scope and still
     /// have no web address.
     /// </summary>

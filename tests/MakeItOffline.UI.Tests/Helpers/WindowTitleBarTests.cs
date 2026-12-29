@@ -286,13 +286,21 @@ public class WindowTitleBarTests
 
     private static void AssertHit(Window window, Control target)
     {
-        var hit = Assert.IsAssignableFrom<Visual>(window.InputHitTest(Center(window, target)));
+        var hit = Hit(window, Center(window, target));
         Assert.Contains(target, hit.GetSelfAndVisualAncestors());
         Assert.Equal(Win32Properties.Win32HitTestValue.Client, Win32Properties.GetNonClientHitTestResult(hit));
     }
 
     private static Win32Properties.Win32HitTestValue HitTest(Window window, Point point) =>
-        Win32Properties.GetNonClientHitTestResult(Assert.IsAssignableFrom<Visual>(window.InputHitTest(point)));
+        Win32Properties.GetNonClientHitTestResult(Hit(window, point));
+
+    /// <summary>What is at the point. Nothing is before the window's first frame is drawn, which a busy computer delays.</summary>
+    private static Visual Hit(Window window, Point point)
+    {
+        for (var frame = 0; frame < 10 && window.InputHitTest(point) == null; frame++)
+            window.CaptureRenderedFrame()?.Dispose();
+        return Assert.IsAssignableFrom<Visual>(window.InputHitTest(point));
+    }
 
     private static void Click(Window window, Control target)
     {
