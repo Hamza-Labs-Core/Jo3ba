@@ -904,6 +904,10 @@ internal sealed class Tour(AppFixture app)
         await LookAsync();
         await DoAsync("click", "button:Keep the files");
         await DoAsync("set", "Also delete files", "off");
+        await DoAsync("vm", "run", "Duplicates.RemoveNotDownloadedCommand");
+        await DoAsync("wait", "text:Copies that are not downloaded");
+        await LookAsync();
+        await DoAsync("vm", "run", "Duplicates.CancelRemoveNotDownloadedCommand");
         await DoAsync("set", "Also compare file contents (slower)", "on");
         await DoAsync("vm", "set", "Duplicates.IsBusy", "true");
         await LookAsync();

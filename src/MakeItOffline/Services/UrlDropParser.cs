@@ -29,7 +29,8 @@ public static partial class UrlDropParser
             return [];
 
         var results = new List<string>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Video IDs that differ only in capitals are different videos
+        var seen = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (Match match in HttpUrlRegex().Matches(text))
         {
@@ -100,7 +101,7 @@ public static partial class UrlDropParser
     public static IReadOnlyList<string> ExtractAll(string? droppedText, IEnumerable<string>? droppedFilePaths)
     {
         var results = new List<string>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
 
         void AddRange(IEnumerable<string> urls)
         {

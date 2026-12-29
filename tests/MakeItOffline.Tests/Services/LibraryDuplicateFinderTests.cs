@@ -77,6 +77,60 @@ public sealed class LibraryDuplicateFinderTests : IDisposable
     }
 
     [Fact]
+    public async Task CopiesNotDownloaded_ShouldBeRemovedTogether_AfterTheQuestion_WhenAnotherCopyIsOnTheDisk()
+    {
+        var file = MakeFile("Kept.mp4", "v");
+        var kept = await AddAsync("https://www.youtube.com/watch?v=aaaaaaaaaaa", "Kept", file);
+        var copy = await AddAsync("https://youtu.be/aaaaaaaaaaa", "Copy");
+        var marked = await AddAsync("https://www.youtube.com/watch?v=aaaaaaaaaaa&t=1", "Marked");
+        await AddAsync("https://www.youtube.com/watch?v=bbbbbbbbbbb", "Neither one");
+        await AddAsync("https://youtu.be/bbbbbbbbbbb", "Neither two");
+        await AddAsync("https://www.youtube.com/watch?v=ccccccccccc", "File gone", Path.Combine(_folder, "gone.mp4"));
+        await AddAsync("https://youtu.be/ccccccccccc", "Copy of a missing one");
+        await using (var context = _factory.CreateDbContext())
+        {
+            await context.Videos.Where(v => v.Id == marked.Id).ExecuteUpdateAsync(s => s.SetProperty(v => v.IsFavorite, true));
+            var playlist = new Playlist { Url = "https://example.com/list", Name = "List", CreatedAt = DateTime.UtcNow };
+            context.Playlists.Add(playlist);
+            await context.SaveChangesAsync();
+            context.PlaylistVideos.Add(new PlaylistVideo { Playlist = playlist, Video = await context.Videos.SingleAsync(v => v.Id == copy.Id), Position = 7, AddedAt = DateTime.UtcNow });
+            await context.SaveChangesAsync();
+        }
+
+        var viewModel = new DuplicatesViewModel(_finder);
+        viewModel.HasNotDownloadedCopies.Should().BeFalse();
+        await viewModel.FindCommand.ExecuteAsync(null);
+        viewModel.HasNotDownloadedCopies.Should().BeTrue();
+        viewModel.RemoveNotDownloadedLabel.Should().Be(Loc.F("Duplicates.RemoveNotDownloaded", 1));
+
+        viewModel.RemoveNotDownloadedCommand.Execute(null);
+        viewModel.IsConfirmingNotDownloaded.Should().BeTrue();
+        await using (var context = _factory.CreateDbContext())
+            (await context.Videos.CountAsync()).Should().Be(7, "nothing goes before the answer");
+
+        await viewModel.ConfirmRemoveNotDownloadedCommand.ExecuteAsync(null);
+
+        viewModel.IsConfirmingNotDownloaded.Should().BeFalse();
+        viewModel.HasNotDownloadedCopies.Should().BeFalse();
+        viewModel.StatusText.Should().Be(Loc.F("Duplicates.RemovedNotDownloaded", 1));
+        System.IO.File.Exists(file).Should().BeTrue();
+        await using var after = _factory.CreateDbContext();
+        (await after.Videos.Select(v => v.Title).ToListAsync()).Should().BeEquivalentTo(
+            "Kept", "Marked", "Neither one", "Neither two", "File gone", "Copy of a missing one");
+        var place = await after.PlaylistVideos.SingleAsync();
+        (place.VideoId, place.Position).Should().Be((kept.Id, 7));
+    }
+
+    [Fact]
+    public async Task CopiesNotDownloaded_ShouldStay_WhenTheOtherFileWentMeanwhile()
+    {
+        var kept = await AddAsync("https://www.youtube.com/watch?v=aaaaaaaaaaa", "Kept", Path.Combine(_folder, "gone.mp4"));
+        var copy = await AddAsync("https://youtu.be/aaaaaaaaaaa", "Copy");
+
+        (await _finder.RemoveNotDownloadedAsync([(copy.Id, kept.Id)])).RemovedIds.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task SameFileContents_ShouldBeAGroup_AndOnlyFilesWithoutAHashOfASharedSizeAreHashed()
     {
         await AddAsync("https://example.com/1", "Copy one", MakeFile("one.mp4", "same"));
