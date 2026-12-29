@@ -28,6 +28,12 @@ public partial class FileNameRulesEditorViewModel : ShownObject
     /// <summary>The presets the editor offers, "Title" first.</summary>
     public IReadOnlyList<OutputTemplatePreset> Presets { get; } = OutputTemplatePresets.All;
 
+    /// <summary>The parts that can be added to the name.</summary>
+    public IReadOnlyList<ShownLabel> Parts { get; } = OutputTemplatePresets.Parts.Select(part => new ShownLabel(part.Label)).ToList();
+
+    [ObservableProperty]
+    private int _partIndex;
+
     /// <summary>The yt-dlp file-name template; empty uses "%(title)s.%(ext)s".</summary>
     [ObservableProperty]
     private string? _template;
@@ -205,6 +211,16 @@ public partial class FileNameRulesEditorViewModel : ShownObject
             return;
         Template = preset.Template;
         _logger.LogInformation("Applied file-name template preset '{Label}': {Template}", preset.Label, preset.Template);
+    }
+
+    /// <summary>Puts the chosen part at the end of the name.</summary>
+    [RelayCommand]
+    private void AddPart()
+    {
+        if (PartIndex < 0 || PartIndex >= Parts.Count)
+            return;
+        Template = OutputTemplatePresets.AddPart(Template, OutputTemplatePresets.Parts[PartIndex].Field);
+        _logger.LogInformation("Added a part to the file-name template: {Template}", Template);
     }
 
     partial void OnTemplateChanged(string? value) => Changed();

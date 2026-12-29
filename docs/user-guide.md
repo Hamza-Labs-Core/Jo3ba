@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.59.
+This guide covers Jo3ba 1.0.0-beta.60.
 
 ## Contents
 
@@ -308,6 +308,8 @@ channel or playlist with **Download profile…** → **Its own file names** in i
 
 - **File-name template**: pick a preset (**Title**, **Upload date - Title**, **Channel - Title**, **Playlist index -
   Title**, **Title [ID]** and more) or type a yt-dlp output template, for example `%(upload_date)s - %(title)s.%(ext)s`.
+  To build a name of your own, choose a part such as **Duration**, **Resolution** or **Playlist name** and click
+  **Add to name**: it goes to the end of the name.
   A sample name shows the result. The template sets the file name only; the folder is always the download folder
   or the channel's or playlist's folder, so `/`, `\` and `..` are refused, as are unknown fields and a template
   without `%(ext)s`.
@@ -1385,7 +1387,8 @@ Files already downloaded stay where they are.
   videos, the size per channel, and how many videos, channels, playlists and folders the library has.
 - **Warn below** N GB free (4 by default, 0 is off): the status bar and a notification say so, and downloads go on.
 - **Pause downloads below** N GB free (2 by default, 0 is off): the queue pauses when a drive gets too full. Free
-  space, then **Resume All**.
+  space, then **Resume All**. Running downloads may finish, but they pause too once only half of that space is left. A
+  live recording stops then, and what was recorded is saved.
 - **Auto-delete** deletes old downloaded files every day. It is off by default and needs two switches: the master
   switch here, and **Auto-delete…** on each channel, playlist or library folder it should apply to. Both ask before
   they turn on. Set **Older than** N days, **Only if watched** and **Keep favourites**; an item can have its own

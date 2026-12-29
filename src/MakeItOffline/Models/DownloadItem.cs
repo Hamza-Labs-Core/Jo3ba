@@ -73,6 +73,9 @@ public partial class DownloadItem : ShownObject
     public bool SkipLibrary { get; init; }
     public string? SaveFolder { get; init; }
 
+    /// <summary>The folders the running download writes to: the video's, and the one for unfinished files when it has its own.</summary>
+    internal System.Collections.Generic.IReadOnlyList<string> WritesTo { get; set; } = [];
+
     /// <summary>The channel or playlist it comes from, which adds no videos to the library; null for every other download.</summary>
     public UnlistedSource? Unlisted { get; set; }
 

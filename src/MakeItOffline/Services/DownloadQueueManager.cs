@@ -795,7 +795,9 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     /// A download found its drive below the free-space limit: hold the queue (running downloads finish) and tell the
     /// user once, until Resume all or Start queue.
     /// </summary>
-    internal void PauseForDiskSpace(DownloadItem item)
+    internal void PauseForDiskSpace(DownloadItem item) => PauseForDiskSpace(item, item.ErrorMessage);
+
+    private void PauseForDiskSpace(DownloadItem item, string reason)
     {
         if (Interlocked.Exchange(ref _pausedForDiskSpace, 1) == 1)
             return;
@@ -804,8 +806,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         _queueCts?.Cancel();
         _isProcessing = false;
         _logger.LogWarning("Queue paused for disk space: QueueId={QueueId}, Url={Url}, Reason={Reason}",
-            item.QueueId, item.Url, item.ErrorMessage);
-        PausedForDiskSpace?.Invoke(this, item.ErrorMessage);
+            item.QueueId, item.Url, reason);
+        PausedForDiskSpace?.Invoke(this, reason);
     }
 
     public async Task StartQueueAsync()
@@ -1483,6 +1485,8 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         _logger.LogDebug("Terminal slot acquired: SlotIndex={SlotIndex}, QueueId={QueueId}",
             terminal.SlotIndex, item.QueueId);
 
+        using var ended = new CancellationTokenSource();
+        _ = WatchDiskSpaceAsync(item, ended.Token);
         try
         {
             item.StartedDate = DateTime.UtcNow;
@@ -1688,6 +1692,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         }
         finally
         {
+            await ended.CancelAsync();
             try
             {
                 await _downloadService.FinishRedownloadAsync(item, terminal);

@@ -41,6 +41,38 @@ public sealed class FileNameRulesEditorViewModelTests
     }
 
     [Fact]
+    public void AddPart_ShouldPutThePartBeforeTheExtension()
+    {
+        var reported = new List<FileNameRules>();
+        var editor = new FileNameRulesEditorViewModel(reported.Add);
+        int Part(string field) => OutputTemplatePresets.Parts.ToList().FindIndex(p => p.Field.Contains(field));
+
+        editor.PartIndex = Part("height");
+        editor.AddPartCommand.Execute(null);
+        editor.PartIndex = Part("duration");
+        editor.AddPartCommand.Execute(null);
+
+        editor.Template.Should().Be("%(title)s - %(height)sp - %(duration>%H-%M-%S)s.%(ext)s");
+        editor.Preview.Should().Be("How To Build Offline Archives - 1080p - 00-12-34.mp4");
+        reported.Should().HaveCount(2);
+
+        editor.PartIndex = -1;
+        editor.AddPartCommand.Execute(null);
+        reported.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void EveryPart_ShouldBeAValidNameWithASample()
+    {
+        foreach (var (label, field) in OutputTemplatePresets.Parts)
+        {
+            var template = OutputTemplatePresets.AddPart("", field);
+            FileNameTemplate.Validate(template).Should().BeNull(label);
+            OutputTemplatePresets.RenderPreview(template).Should().NotContain("NA", label).And.NotContain("%", label);
+        }
+    }
+
+    [Fact]
     public void Load_ShouldShowTheRulesWithoutReportingAChange()
     {
         var reported = new List<FileNameRules>();

@@ -954,6 +954,93 @@ public class DownloadQueueManagerTests : IAsyncLifetime
         Assert.Equal(2, changes);
     }
 
+    private sealed class Drive(double freeGb) : IDriveInfoProvider
+    {
+        public double FreeGb { get; set; } = freeGb;
+
+        public DriveSpace? Get(string root) => new(root, DiskSpace.GbToBytes(FreeGb), DiskSpace.GbToBytes(100));
+    }
+
+    [Fact]
+    public async Task ADriveThatFillsUpDuringADownload_ShouldPauseIt()
+    {
+        var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "MakeItOfflineTests", Guid.NewGuid().ToString("N"));
+        _settings.DownloadFolder = folder;
+        _settings.PauseDownloadsBelowFreeGb = 2;
+        var drive = new Drive(50);
+        var stopped = false;
+        var runner = new FakeYtDlpRunner
+        {
+            DownloadHandler = async (_, _, _, token, _) =>
+            {
+                drive.FreeGb = 0.5;
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(30), token);
+                }
+                catch (OperationCanceledException)
+                {
+                    stopped = true;
+                    throw;
+                }
+
+                return new YoutubeDLSharp.RunResult<string>(true, [], string.Empty);
+            }
+        };
+        var service = new DownloadService(_settings, _videoRepository, _logger, null, runner) { DriveSpace = drive };
+        var queue = new DownloadQueueManager(_queueRepository, service, _logger, _throttleService, _settings)
+        {
+            AcquireTerminalAsync = title => Task.FromResult<TerminalInstance?>(new TerminalInstance { Title = title }),
+            DiskSpaceInterval = TimeSpan.FromMilliseconds(50)
+        };
+        await TestWait.ForAsync(queue.QueueLoaded);
+        try
+        {
+            await queue.AddToQueueAsync("https://example.com/fills-the-drive");
+            await TestWait.UntilAsync(() => stopped);
+
+            Assert.Equal(DownloadStatus.Paused, queue.QueueItems.Single().Status);
+            Assert.True(queue.IsPausedForDiskSpace);
+        }
+        finally
+        {
+            await queue.StopQueueAsync();
+            if (System.IO.Directory.Exists(folder))
+                System.IO.Directory.Delete(folder, true);
+        }
+    }
+
+    [Theory]
+    [InlineData(1.5, 2, false, false)] // Below the limit: running downloads may finish
+    [InlineData(0.9, 2, false, true)]
+    [InlineData(0.9, 2, true, true)]
+    [InlineData(0.1, 0, false, false)] // Limit off
+    public async Task ARunningDownload_ShouldStopWhenHalfOfTheReserveIsUsed(double freeGb, double limitGb, bool recording, bool stops)
+    {
+        _settings.PauseDownloadsBelowFreeGb = limitGb;
+        _downloadService.DriveSpace = new Drive(freeGb);
+        var messages = new System.Collections.Generic.List<string>();
+        _queueManager.PausedForDiskSpace += (_, message) => messages.Add(message);
+        using var process = new System.Threading.CancellationTokenSource();
+        var item = new DownloadItem
+        {
+            Url = "https://example.com/big",
+            Status = DownloadStatus.Downloading,
+            IsLiveRecording = recording,
+            WritesTo = [System.IO.Path.GetTempPath()],
+            CancellationTokenSource = process
+        };
+        _queueManager.QueueItems.Add(item);
+
+        Assert.Equal(stops, await _queueManager.StopWhenDriveIsFullAsync(item));
+
+        Assert.Equal(stops, process.IsCancellationRequested);
+        Assert.Equal(stops, _queueManager.IsPausedForDiskSpace);
+        Assert.Equal(stops ? 1 : 0, messages.Count);
+        Assert.Equal(stops && recording, item.StopRecordingRequested);
+        Assert.Equal(stops && !recording ? DownloadStatus.Paused : DownloadStatus.Downloading, item.Status);
+    }
+
     [Fact]
     public async Task AFullDrive_ShouldPauseTheQueueOnce_AndResumeAllShouldCheckThoseDownloadsAgain()
     {

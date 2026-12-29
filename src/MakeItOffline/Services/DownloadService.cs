@@ -1074,6 +1074,10 @@ public partial class DownloadService
                     DiskSpace.LowSpaceMessage(lowSpace, _settings.PauseDownloadsBelowFreeGb));
             }
 
+            // The queue watches these drives while the download runs
+            var unfinishedFolder = string.IsNullOrEmpty(videoFolder) || item.IsLiveRecording ? null : FileTypeNames.TemporaryFolder(fileNames, videoFolder);
+            item.WritesTo = new[] { videoFolder, unfinishedFolder }.OfType<string>().Where(f => f.Length > 0).ToList();
+
             // yt-dlp writes the final path into a file as UTF-8 (each run its own file, see RunDownloadAsync). Console
             // output can lose non-Latin characters (Arabic titles came back blank), so it is not trusted for the saved path.
 
