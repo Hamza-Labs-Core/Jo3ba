@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.64] - 2026-12-29
+
 ### Added
 
 - **Tidy files → Delete files that cannot be played**, as in Tartube. Each file is checked once more before it goes to the
