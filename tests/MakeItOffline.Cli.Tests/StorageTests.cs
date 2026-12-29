@@ -81,6 +81,7 @@ public sealed class StorageTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("open", "queue");
             await app.TryRunAsync("click", "Stop queue");
             await app.TryRunAsync("vm", "run", "Queue.ClearAll");
+            await app.TryRunAsync("vm", "run", "Queue.StartQueue");
         }
     }
 
@@ -273,6 +274,7 @@ public sealed class StorageTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("open", "queue");
             await app.TryRunAsync("click", "Stop queue");
             await app.TryRunAsync("vm", "run", "Queue.ClearAll");
+            await app.TryRunAsync("vm", "run", "Queue.StartQueue");
             await using var context = app.OpenDatabase();
             await context.Videos.Where(v => v.Url == oldUrl || v.Url == archivedUrl || v.Url == otherUrl).ExecuteDeleteAsync();
             await context.Channels.Where(c => c.Url == channelUrl).ExecuteDeleteAsync();

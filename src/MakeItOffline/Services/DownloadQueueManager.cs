@@ -767,7 +767,21 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     /// </summary>
     private volatile bool _pausedByUser;
 
+    /// <inheritdoc/>
     public bool IsPausedByUser => _pausedByUser;
+
+    /// <inheritdoc/>
+    public event EventHandler? PausedByUserChanged;
+
+    private void SetPausedByUser(bool paused)
+    {
+        if (_pausedByUser == paused)
+            return;
+
+        _pausedByUser = paused;
+        _logger.LogInformation("Queue held: {Held}", paused);
+        PausedByUserChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     private int _pausedForDiskSpace;
 
@@ -786,7 +800,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         if (Interlocked.Exchange(ref _pausedForDiskSpace, 1) == 1)
             return;
 
-        _pausedByUser = true;
+        SetPausedByUser(true);
         _queueCts?.Cancel();
         _isProcessing = false;
         _logger.LogWarning("Queue paused for disk space: QueueId={QueueId}, Url={Url}, Reason={Reason}",
@@ -796,7 +810,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
 
     public async Task StartQueueAsync()
     {
-        _pausedByUser = false;
+        SetPausedByUser(false);
         Interlocked.Exchange(ref _pausedForDiskSpace, 0);
         if (_isProcessing)
         {
@@ -816,7 +830,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     public async Task StopQueueAsync()
     {
         // Also when nothing runs: a video that a check finds later must not start the queue
-        _pausedByUser = true;
+        SetPausedByUser(true);
         if (!_isProcessing)
             return;
 
@@ -910,7 +924,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
         _logger.LogInformation("Pausing all active downloads and holding the queue");
 
         // Stop starting new downloads first; otherwise each paused download frees a slot for the next one
-        _pausedByUser = true;
+        SetPausedByUser(true);
         _queueCts?.Cancel();
         _isProcessing = false;
 
@@ -929,7 +943,7 @@ public partial class DownloadQueueManager : IDownloadQueueManager
     public async Task ResumeAllAsync()
     {
         _logger.LogInformation("Resuming all paused downloads");
-        _pausedByUser = false;
+        SetPausedByUser(false);
 
         var pausedItems = QueueItems
             .Where(q => q.Status == Models.DownloadStatus.Paused)

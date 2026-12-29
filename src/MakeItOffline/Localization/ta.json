@@ -1159,6 +1159,7 @@
   "Queue.PauseAll": "அனைத்தையும் இடைநிறுத்து",
   "Queue.StopQueue": "வரிசையை நிறுத்து",
   "Queue.StartQueue": "வரிசையைத் தொடங்கு",
+  "Queue.HeldNotice": "வரிசை நிறுத்தப்பட்டுள்ளது. வரிசையில் “தொடங்கு” என்பதைக் கிளிக் செய்தால் காத்திருக்கும் பதிவிறக்கங்கள் தொடங்கும்.",
   "Queue.ImportURLsFromFile": "கோப்பிலிருந்து URLகளை இறக்குமதி செய்",
   "Queue.AddMultipleURLs2": "பல URLகளைச் சேர்",
   "Duplicates.CopyDuplicatesResult": "நகல்களின் முடிவை நகலெடு",

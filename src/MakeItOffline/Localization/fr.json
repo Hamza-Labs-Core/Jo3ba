@@ -1159,6 +1159,7 @@
   "Queue.PauseAll": "Tout mettre en pause",
   "Queue.StopQueue": "Arrêter la file",
   "Queue.StartQueue": "Démarrer la file",
+  "Queue.HeldNotice": "La file est arrêtée. Les téléchargements en attente commencent quand vous cliquez sur « Démarrer » dans la file.",
   "Queue.ImportURLsFromFile": "Importer des URL depuis un fichier",
   "Queue.AddMultipleURLs2": "Ajouter plusieurs URL",
   "Duplicates.CopyDuplicatesResult": "Copier le résultat des doublons",

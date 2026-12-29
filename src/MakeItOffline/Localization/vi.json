@@ -1159,6 +1159,7 @@
   "Queue.PauseAll": "Tạm dừng tất cả",
   "Queue.StopQueue": "Dừng hàng đợi",
   "Queue.StartQueue": "Bắt đầu hàng đợi",
+  "Queue.HeldNotice": "Hàng đợi đã dừng. Các mục tải xuống đang chờ sẽ bắt đầu khi bạn nhấp vào “Bắt đầu” trong hàng đợi.",
   "Queue.ImportURLsFromFile": "Nhập URL từ tệp",
   "Queue.AddMultipleURLs2": "Thêm nhiều URL",
   "Duplicates.CopyDuplicatesResult": "Sao chép kết quả trùng lặp",

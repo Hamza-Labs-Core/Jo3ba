@@ -1159,6 +1159,7 @@
   "Queue.PauseAll": "모두 일시중지",
   "Queue.StopQueue": "대기열 중지",
   "Queue.StartQueue": "대기열 시작",
+  "Queue.HeldNotice": "대기열이 중지되었습니다. 대기 중인 다운로드는 대기열에서 \"시작\"을(를) 클릭하면 시작됩니다.",
   "Queue.ImportURLsFromFile": "파일에서 URL 가져오기",
   "Queue.AddMultipleURLs2": "여러 URL 추가",
   "Duplicates.CopyDuplicatesResult": "중복 검사 결과 복사",

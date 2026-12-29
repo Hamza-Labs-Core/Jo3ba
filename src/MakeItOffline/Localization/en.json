@@ -1159,6 +1159,7 @@
   "Queue.PauseAll": "Pause all",
   "Queue.StopQueue": "Stop queue",
   "Queue.StartQueue": "Start queue",
+  "Queue.HeldNotice": "The queue is stopped. Waiting downloads begin when you click Start in the Queue.",
   "Queue.ImportURLsFromFile": "Import URLs from file",
   "Queue.AddMultipleURLs2": "Add multiple URLs",
   "Duplicates.CopyDuplicatesResult": "Copy duplicates result",

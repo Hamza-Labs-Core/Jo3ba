@@ -1159,6 +1159,7 @@
   "Queue.PauseAll": "Pausar todo",
   "Queue.StopQueue": "Detener cola",
   "Queue.StartQueue": "Iniciar cola",
+  "Queue.HeldNotice": "La cola está detenida. Las descargas en espera comienzan al hacer clic en «Iniciar» en la cola.",
   "Queue.ImportURLsFromFile": "Importar URL desde un archivo",
   "Queue.AddMultipleURLs2": "Añadir varias URL",
   "Duplicates.CopyDuplicatesResult": "Copiar resultado de duplicados",

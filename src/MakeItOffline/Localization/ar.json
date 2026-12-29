@@ -1159,6 +1159,7 @@
   "Queue.PauseAll": "إيقاف الكل مؤقتًا",
   "Queue.StopQueue": "إيقاف قائمة الانتظار",
   "Queue.StartQueue": "بدء قائمة الانتظار",
+  "Queue.HeldNotice": "قائمة الانتظار متوقفة. تبدأ التنزيلات المنتظرة عندما تنقر على «بدء» في قائمة الانتظار.",
   "Queue.ImportURLsFromFile": "استيراد روابط من ملف",
   "Queue.AddMultipleURLs2": "إضافة عدة روابط",
   "Duplicates.CopyDuplicatesResult": "نسخ نتيجة المكررات",

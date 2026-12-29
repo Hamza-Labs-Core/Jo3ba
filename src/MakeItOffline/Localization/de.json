@@ -1159,6 +1159,7 @@
   "Queue.PauseAll": "Alle pausieren",
   "Queue.StopQueue": "Warteschlange stoppen",
   "Queue.StartQueue": "Warteschlange starten",
+  "Queue.HeldNotice": "Die Warteschlange ist gestoppt. Wartende Downloads beginnen, wenn du in der Warteschlange auf „Starten“ klickst.",
   "Queue.ImportURLsFromFile": "URLs aus Datei importieren",
   "Queue.AddMultipleURLs2": "Mehrere URLs hinzufügen",
   "Duplicates.CopyDuplicatesResult": "Duplikat-Ergebnis kopieren",

@@ -193,7 +193,8 @@ The Queue has four tabs:
 - **Downloads**: what is downloading, waiting, finished or failed, with speed and progress. The toolbar has **Add
   URL**, **Add Multiple**, **Import File**, **Start**, **Stop**, **Pause All**, **Resume All**, **Retry Failed**,
   **Clear Done** and **Clear Queue**, and **Concurrent downloads**. **Stop** lets the running downloads finish and starts
-  no more, also when a video is added or a check finds one, until you click **Start** or **Resume All**.
+  no more, also when a video is added or a check finds one, until you click **Start** or **Resume All**. While
+  downloads wait for that, a line above the status bar says so on every page.
 - **Operations**: background work such as channel checks, scans, imports, metadata refreshes and auto-delete runs. The last 300
   stay until Jo3ba closes; older ones only while they run or have videos to download.
   Each one says what it did. A check's operation has **Download All** for the new videos it found.

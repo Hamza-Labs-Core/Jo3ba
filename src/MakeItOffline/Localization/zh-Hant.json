@@ -1159,6 +1159,7 @@
   "Queue.PauseAll": "全部暫停",
   "Queue.StopQueue": "停止佇列",
   "Queue.StartQueue": "開始佇列",
+  "Queue.HeldNotice": "佇列已停止。在佇列中點擊「開始」後，等待中的下載才會開始。",
   "Queue.ImportURLsFromFile": "從檔案匯入網址",
   "Queue.AddMultipleURLs2": "新增多個網址",
   "Duplicates.CopyDuplicatesResult": "複製重複項目結果",

@@ -1159,6 +1159,7 @@
   "Queue.PauseAll": "すべて一時停止",
   "Queue.StopQueue": "キューを停止",
   "Queue.StartQueue": "キューを開始",
+  "Queue.HeldNotice": "キューは停止しています。待機中のダウンロードは、キューで「開始」をクリックすると始まります。",
   "Queue.ImportURLsFromFile": "ファイルからURLをインポート",
   "Queue.AddMultipleURLs2": "複数のURLを追加",
   "Duplicates.CopyDuplicatesResult": "重複の結果をコピー",

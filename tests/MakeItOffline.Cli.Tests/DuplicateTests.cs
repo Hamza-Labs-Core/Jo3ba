@@ -25,6 +25,7 @@ public sealed class DuplicateTests(AppFixture app) : IAsyncLifetime
     public async Task DisposeAsync()
     {
         await app.RunAsync("vm", "run", "Queue.ClearAll");
+        await app.TryRunAsync("vm", "run", "Queue.StartQueue");
         await app.RunAsync("home");
     }
 

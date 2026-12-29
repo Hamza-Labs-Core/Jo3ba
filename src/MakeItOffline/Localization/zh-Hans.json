@@ -1159,6 +1159,7 @@
   "Queue.PauseAll": "全部暂停",
   "Queue.StopQueue": "停止队列",
   "Queue.StartQueue": "开始队列",
+  "Queue.HeldNotice": "队列已停止。在队列中点击“开始”后，等待中的下载才会开始。",
   "Queue.ImportURLsFromFile": "从文件导入网址",
   "Queue.AddMultipleURLs2": "添加多个网址",
   "Duplicates.CopyDuplicatesResult": "复制重复项结果",

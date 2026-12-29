@@ -1159,6 +1159,7 @@
   "Queue.PauseAll": "Tümünü duraklat",
   "Queue.StopQueue": "Kuyruğu durdur",
   "Queue.StartQueue": "Kuyruğu başlat",
+  "Queue.HeldNotice": "Kuyruk durduruldu. Bekleyen indirmeler, kuyrukta “Başlat” düğmesine tıkladığınızda başlar.",
   "Queue.ImportURLsFromFile": "URL'leri dosyadan içe aktar",
   "Queue.AddMultipleURLs2": "Birden çok URL ekle",
   "Duplicates.CopyDuplicatesResult": "Yinelenenler sonucunu kopyala",

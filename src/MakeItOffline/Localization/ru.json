@@ -1159,6 +1159,7 @@
   "Queue.PauseAll": "Приостановить все",
   "Queue.StopQueue": "Остановить очередь",
   "Queue.StartQueue": "Запустить очередь",
+  "Queue.HeldNotice": "Очередь остановлена. Ожидающие загрузки начнутся, когда вы нажмёте «Запустить» в очереди.",
   "Queue.ImportURLsFromFile": "Импортировать URL из файла",
   "Queue.AddMultipleURLs2": "Добавить несколько URL",
   "Duplicates.CopyDuplicatesResult": "Копировать результат по дубликатам",
