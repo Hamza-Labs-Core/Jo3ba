@@ -41,6 +41,24 @@ internal sealed class FolderSwitches
     internal bool AddsNoVideos(Channel channel) => channel.DontAddVideos || channel.LibraryFolderId is int id && NoAdds.Contains(id);
     internal bool AddsNoVideos(Playlist playlist) => playlist.DontAddVideos || playlist.LibraryFolderId is int id && NoAdds.Contains(id);
 
+    /// <summary>
+    /// The video as a check of its source found it, marked when automatic downloads leave it alone. One that is only ever
+    /// checked ("Always simulate") never becomes downloaded, so without the mark every check would fetch its details again.
+    /// </summary>
+    internal Video ForQueue(Video video, Channel channel) => ForQueue(video, channel.LibraryFolderId, channel.AlwaysSimulate);
+
+    /// <inheritdoc cref="ForQueue(Video, Channel)"/>
+    internal Video ForQueue(Video video, Playlist playlist) => ForQueue(video, playlist.LibraryFolderId, playlist.AlwaysSimulate);
+
+    private Video ForQueue(Video video, int? sourceFolder, bool simulated)
+    {
+        bool On(int? folder) => folder is int id && Simulated.Contains(id);
+        // The quick list of a check gives no upload date, the video's own details do
+        video.HasOnlyDetailsToGet = video.UploadDate != null && !video.UploadDateFromFile &&
+            (simulated || video.AlwaysSimulate || On(sourceFolder) || On(video.FolderId));
+        return ForQueue(video, sourceFolder);
+    }
+
     internal Video ForQueue(Video video, int? sourceFolder)
     {
         video.FolderBlocksDownload = SkipDownload(sourceFolder) || SkipDownload(video.FolderId);

@@ -987,7 +987,8 @@ download** label.
 
 - **Always simulate**: every download of its videos only fetches the details, also one you start yourself. No file is
   saved, and the queue shows **Checked only** with the reason. Library folders and single videos have it too, under
-  **Download options…** in their menu. Clips and livestream recordings still download.
+  **Download options…** in their menu. Clips and livestream recordings still download. Auto-download and schedules fetch
+  the details of each video once.
 - **Don't add videos to the library**: its videos are downloaded as files only. Checks that download nothing skip it.
   Choose **Download pending videos** in its menu to get the files. Turning it on turns off the three switches above, and
   turning one of those on turns it off. A library folder has it under **Download options…**, for everything inside.

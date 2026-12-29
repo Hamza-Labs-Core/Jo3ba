@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- With **Always simulate** on, auto-download and schedules fetch the details of each video once. Every check fetched them
+  all again before.
+
 ## [1.0.0-beta.57] - 2026-12-28
 
 ### Fixed
