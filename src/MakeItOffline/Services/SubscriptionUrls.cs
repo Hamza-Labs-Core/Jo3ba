@@ -15,6 +15,28 @@ public static partial class SubscriptionUrls
     public static bool IsPlaylistUrl(string url) =>
         url.Contains("/playlist?list=") || url.Contains("/watch?v=") && url.Contains("&list=");
 
+    /// <summary>
+    /// Whether the address is a YouTube channel's page (one of its tabs too) or a playlist's page, so not a video. A
+    /// video opened from a playlist is that video, and a channel's <c>/live</c> page is the stream it broadcasts.
+    /// </summary>
+    public static bool IsListPage(string? url)
+    {
+        if (!Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps ||
+            !uri.Host.Equals("youtube.com", StringComparison.OrdinalIgnoreCase) && !uri.Host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var parts = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0)
+            return false;
+        if (parts[0].Equals("playlist", StringComparison.OrdinalIgnoreCase))
+            return PlaylistIdOf(uri.Query) != null;
+        var named = parts[0].ToLowerInvariant() is "channel" or "c" or "user";
+        if (!named && !(parts[0].Length > 1 && parts[0][0] == '@') || named && parts.Length < 2)
+            return false;
+        var tab = parts.Length > (named ? 2 : 1) ? parts[named ? 2 : 1] : string.Empty;
+        return !tab.Equals("live", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>An absolute http or https address.</summary>
     public static bool IsWebAddress(string? url) =>
         Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);

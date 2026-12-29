@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.57] - 2026-12-28
+
+### Fixed
+
+- A schedule never loses a run because it cannot start yet. One that waits for downloads, or is due while yt-dlp is
+  updated, starts as soon as it can. It skipped the run before, and an **At startup** schedule did not run at all.
+- **Run alone** makes a schedule run before the others that are due at the same time. Of several such schedules only
+  one ran before, and the rest lost their run.
+- **Check and download** schedules and custom downloads on a library folder include the videos you moved into it by
+  themselves. **Custom download all…** also takes videos that belong to no channel or playlist.
+- A schedule on a library folder that holds no channel or playlist is no longer switched off.
+- Adding a YouTube channel's address as a download opens **+ Add** in Subscriptions. It downloaded the whole channel
+  and showed it as one video before. Lists of addresses, drop zones and URL schedules refuse channel and playlist pages.
+
+### Changed
+
+- The schedule option **Skip when downloads are running** is now **Wait while downloads are running**.
+
 ## [1.0.0-beta.56] - 2026-12-29
 
 ### Added

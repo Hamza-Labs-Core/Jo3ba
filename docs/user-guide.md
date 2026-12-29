@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.56.
+This guide covers Jo3ba 1.0.0-beta.57.
 
 ## Contents
 
@@ -91,7 +91,8 @@ away.
 ### Add a download
 
 1. Click **Add Download** (or press `Ctrl+N` or `Ctrl+D`).
-2. Paste a video, playlist or channel URL under **Video or Playlist URL**.
+2. Paste a video or playlist URL under **Video or Playlist URL**. A YouTube channel's address opens **+ Add** in
+   Subscriptions with the address filled in.
 3. Optionally:
    - **List Formats** asks the site which formats and subtitles it has for this video. Then:
      - **Format for this download** picks one format (best first, with its resolution, codecs and size). The first

@@ -702,6 +702,14 @@ public partial class DownloadService
         if (item.Simulated is { } simulated)
             return await CheckInsteadAsync(item, simulated, profile, terminal, activeRoute, cancellationToken);
 
+        // yt-dlp would download every video of it, and the library would show one video with the channel's address.
+        // Outside the library that is what was asked for, as in Tartube's Classic Mode.
+        if (!item.SkipLibrary && SubscriptionUrls.IsListPage(item.Url))
+        {
+            FailCheck(item, terminal, YtDlpErrorType.ExtractorError, Loc.Saved("Queue.CannotAddAList"));
+            return false;
+        }
+
         SyncRunnerSettings();
         var stopwatch = Stopwatch.StartNew();
         var downloadId = Guid.NewGuid();

@@ -734,6 +734,20 @@ public sealed class ScheduleTargetsTests : IDisposable
     }
 
     [Fact]
+    public async Task UrlSchedule_OfAChannel_ShouldSayItIsNoVideo_AndQueueNothing()
+    {
+        var schedule = await AddScheduleAsync(s =>
+        {
+            s.TargetKind = ScheduleTargetKind.Url;
+            s.Url = "https://www.youtube.com/@someone";
+        });
+
+        (await Scheduler().ExecuteScheduleAsync(schedule.Id)).Should().Contain("Add it in Subscriptions");
+
+        _queue.Invocations.Where(i => i.Method.Name.StartsWith("Add")).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task RunAlone_ShouldRunFirst_AndNoScheduleShouldLoseItsRun()
     {
         GivenChecksFind(0);

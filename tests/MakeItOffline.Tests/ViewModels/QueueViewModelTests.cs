@@ -687,6 +687,26 @@ public class QueueViewModelTests
     }
 
     [Fact]
+    public async Task AddUrl_OnAChannelsPage_ShouldAskToSubscribe_AndQueueNothing()
+    {
+        var viewModel = CreateWithProfiles(_mockQueueManager);
+        string? asked = null;
+        viewModel.SubscribeRequested += (url, _, _) =>
+        {
+            asked = url;
+            return Task.CompletedTask;
+        };
+        viewModel.ShowAddUrlDialogCommand.Execute(null);
+        viewModel.NewUrl = "https://www.youtube.com/@someone";
+
+        await viewModel.AddUrlCommand.ExecuteAsync(null);
+
+        asked.Should().Be("https://www.youtube.com/@someone");
+        viewModel.IsAddUrlDialogOpen.Should().BeFalse();
+        _mockQueueManager.Invocations.Should().NotContain(i => i.Method.Name.StartsWith("AddToQueue"));
+    }
+
+    [Fact]
     public async Task AddDownload_OnALivestream_ShouldOfferToRecordIt()
     {
         var videos = new Mock<MakeItOffline.Avalonia.Data.Repositories.IVideoRepository>();

@@ -915,6 +915,7 @@ public partial class MainWindowViewModel : ViewModelBase
             profilesService: _profilesService, mirrorService: _mirrorService);
         _queueViewModel.ShowInLibraryRequested += OnShowInLibrary;
         _queueViewModel.ConvertRequested += OnConvertDownload;
+        _queueViewModel.SubscribeRequested += OpenAddSubscriptionAsync;
         HookLibraryDialogs();
         InitializeDataTransfer(contextFactory, backups);
 
@@ -1097,6 +1098,7 @@ public partial class MainWindowViewModel : ViewModelBase
             _queueViewModel = new QueueViewModel(queueManager, _logger, batchImportService, profilesService: _profilesService);
             _queueViewModel.ShowInLibraryRequested += OnShowInLibrary;
             _queueViewModel.ConvertRequested += OnConvertDownload;
+            _queueViewModel.SubscribeRequested += OpenAddSubscriptionAsync;
             HookLibraryDialogs();
             _logger.LogInformation("Queue management initialized successfully");
         }
@@ -1490,6 +1492,16 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
+    private static bool IsChannelPage(string url) =>
+        SubscriptionUrls.IsListPage(url) && !url.Contains("playlist?list=", StringComparison.OrdinalIgnoreCase);
+
+    private Task OpenAddSubscriptionAsync(string url, string? vpnRoute, int? profileId)
+    {
+        _logger.LogInformation("Add download: {Url} is a channel; opening + Add in Subscriptions", url);
+        NavigateToSubscriptions();
+        return _subscriptionsViewModel.OpenAddSubscriptionAsync(url, vpnRoute, profileId);
+    }
+
     [RelayCommand]
     private async Task AddDownloadAsync()
     {
@@ -1541,6 +1553,13 @@ public partial class MainWindowViewModel : ViewModelBase
             ClipEndTime = string.Empty;
             DownloadFormatString = string.Empty;
             DownloadFileName = string.Empty;
+
+            // A channel's page is no video: + Add in Subscriptions takes it (Tartube makes a channel of it too)
+            if (!skipLibrary && IsChannelPage(url))
+            {
+                await OpenAddSubscriptionAsync(url, SelectedVpnRoute, profile.Id);
+                return;
+            }
 
             // A playlist's page, or a stream that has not ended: the queue's dialog shows the playlist or offers to record
             if (!skipLibrary && downloadSections == null && choices.IsEmpty && saveFolder == null && _queueViewModel != null &&

@@ -72,4 +72,27 @@ public class SubscriptionUrlsTests
     {
         SubscriptionUrls.IsWebAddress(url).Should().Be(expected);
     }
+
+    [Theory]
+    [InlineData("https://www.youtube.com/@someone", true)]
+    [InlineData("https://m.youtube.com/@someone/videos?view=0", true)]
+    [InlineData(" https://youtube.com/channel/UCabcdefghijklmnopqrstuv/streams ", true)]
+    [InlineData("https://www.youtube.com/c/Someone", true)]
+    [InlineData("https://www.youtube.com/user/someone/", true)]
+    [InlineData("https://www.youtube.com/playlist?list=PL1", true)]
+    [InlineData("https://www.youtube.com/@someone/live", false)]
+    [InlineData("https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv/live", false)]
+    [InlineData("https://www.youtube.com/watch?v=abcdefghijk&list=PL1", false)]
+    [InlineData("https://www.youtube.com/shorts/abcdefghijk", false)]
+    [InlineData("https://www.youtube.com/live/abcdefghijk", false)]
+    [InlineData("https://www.youtube.com/channel", false)]
+    [InlineData("https://www.youtube.com/", false)]
+    [InlineData("https://youtu.be/abcdefghijk", false)]
+    [InlineData("https://notyoutube.com/@someone", false)]
+    [InlineData("https://www.tiktok.com/@someone/video/1", false)]
+    [InlineData(null, false)]
+    public void IsListPage_ShouldKnowChannelAndPlaylistPages_FromVideos(string? url, bool expected)
+    {
+        SubscriptionUrls.IsListPage(url).Should().Be(expected);
+    }
 }

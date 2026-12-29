@@ -397,7 +397,12 @@ public class SchedulerService : IDisposable
 
             string result;
             var stops = new ScheduleStops(this, schedule);
-            if (schedule.EffectiveTargetKind == ScheduleTargetKind.Url)
+            if (schedule.EffectiveTargetKind == ScheduleTargetKind.Url && SubscriptionUrls.IsListPage(schedule.Url))
+            {
+                result = Loc.Saved("Queue.CannotAddAList");
+                _logger.LogWarning("Schedule {ScheduleName}: {Url} is a channel or playlist, not a video; nothing is queued", schedule.Name, schedule.Url ?? "");
+            }
+            else if (schedule.EffectiveTargetKind == ScheduleTargetKind.Url)
             {
                 var limits = LimitsFor(schedule);
                 if (limits.IsOff)

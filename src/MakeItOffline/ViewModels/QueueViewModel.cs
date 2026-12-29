@@ -256,6 +256,9 @@ public partial class QueueViewModel : ViewModelBase
         LoginRequested?.Invoke(url);
     }
 
+    /// <summary>Raised with a channel's page entered in Add URL, its VPN route and profile: opens + Add in Subscriptions.</summary>
+    public event Func<string, string?, int?, Task>? SubscribeRequested;
+
     [RelayCommand]
     private void AddLoginFor(DownloadItem? item)
     {
@@ -556,6 +559,15 @@ public partial class QueueViewModel : ViewModelBase
             var trimmedUrl = NewUrl.Trim();
             var route = VpnRoutes.Selection(SelectedVpnRoute);
             var profile = SelectedProfile ?? ProfileChoice.UseSettings;
+
+            // A channel's page is no video: + Add in Subscriptions takes it
+            if (SubscribeRequested != null && SubscriptionUrls.IsListPage(trimmedUrl) && !IsPlaylistUrl(trimmedUrl))
+            {
+                IsAddUrlDialogOpen = false;
+                NewUrl = string.Empty;
+                await SubscribeRequested(trimmedUrl, SelectedVpnRoute, profile.Id);
+                return;
+            }
 
             // An upcoming or live stream would fail or download unfinished: ask whether to record it instead. Asked
             // before the duplicate check, which would only say the library knows it (not downloaded yet).
