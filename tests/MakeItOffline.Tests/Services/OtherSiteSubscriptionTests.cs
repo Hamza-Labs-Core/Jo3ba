@@ -177,6 +177,52 @@ public sealed class OtherSiteSubscriptionTests : IDisposable
     }
 
     [Theory]
+    [InlineData(Check.Background, false)]
+    [InlineData(Check.Details, false)]
+    [InlineData(Check.Streaming, false)]
+    [InlineData(Check.Background, true)]
+    [InlineData(Check.Details, true)]
+    [InlineData(Check.Streaming, true)]
+    public async Task ADeletedVideo_ShouldStayAway_UntilItIsAddedOrLetBack(Check check, bool playlist)
+    {
+        const string deleted = "https://vimeo.com/76979871";
+        const string other = "https://vimeo.com/22439234";
+        var id = await AddSourceAsync(VimeoList, playlist);
+        await CheckAsync(id, playlist, check);
+        var video = (await StoredAsync()).Single(v => v.Url == deleted);
+        await _videos.DeleteAsync(video.Id);
+        // Another way of writing the same address
+        await _videos.RememberDeletedAsync(["https://www.vimeo.com/76979871/", deleted]);
+
+        var (found, output) = await CheckAsync(id, playlist, check);
+        found.Select(v => v.Url).Should().Equal(other);
+        (await StoredAsync()).Select(v => v.Url).Should().Equal(other);
+        if (check != Check.Background)
+            output.Should().Contain("Deleted from the library, skipped video: 76979871");
+
+        // The user adds it again: it is an ordinary video of the library
+        await _videos.AddAsync(new Video { Url = deleted, Title = "One" });
+        (await _videos.GetDeletedKeysAsync()).Should().BeEmpty();
+        (await CheckAsync(id, playlist, check)).Found.Should().HaveCount(2);
+
+        // Settings lets checks find them all again
+        await _videos.DeleteAsync((await StoredAsync()).Single(v => v.Url == deleted).Id);
+        await _videos.RememberDeletedAsync([deleted]);
+        (await _videos.ForgetDeletedAsync()).Should().Be(1);
+        (await CheckAsync(id, playlist, check)).Found.Select(v => v.Url).Should().BeEquivalentTo(deleted, other);
+    }
+
+    [Fact]
+    public async Task ADeletedVideo_ShouldBeForgotten_WhenAnImportBringsItBack()
+    {
+        await _videos.RememberDeletedAsync(["https://vimeo.com/76979871", "https://vimeo.com/22439234"]);
+
+        await _videos.AddBatchAsync([new Video { Url = "https://vimeo.com/76979871", Title = "One" }]);
+
+        (await _videos.GetDeletedKeysAsync()).Should().Equal(SubscriptionEntries.KeyOf("https://vimeo.com/22439234"));
+    }
+
+    [Theory]
     [InlineData("https://www.twitch.tv/someone/videos", Twitch, "https://www.twitch.tv/videos/2101234567")]
     [InlineData("https://soundcloud.com/someone/tracks", SoundCloud, "https://soundcloud.com/someone/track")]
     [InlineData("https://rumble.com/c/someone", Rumble, "https://rumble.com/v2abcd-a-title.html")]

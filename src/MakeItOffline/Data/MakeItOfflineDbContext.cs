@@ -52,6 +52,7 @@ public class MakeItOfflineDbContext : DbContext
     public DbSet<VideoCommentThread> VideoCommentThreads { get; set; } = null!;
     public DbSet<UnlistedDownload> UnlistedDownloads { get; set; } = null!;
     public DbSet<UnlistedLeftOut> UnlistedLeftOuts { get; set; } = null!;
+    public DbSet<DeletedVideo> DeletedVideos { get; set; } = null!;
 
     public MakeItOfflineDbContext()
     {
@@ -518,6 +519,7 @@ public class MakeItOfflineDbContext : DbContext
         });
 
         modelBuilder.Entity<UnlistedLeftOut>().HasKey(e => new { e.CustomDownloadId, e.Url });
+        modelBuilder.Entity<DeletedVideo>().HasKey(e => e.Key);
 
         // Goes with its channel or playlist
         modelBuilder.Entity<UnlistedDownload>(entity =>

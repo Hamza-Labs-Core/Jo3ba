@@ -674,7 +674,9 @@ Jo3ba asks first. The question names the videos, and how many of their files are
 - **Remove from library**: the videos leave the library. Their files stay on disk.
 - **Remove and delete files**: the videos leave the library and their files are deleted. This is the video file
   and the side files Jo3ba wrote for it: the thumbnail, the `.info.json` file, subtitles, the description and an
-  unfinished download. Other files in the folder are not touched. The button is off when no file is on disk.
+  unfinished download. Other files in the folder are not touched. The button is off when no file is on disk. Checks of
+  its channel or playlist don't add or download it again. To get it back, add its address, or use **Settings → Library &
+  storage → Deleted videos → Let checks find them again**, which is for all of them.
 - **Delete video file only**: only the video file (and an unfinished download) is deleted, to free space. The video
   stays in the library with its details, description, thumbnail, info file and subtitles, and is marked **File
   deleted**. It is then in the **Not downloaded** view, checks of its channel don't queue it again, and **Download

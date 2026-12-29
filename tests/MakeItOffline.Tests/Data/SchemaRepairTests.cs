@@ -83,6 +83,20 @@ public sealed class SchemaRepairTests : IDisposable
     }
 
     [Fact]
+    public async Task DeletedVideos_UpgradeAddsTheTable()
+    {
+        await new DatabaseService(_path).InitializeAsync();
+        await using (var old = Open())
+            await old.Database.ExecuteSqlRawAsync("DROP TABLE DeletedVideos;");
+
+        await new DatabaseService(_path).InitializeAsync();
+        await using var upgraded = Open();
+        upgraded.DeletedVideos.Add(new DeletedVideo { Key = "dQw4w9WgXcQ", DeletedAt = DateTime.UtcNow });
+        await upgraded.SaveChangesAsync();
+        (await upgraded.DeletedVideos.CountAsync()).Should().Be(1);
+    }
+
+    [Fact]
     public async Task CustomDownloadLeftOuts_UpgradeAddsTheTable_AndAVideosMarksGoWithIt()
     {
         await new DatabaseService(_path).InitializeAsync();

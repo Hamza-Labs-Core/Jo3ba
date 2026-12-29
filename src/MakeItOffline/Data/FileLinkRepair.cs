@@ -17,6 +17,9 @@ public sealed class SubscriptionFileCheck
 
     internal bool SkipCheck(Video video) => video.DontCheck || Switches.SkipCheck(video.FolderId);
 
+    /// <summary>The videos the user removed with their files (<see cref="Models.Data.DeletedVideo"/>).</summary>
+    internal IReadOnlySet<string> DeletedKeys { get; init; } = new HashSet<string>();
+
     internal ChannelFileFolders? Folders { get; set; }
 
     /// <summary>The channel that is checked, when it has an address on another site than YouTube.</summary>

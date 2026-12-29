@@ -217,6 +217,20 @@ public sealed class DatabaseMaintenanceServiceTests : IDisposable
         failingVm.StatusText.Should().Contain("disk full");
     }
 
+    [Theory]
+    [InlineData(0, "Checks leave out no deleted videos.")]
+    [InlineData(3, "The next check can find the deleted videos again: 3.")]
+    public async Task ViewModel_FindDeletedAgain_SaysHowMany(int count, string expected)
+    {
+        var vm = new DatabaseMaintenanceViewModel(null!, null!, forgetDeleted: () => Task.FromResult(count));
+
+        await vm.FindDeletedAgainCommand.ExecuteAsync(null);
+
+        vm.StatusText.Should().Be(expected);
+        vm.IsError.Should().BeFalse();
+        vm.IsBusy.Should().BeFalse();
+    }
+
     private sealed class TestDbContextFactory(string connectionString) : IDbContextFactory<MakeItOfflineDbContext>
     {
         public MakeItOfflineDbContext CreateDbContext()

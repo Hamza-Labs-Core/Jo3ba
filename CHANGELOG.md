@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A video you remove with **Remove and delete files** stays away. The next check of its channel or playlist added it again,
+  and downloaded it again with auto-download on. Adding its address gets it back, and **Settings → Library & storage →
+  Deleted videos** lets checks find all of them again.
+
 ## [1.0.0-beta.55] - 2026-12-28
 
 ### Fixed

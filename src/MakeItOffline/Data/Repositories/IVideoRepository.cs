@@ -170,6 +170,15 @@ public interface IVideoRepository
     /// <summary>Remembers a finished download that got no library row, so the next check leaves it out.</summary>
     Task AddUnlistedDownloadAsync(string url, Models.UnlistedSource source);
 
+    /// <summary>Remembers videos the user removed with their files, so that checks do not add them again.</summary>
+    Task RememberDeletedAsync(IEnumerable<string> urls);
+
+    /// <summary>The keys (<see cref="Services.SubscriptionEntries.KeyOf"/>) of the videos remembered so.</summary>
+    Task<IReadOnlySet<string>> GetDeletedKeysAsync();
+
+    /// <summary>Lets checks add all of them again. Returns how many there were.</summary>
+    Task<int> ForgetDeletedAsync();
+
     /// <summary>
     /// Whether "Always simulate" is on for the video at this URL: its own switch, or that of its channel, one of its
     /// playlists, or a library folder above any of them. Null when a download of it downloads.
