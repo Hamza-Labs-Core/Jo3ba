@@ -34,6 +34,7 @@ public sealed partial class TidyRow : ShownObject
     public string What => Item.Kind switch
     {
         TidyItemKind.Unplayable => Loc.T("Tidy.KindUnplayable"),
+        TidyItemKind.DeleteUnplayable => Loc.T("Tidy.KindDeleteUnplayable"),
         TidyItemKind.FileMissing => Loc.T("Tidy.KindFileMissing"),
         TidyItemKind.NoThumbnail => Loc.T("Tidy.KindNoThumbnail"),
         TidyItemKind.NoMetadata => Loc.T("Tidy.KindNoMetadata"),
@@ -95,14 +96,22 @@ public sealed partial class TidyViewModel : ShownObject
 
     /// <summary>ffprobe is there: the playable check can be chosen. Without it the check is off and the window says why.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PlayableCheckUnavailable))]
+    [NotifyPropertyChangedFor(nameof(PlayableCheckUnavailable), nameof(CanDeleteUnplayable))]
     private bool _canCheckPlayable;
 
     /// <summary>ffprobe was not found: the window shows why the playable check is off, and a way to Settings.</summary>
     public bool PlayableCheckUnavailable => !CanCheckPlayable;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanDeleteUnplayable))]
     private bool _checkPlayable;
+
+    /// <summary>Delete the files that check finds; the videos stay, not downloaded.</summary>
+    [ObservableProperty]
+    private bool _deleteUnplayable;
+
+    /// <summary>Only files the scan looks at can be found unplayable.</summary>
+    public bool CanDeleteUnplayable => CanCheckPlayable && CheckPlayable;
 
     [ObservableProperty]
     private bool _checkMissingFiles = true;
@@ -174,6 +183,7 @@ public sealed partial class TidyViewModel : ShownObject
     internal TidyOptions Options => new()
     {
         CheckPlayable = CheckPlayable,
+        DeleteUnplayable = DeleteUnplayable && CheckPlayable,
         CheckMissingFiles = CheckMissingFiles,
         CheckThumbnails = CheckThumbnails,
         CheckMetadata = CheckMetadata,
@@ -279,12 +289,15 @@ public sealed partial class TidyViewModel : ShownObject
         var converts = changes.Count(c => c.Kind == TidyItemKind.ConvertFile);
         var lines = new List<string>();
         var removals = changes.Count(c => c.Kind == TidyItemKind.RemoveVideo);
-        if (converts + removals < changes.Count)
+        var unplayable = changes.Count(c => c.Kind == TidyItemKind.DeleteUnplayable);
+        if (converts + removals + unplayable < changes.Count)
         {
             lines.Add(Loc.F("Tidy.ConfirmApply", changes.Count(c => c.Kind is TidyItemKind.DeleteFile or TidyItemKind.DeleteArchive),
                 changes.Count(c => c.Kind == TidyItemKind.MoveFile)));
         }
 
+        if (unplayable > 0)
+            lines.Add(Loc.F("Tidy.ConfirmUnplayable", unplayable));
         if (converts > 0)
             lines.Add(Loc.F("Tidy.ConfirmConvert", converts));
         if (changes.Any(c => c.Kind == TidyItemKind.DeleteArchive))

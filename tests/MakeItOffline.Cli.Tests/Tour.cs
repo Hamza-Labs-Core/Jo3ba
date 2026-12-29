@@ -801,6 +801,9 @@ internal sealed class Tour(AppFixture app)
         // Seen while it can be chosen, whatever the runner has installed
         await LookAsync();
         await DoAsync("set", "#TidyCheckPlayable", "on");
+        await LookAsync();
+        await DoAsync("set", "#TidyDeleteUnplayable", "on");
+        await DoAsync("set", "#TidyDeleteUnplayable", "off");
         await DoAsync("set", "#TidyCheckPlayable", "off");
         // Without ffprobe the window says why, with the way to Settings
         await DoAsync("vm", "set", "Tidy.CanCheckPlayable", "false");

@@ -758,6 +758,8 @@ The **Tools** menu in the Library header has:
   result says the check was skipped.
   To tidy one source, right-click a channel, playlist or library folder and choose **Tidy files…**. Only that source's
   own videos and files are changed. It can also remove videos without a web address.
+  With **Files that cannot be played** ticked, **Delete files that cannot be played** deletes the ones it finds. Each file
+  is checked once more first, and the videos stay in the library as not downloaded, so you can download them again.
 - **Rename files to the file-name format…**: files downloaded before you changed the file-name format keep their old
   names; this gives them the names the format gives them now. It is also in a channel's or playlist's menu in the
   Library's sidebar, for only its videos. Each new name comes from the video's saved details (its `.info.json`, or

@@ -33,6 +33,9 @@ public sealed record TidyOptions
     /// <summary>Ask ffprobe whether each video file can be read and has a picture or sound (slow).</summary>
     public bool CheckPlayable { get; init; }
 
+    /// <summary>With <see cref="CheckPlayable"/>: delete the video files that cannot be played; the videos stay, not downloaded.</summary>
+    public bool DeleteUnplayable { get; init; }
+
     /// <summary>List the downloaded videos whose file is gone.</summary>
     public bool CheckMissingFiles { get; init; } = true;
 
@@ -92,7 +95,10 @@ public enum TidyItemKind
     DeleteArchive,
 
     /// <summary>A video without a web address, to take out of the library. No file is touched.</summary>
-    RemoveVideo
+    RemoveVideo,
+
+    /// <summary>A video file that cannot be played, to move to the Recycle Bin or Trash. The video stays, not downloaded.</summary>
+    DeleteUnplayable
 }
 
 /// <summary>A line of the preview: something found, or a change to make when applied.</summary>
@@ -100,7 +106,7 @@ public sealed record TidyItem(TidyItemKind Kind, int VideoId, string Title, stri
 {
     /// <summary>A change to a file or the library; the other kinds are only found.</summary>
     public bool IsChange => Kind is TidyItemKind.DeleteFile or TidyItemKind.MoveFile or TidyItemKind.ConvertFile or TidyItemKind.DeleteArchive
-        or TidyItemKind.RemoveVideo;
+        or TidyItemKind.RemoveVideo or TidyItemKind.DeleteUnplayable;
 }
 
 /// <summary>What a scan found.</summary>
@@ -386,7 +392,10 @@ public sealed partial class LibraryTidyService
             .ToList();
 
         if (probe != null && !await IsPlayableAsync(probe, path, video.DurationSeconds, cancellationToken).ConfigureAwait(false))
-            items.Add(new TidyItem(TidyItemKind.Unplayable, video.Id, video.Title, path));
+        {
+            var delete = options.DeleteUnplayable && others?.Use(path) != true;
+            items.Add(new TidyItem(delete ? TidyItemKind.DeleteUnplayable : TidyItemKind.Unplayable, video.Id, video.Title, path));
+        }
 
         var thumbnails = companions.Where(f => CompanionFilePlacer.KindOf(f) == CompanionFilePlacer.Kind.Thumbnail).ToList();
         var infoFiles = companions.Where(f => CompanionFilePlacer.KindOf(f) == CompanionFilePlacer.Kind.InfoJson).ToList();
@@ -522,7 +531,7 @@ public sealed partial class LibraryTidyService
             ? null
             : (await (await VideosOfAsync(context, scope, cancellationToken).ConfigureAwait(false))
                 .Select(v => new { v.Id, v.FilePath }).ToListAsync(cancellationToken).ConfigureAwait(false)).ToDictionary(v => v.Id, v => FullPath(v.FilePath));
-        foreach (var item in changes.Where(i => i.Kind != TidyItemKind.RemoveVideo))
+        foreach (var item in changes.Where(i => i.Kind is not (TidyItemKind.RemoveVideo or TidyItemKind.DeleteUnplayable)))
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
@@ -614,6 +623,9 @@ public sealed partial class LibraryTidyService
         }
 
         await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        // After the files saved with them: those are only touched while the video still has its file
+        deleted += await DeleteUnplayableAsync(changes.Where(i => i.Kind == TidyItemKind.DeleteUnplayable).ToList(), scope, folders, problems, cancellationToken)
+            .ConfigureAwait(false);
         var removed = await RemoveWithoutAddressAsync(changes.Where(i => i.Kind == TidyItemKind.RemoveVideo).ToList(), scope, problems, cancellationToken)
             .ConfigureAwait(false);
         _logger.LogInformation("Tidy files: {Deleted} deleted, {Moved} moved, {Converted} converted, {Removed} taken out of the library, {Problems} problems",
