@@ -2526,6 +2526,20 @@ public class DownloadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DownloadVideoAsync_WhenTheDriveOfTheDownloadFolderIsNotConnected_ShouldSaySoBeforeYtDlpRuns()
+    {
+        var runner = new FakeYtDlpRunner();
+        var service = CreateService(runner: runner);
+        service.IsDriveMissing = folder => folder == _testDownloadFolder;
+        var item = new DownloadItem { Url = "https://www.youtube.com/watch?v=nodrive1" };
+
+        (await service.DownloadVideoAsync(item)).Should().BeFalse();
+
+        item.ErrorMessage.Should().Contain(_testDownloadFolder).And.Contain("not connected");
+        runner.DownloadCalls.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task DownloadVideoAsync_WhenTheLimitIsOff_ShouldNotLookAtTheDrive()
     {
         _testSettings.PauseDownloadsBelowFreeGb = 0;

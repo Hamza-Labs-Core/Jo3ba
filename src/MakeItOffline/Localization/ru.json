@@ -5481,5 +5481,6 @@
   "Queue.SelectFormat": "Выбрать {0}",
   "Queue.SameSource": "Тот же канал или плейлист",
   "Queue.SelectSource": "Выбрать всё из {0} ({1})",
-  "Queue.CancelSource": "Отменить всё из {0} ({1})"
+  "Queue.CancelSource": "Отменить всё из {0} ({1})",
+  "Saved.DriveNotConnected": "Диск с папкой {0} не подключён. Подключите его и повторите попытку."
 }

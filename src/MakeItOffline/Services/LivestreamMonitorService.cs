@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -67,6 +68,9 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
     /// <summary>Since when each watched stream (by video ID) has been gone. Read and written inside a tick.</summary>
     private readonly Dictionary<int, DateTime> _goneSince = [];
 
+    /// <summary>The "is live" popup of each stream (by video ID), hidden once the stream is no longer live.</summary>
+    private readonly ConcurrentDictionary<int, Guid> _startNotices = new();
+
     private static readonly TimeSpan IdleStep = TimeSpan.FromSeconds(5);
 
     private readonly IVideoRepository _videos;
@@ -127,6 +131,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         _alarm = alarm ?? SilentAlarm.Instance;
         _logger = LoggerService.ForContext<LivestreamMonitorService>();
         _subscriptions.LivestreamChanged += OnChangeSeenByCheck;
+        _notifications.NotificationDismissed += OnNotificationDismissed;
     }
 
     /// <summary>The handling of the last change a check saw, for tests.</summary>
@@ -161,6 +166,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
     public void Dispose()
     {
         _subscriptions.LivestreamChanged -= OnChangeSeenByCheck;
+        _notifications.NotificationDismissed -= OnNotificationDismissed;
         Stop();
         _tick.Dispose();
     }
@@ -177,6 +183,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
                     await CheckNowAsync(token);
                 else if (settings.Watch && interval > NearStartInterval && _utcNow() - _lastNearCheck >= NearStartInterval)
                     await CheckNearStartAsync(token);
+                await HideEndedNoticesAsync();
 
                 await Task.Delay(IdleStep, token);
             }
@@ -226,6 +233,27 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         finally
         {
             _tick.Release();
+        }
+    }
+
+    private void OnNotificationDismissed(object? sender, Guid notificationId)
+    {
+        foreach (var notice in _startNotices.Where(n => n.Value == notificationId))
+            _startNotices.TryRemove(notice);
+    }
+
+    /// <summary>
+    /// Hides the "is live" popups of streams that are no longer live. It reads the saved status, so it does not matter
+    /// what saw the end: this watcher, a channel check, a finished recording, "Not a livestream" or a deleted video.
+    /// </summary>
+    internal async Task HideEndedNoticesAsync()
+    {
+        foreach (var notice in _startNotices)
+        {
+            if (await _videos.GetByIdAsync(notice.Key) is { LiveStatus: VideoLiveStatus.Live } || !_startNotices.TryRemove(notice))
+                continue;
+            _logger.LogInformation("Hiding the \"is live\" popup, the stream is no longer live: VideoId={VideoId}", notice.Key);
+            _notifications.Dismiss(notice.Value);
         }
     }
 
@@ -508,7 +536,7 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         if (video.LiveNotifyOverride ?? Settings.NotifyOnStart)
         {
             // The toast, and an OS notification when those are on; a click on that shows the Library
-            _notifications.ShowEvent(DesktopNotifications.AppEvent.LivestreamStarted, new AppNotification
+            var notice = new AppNotification
             {
                 Type = NotificationType.Info,
                 Title = Loc.F("LivestreamMonitor.IsLive", channel, video.Title),
@@ -518,7 +546,11 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
                 SecondaryActionText = record || video.LiveRecording == LiveRecordingState.Recording ? null : Loc.T("Common.Record"),
                 OnSecondaryAction = () => _ = RecordFromNotificationAsync(video),
                 AutoDismissSeconds = 0
-            }, screen: "Library");
+            };
+            if (_startNotices.TryRemove(video.Id, out var earlier))
+                _notifications.Dismiss(earlier);
+            _startNotices[video.Id] = notice.Id;
+            _notifications.ShowEvent(DesktopNotifications.AppEvent.LivestreamStarted, notice, screen: "Library");
         }
         else
         {

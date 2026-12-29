@@ -5481,5 +5481,6 @@
   "Queue.SelectFormat": "選取 {0}",
   "Queue.SameSource": "同一頻道或播放清單",
   "Queue.SelectSource": "選取 {0} 的所有下載（{1}）",
-  "Queue.CancelSource": "取消 {0} 的所有下載（{1}）"
+  "Queue.CancelSource": "取消 {0} 的所有下載（{1}）",
+  "Saved.DriveNotConnected": "資料夾 {0} 所在的磁碟機未連接。請連接後重試。"
 }

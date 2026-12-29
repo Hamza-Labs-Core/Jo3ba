@@ -151,6 +151,12 @@ public partial class SubscriptionService
     {
         try
         {
+            if (DisconnectedDrive.Holds(folder))
+            {
+                _logger.LogWarning("The list's own files are not written, the drive of their folder is not connected: {Folder}", folder);
+                return false;
+            }
+
             Directory.CreateDirectory(folder);
             return true;
         }

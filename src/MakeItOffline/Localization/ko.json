@@ -5481,5 +5481,6 @@
   "Queue.SelectFormat": "{0} 선택",
   "Queue.SameSource": "같은 채널 또는 재생목록",
   "Queue.SelectSource": "{0}의 모든 항목 선택({1})",
-  "Queue.CancelSource": "{0}의 모든 항목 취소({1})"
+  "Queue.CancelSource": "{0}의 모든 항목 취소({1})",
+  "Saved.DriveNotConnected": "폴더 {0}이(가) 있는 드라이브가 연결되어 있지 않습니다. 연결한 다음 다시 시도하세요."
 }

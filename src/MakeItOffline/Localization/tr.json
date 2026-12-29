@@ -5481,5 +5481,6 @@
   "Queue.SelectFormat": "{0} öğesini seç",
   "Queue.SameSource": "Aynı kanal veya oynatma listesi",
   "Queue.SelectSource": "{0} kaynağının tümünü seç ({1})",
-  "Queue.CancelSource": "{0} kaynağının tümünü iptal et ({1})"
+  "Queue.CancelSource": "{0} kaynağının tümünü iptal et ({1})",
+  "Saved.DriveNotConnected": "{0} klasörünün bulunduğu sürücü bağlı değil. Bağlayıp yeniden deneyin."
 }

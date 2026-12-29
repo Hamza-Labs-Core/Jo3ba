@@ -66,6 +66,9 @@ public partial class DownloadService
     /// <summary>Reads the free space of the drive a download goes to (tests use fake drives).</summary>
     public IDriveInfoProvider DriveSpace { get; set; } = SystemDriveInfoProvider.Instance;
 
+    /// <summary>Whether the drive of a folder is not connected; a test puts its own answer here.</summary>
+    internal Func<string?, bool> IsDriveMissing { get; set; } = DisconnectedDrive.Holds;
+
     /// <summary>One clock for download speed, progress timestamps and stall checks.</summary>
     internal TimeProvider Time { get; set; } = TimeProvider.System;
 
@@ -161,7 +164,11 @@ public partial class DownloadService
         // Ensure download folder exists
         try
         {
-            Directory.CreateDirectory(downloadFolder);
+            // Where its drive should be, a folder would be made on the system disk
+            if (DisconnectedDrive.Holds(downloadFolder))
+                _logger.LogWarning("The drive of the download folder is not connected: {DownloadFolder}", downloadFolder);
+            else
+                Directory.CreateDirectory(downloadFolder);
             _logger.LogDebug("Download folder created/verified: {DownloadFolder}", downloadFolder);
         }
         catch (Exception ex)
@@ -188,7 +195,10 @@ public partial class DownloadService
 
         try
         {
-            Directory.CreateDirectory(downloadFolder);
+            if (IsDriveMissing(downloadFolder))
+                _logger.LogWarning("The drive of the download folder is not connected: {DownloadFolder}", downloadFolder);
+            else
+                Directory.CreateDirectory(downloadFolder);
             if (folderChanged)
             {
                 _logger.LogInformation("DownloadService runner synchronized with updated settings: DownloadFolder={DownloadFolder}, YtDlpPath={YtDlpPath}, FFmpegPath={FFmpegPath}",
@@ -1045,14 +1055,12 @@ public partial class DownloadService
             // Typed output templates need the video's final folder.
             ApplyTypeOutputs(options, profile, fileNames, options.Output ?? currentOutput);
 
-            // A channel's folder on a disconnected drive must not silently send the video somewhere else
-            var ownFolder = !string.IsNullOrWhiteSpace(channelFolder) ? channelFolder : playlistFolder;
-            if (organizedOutput != currentOutput && !string.IsNullOrWhiteSpace(ownFolder) &&
-                Path.GetPathRoot(ownFolder) is { Length: > 0 } root && !Directory.Exists(root))
+            // A folder on a disconnected drive must not silently send the video somewhere else
+            var videoFolder = Path.GetDirectoryName(options.Output ?? currentOutput);
+            if (IsDriveMissing(videoFolder))
             {
-                throw new DirectoryNotFoundException(
-                    $"The folder for this {(!string.IsNullOrWhiteSpace(channelFolder) ? "channel" : "playlist")} " +
-                    $"({ownFolder}) is on a drive that is not available. Connect the drive and retry.");
+                _logger.LogWarning("Not starting {Url}: the drive of {Folder} is not connected", item.Url, videoFolder);
+                throw new DirectoryNotFoundException(Loc.Saved("Saved.DriveNotConnected", videoFolder));
             }
 
             // A drive below the free-space limit (Settings > Storage) stops the download before yt-dlp runs

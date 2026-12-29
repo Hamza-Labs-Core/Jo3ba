@@ -5481,5 +5481,6 @@
   "Queue.SelectFormat": "Seleccionar {0}",
   "Queue.SameSource": "Mismo canal o lista de reproducción",
   "Queue.SelectSource": "Seleccionar todo de {0} ({1})",
-  "Queue.CancelSource": "Cancelar todo de {0} ({1})"
+  "Queue.CancelSource": "Cancelar todo de {0} ({1})",
+  "Saved.DriveNotConnected": "La unidad de la carpeta {0} no está conectada. Conéctala y vuelve a intentarlo."
 }
