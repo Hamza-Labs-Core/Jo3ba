@@ -102,6 +102,40 @@ public sealed class TartubeFolderTreeTests
     }
 
     [Fact]
+    public void SystemFolders_ShouldBeSkippedWhateverTheirLanguage_AndMarksKept()
+    {
+        var root = new Dictionary<string, TartubeMediaObject>
+        {
+            ["1"] = new() { Type = "folder", DbId = 1, Name = "Alle Videos", FixedFlag = true, PrivFlag = true },
+            ["2"] = new() { Type = "folder", DbId = 2, Name = "Temporäre Videos", FixedFlag = true, TempFlag = true },
+            ["3"] = new() { Type = "folder", DbId = 3, Name = "Unsortierte Videos", FixedFlag = true },
+            ["4"] = new() { Type = "folder", DbId = 4, Name = "Musik", FavFlag = true, HiddenFlag = true }
+        };
+
+        var tree = TartubeFolderTree.Build(root);
+
+        tree.SkippedFolders.Should().Equal("Alle Videos", "Temporäre Videos");
+        tree.Folders.Select(f => (f.Name, f.IsFavorite, f.IsHidden)).Should().Equal(
+            ("Unsortierte Videos", false, false), ("Musik", true, true));
+    }
+
+    [Fact]
+    public void FavouriteChannelsAndPlaylists_ShouldStayFavourites()
+    {
+        var music = TartubeFolderExport.Folder(2, "Music", TartubeFolderExport.Container("channel", 10, "Band", "https://www.youtube.com/@band"),
+            TartubeFolderExport.Container("playlist", 30, "Lectures", "https://www.youtube.com/playlist?list=lectures"));
+        foreach (var item in music.DbDict!.Values)
+            item.FavFlag = true;
+
+        var channel = new TartubeDataMapper().MapChannel(music.DbDict["10"]);
+        var playlist = new TartubeDataMapper().MapPlaylist(music.DbDict["30"]);
+
+        channel.IsFavorite.Should().BeTrue();
+        playlist.IsFavorite.Should().BeTrue();
+        new TartubeDataMapper().MapChannel(TartubeFolderExport.Container("channel", 11, "Other", "https://www.youtube.com/@other")).IsFavorite.Should().BeFalse();
+    }
+
+    [Fact]
     public void OtherFixedFolders_ShouldBeImportedAndNamedForTheLog()
     {
         var root = new Dictionary<string, TartubeMediaObject>

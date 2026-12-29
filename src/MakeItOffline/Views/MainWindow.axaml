@@ -897,7 +897,15 @@
         </Panel>
 
         <!-- Bottom Status Bar -->
-        <views:StatusBarView Grid.Row="2"
-                            DataContext="{Binding StatusBarViewModel}"/>
+        <DockPanel Grid.Row="2">
+            <!-- Why added downloads do not start -->
+            <Border x:Name="QueueHeldNotice" DockPanel.Dock="Top" Padding="16,6"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                    IsVisible="{Binding QueuePage.DownloadsWaitForStart, FallbackValue=False}">
+                <TextBlock Text="{DynamicResource Loc.Queue.HeldNotice}" FontSize="12" TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextPrimaryBrush}"/>
+            </Border>
+            <views:StatusBarView DataContext="{Binding StatusBarViewModel}"/>
+        </DockPanel>
     </Grid>
 </Window>

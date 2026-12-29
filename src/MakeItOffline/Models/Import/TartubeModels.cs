@@ -179,6 +179,14 @@ public class TartubeMediaObject
     [JsonPropertyName("priv_flag")]
     public bool? PrivFlag { get; set; }
 
+    /// <summary>A folder whose videos Tartube may delete when it starts or closes.</summary>
+    [JsonPropertyName("temp_flag")]
+    public bool? TempFlag { get; set; }
+
+    /// <summary>A folder hidden from Tartube's list.</summary>
+    [JsonPropertyName("hidden_flag")]
+    public bool? HiddenFlag { get; set; }
+
     /// <summary>
     /// Tartube's alternative download destination: the dbid of the container whose folder is used
     /// (equals this container's own dbid when there is no alternative destination).

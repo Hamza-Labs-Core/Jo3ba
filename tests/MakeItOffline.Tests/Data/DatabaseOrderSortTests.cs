@@ -127,8 +127,7 @@ public sealed class DatabaseOrderSortTests : IDisposable
         (await TitlesAsync(playlist, VideoSortBy.DatabaseOrder, descending: false)).Should().Equal("zebra talk", "alpha talk", "middle talk");
         (await TitlesAsync(playlist, VideoSortBy.DatabaseOrder, descending: true)).Should().Equal("middle talk", "alpha talk", "zebra talk");
 
-        // Any other sort keeps the playlist's own order
-        (await TitlesAsync(playlist, VideoSortBy.Title, descending: false)).Should().Equal("middle talk", "zebra talk", "alpha talk");
+        (await TitlesAsync(playlist, VideoSortBy.PlaylistOrder, descending: false)).Should().Equal("middle talk", "zebra talk", "alpha talk");
     }
 
     [Fact]
@@ -148,10 +147,10 @@ public sealed class DatabaseOrderSortTests : IDisposable
     }
 
     [Fact]
-    public void DatabaseOrder_ShouldComeLast_SoThatTheOtherSortsKeepTheirNumbers()
+    public void NewSorts_ShouldComeLast_SoThatTheOtherSortsKeepTheirNumbers()
     {
         // The numbers are what a saved sort or another window means by a sort
         Enum.GetNames<VideoSortBy>().Should().Equal(
-            "DateDownloaded", "DateCreated", "Title", "FileSize", "Duration", "Uploader", "HasThumbnail", "Relevance", "UploadDate", "DatabaseOrder");
+            "DateDownloaded", "DateCreated", "Title", "FileSize", "Duration", "Uploader", "HasThumbnail", "Relevance", "UploadDate", "DatabaseOrder", "PlaylistOrder");
     }
 }

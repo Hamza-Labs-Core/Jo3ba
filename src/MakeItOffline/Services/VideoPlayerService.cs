@@ -72,6 +72,20 @@ public class VideoPlayerService : IVideoPlayerService
         return filePath;
     }
 
+    /// <summary>
+    /// The file to play: the recorded one, or when that is gone the one file next to it with the same name and another
+    /// media extension, such as one converted in another program (as Tartube does). Null when there is neither.
+    /// </summary>
+    internal static string? FindPlayableFile(string? filePath, string? downloadFolder, Func<string, bool>? fileExists = null,
+        Func<string, IReadOnlyList<string>?>? listFolder = null)
+    {
+        if (ResolveVideoFilePath(filePath, downloadFolder) is not { } path)
+            return null;
+        return (fileExists ?? File.Exists)(path)
+            ? path
+            : MissingVideoDetector.FindRenamedFile(path, null, listFolder ?? MissingVideoDetector.ListFolder);
+    }
+
     public PlayerState State
     {
         get => _state;

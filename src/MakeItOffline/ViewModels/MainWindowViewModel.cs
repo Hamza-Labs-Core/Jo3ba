@@ -37,6 +37,9 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <summary>The Schedules tab of Subscriptions, when the app's services made one.</summary>
     public ScheduledDownloadViewModel? Schedules => _scheduledDownloadViewModel;
     private readonly QueueViewModel? _queueViewModel;
+
+    /// <summary>The Queue page, also for the notice above the status bar; null when it could not be set up.</summary>
+    public QueueViewModel? QueuePage => _queueViewModel;
     private readonly ILoggerService _logger;
     private IClipboardMonitorService? _clipboardMonitorService;
     private readonly IDownloadQueueManager? _downloadQueueManager;

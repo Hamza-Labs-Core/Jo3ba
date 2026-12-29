@@ -599,6 +599,17 @@ public partial class AppSettings : ShownObject
     private bool _librarySortDescending = true;
 
     /// <summary>
+    /// What a playlist's videos were last sorted by. Null until it is chosen in a playlist: the playlist's own order, or
+    /// <see cref="LibrarySort"/> when that is a sort playlists always followed (upload date, database order).
+    /// </summary>
+    [ObservableProperty]
+    private MakeItOffline.Avalonia.Data.Repositories.VideoSortBy? _playlistSort;
+
+    /// <summary>The direction of <see cref="PlaylistSort"/>.</summary>
+    [ObservableProperty]
+    private bool _playlistSortDescending;
+
+    /// <summary>
     /// Whether the built-in player goes on to the next video when one ends, as last ticked in the player.
     /// Off by default; Play All and Shuffle always go on.
     /// </summary>

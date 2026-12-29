@@ -67,7 +67,13 @@ public partial class QueueViewModel : ViewModelBase
     public bool HasActiveDownloads => Statistics.ActiveItems > 0 || QueueItems.Any(i => i.Status == DownloadStatus.Downloading);
     /// <summary>Something to resume: paused downloads, or a queue held because a drive was below the free-space limit.</summary>
     public bool HasPausedDownloads => Statistics.PausedItems > 0 || QueueItems.Any(i => i.Status == DownloadStatus.Paused) ||
-                                      IsHeldForDiskSpace;
+                                      IsHeldForDiskSpace || DownloadsWaitForStart;
+
+    /// <summary>
+    /// The queue is held (Stop queue, Pause all, a full drive) and downloads wait in it. Shown above the status bar on
+    /// every page: a video added from the Library would otherwise stay on "Queued" without a reason.
+    /// </summary>
+    public bool DownloadsWaitForStart => _queueManager.IsPausedByUser && QueueItems.Any(i => i.Status == DownloadStatus.Queued);
 
     /// <summary>The queue was paused because a drive was below the free-space limit; Resume all checks again.</summary>
     [ObservableProperty]
@@ -321,6 +327,7 @@ public partial class QueueViewModel : ViewModelBase
     {
         _profilesService = profilesService;
         _queueManager = queueManager;
+        _queueManager.PausedByUserChanged += (_, _) => Dispatcher.UIThread.Post(NotifyQueueActionStates);
         _queueManager.PausedForDiskSpace += (_, _) => Dispatcher.UIThread.Post(() => IsHeldForDiskSpace = true);
         _logger = logger;
         _batchImportService = batchImportService;
@@ -472,6 +479,7 @@ public partial class QueueViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasQueueItems));
         OnPropertyChanged(nameof(HasActiveDownloads));
         OnPropertyChanged(nameof(HasPausedDownloads));
+        OnPropertyChanged(nameof(DownloadsWaitForStart));
         OnPropertyChanged(nameof(HasCompletedDownloads));
         OnPropertyChanged(nameof(HasFailedDownloads));
     }

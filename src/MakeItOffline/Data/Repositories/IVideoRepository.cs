@@ -29,15 +29,17 @@ public enum VideoSortBy
 
     /// <summary>
     /// When the site published the video (newest first when descending), or about when, from a check's list. Videos
-    /// without any date come last in both directions; also in a playlist, which otherwise keeps its own order.
+    /// without any date come last in both directions.
     /// </summary>
     UploadDate,
 
     /// <summary>
     /// The order the videos were added to the database (Tartube's "database order"): by ID alone, and the reverse.
-    /// Also in a playlist, which otherwise keeps its own order.
     /// </summary>
-    DatabaseOrder
+    DatabaseOrder,
+
+    /// <summary>The playlist's own order, or the reverse when descending; outside a playlist the same as <see cref="DateDownloaded"/>.</summary>
+    PlaylistOrder
 }
 
 /// <summary>

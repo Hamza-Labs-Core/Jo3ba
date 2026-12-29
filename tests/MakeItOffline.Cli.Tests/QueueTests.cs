@@ -20,7 +20,12 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
         await AppFixture.EventuallyAsync(async () => (await app.TryRunAsync("rows", Items)).Output is "(no rows)" or "", "the queue is empty");
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    public async Task DisposeAsync()
+    {
+        // Stop queue holds everything added later, also in the tests that come next
+        await app.TryRunAsync("vm", "run", "Queue.ClearAll");
+        await app.TryRunAsync("vm", "run", "Queue.StartQueue");
+    }
 
     private static string Url(string id) => $"https://www.youtube.com/watch?v={id}";
 
@@ -419,11 +424,12 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
         (await app.RowsAsync(Items)).Single(r => r.Contains("seed0000011")).Should().NotContain("Channel:");
     }
 
+    /// <summary>The last download command for a video; reading its details first (-J) asks for the same format.</summary>
     private async Task<string> WaitForYtDlpAsync(string id, string expected)
     {
         string? line = null;
         await AppFixture.EventuallyAsync(
-            async () => (line = (await app.ReadYtDlpLogAsync()).LastOrDefault(l => l.Contains(id) && l.Contains(expected))) != null,
+            async () => (line = (await app.ReadYtDlpLogAsync()).LastOrDefault(l => l.Contains(id) && l.Contains(expected) && !l.Contains(" -J "))) != null,
             $"yt-dlp is asked for {expected} for {id}",
             60,
             async () => string.Join(Environment.NewLine, (await app.ReadYtDlpLogAsync()).Where(l => l.Contains(id))) + Environment.NewLine + app.ReadLog(id));
@@ -575,9 +581,28 @@ public sealed class QueueTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task StopQueue_ShouldHoldWhatIsAddedLaterAndSayWhyOnEveryPage()
+    {
+        const string notice = "The queue is stopped. Waiting downloads begin when you click Start in the Queue.";
+        (await app.RunAsync("text")).Should().NotContain(notice, "nothing waits yet");
+
+        await AddAsync("held0000001");
+        (await app.RunAsync("text")).Should().Contain(notice);
+        await app.RunAsync("open", "library");
+        (await app.RunAsync("text")).Should().Contain(notice);
+        await app.RunAsync("open", "queue");
+        (await app.RunAsync("rows", Items)).Should().Contain("Queued").And.NotContain("Complete");
+
+        await app.RunAsync("click", "Start queue");
+        await WaitForStatusAsync("held0000001", "Complete");
+        (await app.RunAsync("text")).Should().NotContain(notice);
+    }
+
+    [Fact]
     public async Task ClearQueue_ShouldStopWhatIsDownloading()
     {
         await AddAsync("slow0000071", "slow0000072", "slow0000073");
+        await app.RunAsync("click", "Start queue", "--no-wait");
         await WaitForStatusAsync("slow0000071", "Downloading");
 
         await app.RunAsync("click", "Clear entire queue");

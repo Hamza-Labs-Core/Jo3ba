@@ -21,6 +21,37 @@ public class QueueViewTests : AvaloniaTestBase
     }
 
     [AvaloniaFact]
+    public void DownloadsWaitForStart_ShouldBeOnOnlyWhileTheQueueIsHeldAndSomethingWaits()
+    {
+        var queueManager = Substitute.For<IDownloadQueueManager>();
+        queueManager.QueueItems.Returns(new ObservableCollection<DownloadItem>());
+        queueManager.GetStatisticsAsync().Returns(new DownloadQueueStatistics());
+        var viewModel = new QueueViewModel(queueManager, Substitute.For<ILoggerService>(), Substitute.For<IBatchImportService>());
+        var shown = false;
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(QueueViewModel.DownloadsWaitForStart))
+                shown = viewModel.DownloadsWaitForStart;
+        };
+
+        queueManager.IsPausedByUser.Returns(true);
+        queueManager.PausedByUserChanged += Raise.Event<EventHandler>(queueManager, EventArgs.Empty);
+        WaitForIdle();
+        shown.Should().BeFalse("nothing waits");
+
+        var item = new DownloadItem { Url = "https://example.com/held", Status = DownloadStatus.Queued };
+        queueManager.QueueItems.Add(item);
+        WaitForIdle();
+        shown.Should().BeTrue();
+        viewModel.HasPausedDownloads.Should().BeTrue("Resume all starts the queue too");
+
+        queueManager.IsPausedByUser.Returns(false);
+        queueManager.PausedByUserChanged += Raise.Event<EventHandler>(queueManager, EventArgs.Empty);
+        WaitForIdle();
+        shown.Should().BeFalse();
+    }
+
+    [AvaloniaFact]
     public void QueueView_ShouldContainKeyControls()
     {
         // Arrange

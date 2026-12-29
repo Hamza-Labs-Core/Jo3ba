@@ -131,6 +131,19 @@ public interface IDownloadQueueManager
     /// <summary>Ends a recording and keeps what was recorded as a playable file. Cancel discards it instead.</summary>
     Task StopRecordingAsync(Guid queueId);
 
+    /// <summary>
+    /// Whether the queue is held: Stop queue, Pause all or a full drive. Added downloads wait until Start queue, Resume
+    /// all, or resuming or retrying a download.
+    /// </summary>
+    bool IsPausedByUser => false;
+
+    /// <summary>Raised when <see cref="IsPausedByUser"/> changes, on any thread.</summary>
+    event EventHandler? PausedByUserChanged
+    {
+        add { }
+        remove { }
+    }
+
     /// <summary>Whether the queue is held because a drive is below the free-space limit (cleared by Resume all).</summary>
     bool IsPausedForDiskSpace => false;
 

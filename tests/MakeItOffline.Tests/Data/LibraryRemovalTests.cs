@@ -40,6 +40,29 @@ public sealed class LibraryRemovalTests : IDisposable
     }
 
     [Fact]
+    public async Task RemoveChannel_ShouldKeepVideosThatAreInAPlaylist()
+    {
+        var channel = Channel("Remove me");
+        var onlyHere = Video(channel, null);
+        var shared = Video(channel, _file);
+        var playlist = new Playlist { Url = "https://youtube.com/playlist?list=PL", Name = "Mixed", Channel = channel, CreatedAt = DateTime.UtcNow };
+        _context.Playlists.Add(playlist);
+        _context.PlaylistVideos.Add(new PlaylistVideo { Playlist = playlist, Video = shared, AddedAt = DateTime.UtcNow });
+        await _context.SaveChangesAsync();
+        _context.WatchHistories.Add(new WatchHistory { VideoId = shared.Id, IsWatched = true, LastWatchedAt = DateTime.UtcNow, CreatedAt = DateTime.UtcNow });
+        await _context.SaveChangesAsync();
+
+        (await Removal().RemoveChannelAsync(channel.Id)).Should().Be(1);
+
+        await using var check = _factory.CreateDbContext();
+        var kept = await check.Videos.SingleAsync();
+        (kept.Id, kept.ChannelId, kept.FilePath).Should().Be((shared.Id, null, _file));
+        (await check.PlaylistVideos.CountAsync()).Should().Be(1);
+        (await check.WatchHistories.SingleAsync()).IsWatched.Should().BeTrue();
+        onlyHere.Id.Should().NotBe(kept.Id);
+    }
+
+    [Fact]
     public async Task RemoveChannel_ShouldRemoveItsEntriesButKeepFilesAndOtherChannels()
     {
         var channel = Channel("Remove me");
@@ -48,7 +71,6 @@ public sealed class LibraryRemovalTests : IDisposable
         var kept = Video(other, null);
         var playlist = new Playlist { Url = "https://youtube.com/playlist?list=PL", Name = "Mixed", Channel = channel, CreatedAt = DateTime.UtcNow };
         _context.Playlists.Add(playlist);
-        _context.PlaylistVideos.Add(new PlaylistVideo { Playlist = playlist, Video = video, AddedAt = DateTime.UtcNow });
         _context.SubtitleFiles.Add(new SubtitleFile { Video = video, LanguageCode = "ar", FilePath = "a.vtt", Format = "vtt" });
         await _context.SaveChangesAsync();
         _context.WatchHistories.Add(new WatchHistory { VideoId = video.Id, LastWatchedAt = DateTime.UtcNow, CreatedAt = DateTime.UtcNow });

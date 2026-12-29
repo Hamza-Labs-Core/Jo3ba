@@ -266,6 +266,17 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
             : Loc.F("VideoPlayer.TheDriveHoldingThisVideo", path);
     }
 
+    /// <summary>
+    /// The file to play, see <see cref="VideoPlayerService.FindPlayableFile"/>; the recorded path when there is none or the
+    /// drive does not answer, so that <see cref="CheckVideoFileAsync"/> says what is wrong with it.
+    /// </summary>
+    private static async Task<string?> FindFileToPlayAsync(Video video, string? downloadFolder)
+    {
+        var find = Task.Run(() => VideoPlayerService.FindPlayableFile(video.FilePath, downloadFolder));
+        return (await Task.WhenAny(find, Task.Delay(FileCheckTimeout)) == find ? await find : null)
+               ?? VideoPlayerService.ResolveVideoFilePath(video.FilePath, downloadFolder);
+    }
+
     /// <summary>Serialize library selections with Next, Previous and automatic advancement. The latest selection wins.</summary>
     internal async Task SelectVideoAsync(Func<VideoPlayerViewModel, Task> load)
     {
@@ -439,7 +450,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         CancelPendingVideoClick();
         var stopVersion = _stopVersion;
         var downloadFolder = CurrentSettings?.DownloadFolder;
-        var resolvedPath = VideoPlayerService.ResolveVideoFilePath(video.FilePath, downloadFolder);
+        var resolvedPath = await FindFileToPlayAsync(video, downloadFolder);
 
         VideoTitle = video.Title;
         var problem = await CheckVideoFileAsync(resolvedPath);
@@ -1042,7 +1053,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
                 if (next == null)
                     return;
 
-                var resolvedPath = VideoPlayerService.ResolveVideoFilePath(next.FilePath, downloadFolder);
+                var resolvedPath = await FindFileToPlayAsync(next, downloadFolder);
                 var problem = await CheckVideoFileAsync(resolvedPath);
                 if (problem != null && _queue.CanGoNext && i + 1 < attempts)
                 {

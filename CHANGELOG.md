@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.55] - 2026-12-28
+
+### Fixed
+
+These come from comparing Jo3ba with Tartube's own code, feature by feature.
+
+- **Remove from library…** on a channel no longer takes out videos that are also in a playlist you keep. They stay in the
+  playlist with their marks and history.
+- **Unsorted** no longer lists the videos of playlists, and its count no longer includes them.
+- **Stop** in the Queue stays stopped. Adding a link, or a check that found a video, started the whole queue again. While
+  downloads wait, also after **Pause All**, a line above the status bar says so on every page.
+- Sorting works inside a playlist. Only upload date and database order did anything there.
+- **Mark all videos as → New** and **→ Archived** only mark downloaded videos, not everything a channel ever listed.
+- A video whose file was converted to another format outside Jo3ba plays again: Jo3ba finds the file with the same name.
+- A video downloaded into a favourite library folder becomes a favourite, like the videos a check finds there.
+- Importing from Tartube keeps favourite channels, playlists and folders, and hidden folders, and leaves out Tartube's own
+  system folders in every language.
+
+### Changed
+
+- Playlists have a sort of their own: **Playlist order** to begin with, or the one you last chose while a playlist was
+  shown. The rest of the Library keeps its sort.
+
 ## [1.0.0-beta.54] - 2026-12-28
 
 ### Fixed

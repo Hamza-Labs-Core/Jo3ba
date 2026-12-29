@@ -136,6 +136,7 @@ public partial class DownloadService
             CreatedAt = DateTime.UtcNow
         };
         KeepLiveStatus(video, data, LiveStatusText.FromVideoData(data));
+        await MarkFavoriteOfFolderAsync(item, video);
         var added = await _videoRepository.AddAsync(video);
         _logger.LogInformation("Added to the library without downloading: VideoId={VideoId}, URL={Url}, LiveStatus={LiveStatus}", added.Id, item.Url, video.LiveStatus);
         return added.Id;

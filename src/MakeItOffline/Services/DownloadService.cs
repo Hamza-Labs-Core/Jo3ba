@@ -418,6 +418,16 @@ public partial class DownloadService
         return null;
     }
 
+    /// <summary>A new video that goes into a favourite library folder is a favourite, like one a check finds there.</summary>
+    private async Task MarkFavoriteOfFolderAsync(DownloadItem item, Video video)
+    {
+        if (item.SkipLibrary || !await _videoRepository.IsInFavoriteFolderAsync(video.FolderId))
+            return;
+        video.IsFavorite = true;
+        video.FavoriteChangedAt = DateTime.UtcNow;
+        _logger.LogDebug("{Url} is a favourite: it goes into favourite library folder {FolderId}", item.Url, video.FolderId);
+    }
+
     private async Task LoadLibraryDefaultsAsync(DownloadItem item)
     {
         if (item.SkipLibrary && item.Unlisted == null || item.LibraryDefaults != null)
@@ -763,6 +773,7 @@ public partial class DownloadService
                     IsTemporary = item.IsTemporary,
                     FolderId = await ChosenFolderAsync(item)
                 };
+                await MarkFavoriteOfFolderAsync(item, videoEntity);
                 if (!item.SkipLibrary)
                     videoEntity = await _videoRepository.AddAsync(videoEntity);
                 await UseUnlistedSourceAsync(item, videoEntity);

@@ -494,7 +494,7 @@ public sealed class PlaybackQueueTests : IDisposable
         var factory = new TestDbContextFactory(options);
         var repo = new VideoRepository(factory);
         var playlistId = (await factory.CreateDbContext().Playlists.SingleAsync()).Id;
-        var ordered = await repo.GetPageAsync(new LibraryFilter { PlaylistId = playlistId, Downloaded = true }, VideoSortBy.DateDownloaded, descending: true, skip: 0, take: 100);
+        var ordered = await repo.GetPageAsync(new LibraryFilter { PlaylistId = playlistId, Downloaded = true }, VideoSortBy.PlaylistOrder, descending: false, skip: 0, take: 100);
 
         ordered.Select(v => v.Title).Should().Equal(
             "Third in upload date, first in playlist",

@@ -72,7 +72,11 @@ public partial class LibraryViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFilteredBySource))]
     [NotifyPropertyChangedFor(nameof(SourceName))]
+    [NotifyPropertyChangedFor(nameof(IsPlaylistShown))]
     private Playlist? _playlistFilter;
+
+    /// <summary>Whether a playlist is shown: the sort list then offers its own order.</summary>
+    public bool IsPlaylistShown => PlaylistFilter != null;
 
     /// <summary>
     /// Whether only the videos of one channel, playlist or library folder are shown.
@@ -514,6 +518,7 @@ public partial class LibraryViewModel : ViewModelBase
 
     partial void OnPlaylistFilterChanged(Playlist? value)
     {
+        SwitchSortForPlaylist();
         SyncSelectedLibraryEntry();
     }
 

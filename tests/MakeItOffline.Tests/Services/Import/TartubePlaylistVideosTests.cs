@@ -176,7 +176,7 @@ public sealed class TartubePlaylistVideosTests : IDisposable
         var talks = await context.Channels.SingleAsync(c => c.Name == "Talks");
         var videos = new VideoRepository(_tartube.Factory);
         (await videos.GetByChannelIdAsync(talks.Id)).Select(v => v.Title).Should().BeEquivalentTo("Shared", "Talk");
-        (await videos.GetPageAsync(new LibraryFilter { PlaylistId = await PlaylistIdAsync("Old") }, VideoSortBy.Title, false, 0, 100))
+        (await videos.GetPageAsync(new LibraryFilter { PlaylistId = await PlaylistIdAsync("Old") }, VideoSortBy.PlaylistOrder, false, 0, 100))
             .Select(v => v.Title).Should().Equal(Old, "the library shows a playlist in its own order");
     }
 

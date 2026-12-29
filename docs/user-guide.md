@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.54.
+This guide covers Jo3ba 1.0.0-beta.55.
 
 ## Contents
 
@@ -192,7 +192,9 @@ The Queue has four tabs:
 
 - **Downloads**: what is downloading, waiting, finished or failed, with speed and progress. The toolbar has **Add
   URL**, **Add Multiple**, **Import File**, **Start**, **Stop**, **Pause All**, **Resume All**, **Retry Failed**,
-  **Clear Done** and **Clear Queue**, and **Concurrent downloads**.
+  **Clear Done** and **Clear Queue**, and **Concurrent downloads**. **Stop** lets the running downloads finish and starts
+  no more, also when a video is added or a check finds one, until you click **Start** or **Resume All**. While
+  downloads wait for that, a line above the status bar says so on every page.
 - **Operations**: background work such as channel checks, scans, imports, metadata refreshes and auto-delete runs. The last 300
   stay until Jo3ba closes; older ones only while they run or have videos to download.
   Each one says what it did. A check's operation has **Download All** for the new videos it found.
@@ -360,6 +362,7 @@ The strip above the list switches views: **All videos**, **Not downloaded**, **N
 **Watch later**, **Bookmarks**, **Favorites**, **Unwatched**, **Recent**, **Unsorted**, **Missing**,
 **Livestreams**, **Archived**, **Video clips** and **Temporary**. Each view shows how many videos it has.
 
+- **Unsorted** lists videos that are in no channel, playlist or library folder.
 - A downloaded video is **New** until you watch it. **Mark all as not new** clears the mark for the list.
 - **Not downloaded** lists videos without a file, including those whose file was deleted with **Delete video file
   only** or by auto-delete.
@@ -438,8 +441,8 @@ word or a filter to make it faster.
 videos near date** finds videos within a number of days of a date. **Save search…** keeps the search and filters
 under a name. The sort list sorts by relevance, title, uploader, duration, file size, date downloaded, date
 created, upload date or database order (the order in which videos were added). The arrow next to it turns the order around: for upload date, newest or oldest first.
-Jo3ba remembers both for the next start. The sort also applies in a channel's view, and **Upload date** also in a playlist's view (which otherwise keeps the
-playlist's own order). Videos that are not downloaded are placed by the approximate date a check
+Jo3ba remembers both for the next start. A playlist opens in its own order, **Playlist order**. A sort you choose while a
+playlist is shown applies to all playlists and is remembered apart from the one for the rest of the Library. Videos that are not downloaded are placed by the approximate date a check
 found, and equal ones follow the site's order. Videos without any date, such as YouTube Shorts that are not
 downloaded, come last either way. Jo3ba fills in missing upload dates from
 the videos' `.info.json` files shortly after start, and from the next check of their channel or playlist.
@@ -924,7 +927,7 @@ it and its subfolders.
 in **Subscriptions** or the **Library** sidebar and choose **Remove and delete files…**. Check the video count,
 file count and total size before confirming. This choice always asks, even if you turned off ordinary removal prompts.
 
-Videos that still belong to another channel or playlist stay in the library. Jo3ba keeps shared downloads and
+With either choice, videos that still belong to another channel or playlist stay in the library. Jo3ba keeps shared downloads and
 unrelated files. It removes the source's own folder only if empty. Files go to the Recycle Bin or Trash where
 possible. Other files are permanently deleted. If a file is in use, close it and repeat the action. The source
 and affected entries stay available for another attempt.
@@ -944,7 +947,8 @@ or is paused. If a file in the folder is open in another program, the folder can
 Mark a channel or playlist **★ Favourite**, or a library folder with **Mark as favourite** in its menu, to mark its new
 videos as favourites (a folder's subfolders count too). **Mark all videos as** in
 the menu of a channel, playlist or library folder gives every video in it the same mark (downloaded, watched, new,
-favourite, watch later, bookmarked, archived, missing) or clears it; files are not touched.
+favourite, watch later, bookmarked, archived, missing) or clears it; files are not touched. Only downloaded videos become
+new or archived this way.
 
 A playlist's menus have **Details…** and **Schedule checks…** too. **More** (the **⋯** button next to **Import**) has
 **Reset names from metadata…**, which lists the channels and playlists whose downloaded videos' info files (or, for a
@@ -1129,6 +1133,10 @@ Click **Import** in the top bar (or **Import Tartube library** on the welcome sc
 Files on disk are not moved. Jo3ba looks for them in the folder of the chosen `tartube.db`; change **Tartube Downloads
 Folder** if they are somewhere else. A video goes in every playlist that holds it, in Tartube's order. Videos waiting in
 Tartube are not queued for download.
+
+Favourite channels, playlists and folders stay favourites, and hidden folders stay hidden. Tartube's download options,
+scheduled downloads, custom downloads and FFmpeg options are not imported: a channel that Tartube saved as audio, for
+example, downloads as your settings say until you give it a download profile.
 
 A Tartube import never turns on auto-delete. If you use auto-delete, the days of imported videos count from the import,
 not from the day Tartube downloaded them. Videos imported with an older version of Jo3ba count this way after you import

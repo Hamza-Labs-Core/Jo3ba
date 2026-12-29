@@ -174,10 +174,10 @@ public sealed class VideoRepositoryFilterTests : IDisposable
     }
 
     [Fact]
-    public async Task Playlist_ShouldKeepItsOrderWhateverTheSort()
+    public async Task Playlist_ShouldHaveItsOwnOrderAndTheOtherSorts()
     {
-        (await TitlesAsync(new LibraryFilter { PlaylistId = _playlistId })).Should().Equal("epsilon", "delta");
-        (await TitlesAsync(new LibraryFilter { PlaylistId = _playlistId }, VideoSortBy.Title, descending: true)).Should().Equal("epsilon", "delta");
+        (await TitlesAsync(new LibraryFilter { PlaylistId = _playlistId }, VideoSortBy.PlaylistOrder)).Should().Equal("epsilon", "delta");
+        (await TitlesAsync(new LibraryFilter { PlaylistId = _playlistId }, VideoSortBy.Title)).Should().Equal("delta", "epsilon");
         (await TitlesAsync(new LibraryFilter { PlaylistId = _playlistId, Status = DownloadStatus.Queued })).Should().Equal("delta");
     }
 

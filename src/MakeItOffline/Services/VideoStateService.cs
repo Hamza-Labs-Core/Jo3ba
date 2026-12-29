@@ -212,7 +212,8 @@ public sealed class VideoStateService : IVideoStateService
 
     /// <summary>
     /// Changes the videos in the database at once, without loading them. What each mark changes is the same as in the
-    /// methods for chosen videos; a test compares them.
+    /// methods for chosen videos; a test compares them. New and archived are only set on downloaded videos, as in
+    /// Tartube: New means downloaded and not watched, and Archived keeps a download from auto-delete.
     /// </summary>
     private static Task<int> MarkAllAsync(MakeItOfflineDbContext context, IQueryable<Video> videos, VideoMark mark, bool on, DateTime now)
     {
@@ -221,7 +222,7 @@ public sealed class VideoStateService : IVideoStateService
         {
             VideoMark.Downloaded => on ? MarkAllDownloadedAsync(videos, now) : MarkAllNotDownloadedAsync(videos, now),
             VideoMark.Watched => MarkAllWatchedAsync(context, videos, on, now),
-            VideoMark.New => videos.Where(v => v.IsNew != on).ExecuteUpdateAsync(u => u
+            VideoMark.New => videos.Where(v => v.IsNew != on && (!on || v.Status == DownloadStatus.Complete)).ExecuteUpdateAsync(u => u
                 .SetProperty(v => v.IsNew, on).SetProperty(v => v.NewSince, since)),
             VideoMark.Favourite => videos.Where(v => v.IsFavorite != on).ExecuteUpdateAsync(u => u
                 .SetProperty(v => v.IsFavorite, on).SetProperty(v => v.FavoriteChangedAt, now)),
@@ -229,7 +230,7 @@ public sealed class VideoStateService : IVideoStateService
                 .SetProperty(v => v.IsWatchLater, on).SetProperty(v => v.WatchLaterSince, since)),
             VideoMark.Bookmarked => videos.Where(v => v.IsBookmarked != on).ExecuteUpdateAsync(u => u
                 .SetProperty(v => v.IsBookmarked, on).SetProperty(v => v.BookmarkedAt, since)),
-            VideoMark.Archived => videos.Where(v => v.IsArchived != on).ExecuteUpdateAsync(u => u
+            VideoMark.Archived => videos.Where(v => v.IsArchived != on && (!on || v.Status == DownloadStatus.Complete)).ExecuteUpdateAsync(u => u
                 .SetProperty(v => v.IsArchived, on).SetProperty(v => v.ArchivedAt, since)),
             VideoMark.Missing => on
                 ? videos.Where(v => !v.IsMissing || v.MissingReason != MarkedMissing).ExecuteUpdateAsync(u => u

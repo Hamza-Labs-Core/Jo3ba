@@ -139,10 +139,12 @@ public sealed class SameActionsEverywhereTests : IDisposable
         // Start from cleared, so what the seed has does not matter
         await service.MarkAllAsync(scope, mark, false);
 
-        (await service.MarkAllAsync(scope, mark, true)).Should().Be(2);
-        (await MarkedAsync(mark)).Should().BeEquivalentTo(["In channel 1", "In channel 2"]);
+        // Only a download is new or archived
+        string[] marked = mark is VideoMark.New or VideoMark.Archived ? ["In channel 1"] : ["In channel 1", "In channel 2"];
+        (await service.MarkAllAsync(scope, mark, true)).Should().Be(marked.Length);
+        (await MarkedAsync(mark)).Should().BeEquivalentTo(marked);
         (await service.MarkAllAsync(scope, mark, true)).Should().Be(0, "nothing is left to change");
-        (await service.MarkAllAsync(scope, mark, false)).Should().Be(2);
+        (await service.MarkAllAsync(scope, mark, false)).Should().Be(marked.Length);
         (await MarkedAsync(mark)).Should().BeEmpty();
     }
 

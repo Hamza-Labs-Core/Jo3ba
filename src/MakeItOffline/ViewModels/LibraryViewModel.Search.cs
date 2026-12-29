@@ -131,24 +131,73 @@ public partial class LibraryViewModel
         if (CurrentSettings is not { } settings)
             return;
 
-        var known = Enum.IsDefined(settings.LibrarySort) && settings.LibrarySort != VideoSortBy.Relevance;
-        _isChangingSort = true;
-        try
+        SetSortQuietly(LibrarySortOf(settings), settings.LibrarySortDescending);
+    }
+
+    private static VideoSortBy LibrarySortOf(AppSettings settings) =>
+        Enum.IsDefined(settings.LibrarySort) && settings.LibrarySort is not (VideoSortBy.Relevance or VideoSortBy.PlaylistOrder)
+            ? settings.LibrarySort
+            : VideoSortBy.DateDownloaded;
+
+    /// <summary>The sort of a playlist's videos: the one last chosen in a playlist, else the playlist's own order.</summary>
+    private static (VideoSortBy Sort, bool Descending) PlaylistSortOf(AppSettings settings)
+    {
+        if (settings.PlaylistSort is { } chosen && Enum.IsDefined(chosen) && chosen != VideoSortBy.Relevance)
+            return (chosen, settings.PlaylistSortDescending);
+        return LibrarySortOf(settings) is var sort and (VideoSortBy.UploadDate or VideoSortBy.DatabaseOrder)
+            ? (sort, settings.LibrarySortDescending)
+            : (VideoSortBy.PlaylistOrder, false);
+    }
+
+    /// <summary>The sort of the videos outside playlists, kept here for a Library without settings.</summary>
+    private (VideoSortBy Sort, bool Descending)? _sortOutsidePlaylists;
+
+    /// <summary>
+    /// Playlists have a sort of their own, since they have an order of their own: opening one switches to it, leaving it
+    /// brings the Library's back. During a search the list stays sorted by relevance, and the sort waits for its end.
+    /// </summary>
+    private void SwitchSortForPlaylist()
+    {
+        var inPlaylist = PlaylistFilter != null;
+        if (inPlaylist == _sortOutsidePlaylists.HasValue)
+            return;
+
+        var (sort, descending) = (VideoSortBy.PlaylistOrder, false);
+        if (inPlaylist)
         {
-            SelectedSort = known ? settings.LibrarySort : VideoSortBy.DateDownloaded;
-            SortDescending = settings.LibrarySortDescending;
+            _sortOutsidePlaylists = (_sortBeforeSearch ?? SelectedSort, SortDescending);
+            if (CurrentSettings is { } settings)
+                (sort, descending) = PlaylistSortOf(settings);
         }
-        finally
+        else
         {
-            _isChangingSort = false;
+            (sort, descending) = _sortOutsidePlaylists!.Value;
+            _sortOutsidePlaylists = null;
         }
+
+        if (_sortBeforeSearch != null)
+            (_sortBeforeSearch, sort) = (sort, SelectedSort == VideoSortBy.PlaylistOrder ? VideoSortBy.Relevance : SelectedSort);
+        SetSortQuietly(sort, descending);
+        _logger.LogDebug("Playlist shown: {InPlaylist}; sorted by {Sort}, descending: {Descending}", inPlaylist, sort, descending);
     }
 
     private void RememberSort()
     {
         // Relevance belongs to a search, not to the Library
-        if (SelectedSort == VideoSortBy.Relevance || CurrentSettings is not { } settings ||
-            (settings.LibrarySort == SelectedSort && settings.LibrarySortDescending == SortDescending))
+        if (SelectedSort == VideoSortBy.Relevance || CurrentSettings is not { } settings)
+            return;
+
+        if (PlaylistFilter != null)
+        {
+            if (PlaylistSortOf(settings) == (SelectedSort, SortDescending))
+                return;
+            settings.PlaylistSort = SelectedSort;
+            settings.PlaylistSortDescending = SortDescending;
+            _ = SaveSettingsAsync(settings);
+            return;
+        }
+
+        if ((settings.LibrarySort == SelectedSort && settings.LibrarySortDescending == SortDescending))
             return;
 
         settings.LibrarySort = SelectedSort;
@@ -157,13 +206,14 @@ public partial class LibraryViewModel
     }
 
     /// <summary>Changes the sort without loading; the search that changed it loads the list.</summary>
-    private void SetSortQuietly(VideoSortBy sort)
+    private void SetSortQuietly(VideoSortBy sort, bool? descending = null)
     {
         var was = _isChangingSort;
         _isChangingSort = true;
         try
         {
             SelectedSort = sort;
+            SortDescending = descending ?? SortDescending;
         }
         finally
         {
