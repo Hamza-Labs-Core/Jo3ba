@@ -180,6 +180,24 @@ public class ScheduledDownloadRepository : IScheduledDownloadRepository
         return schedule;
     }
 
+    public async Task<bool> AddTargetAsync(int scheduleId, ScheduledDownloadTarget target)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var schedule = await context.ScheduledDownloads.Include(s => s.Targets).FirstOrDefaultAsync(s => s.Id == scheduleId);
+        if (schedule?.EffectiveTargetKind != ScheduleTargetKind.Chosen)
+            return false;
+
+        // A schedule made before schedules had several targets keeps its channel as the first of them
+        if (schedule.Targets.Count == 0 && schedule.ChannelId is int only)
+            schedule.Targets.Add(new ScheduledDownloadTarget { ChannelId = only });
+        schedule.ChannelId = null;
+        if (!schedule.Targets.Any(t => t.ChannelId == target.ChannelId && t.PlaylistId == target.PlaylistId && t.FolderId == target.FolderId))
+            schedule.Targets.Add(new ScheduledDownloadTarget { ChannelId = target.ChannelId, PlaylistId = target.PlaylistId, FolderId = target.FolderId });
+        schedule.UpdatedAt = DateTime.UtcNow;
+        await context.SaveChangesAsync();
+        return true;
+    }
+
     public async Task UpdateNextRunTimeAsync(int id, DateTime nextRunTime)
     {
         await using var context = await _contextFactory.CreateDbContextAsync();

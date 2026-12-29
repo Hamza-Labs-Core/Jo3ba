@@ -304,6 +304,7 @@ public class LibraryExportService : ILibraryExportService
                 MaxDownloadsAtOnce = s.MaxDownloadsAtOnce,
                 SkipWhenBusy = s.SkipWhenBusy,
                 Exclusive = s.Exclusive,
+                ReadWholeList = s.ReadWholeList,
                 Mode = s.Mode.ToString(),
                 CustomDownloadId = s.CustomDownloadId,
                 CustomDownloadName = CustomDownloads.Find(_settings, s.CustomDownloadId)?.Name,
@@ -2131,6 +2132,7 @@ public class LibraryExportService : ILibraryExportService
             target.MaxDownloadsAtOnce = schedule.MaxDownloadsAtOnce;
             target.SkipWhenBusy = schedule.SkipWhenBusy;
             target.Exclusive = schedule.Exclusive;
+            target.ReadWholeList = schedule.ReadWholeList;
             await SetScheduleTargetsAsync(context, target, schedule, channels, folders, export.IsPart, result, cancellationToken);
             if (existing == null)
             {

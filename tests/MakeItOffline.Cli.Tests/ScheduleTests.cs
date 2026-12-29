@@ -169,6 +169,8 @@ public sealed class ScheduleTests(AppFixture app) : IAsyncLifetime
         // The Schedules tab opens with the channel chosen
         (await app.RunAsync("get", "checkbox:Channel: Fake scheduled")).Should().Be("on");
         (await app.RunAsync("get", "Schedule name")).Should().Be("Check Fake scheduled");
+        // It could join the seeded schedule instead of getting one of its own
+        await app.RunAsync("wait", "combobox:Add it to a schedule you already have");
         await app.RunAsync("click", "button:Save schedule");
         await app.RunAsync("wait", "row:Check Fake scheduled");
 

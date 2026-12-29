@@ -46,6 +46,12 @@ public interface IScheduledDownloadRepository
     Task<ScheduledDownload> UpdateAsync(ScheduledDownload schedule);
 
     /// <summary>
+    /// Adds a channel, playlist or library folder to what a schedule checks and leaves the rest of it as it is, its next
+    /// run too. False when the schedule is gone, or checks everything or a URL.
+    /// </summary>
+    Task<bool> AddTargetAsync(int scheduleId, ScheduledDownloadTarget target);
+
+    /// <summary>
     /// Update the next run time for a scheduled download
     /// This is a lightweight operation for updating just the next run time
     /// </summary>

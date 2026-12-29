@@ -133,6 +133,24 @@ public sealed class CheckStopsTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheLimit_ShouldNotBeUsedWhileWholeListsAreRead(bool channel)
+    {
+        (_settings.StopCheckAfterKnownVideos, _settings.StopPlaylistCheckAfterKnownVideos) = (1, true);
+        var id = await SeedAsync(channel, null, "dow00000001", "dow00000002", "new00000003");
+
+        using (WholeListChecks.Begin())
+        {
+            var (found, output) = await CheckAsync(channel, Check.Streaming, id);
+            found.Should().Equal("new00000003");
+            output.Should().NotContain("known videos");
+        }
+
+        (await CheckAsync(channel, Check.Streaming, id)).Output.Should().Contain("Stopped after 1 known videos (setting)");
+    }
+
+    [Theory]
     [InlineData(true, true)]
     [InlineData(true, false)]
     [InlineData(false, true)]

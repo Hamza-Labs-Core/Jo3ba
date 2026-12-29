@@ -37,6 +37,17 @@
             <StackPanel Spacing="10">
                 <TextBlock Text="{Binding FormTitle}" FontSize="16" FontWeight="SemiBold" />
 
+                <!-- Opened from a channel's, playlist's or folder's menu: it can join a schedule there is -->
+                <StackPanel Spacing="4" IsVisible="{Binding CanAddToExisting}">
+                    <TextBlock Text="{DynamicResource Loc.SchedulesTab.AddToExisting}" Classes="SectionHeader" />
+                    <WrapPanel Orientation="Horizontal">
+                        <ComboBox AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.AddToExisting}" MinWidth="280" Margin="0,0,8,4"
+                                  ItemsSource="{Binding ExistingSchedules}" SelectedItem="{Binding SelectedExistingSchedule}" />
+                        <Button Content="{DynamicResource Loc.SchedulesTab.AddToThisSchedule}" Command="{Binding AddToExistingCommand}" Margin="0,0,0,4" />
+                    </WrapPanel>
+                    <TextBlock Classes="Meta" TextWrapping="Wrap" Text="{DynamicResource Loc.SchedulesTab.OrMakeANewOne}" />
+                </StackPanel>
+
                 <StackPanel Spacing="4">
                     <TextBlock Text="{DynamicResource Loc.Common.Name}" Classes="SectionHeader" />
                     <TextBox AutomationProperties.Name="{DynamicResource Loc.SchedulesTab.ScheduleName}" Text="{Binding NewScheduleName}" Watermark="{DynamicResource Loc.SchedulesTab.EGNightlyCheck}" />
@@ -188,6 +199,8 @@
                                           ToolTip.Tip="{DynamicResource Loc.SchedulesTab.SkipWhenBusyTip}" />
                                 <CheckBox Content="{DynamicResource Loc.SchedulesTab.Exclusive}" IsChecked="{Binding Exclusive}"
                                           ToolTip.Tip="{DynamicResource Loc.SchedulesTab.ExclusiveTip}" />
+                                <CheckBox Content="{DynamicResource Loc.SchedulesTab.ReadWholeList}" IsChecked="{Binding ReadWholeList}"
+                                          ToolTip.Tip="{DynamicResource Loc.SchedulesTab.ReadWholeListTip}" />
                             </StackPanel>
                         </Expander>
                     </StackPanel>

@@ -51,6 +51,8 @@ public sealed class ScheduledDownloadViewModelTests : IDisposable
         _watchedRepository.Setup(r => r.GetByIdAsync(It.IsAny<int>())).Returns<int>(id => _repository.GetByIdAsync(id));
         _watchedRepository.Setup(r => r.AddAsync(It.IsAny<ScheduledDownload>())).Returns<ScheduledDownload>(s => _repository.AddAsync(s));
         _watchedRepository.Setup(r => r.UpdateAsync(It.IsAny<ScheduledDownload>())).Returns<ScheduledDownload>(s => _repository.UpdateAsync(s));
+        _watchedRepository.Setup(r => r.AddTargetAsync(It.IsAny<int>(), It.IsAny<ScheduledDownloadTarget>()))
+            .Returns<int, ScheduledDownloadTarget>((id, target) => _repository.AddTargetAsync(id, target));
         _watchedRepository.Setup(r => r.DeleteAsync(It.IsAny<int>())).Returns<int>(id => _repository.DeleteAsync(id));
 
         _scheduler = new SchedulerService(_watchedRepository.Object, _queue.Object, _runner.Object, () => false, null, action =>
@@ -419,6 +421,53 @@ public sealed class ScheduledDownloadViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ShowAddForFolder_ShouldAddItToAScheduleThereIs_AndLeaveTheRestAsItIs()
+    {
+        var folder = new Folder { Name = "Music", CreatedAt = DateTime.UtcNow };
+        _context.Folders.Add(folder);
+        await _context.SaveChangesAsync();
+        var schedule = await AddScheduleAsync("Nightly", _channel.Id);
+        await AddScheduleAsync("One link", url: "https://www.youtube.com/watch?v=x");
+        await _viewModel.EnsureLoadedAsync();
+        // It ran in the background after the tab was loaded: adding to it must not bring its old time back
+        var next = DateTime.UtcNow.AddDays(9);
+        await _repository.UpdateNextRunTimeAsync(schedule.Id, next);
+
+        await _viewModel.ShowAddForFolderAsync(folder.Id, "Music");
+        _viewModel.CanAddToExisting.Should().BeTrue();
+        _viewModel.AddToExistingCommand.CanExecute(null).Should().BeFalse("no schedule is chosen yet");
+        _viewModel.SelectedExistingSchedule = _viewModel.ExistingSchedules.Should().ContainSingle("a schedule for a URL takes no folder").Subject;
+        await _viewModel.AddToExistingCommand.ExecuteAsync(null);
+
+        _viewModel.IsFormOpen.Should().BeFalse();
+        _viewModel.RunResult.Should().Be("Music was added to the schedule Nightly.");
+        var saved = (await _repository.GetByIdAsync(schedule.Id))!;
+        saved.ChosenTargets.Should().Equal((_channel.Id, null));
+        saved.ChosenFolders.Should().Equal(folder.Id);
+        saved.NextRunTime.Should().Be(next);
+
+        await _viewModel.ShowAddForFolderAsync(folder.Id, "Music");
+        _viewModel.CanAddToExisting.Should().BeFalse("Nightly checks it already");
+        await _viewModel.ShowAddDialogCommand.ExecuteAsync(null);
+        _viewModel.CanAddToExisting.Should().BeFalse("nothing was chosen in a menu");
+    }
+
+    [Fact]
+    public async Task AddToExisting_WhenTheScheduleIsGone_ShouldSaySoAndKeepTheForm()
+    {
+        var schedule = await AddScheduleAsync("Nightly");
+        await _viewModel.ShowAddForChannelAsync(_channel);
+        _viewModel.SelectedExistingSchedule = _viewModel.ExistingSchedules.Single();
+        await _repository.DeleteAsync(schedule.Id);
+
+        await _viewModel.AddToExistingCommand.ExecuteAsync(null);
+
+        _viewModel.IsFormOpen.Should().BeTrue();
+        _viewModel.ValidationMessage.Should().StartWith("Nightly: ");
+        _viewModel.CanAddToExisting.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task Add_AllEverySixHoursCheckOnlyWithLimits_ShouldSaveIt()
     {
         await _viewModel.ShowAddDialogCommand.ExecuteAsync(null);
@@ -430,6 +479,7 @@ public sealed class ScheduledDownloadViewModelTests : IDisposable
         _viewModel.IntervalUnit = "hours";
         _viewModel.LimitVideos = 2;
         _viewModel.LimitMinutes = 0;
+        _viewModel.ReadWholeList = true;
 
         await _viewModel.SaveScheduleCommand.ExecuteAsync(null);
 
@@ -443,7 +493,8 @@ public sealed class ScheduledDownloadViewModelTests : IDisposable
             IntervalMinutes = 360,
             LimitVideos = (int?)2,
             LimitMegabytes = (int?)null,
-            LimitMinutes = (int?)0
+            LimitMinutes = (int?)0,
+            ReadWholeList = true
         });
         saved.Targets.Should().BeEmpty();
         _viewModel.Schedules.Single().Description.Should().Be("Every 6 hours · Check only");
@@ -452,6 +503,7 @@ public sealed class ScheduledDownloadViewModelTests : IDisposable
         _viewModel.IntervalValue.Should().Be(6);
         _viewModel.IntervalUnit.Should().Be("hours");
         _viewModel.LimitVideos.Should().Be(2);
+        _viewModel.ReadWholeList.Should().BeTrue();
         _viewModel.SelectedMode.Value.Should().Be(ScheduleMode.CheckOnly);
     }
 

@@ -230,6 +230,12 @@ public class ScheduledDownload : ShownItem
     public bool Exclusive { get; set; }
 
     /// <summary>
+    /// Its checks read each list to the end, whatever Settings says about stopping after known videos (Tartube's
+    /// ignore_limits_flag). Added by SchemaRepair.
+    /// </summary>
+    public bool ReadWholeList { get; set; }
+
+    /// <summary>
     /// Quit Jo3ba once a run has finished: its checks are done and the downloads have finished (Tartube's
     /// "shut down Tartube" of a scheduled download). Quits the app only, never the computer.
     /// </summary>

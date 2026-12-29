@@ -747,6 +747,26 @@ public sealed class ScheduleTargetsTests : IDisposable
         _queue.Invocations.Where(i => i.Method.Name.StartsWith("Add")).Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReadWholeList_ShouldHoldForTheChecksOfThatRunOnly(bool wholeList)
+    {
+        var during = new List<bool>();
+        GivenChecksFind(0, onCheck: () => during.Add(WholeListChecks.IsOn));
+        var channel = await AddChannelAsync("Usual");
+        var schedule = await AddScheduleAsync(s =>
+        {
+            s.ReadWholeList = wholeList;
+            s.Targets = [new ScheduledDownloadTarget { ChannelId = channel.Id }];
+        });
+
+        await Scheduler().ExecuteScheduleAsync(schedule.Id);
+
+        during.Should().Equal(wholeList);
+        WholeListChecks.IsOn.Should().BeFalse();
+    }
+
     [Fact]
     public async Task RunAlone_ShouldRunFirst_AndNoScheduleShouldLoseItsRun()
     {
