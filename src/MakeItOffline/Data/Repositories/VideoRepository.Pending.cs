@@ -345,7 +345,8 @@ public partial class VideoRepository
             : pending.Where(v => v.FolderId != null && folderIds.Contains(v.FolderId.Value) && (v.Channel == null || !v.Channel.DontDownload));
         return (await pending.OrderByDescending(v => v.CreatedAt)
                 .Select(v => new PendingDownload(v.Url, v.Channel == null ? null : v.Channel.VpnRoute,
-                    v.Channel == null ? null : v.Channel.DownloadProfileId, null) { LiveStatus = v.LiveStatus })
+                    v.Channel == null ? null : v.Channel.DownloadProfileId, null)
+                { LiveStatus = v.LiveStatus })
                 .ToListAsync())
             .DistinctBy(item => item.Url).ToList();
     }
