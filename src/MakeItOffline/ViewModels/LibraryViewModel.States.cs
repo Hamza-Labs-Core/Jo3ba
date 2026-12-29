@@ -276,7 +276,7 @@ public partial class LibraryViewModel
         ShowFinishedDownload(url);
         // A row that may leave this view, or is in use, changes only with the others
         if (previous == null || !IsShown || IsListInUse() ||
-            CurrentFilter.Downloaded == false || CurrentFilter.Status != null || CurrentFilter.MissingOnly)
+            CurrentFilter.Downloaded == false || CurrentFilter.IsDownloaded == false || CurrentFilter.Status != null || CurrentFilter.MissingOnly)
             return;
 
         try

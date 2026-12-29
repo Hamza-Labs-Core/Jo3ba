@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.64.
+This guide covers Jo3ba 1.0.0-beta.65.
 
 ## Contents
 
@@ -447,7 +447,7 @@ A pattern that is not valid shows a message under the search box. The rest of th
 checks each video, so it is slower than word search on a large library. It stops after 10 seconds and says so. Add a
 word or a filter to make it faster.
 
-**Filters** narrows by uploader, length, file size, upload or download dates, quality, format and tag. **Find
+**Filters** narrows by status (downloaded or not downloaded, in any view), uploader, length, file size, upload or download dates, quality, format and tag. **Find
 videos near date** finds videos within a number of days of a date. **Save search…** keeps the search and filters
 under a name. The sort list sorts by relevance, title, uploader, duration, file size, date downloaded, date
 created, upload date or database order (the order in which videos were added). The arrow next to it turns the order around: for upload date, newest or oldest first.

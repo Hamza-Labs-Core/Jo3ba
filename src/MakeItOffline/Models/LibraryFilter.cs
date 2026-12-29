@@ -131,8 +131,14 @@ public sealed record LibraryFilter
     /// <summary>Advanced filter: part of the format, such as mp4.</summary>
     public string? Format { get; init; }
 
+    /// <summary>
+    /// Advanced filter: true for downloaded videos, also those marked as downloaded without a file; false for the rest. Every
+    /// video is in one of the two, and it combines with every view, which <see cref="Downloaded"/> is one of.
+    /// </summary>
+    public bool? IsDownloaded { get; init; }
+
     /// <summary>Whether any advanced filter is set.</summary>
-    public bool HasAdvancedFilters => !string.IsNullOrWhiteSpace(Uploader) || MinDurationSeconds != null || MaxDurationSeconds != null
+    public bool HasAdvancedFilters => IsDownloaded != null || !string.IsNullOrWhiteSpace(Uploader) || MinDurationSeconds != null || MaxDurationSeconds != null
                                       || MinFileSizeBytes != null || MaxFileSizeBytes != null || DownloadedAfter != null
                                       || DownloadedBefore != null || UploadedAfter != null || UploadedBefore != null
                                       || !string.IsNullOrWhiteSpace(Quality) || !string.IsNullOrWhiteSpace(Format);

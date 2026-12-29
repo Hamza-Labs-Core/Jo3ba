@@ -48,6 +48,13 @@ public partial class VideoRepository
     /// <summary>The advanced filters; each runs in SQL.</summary>
     private static IQueryable<Video> ApplyAdvancedFilters(IQueryable<Video> query, LibraryFilter filter)
     {
+        if (filter.IsDownloaded is { } downloaded)
+        {
+            query = downloaded
+                ? query.Where(v => v.FileRemovedAt == null && (v.Status == DownloadStatus.Complete || !string.IsNullOrEmpty(v.FilePath)))
+                : query.Where(v => v.FileRemovedAt != null || (v.Status != DownloadStatus.Complete && string.IsNullOrEmpty(v.FilePath)));
+        }
+
         if (Lower(filter.Uploader) is { } uploader)
             query = query.Where(v => v.Uploader != null && v.Uploader.ToLower().Contains(uploader));
 

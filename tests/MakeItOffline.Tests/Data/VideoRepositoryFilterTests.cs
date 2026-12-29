@@ -123,6 +123,24 @@ public sealed class VideoRepositoryFilterTests : IDisposable
     }
 
     [Fact]
+    public async Task IsDownloaded_PutsEveryVideoInOneGroup_AndCombinesWithAView()
+    {
+        await using (var context = _factory.CreateDbContext())
+        {
+            // Marked as downloaded without a file; and one whose file was deleted
+            await context.Videos.Where(v => v.Title == "gamma").ExecuteUpdateAsync(s => s.SetProperty(v => v.FilePath, (string?)null));
+            await context.Videos.Where(v => v.Title == "epsilon")
+                .ExecuteUpdateAsync(s => s.SetProperty(v => v.FilePath, (string?)null).SetProperty(v => v.FileRemovedAt, DateTime.UtcNow));
+        }
+
+        (await TitlesAsync(new LibraryFilter { IsDownloaded = true })).Should().Equal("beta", "gamma");
+        (await TitlesAsync(new LibraryFilter { IsDownloaded = false })).Should().Equal("alpha", "delta", "epsilon");
+        (await TitlesAsync(new LibraryFilter { IsDownloaded = true, FavoritesOnly = true })).Should().Equal("beta");
+        (await TitlesAsync(new LibraryFilter { IsDownloaded = false, FavoritesOnly = true })).Should().BeEmpty();
+        (await TitlesAsync(new LibraryFilter { IsDownloaded = false, ChannelId = _channelId })).Should().Equal("alpha", "delta", "epsilon");
+    }
+
+    [Fact]
     public async Task ScopedViewCounts_MatchEveryViewWithinTheSourceAndSearch()
     {
         foreach (var scope in new[]

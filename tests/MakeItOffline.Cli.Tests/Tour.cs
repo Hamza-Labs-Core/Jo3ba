@@ -538,6 +538,8 @@ internal sealed class Tour(AppFixture app)
 
         await DoAsync("click", "button:Filters");
         await LookAsync();
+        await DoAsync("set", "#FilterDownloaded", "Downloaded");
+        await DoAsync("set", "#FilterDownloaded", "All videos");
         await DoAsync("type", "textbox:Uploader", "Even uploader");
         await DoAsync("click", "button:Apply");
         await DoAsync("click", "button:Save search…");

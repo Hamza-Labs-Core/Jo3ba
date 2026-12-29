@@ -200,6 +200,7 @@ public class SavedSearchServiceTests : IDisposable
             Status = MakeItOffline.Avalonia.Models.Data.DownloadStatus.Failed,
             WatchState = WatchStateFilter.Unwatched,
             SearchText = "title:\"long talk\" -music",
+            IsDownloaded = false,
             Uploader = "Even",
             MinDurationSeconds = 600,
             MaxDurationSeconds = 90_000,
