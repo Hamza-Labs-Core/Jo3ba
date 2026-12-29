@@ -5476,5 +5476,10 @@
   "CheckRoute.NoneLeft": "VPN：{0} 停止响应，且没有其他可用的连接。",
   "CheckRoute.SameServer": "VPN：{0} 停止响应；重新连接后从同一位置继续。",
   "CheckRoute.OtherConnection": "VPN：{0} 停止响应；正在通过 {1} 从同一位置继续。",
-  "Check.ListProgress": "正在读取列表：第 {0} 页，目前约 {1:N0} 个视频"
+  "Check.ListProgress": "正在读取列表：第 {0} 页，目前约 {1:N0} 个视频",
+  "Queue.SelectTip": "勾选后可同时处理多个下载",
+  "Queue.SelectFormat": "选择 {0}",
+  "Queue.SameSource": "同一频道或播放列表",
+  "Queue.SelectSource": "选择 {0} 的全部下载（{1}）",
+  "Queue.CancelSource": "取消 {0} 的全部下载（{1}）"
 }

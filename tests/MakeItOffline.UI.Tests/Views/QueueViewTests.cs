@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using FluentAssertions;
 using MakeItOffline.Avalonia.Models;
 using MakeItOffline.Avalonia.Services;
@@ -71,6 +72,30 @@ public class QueueViewTests : AvaloniaTestBase
         view.FindControl<Button>("AddUrlButton").Should().NotBeNull();
         view.FindControl<Button>("StartQueueButton").Should().NotBeNull();
         view.FindControl<ItemsControl>("QueueItemsControl").Should().NotBeNull();
+    }
+
+    [AvaloniaFact]
+    public void SelectionBar_ShouldShowWhileADownloadIsTicked()
+    {
+        var queueManager = Substitute.For<IDownloadQueueManager>();
+        var item = new DownloadItem { Url = "https://example.com/one", Title = "One", Status = DownloadStatus.Queued };
+        queueManager.QueueItems.Returns(new ObservableCollection<DownloadItem> { item });
+        queueManager.GetStatisticsAsync().Returns(new DownloadQueueStatistics());
+        var view = new QueueView { DataContext = new QueueViewModel(queueManager, Substitute.For<ILoggerService>(), Substitute.For<IBatchImportService>()) };
+        var window = new Window { Content = view, Width = 900, Height = 600 };
+        window.Show();
+        WaitForIdle();
+        var bar = view.GetVisualDescendants().OfType<WrapPanel>().Single(p => p.Name == "SelectionBar");
+        bar.IsVisible.Should().BeFalse();
+
+        var tick = view.GetVisualDescendants().OfType<CheckBox>().Single(c => c.DataContext == item);
+        tick.IsChecked = true;
+        WaitForIdle();
+
+        item.IsSelected.Should().BeTrue();
+        bar.IsVisible.Should().BeTrue();
+        bar.Children.OfType<Button>().Should().HaveCount(7).And.OnlyContain(b => b.Command != null && b.Content != null);
+        window.Close();
     }
 
     [AvaloniaFact]

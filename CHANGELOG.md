@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.58] - 2026-12-29
+
+### Added
+
+- Tick downloads in the Queue, or **Select all**, to pause, resume, retry, cancel, remove or move them together.
+- **Same channel or playlist** in a download's right-click menu selects or cancels all downloads of its channel or playlist.
+
+### Changed
+
+- The Library sorts by **Upload date** at first, so new videos come first whether they are downloaded or not. If yours
+  was sorted by newest download, it changes once; choose **Date downloaded** again and it stays. Playlists keep their
+  own order.
+- **All languages** with **Include auto-generated** saves the creator's subtitles and the auto-generated ones of the
+  spoken language. It asked YouTube for every machine translation before, more than a hundred files per video.
+
+### Fixed
+
+- With **Always simulate** on, auto-download and schedules fetch the details of each video once. Every check fetched them
+  all again before.
+- A watched livestream that was removed, made private or limited to members is no longer checked every few minutes for
+  ever: Jo3ba stops watching it after three hours.
+
 ## [1.0.0-beta.57] - 2026-12-28
 
 ### Fixed

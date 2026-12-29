@@ -5476,5 +5476,10 @@
   "CheckRoute.NoneLeft": "VPN：{0} 停止回應，且沒有其他可用的連線。",
   "CheckRoute.SameServer": "VPN：{0} 停止回應；重新連線後從同一位置繼續。",
   "CheckRoute.OtherConnection": "VPN：{0} 停止回應；正在透過 {1} 從同一位置繼續。",
-  "Check.ListProgress": "正在讀取清單：第 {0} 頁，目前約 {1:N0} 部影片"
+  "Check.ListProgress": "正在讀取清單：第 {0} 頁，目前約 {1:N0} 部影片",
+  "Queue.SelectTip": "勾選後可同時處理多個下載",
+  "Queue.SelectFormat": "選取 {0}",
+  "Queue.SameSource": "同一頻道或播放清單",
+  "Queue.SelectSource": "選取 {0} 的所有下載（{1}）",
+  "Queue.CancelSource": "取消 {0} 的所有下載（{1}）"
 }

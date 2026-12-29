@@ -5476,5 +5476,10 @@
   "CheckRoute.NoneLeft": "VPN: {0} antwortet nicht mehr, und keine andere Verbindung funktioniert.",
   "CheckRoute.SameServer": "VPN: {0} antwortet nicht mehr; weiter an derselben Stelle nach erneutem Verbinden.",
   "CheckRoute.OtherConnection": "VPN: {0} antwortet nicht mehr; weiter an derselben Stelle über {1}.",
-  "Check.ListProgress": "Liste wird gelesen: Seite {0}, bisher etwa {1:N0} Videos"
+  "Check.ListProgress": "Liste wird gelesen: Seite {0}, bisher etwa {1:N0} Videos",
+  "Queue.SelectTip": "Ankreuzen, um mehrere Downloads zusammen zu bearbeiten",
+  "Queue.SelectFormat": "{0} auswählen",
+  "Queue.SameSource": "Gleicher Kanal oder gleiche Playlist",
+  "Queue.SelectSource": "Alle von {0} auswählen ({1})",
+  "Queue.CancelSource": "Alle von {0} abbrechen ({1})"
 }

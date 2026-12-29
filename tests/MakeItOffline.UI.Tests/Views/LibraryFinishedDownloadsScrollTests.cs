@@ -76,7 +76,7 @@ public sealed class LibraryFinishedDownloadsScrollTests : IDisposable
     public async Task Rows_StayUnderTheEyes_AndTheNewOneShowsAtTheTop(bool gallery)
     {
         await AddAsync(1, 100);
-        var library = new LibraryViewModel(new VideoRepository(_factory), _factory, folderRepository: new FolderRepository(_factory)) { PageSize = 100 };
+        var library = new LibraryViewModel(new VideoRepository(_factory), _factory, folderRepository: new FolderRepository(_factory)) { PageSize = 100, SelectedSort = VideoSortBy.DateDownloaded };
         if (gallery)
             library.SetGridViewModeCommand.Execute(null);
         var view = new LibraryView { DataContext = library };
@@ -130,7 +130,7 @@ public sealed class LibraryFinishedDownloadsScrollTests : IDisposable
     private async Task WithViewAsync(bool gallery, Func<LibraryViewModel, LibraryView, Window, ItemsControl, Task> check)
     {
         await AddAsync(1, 100);
-        var library = new LibraryViewModel(new VideoRepository(_factory), _factory, folderRepository: new FolderRepository(_factory)) { PageSize = 100 };
+        var library = new LibraryViewModel(new VideoRepository(_factory), _factory, folderRepository: new FolderRepository(_factory)) { PageSize = 100, SelectedSort = VideoSortBy.DateDownloaded };
         library.GatherTime = TimeSpan.FromMilliseconds(20);
         if (gallery)
             library.SetGridViewModeCommand.Execute(null);

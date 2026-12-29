@@ -87,7 +87,39 @@ public partial class QueueView : UserControl
     // Opening is raised only for a right-click, Opened also when a command opens the menu
     private void DownloadMenu_Opening(object? sender, System.ComponentModel.CancelEventArgs e) => FillMirrors(sender);
 
-    private void DownloadMenu_Opened(object? sender, RoutedEventArgs e) => FillMirrors(sender);
+    private void DownloadMenu_Opened(object? sender, RoutedEventArgs e)
+    {
+        FillMirrors(sender);
+        _ = FillSourcesAsync(sender);
+    }
+
+    /// <summary>Same channel or playlist: a submenu that selects or cancels all of it; hidden for a video of neither.</summary>
+    private async Task FillSourcesAsync(object? sender)
+    {
+        if (sender is not ContextMenu { DataContext: DownloadItem item } menu ||
+            menu.Items.OfType<MenuItem>().FirstOrDefault(m => m.Name == "SourceMenu") is not { } sources ||
+            DataContext is not QueueViewModel viewModel)
+            return;
+        sources.IsVisible = false;
+        var found = await viewModel.GetSourcesOfAsync(item);
+        // The menu may be of another download by now
+        if (menu.DataContext != item)
+            return;
+        sources.ItemsSource = found.SelectMany(source => new[]
+        {
+            Entry(Loc.F("Queue.SelectSource", source.Name, source.Items.Count), true, () => viewModel.SelectSource(source)),
+            Entry(Loc.F("Queue.CancelSource", source.Name, source.ToCancel.Count), source.ToCancel.Count > 0, () => _ = viewModel.CancelSourceAsync(source))
+        }).ToList();
+        sources.IsVisible = found.Count > 0;
+    }
+
+    private static MenuItem Entry(string text, bool enabled, Action action)
+    {
+        // As a control, so that an underscore in a name is not taken for a shortcut
+        var entry = new MenuItem { Header = new TextBlock { Text = text }, IsEnabled = enabled };
+        entry.Click += (_, _) => action();
+        return entry;
+    }
 
     /// <summary>Open on: a submenu with every mirror of Settings; hidden when there is none.</summary>
     private void FillMirrors(object? sender)

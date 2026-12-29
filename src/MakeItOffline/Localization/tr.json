@@ -5476,5 +5476,10 @@
   "CheckRoute.NoneLeft": "VPN: {0} yanıt vermiyor ve çalışan başka bağlantı yok.",
   "CheckRoute.SameServer": "VPN: {0} yanıt vermiyor; yeniden bağlandıktan sonra aynı yerden devam ediliyor.",
   "CheckRoute.OtherConnection": "VPN: {0} yanıt vermiyor; {1} üzerinden aynı yerden devam ediliyor.",
-  "Check.ListProgress": "Liste okunuyor: sayfa {0}, şimdiye kadar yaklaşık {1:N0} video"
+  "Check.ListProgress": "Liste okunuyor: sayfa {0}, şimdiye kadar yaklaşık {1:N0} video",
+  "Queue.SelectTip": "Birden çok indirme üzerinde birlikte işlem yapmak için işaretleyin",
+  "Queue.SelectFormat": "{0} öğesini seç",
+  "Queue.SameSource": "Aynı kanal veya oynatma listesi",
+  "Queue.SelectSource": "{0} kaynağının tümünü seç ({1})",
+  "Queue.CancelSource": "{0} kaynağının tümünü iptal et ({1})"
 }

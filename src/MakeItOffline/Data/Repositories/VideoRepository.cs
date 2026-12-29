@@ -313,6 +313,33 @@ public partial class VideoRepository : IVideoRepository
         return source == null ? null : DescribeSource(source.Channel, source.Playlists);
     }
 
+    public async Task<IReadOnlyList<VideoSource>> GetSourcesOfUrlsAsync(
+        IReadOnlyCollection<string> urls, IReadOnlyCollection<Models.UnlistedSource> unlisted)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync();
+        var ofChannels = new List<(int Id, string Url)>();
+        var ofPlaylists = new List<(int Id, string Url)>();
+        foreach (var some in urls.Chunk(500))
+        {
+            ofChannels.AddRange((await context.Videos.AsNoTracking().Where(v => some.Contains(v.Url) && v.ChannelId != null)
+                .Select(v => new { Id = v.ChannelId!.Value, v.Url }).ToListAsync()).Select(v => (v.Id, v.Url)));
+            ofPlaylists.AddRange((await context.PlaylistVideos.AsNoTracking().Where(pv => some.Contains(pv.Video.Url))
+                .Select(pv => new { Id = pv.PlaylistId, pv.Video.Url }).ToListAsync()).Select(v => (v.Id, v.Url)));
+        }
+
+        var channels = ofChannels.ToLookup(v => v.Id, v => v.Url);
+        var playlists = ofPlaylists.ToLookup(v => v.Id, v => v.Url);
+        var channelIds = channels.Select(g => g.Key).Concat(unlisted.Select(u => u.ChannelId).OfType<int>()).Distinct().ToList();
+        var playlistIds = playlists.Select(g => g.Key).Concat(unlisted.Select(u => u.PlaylistId).OfType<int>()).Distinct().ToList();
+        var channelNames = await context.Channels.AsNoTracking().Where(c => channelIds.Contains(c.Id)).Select(c => new { c.Id, c.Name }).ToListAsync();
+        var playlistNames = await context.Playlists.AsNoTracking().Where(p => playlistIds.Contains(p.Id)).Select(p => new { p.Id, p.Name }).ToListAsync();
+        return channelNames.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(c => new VideoSource(true, c.Id, c.Name, channels[c.Id].ToHashSet(StringComparer.Ordinal)))
+            .Concat(playlistNames.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(p => new VideoSource(false, p.Id, p.Name, playlists[p.Id].ToHashSet(StringComparer.Ordinal))))
+            .ToList();
+    }
+
     public async Task<IReadOnlyList<LibraryMatch>> FindByVideoIdAsync(string videoId)
     {
         if (string.IsNullOrWhiteSpace(videoId))

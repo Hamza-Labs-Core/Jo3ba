@@ -58,6 +58,15 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
     /// <summary>How long after its start time a stream that has not started is still looked at that often.</summary>
     public static readonly TimeSpan NearStartFor = TimeSpan.FromMinutes(30);
 
+    /// <summary>
+    /// A stream whose page has said for this long that it was removed, is private or for members is no longer watched.
+    /// Not at once: a channel may hide a stream for a moment after it ends.
+    /// </summary>
+    public static readonly TimeSpan GoneLimit = TimeSpan.FromHours(3);
+
+    /// <summary>Since when each watched stream (by video ID) has been gone. Read and written inside a tick.</summary>
+    private readonly Dictionary<int, DateTime> _goneSince = [];
+
     private static readonly TimeSpan IdleStep = TimeSpan.FromSeconds(5);
 
     private readonly IVideoRepository _videos;
@@ -343,13 +352,18 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         }
         else
         {
+            var error = string.Join(" ", YtDlpOutput.GetErrors(fetched.ErrorOutput)).Trim();
+            if (await GaveUpOnGoneAsync(video, fetched.ErrorOutput, error, now, tick))
+                return;
+
             // The status stays as it was; the next tick tries again
             tick.Failed++;
-            var error = string.Join(" ", YtDlpOutput.GetErrors(fetched.ErrorOutput)).Trim();
             tick.Lines.Add($"  FAILED: {video.Title}: {error}");
             _logger.LogWarning("Livestream check could not read {Url} ({Status}): {Error}", video.Url, video.LiveStatus, error);
             return;
         }
+
+        _goneSince.Remove(video.Id);
 
         // A watched stream that no longer says it is one has ended
         if (status == VideoLiveStatus.NotLive && video.LiveStatus is VideoLiveStatus.Live or VideoLiveStatus.PostLive)
@@ -428,6 +442,31 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         tick.Queued += queued;
         tick.Lines.Add(queued > 0 ? $"  QUEUED: {video.Title}: it has aired" : $"  AIRED: {video.Title}: now an ordinary video, not downloaded by itself");
         _logger.LogInformation("Now an ordinary video, watching stops: {Url}, Queued={Queued}, Choice={Choice}", video.Url, queued, download);
+    }
+
+    /// <summary>
+    /// Stops watching a stream that is gone for good, which would otherwise be asked for every few minutes for ever. A
+    /// network failure, a rate limit or a login that is missing says nothing about the stream.
+    /// </summary>
+    private async Task<bool> GaveUpOnGoneAsync(Video video, string[]? output, string error, DateTime now, Tick tick)
+    {
+        var gone = DownloadService.ParseYtDlpError(output) is YtDlpErrorType.VideoUnavailable or YtDlpErrorType.ChannelUnavailable ||
+                   error.Contains("private video", StringComparison.OrdinalIgnoreCase) ||
+                   error.Contains("video is private", StringComparison.OrdinalIgnoreCase) ||
+                   error.Contains("members-only", StringComparison.OrdinalIgnoreCase) ||
+                   error.Contains("join this channel", StringComparison.OrdinalIgnoreCase);
+        if (!gone)
+            return false;
+
+        if (_goneSince.TryAdd(video.Id, now) || now - _goneSince[video.Id] < GoneLimit)
+            return false;
+
+        _goneSince.Remove(video.Id);
+        await SaveStatusAsync(video, video.LiveStatus == VideoLiveStatus.Upcoming ? VideoLiveStatus.NotLive : VideoLiveStatus.WasLive, null);
+        tick.GaveUp++;
+        tick.Lines.Add($"  GAVE UP: {video.Title}: {error}");
+        _logger.LogInformation("Stopped watching a stream that is gone for {Hours} hours: {Url}, Error={Error}", GoneLimit.TotalHours, video.Url, error);
+        return true;
     }
 
     private async Task StillUpcomingAsync(Video video, DateTime? startsAt, DateTime now, Tick tick)

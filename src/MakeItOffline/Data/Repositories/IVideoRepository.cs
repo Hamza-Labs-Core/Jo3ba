@@ -64,6 +64,9 @@ public sealed record LibraryDownloadDefaults(string? Source, string? Route, stri
     public string? SimulatingFolder { get; init; }
 }
 
+/// <summary>A channel or playlist with those of the asked addresses that are its videos.</summary>
+public sealed record VideoSource(bool IsChannel, int Id, string Name, IReadOnlySet<string> Urls);
+
 /// <summary>The channel or playlist of a download that gets no library row, with its download profile and defaults.</summary>
 public sealed record UnlistedSourceDetails(Channel? Channel, Playlist? Playlist, LibraryDownloadDefaults Defaults);
 
@@ -166,6 +169,12 @@ public interface IVideoRepository
     /// (for example "Channel: Speaker · Playlist: Lectures"), or null when it belongs to none or is not in the library.
     /// </summary>
     Task<string?> GetSourceAsync(string url);
+
+    /// <summary>
+    /// The channels, then the playlists, that the videos with these addresses belong to, and those named by
+    /// <paramref name="unlisted"/>, each group by name.
+    /// </summary>
+    Task<IReadOnlyList<VideoSource>> GetSourcesOfUrlsAsync(IReadOnlyCollection<string> urls, IReadOnlyCollection<Models.UnlistedSource> unlisted);
     Task<LibraryDownloadDefaults?> GetDownloadDefaultsAsync(string url);
 
     /// <summary>What a video about to be put in a library folder is downloaded with; null when the folder is gone.</summary>

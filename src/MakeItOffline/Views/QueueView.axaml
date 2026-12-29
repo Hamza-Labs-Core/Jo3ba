@@ -217,8 +217,23 @@
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>
+                                <!-- Actions on the ticked downloads -->
+                                <WrapPanel x:Name="SelectionBar" Orientation="Horizontal" Margin="0,2,16,2" IsVisible="{Binding HasSelection}">
+                                    <TextBlock Text="{Binding SelectedCount, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Library.SelectedFormat}"
+                                               FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <Button Classes="ToolbarButton" Command="{Binding PauseSelectedCommand}" Content="{DynamicResource Loc.Queue.Pause2}"/>
+                                    <Button Classes="ToolbarButton" Command="{Binding ResumeSelectedCommand}" Content="{DynamicResource Loc.Queue.Resume2}"/>
+                                    <Button Classes="ToolbarButton" Command="{Binding RetrySelectedCommand}" Content="{DynamicResource Loc.Queue.Retry2}"/>
+                                    <Button Classes="ToolbarButton" Command="{Binding MoveSelectedToTopCommand}" Content="{DynamicResource Loc.Queue.MoveToTop}"/>
+                                    <Button Classes="ToolbarButton" Command="{Binding CancelSelectedCommand}" Content="{DynamicResource Loc.Action.Cancel}"/>
+                                    <Button Classes="ToolbarButton Danger" Command="{Binding RemoveSelectedCommand}" Content="{DynamicResource Loc.Common.Remove}"/>
+                                    <Button Classes="ToolbarButton" Command="{Binding ClearSelectionCommand}" Content="{DynamicResource Loc.Subscriptions.SelectNone}"/>
+                                </WrapPanel>
                             <!-- How many downloads run at once -->
                             <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2,0,2" VerticalAlignment="Center">
+                                <Button x:Name="SelectAllDownloadsButton" Classes="ToolbarButton" Command="{Binding SelectAllDownloadsCommand}"
+                                        IsEnabled="{Binding QueueItems.Count}" Content="{DynamicResource Loc.Common.SelectAll2}"/>
                                 <TextBlock Text="{DynamicResource Loc.Queue.Concurrent}"
                                           FontSize="12"
                                           VerticalAlignment="Center"
@@ -242,11 +257,15 @@
                                         <Border Classes="Card" Padding="0" Margin="0,0,0,8" ClipToBounds="True">
                                             <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,10,0">
                                                 <!-- Status Stripe -->
-                                            <Border Grid.Column="0" Grid.RowSpan="2"
-                                                    Width="5"
-                                                    CornerRadius="7,0,0,7"
-                                                    Margin="0,0,14,0"
-                                                    Background="{Binding Status, Converter={StaticResource StatusToColorConverter}}"/>
+                                            <StackPanel Grid.Column="0" Grid.RowSpan="2" Orientation="Horizontal" Margin="0,0,8,0">
+                                                <Border Width="5"
+                                                        CornerRadius="7,0,0,7"
+                                                        Margin="0,0,8,0"
+                                                        Background="{Binding Status, Converter={StaticResource StatusToColorConverter}}"/>
+                                                <CheckBox IsChecked="{Binding IsSelected}" MinWidth="0" Padding="0" VerticalAlignment="Center"
+                                                          ToolTip.Tip="{DynamicResource Loc.Queue.SelectTip}"
+                                                          AutomationProperties.Name="{Binding ShownTitle, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=Queue.SelectFormat}"/>
+                                            </StackPanel>
 
                                             <!-- Title & URL Row -->
                                                 <StackPanel Grid.Column="1" Grid.Row="0" Margin="0,10,12,0" Spacing="3">
@@ -473,6 +492,7 @@
                                                              Command="{Binding #QueueItemsControl.((vm:QueueViewModel)DataContext).CancelCommand}"
                                                              CommandParameter="{Binding QueueId}"
                                                              IsVisible="{Binding CanCancel}"/>
+                                                    <MenuItem x:Name="SourceMenu" Header="{DynamicResource Loc.Queue.SameSource}" IsVisible="False"/>
                                                     <Separator IsVisible="{Binding HasLifecycleActions}" />
                                                     <MenuItem Header="{DynamicResource Loc.Queue.SetPriority}">
                                                         <MenuItem Header="{DynamicResource Loc.Queue.High}"

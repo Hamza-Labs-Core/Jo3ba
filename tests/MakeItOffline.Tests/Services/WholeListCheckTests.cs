@@ -83,6 +83,42 @@ public sealed class WholeListCheckTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true, Kind.Background, "source")]
+    [InlineData(true, Kind.Details, "source")]
+    [InlineData(true, Kind.Streaming, "source")]
+    [InlineData(false, Kind.Background, "source")]
+    [InlineData(false, Kind.Details, "source")]
+    [InlineData(false, Kind.Streaming, "source")]
+    [InlineData(true, Kind.Streaming, "folder")]
+    [InlineData(true, Kind.Streaming, "video")]
+    [InlineData(true, Kind.Streaming, "off")]
+    public async Task AlwaysSimulate_ShouldLeaveVideosWithDetailsAlone_SoThatNoCheckFetchesThemAgain(bool channel, Kind kind, string switchedOn)
+    {
+        _ids = [Id(1), Id(2)];
+        var id = await AddAsync(channel, wholeListRead: true);
+        await using (var context = _factory.CreateDbContext())
+        {
+            var folder = new Folder { Name = "Checked only", AlwaysSimulate = switchedOn == "folder" };
+            context.Folders.Add(folder);
+            await context.SaveChangesAsync();
+            if (channel)
+                await context.Channels.ExecuteUpdateAsync(u => u.SetProperty(c => c.AlwaysSimulate, switchedOn == "source").SetProperty(c => c.LibraryFolderId, folder.Id));
+            else
+                await context.Playlists.ExecuteUpdateAsync(u => u.SetProperty(p => p.AlwaysSimulate, switchedOn == "source"));
+        }
+
+        (await CheckAsync(channel, kind, id)).Should().HaveCount(2).And.OnlyContain(v => !v.SkipAutomaticDownload, "their details are to be fetched");
+
+        // What checking the first of them instead of downloading it leaves
+        await using (var context = _factory.CreateDbContext())
+            await context.Videos.Where(v => v.Url == Url(1)).ExecuteUpdateAsync(u => u
+                .SetProperty(v => v.UploadDate, new DateTime(2026, 5, 1)).SetProperty(v => v.AlwaysSimulate, switchedOn == "video"));
+
+        (await CheckAsync(channel, kind, id)).Where(v => v.SkipAutomaticDownload).Select(v => v.Url)
+            .Should().Equal(switchedOn == "off" ? [] : [Url(1)]);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task NewSource_HoldsNothing(bool channel)
@@ -283,7 +319,7 @@ public sealed class WholeListCheckTests : IDisposable
             Title = "Source",
             Entries = _ids.Select(id => new VideoData { ID = id, Title = id }).ToArray()
         }))
-    });
+    }, folderRepository: new FolderRepository(_factory));
 
     private async Task<int> AddAsync(bool channel, bool wholeListRead) => channel
         ? (await _channels.AddAsync(new Channel { Url = "https://www.youtube.com/@whole/videos", Name = "Source", IsSubscribed = true, AutoDownload = true, WholeListRead = wholeListRead })).Id

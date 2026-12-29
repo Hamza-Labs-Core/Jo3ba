@@ -136,6 +136,11 @@ public partial class DownloadItem : ShownObject
     /// <summary>The video whose old copy this download keeps right now.</summary>
     internal int? RedownloadedVideoId { get; set; }
 
+    /// <summary>Ticked in the Queue, for an action on several downloads. Not kept across restarts.</summary>
+    [ObservableProperty]
+    [property: System.Text.Json.Serialization.JsonIgnore]
+    private bool _isSelected;
+
     public bool CanShowInLibrary => !SkipLibrary && Status == DownloadStatus.Complete;
 
     /// <summary>

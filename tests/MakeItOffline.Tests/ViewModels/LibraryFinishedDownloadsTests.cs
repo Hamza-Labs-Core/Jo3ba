@@ -199,14 +199,21 @@ public sealed class LibraryFinishedDownloadsTests : IDisposable
     }
 
     [Theory]
-    [InlineData(VideoSortBy.UploadDate, VideoSortBy.UploadDate)]
-    [InlineData(VideoSortBy.Duration, VideoSortBy.PlaylistOrder)]
-    public async Task APlaylist_WithoutAChosenSort_IsSortedAsBefore(VideoSortBy library, VideoSortBy playlist)
+    [InlineData(VideoSortBy.UploadDate)]
+    [InlineData(VideoSortBy.Duration)]
+    public async Task APlaylist_WithoutAChosenSort_KeepsItsOwnOrder(VideoSortBy library)
     {
         var shown = await OpenAsync(new AppSettings { LibrarySort = library });
         shown.PlaylistFilter = new Playlist { Id = 5, Name = "List", Url = "https://example.com/list" };
-        shown.SelectedSort.Should().Be(playlist);
-        shown.SortDescending.Should().Be(playlist == library);
+        shown.SelectedSort.Should().Be(VideoSortBy.PlaylistOrder);
+        shown.SortDescending.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ANewLibrary_OpensByUploadDate_NewestFirst()
+    {
+        var library = await OpenAsync(new AppSettings());
+        (library.SelectedSort, library.SortDescending).Should().Be((VideoSortBy.UploadDate, true));
     }
 
     [Fact]
@@ -368,7 +375,7 @@ public sealed class LibraryFinishedDownloadsTests : IDisposable
     {
         await AddAsync(1, 5);
         await AddWaitingAsync(90);
-        var library = await OpenAsync();
+        var library = await OpenAsync(new AppSettings { LibrarySort = VideoSortBy.DateDownloaded });
         Shown(library).Should().Equal(5, 4, 3, 2, 1, 90);
         library.SelectedVideo = library.Videos[^1];
         library.SelectedVideos.Add(library.Videos[^1]);

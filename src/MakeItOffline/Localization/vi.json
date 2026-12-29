@@ -5476,5 +5476,10 @@
   "CheckRoute.NoneLeft": "VPN: {0} ngừng phản hồi và không có kết nối nào khác hoạt động.",
   "CheckRoute.SameServer": "VPN: {0} ngừng phản hồi; đang tiếp tục tại cùng vị trí sau khi kết nối lại.",
   "CheckRoute.OtherConnection": "VPN: {0} ngừng phản hồi; đang tiếp tục tại cùng vị trí qua {1}.",
-  "Check.ListProgress": "Đang đọc danh sách: trang {0}, đến nay khoảng {1:N0} video"
+  "Check.ListProgress": "Đang đọc danh sách: trang {0}, đến nay khoảng {1:N0} video",
+  "Queue.SelectTip": "Đánh dấu để thao tác trên nhiều lượt tải cùng lúc",
+  "Queue.SelectFormat": "Chọn {0}",
+  "Queue.SameSource": "Cùng kênh hoặc danh sách phát",
+  "Queue.SelectSource": "Chọn tất cả của {0} ({1})",
+  "Queue.CancelSource": "Hủy tất cả của {0} ({1})"
 }

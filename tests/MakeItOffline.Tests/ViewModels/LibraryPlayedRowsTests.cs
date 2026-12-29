@@ -57,7 +57,7 @@ public sealed class LibraryPlayedRowsTests : IDisposable
         }
 
         var library = new LibraryViewModel(new VideoRepository(_factory), _factory,
-            settings: new AppSettings { ContinuousScrollMode = continuous },
+            settings: new AppSettings { ContinuousScrollMode = continuous, LibrarySort = VideoSortBy.DateDownloaded },
             folderRepository: new FolderRepository(_factory), videoStateService: new VideoStateService(_factory));
         await TestWait.ForIdleAsync(library);
         library.PageSize = 50;

@@ -1653,7 +1653,7 @@ public partial class SubscriptionService : ISubscriptionService
 
                             if (files.FoundFirst(video.Id))
                             {
-                                newVideos.Add(files.Switches.ForQueue(video, channel.LibraryFolderId));
+                                newVideos.Add(files.Switches.ForQueue(video, channel));
                             }
 
                             if (isNew && StopsAtRunLimit(countFound, channel.Name, null) is { } reached)
@@ -1841,7 +1841,7 @@ public partial class SubscriptionService : ISubscriptionService
                 older.Found(processed - 1, video);
                 if (files.FoundFirst(video.Id))
                 {
-                    result.NewVideos.Add(files.Switches.ForQueue(video, channel.LibraryFolderId));
+                    result.NewVideos.Add(files.Switches.ForQueue(video, channel));
                 }
 
                 var label = LiveStatusText.CheckLabel(video.LiveStatus, video.LiveStartsAt) ?? (isNew ? "NEW" : "KNOWN");
@@ -2028,7 +2028,7 @@ public partial class SubscriptionService : ISubscriptionService
                 older.Found(processed - 1, video);
                 if (files.FoundFirst(video.Id))
                 {
-                    result.NewVideos.Add(files.Switches.ForQueue(video, channel.LibraryFolderId));
+                    result.NewVideos.Add(files.Switches.ForQueue(video, channel));
                 }
 
                 var label = LiveStatusText.CheckLabel(video.LiveStatus, video.LiveStartsAt) ?? (isNew ? "NEW" : "KNOWN");
@@ -2209,7 +2209,7 @@ public partial class SubscriptionService : ISubscriptionService
 
                         if (isNewVideo && files.FoundFirst(video.Id))
                         {
-                            newVideos.Add(files.Switches.ForQueue(video, playlist.LibraryFolderId));
+                            newVideos.Add(files.Switches.ForQueue(video, playlist));
                         }
 
                         if (StopsPlaylistCheck(limit, video, entry, isDownloaded, existingVideo != null, playlist, null))
@@ -2415,7 +2415,7 @@ public partial class SubscriptionService : ISubscriptionService
 
                 if (isNewVideo && files.FoundFirst(video.Id))
                 {
-                    result.NewVideos.Add(files.Switches.ForQueue(video, playlist.LibraryFolderId));
+                    result.NewVideos.Add(files.Switches.ForQueue(video, playlist));
                 }
 
                 if (StopsPlaylistCheck(limit, video, entry, isDownloaded, existingVideo != null, playlist, result.ToolOutput.Add))
@@ -2627,7 +2627,7 @@ public partial class SubscriptionService : ISubscriptionService
 
                 if (isNewVideo && files.FoundFirst(video.Id))
                 {
-                    result.NewVideos.Add(files.Switches.ForQueue(video, playlist.LibraryFolderId));
+                    result.NewVideos.Add(files.Switches.ForQueue(video, playlist));
                 }
 
                 if (StopsPlaylistCheck(limit, video, entry, isDownloaded, existingVideo != null, playlist, Log))
@@ -2945,7 +2945,7 @@ public partial class SubscriptionService : ISubscriptionService
                     video, channel?.IsFavorite ?? playlist!.IsFavorite, channel != null ? channel.LibraryFolderId : playlist!.LibraryFolderId));
                 if (playlist != null)
                     await _playlistRepository.AddVideosAsync(playlist.Id, [video.Id]);
-                newVideos.Add(files.Switches.ForQueue(video, channel != null ? channel.LibraryFolderId : playlist!.LibraryFolderId));
+                newVideos.Add(channel != null ? files.Switches.ForQueue(video, channel) : files.Switches.ForQueue(video, playlist!));
                 pictures.Add((video, found.Data));
                 added++;
                 log?.Invoke($"  {LiveStatusText.CheckLabel(video.LiveStatus, video.LiveStartsAt)}: {video.Title} (from the feed)");

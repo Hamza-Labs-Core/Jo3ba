@@ -1225,9 +1225,17 @@ internal sealed class Tour(AppFixture app)
         await AddAsync("tour0000091");
         await DoAsync("wait", $"{Items} >> row:tour0000091 >> Show in library", "--timeout", "60");
         await LookAsync();
+        // Its menu lists its channel, which ticks the channel's downloads and shows the actions on the ticked ones
+        await app.SeedChannelOfVideoAsync("https://www.youtube.com/watch?v=tour0000091", "Tour queue channel");
         await DoAsync("contextmenu", $"{Items} >> row:tour0000091");
+        await DoAsync("wait", "menuitem:Same channel or playlist", "--timeout", "30");
         await LookAsync();
-        await DoAsync("press", "Escape");
+        await DoAsync("click", "menuitem:Same channel or playlist");
+        await DoAsync("click", "menuitem:Select all of Tour queue channel (1)");
+        await DoAsync("wait", "#SelectionBar >> button:Select none", "--timeout", "30");
+        await LookAsync();
+        await DoAsync("click", "#SelectionBar >> button:Select none");
+        await DoAsync("wait", "#SelectionBar", "--gone");
         await DoAsync("click", $"{Items} >> row:tour0000091 >> Show in folder");
         await DoAsync("click", $"{Items} >> row:tour0000091 >> Show in library");
         await DoAsync("open", "queue");
