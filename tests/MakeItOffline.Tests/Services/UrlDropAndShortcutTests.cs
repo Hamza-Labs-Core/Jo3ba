@@ -26,6 +26,13 @@ public sealed class UrlDropAndShortcutTests : IDisposable
     }
 
     [Fact]
+    public void ExtractAll_ShouldKeepVideosWhoseIdsDifferOnlyInCapitals()
+    {
+        UrlDropParser.ExtractAll("https://youtu.be/aBcDeFgHiJk https://youtu.be/AbCdEfGhIjK https://youtu.be/aBcDeFgHiJk", null)
+            .Should().Equal("https://youtu.be/aBcDeFgHiJk", "https://youtu.be/AbCdEfGhIjK");
+    }
+
+    [Fact]
     public void ExtractFromText_ExtractsDeduplicatedHttpUrls_AndStripsTrailingPunctuation()
     {
         var text = """

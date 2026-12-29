@@ -143,7 +143,7 @@ public partial class DuplicatesViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsNotBusy))]
-    [NotifyCanExecuteChangedFor(nameof(FindCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FindCommand), nameof(RemoveNotDownloadedCommand), nameof(ConfirmRemoveNotDownloadedCommand))]
     private bool _isBusy;
 
     [ObservableProperty]
@@ -160,6 +160,77 @@ public partial class DuplicatesViewModel : ViewModelBase
     private DuplicateVideoRow? _pendingDelete;
 
     public bool IsNotBusy => !IsBusy;
+
+    /// <summary>The question before the copies that are not downloaded are removed.</summary>
+    [ObservableProperty]
+    private bool _isConfirmingNotDownloaded;
+
+    /// <summary>Copies without a file, each with a copy that has one. Marked copies are left to the user.</summary>
+    private List<(DuplicateVideoRow Copy, DuplicateVideoRow Kept)> NotDownloadedCopies() => Groups
+        .Select(g => (g.Videos, Kept: g.Videos.FirstOrDefault(v => v.IsOnDisk) ?? g.Videos.FirstOrDefault(v => v.CanPlay)))
+        .Where(g => g.Kept != null)
+        .SelectMany(g => g.Videos.Where(v => v.IsNotDownloaded && !v.Video.IsMarked).Select(v => (v, g.Kept!)))
+        .ToList();
+
+    public bool HasNotDownloadedCopies => NotDownloadedCopies().Count > 0;
+
+    public string RemoveNotDownloadedLabel => Loc.F("Duplicates.RemoveNotDownloaded", NotDownloadedCopies().Count);
+
+    public string RemoveNotDownloadedQuestion => Loc.F("Duplicates.RemoveNotDownloadedQuestion", NotDownloadedCopies().Count);
+
+    private void NotDownloadedCopiesChanged()
+    {
+        IsConfirmingNotDownloaded = false;
+        OnPropertyChanged(nameof(HasNotDownloadedCopies));
+        OnPropertyChanged(nameof(RemoveNotDownloadedLabel));
+        OnPropertyChanged(nameof(RemoveNotDownloadedQuestion));
+    }
+
+    [RelayCommand(CanExecute = nameof(IsNotBusy))]
+    private void RemoveNotDownloaded()
+    {
+        PendingDelete = null;
+        IsConfirmingNotDownloaded = true;
+    }
+
+    [RelayCommand]
+    private void CancelRemoveNotDownloaded() => IsConfirmingNotDownloaded = false;
+
+    [RelayCommand(CanExecute = nameof(IsNotBusy))]
+    private async Task ConfirmRemoveNotDownloadedAsync()
+    {
+        IsConfirmingNotDownloaded = false;
+        var copies = NotDownloadedCopies();
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "RemoveDuplicatesNotDownloaded", copies.Count });
+        IsBusy = true;
+        ProgressText = Loc.T("Library.RemovingVideosStatus");
+        try
+        {
+            var result = await _finder.RemoveNotDownloadedAsync(copies.Select(c => (c.Copy.Video.Id, c.Kept.Video.Id)).ToList());
+            var gone = result.RemovedIds.ToHashSet();
+            foreach (var group in Groups.ToList())
+            {
+                foreach (var row in group.Videos.Where(v => gone.Contains(v.Video.Id)).ToList())
+                    group.Videos.Remove(row);
+                if (group.Videos.Count < 2)
+                    Groups.Remove(group);
+            }
+
+            RebuildDisplayItems();
+            StatusText = Loc.Join(" ", new[] { Loc.F("Duplicates.RemovedNotDownloaded", gone.Count) }.Concat(result.Problems));
+            LibraryChanged?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not remove the duplicates that are not downloaded");
+            StatusText = Loc.F("Duplicates.CouldNotRemove", Loc.F("Duplicates.CopiesFormat", copies.Count), ex.Message);
+        }
+        finally
+        {
+            IsBusy = false;
+            ProgressText = null;
+        }
+    }
 
     public bool HasStatus => !string.IsNullOrEmpty(StatusText);
 
@@ -179,6 +250,7 @@ public partial class DuplicatesViewModel : ViewModelBase
             _diskCheckCts?.Cancel();
             foreach (var row in Groups.SelectMany(g => g.Videos))
                 row.FileExistsOnDisk = null;
+            NotDownloadedCopiesChanged();
             return;
         }
 
@@ -210,6 +282,7 @@ public partial class DuplicatesViewModel : ViewModelBase
 
             foreach (var (row, exists) in results)
                 row.FileExistsOnDisk = exists;
+            NotDownloadedCopiesChanged();
         }
         catch (OperationCanceledException)
         {
@@ -229,6 +302,8 @@ public partial class DuplicatesViewModel : ViewModelBase
             foreach (var video in group.Videos)
                 DisplayItems.Add(video);
         }
+
+        NotDownloadedCopiesChanged();
     }
 
     public Task<Video?> LoadVideoForPlaybackAsync(DuplicateVideoRow? row) =>

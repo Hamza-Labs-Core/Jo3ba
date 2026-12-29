@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MakeItOffline.Avalonia.Services;
 
-/// <summary>A library video in a group of duplicates.</summary>
+/// <summary>A library video in a group of duplicates; marked when it is a favourite, bookmarked or to watch later.</summary>
 public sealed record DuplicateVideo(
     int Id,
     string Title,
@@ -17,7 +17,8 @@ public sealed record DuplicateVideo(
     string? Channel,
     string? FilePath,
     long? SizeBytes,
-    bool? FileExistsOnDisk = null)
+    bool? FileExistsOnDisk = null,
+    bool IsMarked = false)
 {
     public string? Folder => string.IsNullOrEmpty(FilePath) ? null : Path.GetDirectoryName(FilePath);
 }
@@ -81,7 +82,7 @@ public sealed class LibraryDuplicateFinder
         _logger.LogInformation("Finding duplicate videos: CompareFiles={CompareFiles}, CheckFilesExist={CheckFilesExist}", compareFiles, checkFilesExist);
         await using var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var rows = await context.Videos.AsNoTracking()
-            .Select(v => new { v.Id, v.Title, v.Url, v.FilePath, v.FileHash, v.FileSizeBytes, Channel = v.Channel != null ? v.Channel.Name : null })
+            .Select(v => new { v.Id, v.Title, v.Url, v.FilePath, v.FileHash, v.FileSizeBytes, IsMarked = v.IsFavorite || v.IsBookmarked || v.IsWatchLater, Channel = v.Channel != null ? v.Channel.Name : null })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -100,7 +101,7 @@ public sealed class LibraryDuplicateFinder
                 bool? exists = checkFilesExist
                     ? (!string.IsNullOrEmpty(x.Row.FilePath) && File.Exists(x.Row.FilePath))
                     : null;
-                return new DuplicateVideo(x.Row.Id, x.Row.Title, x.Row.Url, x.Row.Channel, x.Row.FilePath, x.Row.FileSizeBytes, exists);
+                return new DuplicateVideo(x.Row.Id, x.Row.Title, x.Row.Url, x.Row.Channel, x.Row.FilePath, x.Row.FileSizeBytes, exists, x.Row.IsMarked);
             }).ToList();
             groups.Add(new DuplicateGroup($"Same video ({group.Key})", videos));
         }
@@ -181,6 +182,56 @@ public sealed class LibraryDuplicateFinder
     /// </summary>
     public Task<VideoRemovalResult> RemoveAsync(int videoId, bool deleteFiles, CancellationToken cancellationToken = default) =>
         _remover.RemoveAsync([videoId], deleteFiles, cancellationToken: cancellationToken);
+
+    /// <summary>
+    /// Like Tartube's Tidy: removes copies that are not downloaded when another copy is, and deletes no file. Each pair is
+    /// looked at again first: the copy must still have no file and no mark, and the kept one's file must be on the disk.
+    /// The kept copy takes the removed one's places in playlists.
+    /// </summary>
+    /// <returns>The videos that were removed, and what went wrong.</returns>
+    public Task<VideoRemovalResult> RemoveNotDownloadedAsync(IReadOnlyCollection<(int Copy, int Kept)> pairs, CancellationToken cancellationToken = default) =>
+        Task.Run(async () =>
+        {
+            var remove = new List<int>();
+            await using (var context = await _contextFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false))
+            {
+                foreach (var some in pairs.Chunk(200))
+                {
+                    var ids = some.SelectMany(p => new[] { p.Copy, p.Kept }).Distinct().ToList();
+                    var videos = await context.Videos.AsNoTracking().Where(v => ids.Contains(v.Id))
+                        .Select(v => new { v.Id, v.FilePath, IsMarked = v.IsFavorite || v.IsBookmarked || v.IsWatchLater })
+                        .ToDictionaryAsync(v => v.Id, cancellationToken).ConfigureAwait(false);
+                    var going = some.Where(p => p.Copy != p.Kept &&
+                        videos.TryGetValue(p.Copy, out var copy) && string.IsNullOrEmpty(copy.FilePath) && !copy.IsMarked &&
+                        videos.TryGetValue(p.Kept, out var kept) && File.Exists(kept.FilePath)).ToDictionary(p => p.Copy, p => p.Kept);
+                    var copies = going.Keys.ToList();
+                    var keptIds = going.Values.Distinct().ToList();
+                    var there = (await context.PlaylistVideos.AsNoTracking().Where(p => keptIds.Contains(p.VideoId))
+                        .Select(p => new { p.PlaylistId, p.VideoId }).ToListAsync(cancellationToken).ConfigureAwait(false))
+                        .Select(p => (p.PlaylistId, p.VideoId)).ToHashSet();
+                    foreach (var place in await context.PlaylistVideos.AsNoTracking().Where(p => copies.Contains(p.VideoId))
+                                 .ToListAsync(cancellationToken).ConfigureAwait(false))
+                    {
+                        if (there.Add((place.PlaylistId, going[place.VideoId])))
+                            context.PlaylistVideos.Add(new Models.Data.PlaylistVideo
+                            {
+                                Playlist = null!,
+                                Video = null!,
+                                PlaylistId = place.PlaylistId,
+                                VideoId = going[place.VideoId],
+                                Position = place.Position,
+                                AddedAt = place.AddedAt
+                            });
+                    }
+
+                    await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                    remove.AddRange(copies);
+                }
+            }
+
+            _logger.LogInformation("Removing {Count} of {Asked} duplicates that are not downloaded", remove.Count, pairs.Count);
+            return await _remover.RemoveAsync(remove, deleteFiles: false, cancellationToken: cancellationToken).ConfigureAwait(false);
+        }, cancellationToken);
 
     /// <summary>What removing this video with its files would delete, and how many files another video keeps.</summary>
     public Task<VideoFilesPlan> PlanRemovalAsync(int videoId, CancellationToken cancellationToken = default) =>

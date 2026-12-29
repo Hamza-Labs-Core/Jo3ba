@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.63] - 2026-12-29
+
+### Added
+
+- **Find Duplicates → Remove copies that are not downloaded** clears them all at once when another copy is on the disk,
+  like Tartube's Tidy. It asks first, deletes no files, and keeps the copies you marked.
+
+### Fixed
+
+- Links dropped together whose video IDs differ only in capital letters are no longer taken for the same video.
+
 ## [1.0.0-beta.62] - 2026-12-29
 
 ### Added

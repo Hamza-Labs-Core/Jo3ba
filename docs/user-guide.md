@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.62.
+This guide covers Jo3ba 1.0.0-beta.63.
 
 ## Contents
 
@@ -741,7 +741,8 @@ The **Tools** menu in the Library header has:
     file or move it out of the scanned folders.
 - **Find Duplicates**: lists videos that are in the library more than once, by video ID and optionally by file
   contents. **Check if files exist on disk** shows which copies are on disk. Removing a duplicate keeps its file
-  unless you tick **Also delete files**, which asks first.
+  unless you tick **Also delete files**, which asks first. **Remove copies that are not downloaded** clears every copy
+  without a file at once when another copy is on the disk. Copies you marked as favorite, bookmarked or to watch later stay.
 - **Tidy files…**: checks the downloaded videos and tidies the files saved with them, like Tartube's Tidy up files.
   It looks for files that cannot be played (with ffprobe, slower), videos whose file is gone, and missing thumbnails
   and `.info.json` files, and it can delete thumbnails, descriptions and info files, or move them into or out of the

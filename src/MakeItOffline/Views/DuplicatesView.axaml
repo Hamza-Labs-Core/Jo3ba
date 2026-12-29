@@ -53,6 +53,8 @@
                 <Button Content="{DynamicResource Loc.Duplicates.FindDuplicates}" Command="{Binding FindCommand}" Classes="PrimaryButton" Padding="12,4"/>
                 <Button Content="{DynamicResource Loc.Queue.Stop}" Command="{Binding CancelFindCommand}" IsVisible="{Binding IsBusy}"
                         AutomationProperties.Name="{DynamicResource Loc.Duplicates.StopLookingForDuplicates}" Padding="12,4"/>
+                <Button Content="{Binding RemoveNotDownloadedLabel}" Command="{Binding RemoveNotDownloadedCommand}"
+                        IsVisible="{Binding HasNotDownloadedCopies}" Padding="12,4"/>
                 <TextBlock Text="{Binding ProgressText}" VerticalAlignment="Center" FontSize="12"
                            Foreground="{DynamicResource TextSecondaryBrush}"/>
             </StackPanel>
@@ -189,6 +191,16 @@
                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                     <Button Content="{DynamicResource Loc.Duplicates.KeepTheFiles}" Command="{Binding CancelDeleteCommand}" Padding="12,4"/>
                     <Button Content="{DynamicResource Loc.Duplicates.DeleteFiles}" Command="{Binding ConfirmDeleteCommand}" Classes="Danger" Padding="12,4"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="3" Classes="CardCompact" Margin="0,8,0,0" IsVisible="{Binding IsConfirmingNotDownloaded}">
+            <StackPanel Spacing="8">
+                <TextBlock Text="{Binding RemoveNotDownloadedQuestion}" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <Button Content="{DynamicResource Loc.Action.Cancel}" Command="{Binding CancelRemoveNotDownloadedCommand}" Padding="12,4"/>
+                    <Button Content="{DynamicResource Loc.Common.Remove}" Command="{Binding ConfirmRemoveNotDownloadedCommand}" Classes="Danger" Padding="12,4"/>
                 </StackPanel>
             </StackPanel>
         </Border>
