@@ -31,7 +31,7 @@ public partial class SubscriptionService
     {
         if (!await StartReadingAsync(playlist.ReadList, ListOf(playlist), playlist.LastChecked, _playlistRepository.SetReadListAsync, playlist.Id, playlist.Name))
             return new KnownVideoLimit(0);
-        var limit = _settings.StopPlaylistCheckAfterKnownVideos ? _settings.StopCheckAfterKnownVideos : 0;
+        var limit = _settings.StopPlaylistCheckAfterKnownVideos && !WholeListChecks.IsOn ? _settings.StopCheckAfterKnownVideos : 0;
         return new KnownVideoLimit(limit, null, await FindStopsAsync(playlist.DownloadProfile, limit, null, playlist.Id));
     }
 

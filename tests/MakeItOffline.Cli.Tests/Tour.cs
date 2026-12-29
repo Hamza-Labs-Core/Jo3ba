@@ -1747,6 +1747,17 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("click", $"row:{AppFixture.SeededSchedule} >> Edit schedule");
         await LookAsync();
         await DoAsync("click", "button:Cancel schedule");
+        // From a channel's menu the form also offers the schedules there are
+        await DoAsync("click", "tab:Channels");
+        await DoAsync("set", "Toggle List/Grid view", "off");
+        await DoAsync("click", "+ Add");
+        await DoAsync("type", "textbox:URL", "https://www.youtube.com/@tourschedule");
+        await DoAsync("click", "button:Add Subscription");
+        await DoAsync("wait", "row:Fake tourschedule");
+        await DoAsync("menu", "row:Fake tourschedule >> More actions for Fake tourschedule", "Schedule checks…");
+        await DoAsync("wait", "button:Add to this schedule");
+        await LookAsync();
+        await DoAsync("click", "button:Cancel schedule");
         await DoAsync("click", $"row:{AppFixture.SeededSchedule} >> Delete schedule");
         await LookAsync();
         await DoAsync("click", "button:Keep schedule");

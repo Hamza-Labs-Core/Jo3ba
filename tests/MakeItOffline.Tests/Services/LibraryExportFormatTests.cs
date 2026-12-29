@@ -233,6 +233,7 @@ public sealed class LibraryExportFormatTests : IDisposable
                 MaxDownloadsAtOnce = 2,
                 SkipWhenBusy = true,
                 Exclusive = true,
+                ReadWholeList = true,
                 NextRunTime = DateTime.UtcNow.AddDays(1)
             });
             context.ScheduledDownloads.Add(new ScheduledDownload
@@ -275,7 +276,8 @@ public sealed class LibraryExportFormatTests : IDisposable
             SpeedLimitKbps = (int?)750,
             MaxDownloadsAtOnce = (int?)2,
             SkipWhenBusy = true,
-            Exclusive = true
+            Exclusive = true,
+            ReadWholeList = true
         }, o => o.ExcludingMissingMembers());
         ofFolder.ChosenFolders.Should().Equal((await target.Folders.SingleAsync(f => f.ParentFolderId != null)).Id);
 

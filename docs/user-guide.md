@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.65.
+This guide covers Jo3ba 1.0.0-beta.66.
 
 ## Contents
 
@@ -495,7 +495,7 @@ schedules and takes nothing out of them.
 
 A library folder's menu also has **Details…** (its counts, size and length, newest videos, download history and the
 errors and warnings of the last checks of its channels and playlists, its subfolders included), **Schedule checks…**
-(a new schedule for the channels and playlists in it) and **Hide folder**. A hidden folder and its subfolders leave
+(a new schedule for the channels and playlists in it, or one you already have) and **Hide folder**. A hidden folder and its subfolders leave
 the tree; their videos stay in the library. **Show hidden folders** under the tree shows them all again.
 
 **Mark the folder's own videos as** and **Remove the folder's own videos…** work on the videos put in the folder itself,
@@ -1027,9 +1027,13 @@ downloading" and "Don't add videos to the database".
   speed limit (instead of the one in Settings → Network), how many run at once, and a **Priority**. Schedules due
   together run highest priority first, and their downloads go ahead in the queue. **Wait while downloads are
   running** starts a run only once no downloads run or wait; the schedule's last result says that it waits. **Run alone**
-  runs before the other schedules that are due at the same time, which start when its checks are done.
+  runs before the other schedules that are due at the same time, which start when its checks are done. **Read whole lists**
+  makes its checks ignore **Stop checking a channel after known videos**, for example for one full check a week.
 - **Advanced → Quit Jo3ba when this run finishes** closes Jo3ba once the run is over and nothing else is
   downloading. A notice gives you 30 seconds to click **Stay open**. Jo3ba never shuts down the computer.
+
+**Schedule checks…** in the menu of a channel, playlist or library folder opens this form for it. There you can also add
+it to a schedule you already have.
 
 Each schedule has an on/off switch, **Run now**, edit and delete. A schedule missed while the app was closed runs
 once when the app starts.

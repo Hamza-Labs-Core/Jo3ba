@@ -241,6 +241,10 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
     [ObservableProperty]
     private bool _exclusive;
 
+    /// <summary>Advanced > Limits: its checks do not stop after known videos.</summary>
+    [ObservableProperty]
+    private bool _readWholeList;
+
     /// <summary>Advanced: quit Jo3ba when a run has finished (its checks and downloads).</summary>
     [ObservableProperty]
     private bool _quitWhenFinished;
@@ -484,6 +488,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
 
         choice.IsChosen = true;
         NewScheduleName = Loc.F("ScheduledDownload.Check", channel.Name);
+        OfferExistingSchedules(choice);
     }
 
     /// <summary>Opens the form to add a schedule for this playlist.</summary>
@@ -527,6 +532,70 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
 
         choice.IsChosen = true;
         NewScheduleName = Loc.F("ScheduledDownload.Check", target.Name);
+        OfferExistingSchedules(choice);
+    }
+
+    // ===== Adding to a schedule there is =====
+
+    /// <summary>What the form was opened for from a menu; null when it was not.</summary>
+    private ScheduleTargetChoice? _openedFor;
+
+    /// <summary>The schedules that do not check it yet; those that check everything or a URL are left out.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAddToExisting))]
+    private IReadOnlyList<FormChoice<ScheduledDownload>> _existingSchedules = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddToExistingCommand))]
+    private FormChoice<ScheduledDownload>? _selectedExistingSchedule;
+
+    public bool CanAddToExisting => ExistingSchedules.Count > 0;
+
+    private void OfferExistingSchedules(ScheduleTargetChoice target)
+    {
+        _openedFor = target;
+        ExistingSchedules = Schedules
+            .Where(s => s.EffectiveTargetKind == ScheduleTargetKind.Chosen && !Checks(s, target))
+            .OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Select(s => new FormChoice<ScheduledDownload>(s, Loc.F("Common.KindAndName", s.Name, s.Description)))
+            .ToList();
+    }
+
+    private static bool Checks(ScheduledDownload schedule, ScheduleTargetChoice target) => target.FolderId is int folder
+        ? schedule.ChosenFolders.Contains(folder)
+        : schedule.ChosenTargets.Contains((target.ChannelId, target.PlaylistId));
+
+    private bool HasExistingSchedule => SelectedExistingSchedule != null;
+
+    /// <summary>Adds what the form was opened for to the chosen schedule, instead of making a new one.</summary>
+    [RelayCommand(CanExecute = nameof(HasExistingSchedule))]
+    private async Task AddToExistingAsync()
+    {
+        if (_openedFor is not { } target || SelectedExistingSchedule?.Value is not { } schedule)
+            return;
+
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick,
+            new { Action = "AddToSchedule", ScheduleId = schedule.Id, ScheduleName = schedule.Name, Target = target.Label });
+        try
+        {
+            var added = await _schedulerService.AddTargetAsync(schedule.Id,
+                new ScheduledDownloadTarget { ChannelId = target.ChannelId, PlaylistId = target.PlaylistId, FolderId = target.FolderId });
+            await LoadSchedulesAsync();
+            if (!added)
+            {
+                ValidationMessage = Loc.Text($"{schedule.Name}: {Loc.T("Schedules.NoLongerExists")}");
+                OfferExistingSchedules(target);
+                return;
+            }
+
+            CloseForm();
+            RunResult = Loc.F("ScheduledDownload.AddedTo", target.Name, schedule.Name);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error adding to schedule: {ScheduleName}", schedule.Name);
+            ValidationMessage = Loc.F("DownloadRules.CouldNotSave", ex.Message);
+        }
     }
 
     [RelayCommand]
@@ -580,6 +649,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         SelectedPriority = Priorities.FirstOrDefault(p => p.Value == schedule.Priority) ?? Priorities[0];
         SkipWhenBusy = schedule.SkipWhenBusy;
         Exclusive = schedule.Exclusive;
+        ReadWholeList = schedule.ReadWholeList;
         if (schedule.ScheduleType != ScheduleType.AtStartup)
         {
             var local = schedule.LocalNextRunTime;
@@ -591,6 +661,9 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
     private void OpenForm(ScheduledDownload? editing)
     {
         EditingSchedule = editing;
+        _openedFor = null;
+        ExistingSchedules = [];
+        SelectedExistingSchedule = null;
         var inAnHour = DateTime.Now.AddHours(1);
         NewScheduleName = string.Empty;
         foreach (var choice in TargetChoices)
@@ -616,6 +689,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         SelectedPriority = Priorities[0];
         SkipWhenBusy = false;
         Exclusive = false;
+        ReadWholeList = false;
         NewScheduleDate = new DateTimeOffset(inAnHour.Date);
         NewScheduleTime = new TimeSpan(inAnHour.Hour, 0, 0);
         UseCronExpression = false;
@@ -751,7 +825,8 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
             MaxDownloadsAtOnce,
             Priority = SelectedPriority.Value,
             SkipWhenBusy,
-            Exclusive
+            Exclusive,
+            ReadWholeList
         });
 
         var problem = Validate(DateTime.UtcNow, out var nextRun);
@@ -793,6 +868,7 @@ public partial class ScheduledDownloadViewModel : ViewModelBase
         schedule.Priority = SelectedPriority.Value;
         schedule.SkipWhenBusy = SkipWhenBusy;
         schedule.Exclusive = Exclusive;
+        schedule.ReadWholeList = ReadWholeList;
         schedule.StartDelayMinutes = schedule.ScheduleType == ScheduleType.AtStartup
             ? (int)Math.Clamp(Math.Round(StartDelayMinutes ?? 0), 0, 1440)
             : 0;

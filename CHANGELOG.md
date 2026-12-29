@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.66] - 2026-12-29
+
+### Added
+
+- **Schedule checks…** in the menu of a channel, playlist or library folder can add it to a schedule you already have, as
+  in Tartube, instead of only making a new one.
+- **Schedule → Advanced → Limits → Read whole lists**: that schedule's checks ignore "Stop checking a channel after known
+  videos", for example for one full check a week.
+
 ## [1.0.0-beta.65] - 2026-12-29
 
 ### Added

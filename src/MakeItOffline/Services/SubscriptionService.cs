@@ -568,9 +568,9 @@ public partial class SubscriptionService : ISubscriptionService
     /// The "stop after N known videos" limit a check of <paramref name="channel"/> uses: the setting, off when its
     /// items come in another order (<see cref="PlaylistOrders.KnownVideoLimit"/>) or it reads an item list
     /// (<see cref="PlaylistRange.KnownVideoLimit"/>), and off while removed videos are looked for, since every listed
-    /// video then gets its place in the list.
+    /// video then gets its place in the list. Off too for a schedule that reads whole lists.
     /// </summary>
-    internal int KnownVideoLimitFor(Channel channel) => _settings.TrackRemovedVideos
+    internal int KnownVideoLimitFor(Channel channel) => _settings.TrackRemovedVideos || WholeListChecks.IsOn
         ? 0
         : PlaylistRange.For(channel).KnownVideoLimit(PlaylistOrders.KnownVideoLimit(_settings.StopCheckAfterKnownVideos, PlaylistOrders.For(channel)));
 
@@ -582,7 +582,7 @@ public partial class SubscriptionService : ISubscriptionService
     /// Said once in a playlist check's output when the known-videos limit is on: whether it is used for playlists
     /// too (Settings → Subscriptions), since most playlists are not newest first.
     /// </summary>
-    private string? PlaylistLimitNote() => _settings.StopCheckAfterKnownVideos <= 0
+    private string? PlaylistLimitNote() => _settings.StopCheckAfterKnownVideos <= 0 || WholeListChecks.IsOn
         ? null
         : _settings.StopPlaylistCheckAfterKnownVideos
             ? $"Stops after {_settings.StopCheckAfterKnownVideos} known videos (setting, also for playlists)"

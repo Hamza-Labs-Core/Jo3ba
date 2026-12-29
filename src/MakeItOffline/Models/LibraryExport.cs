@@ -474,6 +474,9 @@ public class ExportScheduledDownload
     /// <summary>Runs alone among the exclusive schedules due in the same minute.</summary>
     public bool Exclusive { get; set; }
 
+    /// <summary>Reads each list to the end, whatever the settings say about known videos.</summary>
+    public bool ReadWholeList { get; set; }
+
     /// <summary>"CheckAndDownload", "CheckOnly" or "CustomDownload". Since 2.0.</summary>
     public string Mode { get; set; } = "CheckAndDownload";
 

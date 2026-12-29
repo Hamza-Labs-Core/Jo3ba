@@ -426,6 +426,7 @@ public class SchedulerService : IDisposable
                     return ChannelGone;
                 }
 
+                using var wholeLists = schedule.ReadWholeList ? WholeListChecks.Begin() : null;
                 result = schedule.Mode == ScheduleMode.CustomDownload
                     ? await RunCustomDownloadAsync(schedule, targets, trigger, stops, stop)
                     : await CheckTargetsAsync(schedule, targets, trigger, stops, stop, ownFolders);
@@ -1096,6 +1097,15 @@ public class SchedulerService : IDisposable
             result.Name, result.Id);
 
         return result;
+    }
+
+    /// <summary>Adds a channel, playlist or library folder to a schedule; false when that schedule no longer takes one.</summary>
+    public async Task<bool> AddTargetAsync(int scheduleId, ScheduledDownloadTarget target)
+    {
+        var added = await _repository.AddTargetAsync(scheduleId, target);
+        _logger.LogInformation("Target for schedule {ScheduleId} added: {Added} (channel {ChannelId}, playlist {PlaylistId}, folder {FolderId})",
+            scheduleId, added, target.ChannelId, target.PlaylistId, target.FolderId);
+        return added;
     }
 
     /// <summary>
