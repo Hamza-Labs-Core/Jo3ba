@@ -5554,5 +5554,10 @@
   "Settings.Quality.HighestResolutionNote": "プロファイルや選んだ形式がそれ以上を求めても、この解像度を超えるダウンロードはしません。",
   "Settings.Quality.NoLimit": "制限なし",
   "DownloadAndWatch.TemporarilyMenuItem": "一時的にダウンロードして視聴",
-  "DownloadAndWatch.TemporarilyTip": "同じ操作ですが、ファイルは一時フォルダーに保存され、Jo3ba を閉じると削除されます"
+  "DownloadAndWatch.TemporarilyTip": "同じ操作ですが、ファイルは一時フォルダーに保存され、Jo3ba を閉じると削除されます",
+  "ImportWizard.ArchivedVideos": "以前 Tartube でダウンロード済み:",
+  "ImportWizard.UseArchives": "Tartube がダウンロードしたものを再度ダウンロードしない",
+  "ImportWizard.UseArchivesTip": "Tartube のダウンロード済み動画のリスト (ytdl-archive.txt) を使い、削除した動画が再度ダウンロードされないようにします。設定 → ダウンロード の yt-dlp のダウンロードアーカイブをオンにします。",
+  "ImportWizard.ArchivesUsedFormat": "Tartube が以前ダウンロードしたため、再度ダウンロードしない動画: {0}。設定 → ダウンロード で yt-dlp のダウンロードアーカイブがオンになっています。",
+  "Saved.FailedToUseTartubeArchives": "Tartube のダウンロード済み動画のリストを使用できませんでした: {0}"
 }

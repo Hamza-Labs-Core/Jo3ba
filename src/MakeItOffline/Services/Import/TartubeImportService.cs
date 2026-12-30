@@ -209,6 +209,19 @@ public partial class TartubeImportService : ITartubeImportService
             stats.FilesFound = downloaded.Count(entry => finder.Find([entry]) != null);
             stats.FilesMissing = downloaded.Count - stats.FilesFound;
         }).ConfigureAwait(false);
+        if (options.UseArchives)
+        {
+            try
+            {
+                stats.TotalArchiveEntries = await Task.Run(() => ArchiveEntries(data, options).Count).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+            {
+                // The import says so if it cannot read them either
+                _logger?.LogWarning(ex, "Failed to count what Tartube's download archives name");
+            }
+        }
+
         if (options.ImportFolders)
         {
             stats.TotalFolders = TartubeFolderTree.Build(data.Export.DbDict, options.SystemFoldersToSkip).Folders.Count;
@@ -384,6 +397,8 @@ public partial class TartubeImportService : ITartubeImportService
                 ImportCustomDownloads(data.Export.CustomDownloads ?? [], known, stats, idMapping);
             if (options.ImportSchedules && data.Export.Schedules is { Count: > 0 } schedules)
                 await ImportSchedulesAsync(schedules, stats, idMapping);
+            if (options is { UseArchives: true, ImportVideos: true })
+                await ReadArchivesAsync(data, options, stats);
 
             // No transaction commit needed - each item commits immediately
             stopwatch.Stop();

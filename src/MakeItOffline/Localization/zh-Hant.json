@@ -5554,5 +5554,10 @@
   "Settings.Quality.HighestResolutionNote": "任何下載都不會超過此解析度，即使其設定檔或您選擇的格式要求更高。",
   "Settings.Quality.NoLimit": "無限制",
   "DownloadAndWatch.TemporarilyMenuItem": "暫時下載並觀看",
-  "DownloadAndWatch.TemporarilyTip": "相同操作，但檔案存放在暫存資料夾中：Jo3ba 關閉時會刪除"
+  "DownloadAndWatch.TemporarilyTip": "相同操作，但檔案存放在暫存資料夾中：Jo3ba 關閉時會刪除",
+  "ImportWizard.ArchivedVideos": "先前用 Tartube 下載過：",
+  "ImportWizard.UseArchives": "不再下載 Tartube 已下載過的影片",
+  "ImportWizard.UseArchivesTip": "使用 Tartube 的已下載影片清單 (ytdl-archive.txt)，避免重新下載您已刪除的影片。會在「設定 → 下載」中開啟 yt-dlp 下載封存檔。",
+  "ImportWizard.ArchivesUsedFormat": "因 Tartube 已下載過而不再下載：{0}。yt-dlp 下載封存檔已在「設定 → 下載」中開啟。",
+  "Saved.FailedToUseTartubeArchives": "無法使用 Tartube 的已下載影片清單：{0}"
 }

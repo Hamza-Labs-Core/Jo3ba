@@ -5554,5 +5554,10 @@
   "Settings.Quality.HighestResolutionNote": "لا يتجاوز أي تنزيل هذه الدقة، حتى لو طلب ملفه أو الصيغة التي تختارها أكثر منها.",
   "Settings.Quality.NoLimit": "بلا حد",
   "DownloadAndWatch.TemporarilyMenuItem": "تنزيل مؤقت ومشاهدة",
-  "DownloadAndWatch.TemporarilyTip": "الشيء نفسه مع حفظ الملفات في المجلد المؤقت: تُحذف عند إغلاق Jo3ba"
+  "DownloadAndWatch.TemporarilyTip": "الشيء نفسه مع حفظ الملفات في المجلد المؤقت: تُحذف عند إغلاق Jo3ba",
+  "ImportWizard.ArchivedVideos": "نُزّلت سابقًا عبر Tartube\u200f:",
+  "ImportWizard.UseArchives": "عدم إعادة تنزيل ما نزّله Tartube",
+  "ImportWizard.UseArchivesTip": "يستخدم قوائم الفيديوهات المنزّلة في Tartube (ytdl-archive.txt\u200f) حتى لا يُعاد تنزيل ما حذفته منها. ويشغّل أرشيف تنزيل yt-dlp في الإعدادات ← التنزيلات.",
+  "ImportWizard.ArchivesUsedFormat": "لن يُعاد تنزيلها لأن Tartube نزّلها سابقًا: {0}\u200f. أرشيف تنزيل yt-dlp مفعّل في الإعدادات ← التنزيلات.",
+  "Saved.FailedToUseTartubeArchives": "تعذّر استخدام قوائم الفيديوهات المنزّلة في Tartube\u200f: {0}"
 }

@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.73.
+This guide covers Jo3ba 1.0.0-beta.74.
 
 ## Contents
 
@@ -1202,6 +1202,11 @@ waits, subtitle and livestream filters and splitting into clips. One that does t
 added, and one whose name you already have is left as it is. Downloading from another website, removing SponsorBlock
 slices, and a wait after each whole channel are not brought over, and are named in the result: choose a mirror in the
 custom download, or a profile with SponsorBlock, instead. A wait is an hour at most.
+
+Tartube keeps lists of what it downloaded (`ytdl-archive.txt`). With **Don't download again what Tartube downloaded**, on
+by default, the import puts them in Jo3ba's own list and turns on **Settings → Downloads → Use yt-dlp download archive**,
+so videos you deleted since are not downloaded again. Videos that are in the library without a file are left out, so you
+can still download them. Untick it to leave that setting as it is.
 
 A Tartube import never turns on auto-delete. If you use auto-delete, the days of imported videos count from the import,
 not from the day Tartube downloaded them. Videos imported with an older version of Jo3ba count this way after you import

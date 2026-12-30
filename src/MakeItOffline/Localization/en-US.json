@@ -5554,5 +5554,10 @@
   "Settings.Quality.HighestResolutionNote": "No download gets a higher resolution than this, also when its profile or the format you pick asks for more.",
   "Settings.Quality.NoLimit": "No limit",
   "DownloadAndWatch.TemporarilyMenuItem": "Download temporarily and watch",
-  "DownloadAndWatch.TemporarilyTip": "The same, with the files in the Temporary folder: they are deleted when Jo3ba closes"
+  "DownloadAndWatch.TemporarilyTip": "The same, with the files in the Temporary folder: they are deleted when Jo3ba closes",
+  "ImportWizard.ArchivedVideos": "Downloaded with Tartube before:",
+  "ImportWizard.UseArchives": "Don't download again what Tartube downloaded",
+  "ImportWizard.UseArchivesTip": "Uses Tartube's lists of downloaded videos (ytdl-archive.txt), so videos you deleted are not downloaded again. Turns on the yt-dlp download archive in Settings → Downloads.",
+  "ImportWizard.ArchivesUsedFormat": "Not downloaded again, because Tartube downloaded them before: {0}. The yt-dlp download archive is on under Settings → Downloads.",
+  "Saved.FailedToUseTartubeArchives": "Failed to use Tartube's lists of downloaded videos: {0}"
 }

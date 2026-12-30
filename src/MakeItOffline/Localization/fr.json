@@ -5554,5 +5554,10 @@
   "Settings.Quality.HighestResolutionNote": "Aucun téléchargement ne dépasse cette résolution, même si son profil ou le format choisi en demande plus.",
   "Settings.Quality.NoLimit": "Sans limite",
   "DownloadAndWatch.TemporarilyMenuItem": "Télécharger temporairement et regarder",
-  "DownloadAndWatch.TemporarilyTip": "La même chose, avec les fichiers dans le dossier temporaire : ils sont supprimés à la fermeture de Jo3ba"
+  "DownloadAndWatch.TemporarilyTip": "La même chose, avec les fichiers dans le dossier temporaire : ils sont supprimés à la fermeture de Jo3ba",
+  "ImportWizard.ArchivedVideos": "Déjà téléchargées avec Tartube :",
+  "ImportWizard.UseArchives": "Ne pas retélécharger ce que Tartube a téléchargé",
+  "ImportWizard.UseArchivesTip": "Utilise les listes de vidéos téléchargées de Tartube (ytdl-archive.txt) pour ne pas retélécharger celles que vous avez supprimées. Active l'archive de téléchargement yt-dlp dans Paramètres → Téléchargements.",
+  "ImportWizard.ArchivesUsedFormat": "Non retéléchargées, car Tartube les a déjà téléchargées : {0}. L'archive de téléchargement yt-dlp est activée dans Paramètres → Téléchargements.",
+  "Saved.FailedToUseTartubeArchives": "Impossible d'utiliser les listes de vidéos téléchargées de Tartube : {0}"
 }

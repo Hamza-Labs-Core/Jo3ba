@@ -168,7 +168,7 @@
                             IsVisible="{Binding PreviewStatistics, Converter={x:Static ObjectConverters.IsNotNull}}">
                         <StackPanel Spacing="8">
                             <TextBlock Text="{DynamicResource Loc.ImportWizard.WhatWillBeImported}" FontWeight="SemiBold"/>
-                            <Grid ColumnDefinitions="200,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+                            <Grid ColumnDefinitions="200,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
                                 <TextBlock Grid.Row="0" Grid.Column="0" Text="{DynamicResource Loc.ImportWizard.Channels}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
                                 <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding PreviewStatistics.TotalChannels}" Margin="0,2"/>
 
@@ -197,6 +197,8 @@
                                 <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding PreviewStatistics.TotalProfiles}" Margin="0,2"/>
                                 <TextBlock Grid.Row="9" Grid.Column="0" Text="{DynamicResource Loc.ImportWizard.CustomDownloads}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2"/>
                                 <TextBlock Grid.Row="9" Grid.Column="1" Text="{Binding PreviewStatistics.TotalCustomDownloads}" Margin="0,2"/>
+                                <TextBlock Grid.Row="10" Grid.Column="0" Text="{DynamicResource Loc.ImportWizard.ArchivedVideos}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" TextWrapping="Wrap"/>
+                                <TextBlock Grid.Row="10" Grid.Column="1" Text="{Binding PreviewStatistics.TotalArchiveEntries}" Margin="0,2"/>
                             </Grid>
                         </StackPanel>
                     </Border>
@@ -249,6 +251,10 @@
                         <CheckBox Content="{DynamicResource Loc.ImportWizard.ImportCustomDownloads}"
                                   IsChecked="{Binding ImportCustomDownloads}"
                                   ToolTip.Tip="{DynamicResource Loc.ImportWizard.ImportCustomDownloadsTip}"/>
+                        <CheckBox Content="{DynamicResource Loc.ImportWizard.UseArchives}"
+                                  IsChecked="{Binding UseArchives}"
+                                  IsEnabled="{Binding ImportVideos}"
+                                  ToolTip.Tip="{DynamicResource Loc.ImportWizard.UseArchivesTip}"/>
                     </StackPanel>
 
                     <!-- Warnings -->
@@ -431,6 +437,10 @@
                                        TextWrapping="Wrap"
                                        Foreground="{DynamicResource TextSecondaryBrush}"
                                        IsVisible="{Binding ImportResult.ImportedCustomDownloads, Converter={StaticResource GreaterThanZeroConverter}, FallbackValue=False}"/>
+                            <TextBlock Text="{Binding ImportResult.UsedArchiveEntries, Converter={x:Static loc:LocFormatConverter.Instance}, ConverterParameter=ImportWizard.ArchivesUsedFormat}"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       IsVisible="{Binding ImportResult.UsedArchiveEntries, Converter={StaticResource GreaterThanZeroConverter}, FallbackValue=False}"/>
                         </StackPanel>
                     </Border>
 

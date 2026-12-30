@@ -72,6 +72,10 @@ public partial class ImportWizardViewModel : ViewModelBase
     [ObservableProperty]
     private bool _importCustomDownloads = true;
 
+    /// <summary>What Tartube's download archives name is not downloaded again.</summary>
+    [ObservableProperty]
+    private bool _useArchives = true;
+
     [ObservableProperty]
     private ImportStatistics? _previewStatistics;
 
@@ -440,7 +444,8 @@ public partial class ImportWizardViewModel : ViewModelBase
             ImportFolders = ImportFolders,
             ImportSchedules = ImportSchedules,
             ImportProfiles = ImportProfiles,
-            ImportCustomDownloads = ImportCustomDownloads
+            ImportCustomDownloads = ImportCustomDownloads,
+            UseArchives = UseArchives
         };
     }
 
