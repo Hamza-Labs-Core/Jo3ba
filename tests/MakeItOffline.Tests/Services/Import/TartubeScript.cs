@@ -72,11 +72,34 @@ internal static class TartubeScript
             obj = Scheduled()
             obj.__dict__.update(defaults, **fields)
             scheduled.append(obj)
+
+        OptionsManager = media_class('OptionsManager')
+
+        def options(name, *users, **changes):
+            obj = OptionsManager()
+            obj.uid, obj.name, obj.descrip, obj.dbid = 1, name, name, None
+            # Tartube's defaults (options.py) of the options the tests are about
+            obj.options_dict = dict(retries=10, extractor_retries='3', playlist_start=1, playlist_end=0, playlist_items='',
+                max_downloads=0, concurrent_fragments=1, throttled_rate=0, skip_playlist_after_errors=0, socket_timeout='',
+                write_description=True, write_info=True, write_thumbnail=True, video_format='0', video_format_list=[],
+                video_format_mode='combine', merge_output_format='', write_subs=False, write_auto_subs=False, write_all_subs=False,
+                subs_format='', subs_lang='', subs_lang_list=['en'], extract_audio=False, audio_format='', audio_quality='5',
+                recode_video='', pp_args='', embed_subs=False, embed_thumbnail=False, add_metadata=False, output_format=2,
+                output_template='%(title)s.%(ext)s', windows_filenames=True, trim_filenames=0, extra_cmd_string='', direct_cmd_flag=False,
+                username='', password='', cookies_path='', proxy='', native_hls=True, use_fixed_folder=None, match_title_list=[],
+                keep_description=False, keep_info=False, keep_thumbnail=True, move_description=False, move_info=False,
+                move_thumbnail=False)
+            obj.options_dict.update(changes)
+            for user in users:
+                user.options_obj = obj
+            return obj
+
+        general = options('general')
         """;
 
     private const string End = """
         with open(sys.argv[1], 'wb') as f:
             pickle.dump(dict(script_name='tartube', script_version='2.5.0', save_date='2026-12-15', save_time='12:00:00',
-                file_type='db', media_reg_dict=registry, scheduled_list=scheduled, media_top_level_list=[i for i in registry if getattr(registry[i], 'parent_obj', None) is None]), f)
+                file_type='db', media_reg_dict=registry, scheduled_list=scheduled, general_options_obj=general, media_top_level_list=[i for i in registry if getattr(registry[i], 'parent_obj', None) is None]), f)
         """;
 }

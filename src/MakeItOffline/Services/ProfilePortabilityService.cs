@@ -268,7 +268,7 @@ public static class ProfilePortabilityService
         return Options(one) == Options(other);
     }
 
-    private static string MakeUniqueName(string baseName, HashSet<string> existingNames)
+    internal static string MakeUniqueName(string baseName, HashSet<string> existingNames)
     {
         if (!existingNames.Contains(baseName))
             return baseName;

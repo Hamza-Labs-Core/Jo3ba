@@ -216,6 +216,8 @@ public partial class TartubeImportService : ITartubeImportService
 
         if (options.ImportSchedules)
             stats.TotalSchedules = data.Export.Schedules?.Count ?? 0;
+        if (options.ImportProfiles)
+            stats.TotalProfiles = OptionsToImport(data.Export).Count();
 
         _logger?.LogInformation("Preview: {Videos} videos, {Channels} channels, {Playlists} playlists",
             stats.TotalVideos, stats.TotalChannels, stats.TotalPlaylists);
@@ -374,6 +376,8 @@ public partial class TartubeImportService : ITartubeImportService
             }
 
             // Last: they name channels, playlists and folders
+            if (options.ImportProfiles)
+                await ImportOptionsAsync(data.Export, stats, idMapping);
             if (options.ImportSchedules && data.Export.Schedules is { Count: > 0 } schedules)
                 await ImportSchedulesAsync(schedules, stats, idMapping);
 

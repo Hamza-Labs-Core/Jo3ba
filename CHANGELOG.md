@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.68] - 2026-12-29
+
+### Added
+
+- The Tartube import turns **download options** into download profiles, and gives them to the channels, playlists,
+  folders and videos that had them: a channel Tartube saved as MP3 stays MP3. Passwords, cookies and proxies are not
+  brought over, and options that a profile cannot have are named in the result.
+
 ## [1.0.0-beta.67] - 2026-12-29
 
 ### Added

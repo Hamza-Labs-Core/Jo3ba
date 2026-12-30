@@ -40,6 +40,36 @@ public class TartubeExport
     /// <summary>Tartube's scheduled downloads, written by convert_tartube_db.py; Tartube's own exports have none.</summary>
     [JsonPropertyName("scheduled_list")]
     public List<TartubeSchedule>? Schedules { get; set; }
+
+    /// <summary>Tartube's sets of download options, written by convert_tartube_db.py; Tartube's own exports have none.</summary>
+    [JsonPropertyName("download_options")]
+    public List<TartubeOptions>? Options { get; set; }
+}
+
+/// <summary>A set of Tartube's download options (options.OptionsManager), without its logins, cookies and proxies.</summary>
+public class TartubeOptions
+{
+    [JsonPropertyName("name")]
+    public string? Name { get; set; }
+
+    [JsonPropertyName("descrip")]
+    public string? Description { get; set; }
+
+    /// <summary>The set for everything without one of its own.</summary>
+    [JsonPropertyName("general")]
+    public bool? IsGeneral { get; set; }
+
+    /// <summary>The dbid of each channel, playlist, folder and video it was applied to.</summary>
+    [JsonPropertyName("used_by")]
+    public List<int>? UsedBy { get; set; }
+
+    /// <summary>The options by Tartube's names.</summary>
+    [JsonPropertyName("options")]
+    public Dictionary<string, JsonElement>? Values { get; set; }
+
+    /// <summary>The names of those that are set but not in <see cref="Values"/>.</summary>
+    [JsonPropertyName("left_out")]
+    public List<string>? LeftOut { get; set; }
 }
 
 /// <summary>A scheduled download of Tartube (media.Scheduled).</summary>
