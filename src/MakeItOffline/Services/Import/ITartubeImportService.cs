@@ -126,6 +126,12 @@ public class ImportOptions
     /// <summary>If true, Tartube's custom downloads become custom downloads, and its schedules run them.</summary>
     public bool ImportCustomDownloads { get; set; } = true;
 
+    /// <summary>
+    /// If true, what Tartube's download archives name is not downloaded again: it goes in the archive of Jo3ba, which is
+    /// switched on. Only together with <see cref="ImportVideos"/>, or videos the library lacks could not be downloaded.
+    /// </summary>
+    public bool UseArchives { get; set; } = true;
+
     /// <summary>The custom downloads in Settings before the import; null when there are no settings to add to.</summary>
     public IReadOnlyList<CustomDownload>? CustomDownloads { get; set; }
 
@@ -235,6 +241,15 @@ public class ImportStatistics
     public List<CustomDownload> NewCustomDownloads { get; } = [];
 
     public int ImportedCustomDownloads => NewCustomDownloads.Count;
+
+    /// <summary>Videos that Tartube's download archives name.</summary>
+    public int TotalArchiveEntries { get; set; }
+
+    /// <summary>Those to put in the archive of Jo3ba.</summary>
+    public List<string> NewArchiveEntries { get; } = [];
+
+    /// <summary>Videos that are not downloaded again since this import.</summary>
+    public int UsedArchiveEntries { get; set; }
 
     /// <summary>Channels, playlists and videos put in a library folder by the import.</summary>
     public int ItemsPutInFolders { get; set; }

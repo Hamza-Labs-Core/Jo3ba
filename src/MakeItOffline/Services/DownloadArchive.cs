@@ -91,6 +91,25 @@ internal static class DownloadArchive
         return true;
     }
 
+    /// <summary>The entries of an archive: the site and the ID of a video each.</summary>
+    public static IEnumerable<string> Read(string path) =>
+        File.ReadLines(path).Select(l => l.Trim()).Where(l => l.Split(' ') is [{ Length: > 0 }, { Length: > 0 }]);
+
+    /// <summary>Adds the entries that are not in the archive yet, in one go. Returns how many there were.</summary>
+    public static int Merge(string path, IEnumerable<string> entries)
+    {
+        var text = File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+        var known = text.Split('\n').Select(l => l.Trim()).ToHashSet(StringComparer.Ordinal);
+        var added = entries.Where(known.Add).ToList();
+        if (added.Count == 0)
+            return 0;
+        if (Path.GetDirectoryName(path) is { Length: > 0 } folder)
+            Directory.CreateDirectory(folder);
+        var start = text.Length == 0 || text.EndsWith('\n') ? string.Empty : "\n";
+        File.AppendAllText(path, start + string.Join('\n', added) + "\n", new UTF8Encoding(false));
+        return added.Count;
+    }
+
     /// <summary>The archives beside the videos in <paramref name="folders"/> and the folders inside them.</summary>
     public static IEnumerable<string> FindBesideVideos(IEnumerable<string> folders) =>
         folders.SelectMany(folder => Directory.EnumerateFiles(folder, FileName, new EnumerationOptions

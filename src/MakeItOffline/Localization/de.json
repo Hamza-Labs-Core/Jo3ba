@@ -5554,5 +5554,10 @@
   "Settings.Quality.HighestResolutionNote": "Kein Download bekommt eine höhere Auflösung, auch wenn sein Profil oder das gewählte Format mehr verlangt.",
   "Settings.Quality.NoLimit": "Keine Grenze",
   "DownloadAndWatch.TemporarilyMenuItem": "Vorübergehend herunterladen und ansehen",
-  "DownloadAndWatch.TemporarilyTip": "Dasselbe mit den Dateien im temporären Ordner: Sie werden gelöscht, wenn Jo3ba geschlossen wird"
+  "DownloadAndWatch.TemporarilyTip": "Dasselbe mit den Dateien im temporären Ordner: Sie werden gelöscht, wenn Jo3ba geschlossen wird",
+  "ImportWizard.ArchivedVideos": "Früher mit Tartube geladen:",
+  "ImportWizard.UseArchives": "Nicht erneut laden, was Tartube schon geladen hat",
+  "ImportWizard.UseArchivesTip": "Nutzt die Listen der geladenen Videos von Tartube (ytdl-archive.txt), damit gelöschte Videos nicht erneut geladen werden. Schaltet das yt-dlp-Downloadarchiv unter Einstellungen → Downloads ein.",
+  "ImportWizard.ArchivesUsedFormat": "Wird nicht erneut geladen, weil Tartube es schon geladen hat: {0}. Das yt-dlp-Downloadarchiv ist unter Einstellungen → Downloads eingeschaltet.",
+  "Saved.FailedToUseTartubeArchives": "Die Listen der geladenen Videos von Tartube konnten nicht verwendet werden: {0}"
 }

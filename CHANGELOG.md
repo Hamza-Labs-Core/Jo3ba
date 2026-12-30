@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.74] - 2026-12-30
+
+### Added
+
+- The Tartube import uses Tartube's lists of what it downloaded (`ytdl-archive.txt`), so videos you deleted since are not
+  downloaded again. It turns on the yt-dlp download archive for this; untick **Don't download again what Tartube
+  downloaded** in the import window to leave that setting as it is.
+
 ## [1.0.0-beta.73] - 2026-12-29
 
 ### Added

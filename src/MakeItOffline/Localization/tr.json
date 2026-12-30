@@ -5554,5 +5554,10 @@
   "Settings.Quality.HighestResolutionNote": "Profili veya seçtiğiniz biçim daha fazlasını istese bile hiçbir indirme bu çözünürlüğü aşmaz.",
   "Settings.Quality.NoLimit": "Sınır yok",
   "DownloadAndWatch.TemporarilyMenuItem": "Geçici olarak indir ve izle",
-  "DownloadAndWatch.TemporarilyTip": "Aynısı, dosyalar Geçici klasöründe olur: Jo3ba kapanınca silinirler"
+  "DownloadAndWatch.TemporarilyTip": "Aynısı, dosyalar Geçici klasöründe olur: Jo3ba kapanınca silinirler",
+  "ImportWizard.ArchivedVideos": "Daha önce Tartube ile indirilen:",
+  "ImportWizard.UseArchives": "Tartube'un indirdiklerini yeniden indirme",
+  "ImportWizard.UseArchivesTip": "Sildiğiniz videoların yeniden indirilmemesi için Tartube'un indirilen video listelerini (ytdl-archive.txt) kullanır. Ayarlar → İndirmeler altında yt-dlp indirme arşivini açar.",
+  "ImportWizard.ArchivesUsedFormat": "Tartube daha önce indirdiği için yeniden indirilmeyecek: {0}. yt-dlp indirme arşivi Ayarlar → İndirmeler altında açık.",
+  "Saved.FailedToUseTartubeArchives": "Tartube'un indirilen video listeleri kullanılamadı: {0}"
 }

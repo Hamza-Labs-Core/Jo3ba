@@ -5554,5 +5554,10 @@
   "Settings.Quality.HighestResolutionNote": "Ни одна загрузка не превысит это разрешение, даже если её профиль или выбранный формат требует большего.",
   "Settings.Quality.NoLimit": "Без ограничения",
   "DownloadAndWatch.TemporarilyMenuItem": "Скачать временно и смотреть",
-  "DownloadAndWatch.TemporarilyTip": "То же, но файлы сохраняются во временной папке и удаляются при закрытии Jo3ba"
+  "DownloadAndWatch.TemporarilyTip": "То же, но файлы сохраняются во временной папке и удаляются при закрытии Jo3ba",
+  "ImportWizard.ArchivedVideos": "Ранее загружено в Tartube:",
+  "ImportWizard.UseArchives": "Не загружать снова то, что загрузил Tartube",
+  "ImportWizard.UseArchivesTip": "Использует списки загруженных видео Tartube (ytdl-archive.txt), чтобы удалённые вами видео не загружались снова. Включает архив загрузок yt-dlp в разделе «Настройки → Загрузки».",
+  "ImportWizard.ArchivesUsedFormat": "Не будут загружены снова, так как их уже загрузил Tartube: {0}. Архив загрузок yt-dlp включён в разделе «Настройки → Загрузки».",
+  "Saved.FailedToUseTartubeArchives": "Не удалось использовать списки загруженных видео Tartube: {0}"
 }

@@ -199,6 +199,8 @@ public class TartubeImportCoordinator
                 await SyncDownloadFolderFromTartubeImportAsync(options.TartubeDownloadsPath);
                 if (importResult.Data is { NewCustomDownloads.Count: > 0 } data)
                     await SaveCustomDownloadsAsync(data);
+                if (importResult.Data is { NewArchiveEntries.Count: > 0 } archived)
+                    await UseArchivesAsync(archived);
             }
 
             return importResult;
@@ -235,6 +237,37 @@ public class TartubeImportCoordinator
         {
             stats.Errors.Add($"Failed to save the imported custom downloads: {ex.Message}");
             Log.Error(ex, "Failed to save the custom downloads of a Tartube import");
+        }
+    }
+
+    /// <summary>
+    /// Switches the download archive on and puts what Tartube downloaded in it. When each folder has its own archive, those
+    /// of Tartube are used as they are.
+    /// </summary>
+    private async Task UseArchivesAsync(ImportStatistics stats)
+    {
+        try
+        {
+            if (_settingsService == null || await LoadSettingsAsync() is not { } settings)
+                return;
+            var download = settings.Download ??= new DownloadSettings();
+            var wasUsed = download.UseDownloadArchive;
+            var added = download.ArchivePlace == ArchivePlace.OneFile
+                ? await Task.Run(() => DownloadArchive.Merge(download.DownloadArchiveLocation(), stats.NewArchiveEntries))
+                : 0;
+            if (!wasUsed)
+            {
+                download.UseDownloadArchive = true;
+                await _settingsService.SaveSettingsAsync(settings);
+            }
+
+            stats.UsedArchiveEntries = wasUsed ? added : stats.NewArchiveEntries.Count;
+            Log.Information("Tartube import added {Count} videos to the download archive, which was {State}", added, wasUsed ? "on" : "off");
+        }
+        catch (Exception ex)
+        {
+            stats.Errors.Add($"Failed to use Tartube's lists of downloaded videos: {ex.Message}");
+            Log.Error(ex, "Failed to add Tartube's download archives to the one of Jo3ba");
         }
     }
 

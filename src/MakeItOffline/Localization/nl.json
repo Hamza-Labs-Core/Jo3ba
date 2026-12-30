@@ -5554,5 +5554,10 @@
   "Settings.Quality.HighestResolutionNote": "Geen download krijgt een hogere resolutie dan deze, ook niet als het profiel of het gekozen formaat meer vraagt.",
   "Settings.Quality.NoLimit": "Geen limiet",
   "DownloadAndWatch.TemporarilyMenuItem": "Tijdelijk downloaden en kijken",
-  "DownloadAndWatch.TemporarilyTip": "Hetzelfde, met de bestanden in de tijdelijke map: ze worden verwijderd wanneer Jo3ba sluit"
+  "DownloadAndWatch.TemporarilyTip": "Hetzelfde, met de bestanden in de tijdelijke map: ze worden verwijderd wanneer Jo3ba sluit",
+  "ImportWizard.ArchivedVideos": "Eerder met Tartube gedownload:",
+  "ImportWizard.UseArchives": "Niet opnieuw downloaden wat Tartube heeft gedownload",
+  "ImportWizard.UseArchivesTip": "Gebruikt de lijsten met gedownloade video's van Tartube (ytdl-archive.txt), zodat video's die je hebt verwijderd niet opnieuw worden gedownload. Zet het downloadarchief van yt-dlp aan in Instellingen → Downloads.",
+  "ImportWizard.ArchivesUsedFormat": "Niet opnieuw gedownload, omdat Tartube ze eerder heeft gedownload: {0}. Het downloadarchief van yt-dlp staat aan onder Instellingen → Downloads.",
+  "Saved.FailedToUseTartubeArchives": "De lijsten met gedownloade video's van Tartube konden niet worden gebruikt: {0}"
 }

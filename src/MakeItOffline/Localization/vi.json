@@ -5554,5 +5554,10 @@
   "Settings.Quality.HighestResolutionNote": "Không lượt tải nào vượt quá độ phân giải này, kể cả khi hồ sơ hoặc định dạng bạn chọn yêu cầu cao hơn.",
   "Settings.Quality.NoLimit": "Không giới hạn",
   "DownloadAndWatch.TemporarilyMenuItem": "Tải xuống tạm thời và xem",
-  "DownloadAndWatch.TemporarilyTip": "Tương tự, với tệp trong thư mục Tạm thời: chúng bị xóa khi Jo3ba đóng"
+  "DownloadAndWatch.TemporarilyTip": "Tương tự, với tệp trong thư mục Tạm thời: chúng bị xóa khi Jo3ba đóng",
+  "ImportWizard.ArchivedVideos": "Đã tải bằng Tartube trước đây:",
+  "ImportWizard.UseArchives": "Không tải lại những gì Tartube đã tải",
+  "ImportWizard.UseArchivesTip": "Dùng danh sách video đã tải của Tartube (ytdl-archive.txt) để không tải lại các video bạn đã xóa. Bật danh sách đã tải (archive) của yt-dlp trong Cài đặt → Tải xuống.",
+  "ImportWizard.ArchivesUsedFormat": "Không tải lại vì Tartube đã tải trước đây: {0}. Danh sách đã tải (archive) của yt-dlp đang bật trong Cài đặt → Tải xuống.",
+  "Saved.FailedToUseTartubeArchives": "Không thể dùng danh sách video đã tải của Tartube: {0}"
 }

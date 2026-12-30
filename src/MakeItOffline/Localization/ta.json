@@ -5554,5 +5554,10 @@
   "Settings.Quality.HighestResolutionNote": "சுயவிவரமோ நீங்கள் தேர்ந்தெடுக்கும் வடிவமோ அதிகம் கேட்டாலும், எந்தப் பதிவிறக்கமும் இந்தத் தெளிவுத்திறனைத் தாண்டாது.",
   "Settings.Quality.NoLimit": "வரம்பு இல்லை",
   "DownloadAndWatch.TemporarilyMenuItem": "தற்காலிகமாகப் பதிவிறக்கிப் பார்",
-  "DownloadAndWatch.TemporarilyTip": "இதேதான், ஆனால் கோப்புகள் தற்காலிகக் கோப்புறையில் இருக்கும்: Jo3ba மூடும்போது அவை நீக்கப்படும்"
+  "DownloadAndWatch.TemporarilyTip": "இதேதான், ஆனால் கோப்புகள் தற்காலிகக் கோப்புறையில் இருக்கும்: Jo3ba மூடும்போது அவை நீக்கப்படும்",
+  "ImportWizard.ArchivedVideos": "முன்பு Tartube மூலம் பதிவிறக்கியவை:",
+  "ImportWizard.UseArchives": "Tartube பதிவிறக்கியவற்றை மீண்டும் பதிவிறக்காதே",
+  "ImportWizard.UseArchivesTip": "நீங்கள் நீக்கிய வீடியோக்கள் மீண்டும் பதிவிறக்கப்படாமல் இருக்க, Tartube-இன் பதிவிறக்கிய வீடியோ பட்டியல்களைப் (ytdl-archive.txt) பயன்படுத்தும். அமைப்புகள் → பதிவிறக்கங்கள் என்பதில் yt-dlp பதிவிறக்கக் காப்பகத்தை இயக்கும்.",
+  "ImportWizard.ArchivesUsedFormat": "Tartube முன்பே பதிவிறக்கியதால் மீண்டும் பதிவிறக்கப்படாதவை: {0}. அமைப்புகள் → பதிவிறக்கங்கள் என்பதில் yt-dlp பதிவிறக்கக் காப்பகம் இயக்கத்தில் உள்ளது.",
+  "Saved.FailedToUseTartubeArchives": "Tartube-இன் பதிவிறக்கிய வீடியோ பட்டியல்களைப் பயன்படுத்த முடியவில்லை: {0}"
 }

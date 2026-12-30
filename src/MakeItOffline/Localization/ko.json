@@ -5554,5 +5554,10 @@
   "Settings.Quality.HighestResolutionNote": "프로필이나 선택한 형식이 더 높은 해상도를 요구해도 이 해상도를 넘지 않습니다.",
   "Settings.Quality.NoLimit": "제한 없음",
   "DownloadAndWatch.TemporarilyMenuItem": "임시로 다운로드하고 시청",
-  "DownloadAndWatch.TemporarilyTip": "같은 동작이지만 파일을 임시 폴더에 저장하며, Jo3ba를 닫으면 삭제됩니다"
+  "DownloadAndWatch.TemporarilyTip": "같은 동작이지만 파일을 임시 폴더에 저장하며, Jo3ba를 닫으면 삭제됩니다",
+  "ImportWizard.ArchivedVideos": "이전에 Tartube로 다운로드함:",
+  "ImportWizard.UseArchives": "Tartube가 다운로드한 것은 다시 다운로드하지 않기",
+  "ImportWizard.UseArchivesTip": "Tartube의 다운로드한 동영상 목록(ytdl-archive.txt)을 사용하여 삭제한 동영상을 다시 다운로드하지 않습니다. 설정 → 다운로드에서 yt-dlp 다운로드 기록을 켭니다.",
+  "ImportWizard.ArchivesUsedFormat": "Tartube가 이전에 다운로드하여 다시 다운로드하지 않는 동영상: {0}. 설정 → 다운로드에서 yt-dlp 다운로드 기록이 켜져 있습니다.",
+  "Saved.FailedToUseTartubeArchives": "Tartube의 다운로드한 동영상 목록을 사용하지 못했습니다: {0}"
 }
