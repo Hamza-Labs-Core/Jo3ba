@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.74.
+This guide covers Jo3ba 1.0.0-beta.75.
 
 ## Contents
 
@@ -1147,7 +1147,9 @@ auto-download or **Download All**.
   **(live recording)** in its name.
 - **End a recording after** (**Settings → Subscriptions**) sets how many minutes a recording may receive nothing before it
   is ended and saved, like one whose stream ended. Waiting for a stream to start does not count.
-- **When a stream ends** decides whether the finished video is downloaded afterwards.
+- **When a stream ends** decides whether the finished video is downloaded afterwards. A stream that was recorded to its
+  end is not downloaded as well, unless its own **Download the finished video when it ends** is **On**: the recording then
+  stays beside the video, with `(live recording)` in its name.
 - A premiere that has aired is an ordinary video. It downloads by itself like any new video when its channel or playlist
   has auto-download on, whatever **When a stream ends** says. Off for that video under **Alerts and recording…** still
   keeps it from downloading.
@@ -1188,7 +1190,8 @@ Tartube's **download options** become download profiles (**Settings → Quality 
 folders and videos that had them get the profile: a channel that Tartube saved as MP3 is saved as MP3 by Jo3ba. Options
 that download the same way become one profile. A channel that already has a profile keeps it. What you left at Tartube's
 default follows your settings in Jo3ba, except that the picture quality is the best there is and that only what Tartube
-embedded in the file (thumbnail, details) is embedded. Tartube's general options, if you changed them, become the profile **Tartube**, which nothing uses until you choose it. Options that a
+embedded in the file (thumbnail, details) is embedded. Tartube's general options, if you changed them, become the profile **Tartube**, which nothing uses until you choose it. Sets of options that you changed but
+applied to nothing become profiles too. Options that a
 profile cannot have, such as filters by title or date, are named in the result; set them under Settings or
 **Subscriptions → Rules**. Passwords, cookies and proxies stay in Tartube's file: enter them again under
 **Settings → Network**.

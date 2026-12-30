@@ -631,13 +631,14 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
     }
 
     /// <summary>
-    /// A stream that has finished: a complete recording is the video; otherwise the setting decides whether the
-    /// finished video is downloaded, through the queue like any channel video.
+    /// A stream that has finished: a complete recording is the video, unless this stream was chosen to be downloaded;
+    /// otherwise the setting decides whether the finished video is downloaded, through the queue like any channel video.
     /// </summary>
     private async Task RunEndActionAsync(Video watched, Tick tick)
     {
         var video = await _videos.GetByIdAsync(watched.Id) ?? watched;
-        if (video.LiveRecording == LiveRecordingState.Complete)
+        var recorded = video.LiveRecording == LiveRecordingState.Complete;
+        if (recorded && video.LiveDownloadOverride != true)
         {
             tick.Lines.Add($"  RECORDED: {video.Title}: the recording is complete");
             _logger.LogInformation("Stream ended with a complete recording; nothing more to do: {Url}", video.Url);
@@ -671,7 +672,17 @@ public sealed class LivestreamMonitorService : ILivestreamMonitorService
         if (await _videos.FindAlwaysSimulateAsync(video.Url) == null)
             await SetRecordingAsideAsync(video);
         await ClearEndedRecordingsAsync(video.Url);
-        await _queue.AddToQueueAsync(video.Url, Models.DownloadPriority.Normal, video.Channel?.VpnRoute);
+        if (recorded)
+        {
+            // yt-dlp's archive may list the recording, which would skip the finished video
+            await _queue.AddToQueueAsync(video.Url, Models.DownloadPriority.Normal, video.Channel?.VpnRoute, null, null, false, null,
+                new Models.DownloadChoices(IsRedownload: true));
+        }
+        else
+        {
+            await _queue.AddToQueueAsync(video.Url, Models.DownloadPriority.Normal, video.Channel?.VpnRoute);
+        }
+
         tick.Queued++;
         tick.Lines.Add($"  QUEUED: {video.Title}: the finished video");
     }

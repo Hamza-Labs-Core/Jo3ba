@@ -1985,7 +1985,7 @@ public partial class DownloadService
                     videoEntity.Status = Models.Data.DownloadStatus.Complete;
                     videoEntity.DownloadedAt = DateTime.UtcNow;
                     VideoMarks.MarkNew(videoEntity, videoEntity.DownloadedAt.Value);
-                    MarkRecordingFinished(videoEntity, item);
+                    await MarkRecordingFinishedAsync(videoEntity, item);
                     videoEntity.FileRemovedAt = null;
 
                     // Cleanup partial file on successful download. The completed file itself is never removed, and

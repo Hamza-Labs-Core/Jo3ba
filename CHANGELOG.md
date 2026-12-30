@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.75] - 2026-12-30
+
+### Added
+
+- The Tartube import also brings over sets of download options that you changed but applied to nothing, as download
+  profiles.
+
+### Fixed
+
+- **Download the finished video when it ends**, set to On for one livestream, now also downloads a stream that Jo3ba
+  recorded to its end. The recording stays beside the video.
+
 ## [1.0.0-beta.74] - 2026-12-30
 
 ### Added

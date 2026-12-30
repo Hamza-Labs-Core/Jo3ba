@@ -75,9 +75,12 @@ internal static class TartubeScript
 
         OptionsManager = media_class('OptionsManager')
 
+        option_sets = {}
+
         def options(name, *users, **changes):
             obj = OptionsManager()
-            obj.uid, obj.name, obj.descrip, obj.dbid = 1, name, name, None
+            obj.uid, obj.name, obj.descrip, obj.dbid = len(option_sets) + 1, name, name, None
+            option_sets[obj.uid] = obj
             # Tartube's defaults (options.py) of the options the tests are about
             obj.options_dict = dict(retries=10, extractor_retries='3', playlist_start=1, playlist_end=0, playlist_items='',
                 max_downloads=0, concurrent_fragments=1, throttled_rate=0, skip_playlist_after_errors=0, socket_timeout='',
@@ -95,6 +98,8 @@ internal static class TartubeScript
             return obj
 
         general = options('general')
+        classic = options('classic', write_info=False, video_format_list=['mp4'])
+        options('mp3', extract_audio=True, audio_format='mp3')
 
         CustomDLManager = media_class('CustomDLManager')
         customs = {}
@@ -117,7 +122,7 @@ internal static class TartubeScript
     private const string End = """
         with open(sys.argv[1], 'wb') as f:
             pickle.dump(dict(script_name='tartube', script_version='2.5.0', save_date='2026-12-15', save_time='12:00:00',
-                file_type='db', media_reg_dict=registry, scheduled_list=scheduled, general_options_obj=general,
+                file_type='db', media_reg_dict=registry, scheduled_list=scheduled, general_options_obj=general, classic_options_obj=classic, options_reg_dict=option_sets,
                 custom_dl_reg_dict=customs, general_custom_dl_obj=general_custom, classic_custom_dl_obj=classic_custom, media_top_level_list=[i for i in registry if getattr(registry[i], 'parent_obj', None) is None]), f)
         """;
 }

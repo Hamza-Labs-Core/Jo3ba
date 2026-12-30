@@ -97,10 +97,19 @@ public sealed class LiveRecordingTests : IDisposable
         options.Should().NotContain("--live-from-start").And.NotContain("--hls-use-mpegts").And.NotContain("--wait-for-video");
     }
 
-    [Fact]
-    public async Task RecordingThatEndsWithTheStream_ShouldBeCompleteAndWasLive()
+    private bool? _downloadToo;
+
+    [Theory]
+    [InlineData(null, true, VideoLiveStatus.WasLive)]
+    [InlineData(false, true, VideoLiveStatus.WasLive)]
+    // The watcher goes on until the site has the finished video
+    [InlineData(true, true, VideoLiveStatus.PostLive)]
+    [InlineData(true, false, VideoLiveStatus.WasLive)]
+    public async Task RecordingThatEndsWithTheStream_ShouldBeComplete(bool? downloadToo, bool watch, VideoLiveStatus status)
     {
+        _downloadToo = downloadToo;
         var settings = Settings();
+        settings.Livestreams.Watch = watch;
         var runner = new FakeYtDlpRunner
         {
             DownloadHandler = (_, _, _, _, _) =>
@@ -115,7 +124,7 @@ public sealed class LiveRecordingTests : IDisposable
         (await service.DownloadVideoAsync(Recording())).Should().BeTrue();
 
         saved.Last().LiveRecording.Should().Be(LiveRecordingState.Complete);
-        saved.Last().LiveStatus.Should().Be(VideoLiveStatus.WasLive);
+        saved.Last().LiveStatus.Should().Be(status);
         saved.Last().Status.Should().Be(MakeItOffline.Avalonia.Models.Data.DownloadStatus.Complete);
     }
 
@@ -247,6 +256,7 @@ public sealed class LiveRecordingTests : IDisposable
         {
             v.Id = 1;
             v.LiveStatus = VideoLiveStatus.Live;
+            v.LiveDownloadOverride = _downloadToo;
             return v;
         });
         videos.Setup(r => r.UpdateAsync(It.IsAny<Video>())).ReturnsAsync((Video v) =>
