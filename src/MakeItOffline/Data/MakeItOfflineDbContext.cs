@@ -287,6 +287,9 @@ public class MakeItOfflineDbContext : DbContext
         {
             entity.HasKey(pv => new { pv.PlaylistId, pv.VideoId });
 
+            // A version from before this column writes rows without it
+            entity.Property(pv => pv.AddedByHand).HasDefaultValue(false);
+
             entity.HasOne(pv => pv.Playlist)
                 .WithMany(p => p.PlaylistVideos)
                 .HasForeignKey(pv => pv.PlaylistId)

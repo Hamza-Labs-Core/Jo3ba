@@ -5534,5 +5534,20 @@
   "Library.FilesLinked": "Archivos vinculados a vídeos que no tenían: {0}.",
   "Library.FilesThere": "Ya en la biblioteca: {0}.",
   "Library.FilesFailed": "Archivos que no se pudieron añadir: {0}. El motivo está en el registro.",
-  "Queue.TheVideoIsNotInTheLibrary": "Este vídeo ya no está en la biblioteca."
+  "Queue.TheVideoIsNotInTheLibrary": "Este vídeo ya no está en la biblioteca.",
+  "Library.MoveToSource": "Mover a un canal o una lista…",
+  "Library.MoveToSourceTip": "Pone los vídeos en otro canal u otra lista de tu biblioteca",
+  "Library.MoveToSourceHeading": "Mover a un canal o una lista",
+  "Library.MoveFindSource": "Buscar un canal o una lista",
+  "Library.MoveNoSources": "No se encontró ningún canal ni lista",
+  "Library.MoveNotePick": "Elige adónde van los vídeos. También puedes arrastrarlos a un canal o una lista de la barra lateral.",
+  "Library.MoveNoteChannel": "Los vídeos dejan el canal en el que están y sus archivos se mueven a la carpeta de este canal. Siguen en sus listas.",
+  "Library.MoveNotePlaylist": "Los vídeos se añaden a esta lista y siguen en su canal. Solo los archivos de vídeos sin canal se mueven a la carpeta de la lista.",
+  "Library.MovingToSource": "Moviendo vídeos a {0}…",
+  "Library.MovedToSource": "Movidos a {0}: {1}.",
+  "Library.MovedToSourceThere": "Ya en {0}: {1}.",
+  "Library.MovedToSourceStayed": "No movidos: {0}.",
+  "Library.MoveIsDownloading": "se está descargando",
+  "Library.MoveFileNotFound": "no se encontró su archivo ({0})",
+  "Library.DropToMoveTo": "Mover a {0}"
 }

@@ -5534,5 +5534,20 @@
   "Library.FilesLinked": "ファイルのなかった動画に関連付けたファイル: {0}。",
   "Library.FilesThere": "すでにライブラリにあるもの: {0}。",
   "Library.FilesFailed": "追加できなかったファイル: {0}。理由はログにあります。",
-  "Queue.TheVideoIsNotInTheLibrary": "この動画はもうライブラリにありません。"
+  "Queue.TheVideoIsNotInTheLibrary": "この動画はもうライブラリにありません。",
+  "Library.MoveToSource": "チャンネルまたはプレイリストに移動…",
+  "Library.MoveToSourceTip": "動画をライブラリの別のチャンネルまたはプレイリストに入れます",
+  "Library.MoveToSourceHeading": "チャンネルまたはプレイリストに移動",
+  "Library.MoveFindSource": "チャンネルまたはプレイリストを検索",
+  "Library.MoveNoSources": "チャンネルもプレイリストも見つかりません",
+  "Library.MoveNotePick": "動画の移動先を選んでください。サイドバーのチャンネルやプレイリストに動画をドラッグすることもできます。",
+  "Library.MoveNoteChannel": "動画は今のチャンネルを離れ、ファイルはこのチャンネルのフォルダーに移動します。プレイリストには残ります。",
+  "Library.MoveNotePlaylist": "動画はこのプレイリストに追加され、チャンネルにも残ります。チャンネルのない動画のファイルだけがプレイリストのフォルダーに移動します。",
+  "Library.MovingToSource": "動画を {0} に移動しています…",
+  "Library.MovedToSource": "{0} に移動: {1}。",
+  "Library.MovedToSourceThere": "すでに {0} にあるもの: {1}。",
+  "Library.MovedToSourceStayed": "移動しなかったもの: {0}。",
+  "Library.MoveIsDownloading": "ダウンロード中です",
+  "Library.MoveFileNotFound": "ファイルが見つかりません ({0})",
+  "Library.DropToMoveTo": "{0} に移動"
 }

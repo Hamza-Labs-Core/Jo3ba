@@ -5534,5 +5534,20 @@
   "Library.FilesLinked": "Fichiers associés à des vidéos qui n’en avaient pas : {0}.",
   "Library.FilesThere": "Déjà dans la bibliothèque : {0}.",
   "Library.FilesFailed": "Fichiers qui n’ont pas pu être ajoutés : {0}. La raison est dans le journal.",
-  "Queue.TheVideoIsNotInTheLibrary": "Cette vidéo n’est plus dans la bibliothèque."
+  "Queue.TheVideoIsNotInTheLibrary": "Cette vidéo n’est plus dans la bibliothèque.",
+  "Library.MoveToSource": "Déplacer vers une chaîne ou une playlist…",
+  "Library.MoveToSourceTip": "Place les vidéos dans une autre chaîne ou playlist de votre bibliothèque",
+  "Library.MoveToSourceHeading": "Déplacer vers une chaîne ou une playlist",
+  "Library.MoveFindSource": "Chercher une chaîne ou une playlist",
+  "Library.MoveNoSources": "Aucune chaîne ni playlist trouvée",
+  "Library.MoveNotePick": "Choisissez où vont les vidéos. Vous pouvez aussi les faire glisser sur une chaîne ou une playlist de la barre latérale.",
+  "Library.MoveNoteChannel": "Les vidéos quittent leur chaîne actuelle et leurs fichiers vont dans le dossier de cette chaîne. Elles restent dans leurs playlists.",
+  "Library.MoveNotePlaylist": "Les vidéos sont ajoutées à cette playlist et restent dans leur chaîne. Seuls les fichiers des vidéos sans chaîne vont dans le dossier de la playlist.",
+  "Library.MovingToSource": "Déplacement de vidéos vers {0}…",
+  "Library.MovedToSource": "Déplacées vers {0} : {1}.",
+  "Library.MovedToSourceThere": "Déjà dans {0} : {1}.",
+  "Library.MovedToSourceStayed": "Non déplacées : {0}.",
+  "Library.MoveIsDownloading": "elle est en cours de téléchargement",
+  "Library.MoveFileNotFound": "son fichier est introuvable ({0})",
+  "Library.DropToMoveTo": "Déplacer vers {0}"
 }

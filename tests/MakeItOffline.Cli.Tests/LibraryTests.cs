@@ -804,6 +804,65 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MoveToChannelOrPlaylist_ShouldMoveFromTheMenuAndByDragging()
+    {
+        await using (var context = app.OpenDatabase())
+        {
+            context.Channels.Add(new Channel { Url = "https://www.youtube.com/@movetarget", Name = "Move target" });
+            context.Playlists.Add(new Playlist { Url = "https://www.youtube.com/playlist?list=movetarget", Name = "Move list" });
+            await context.SaveChangesAsync();
+        }
+
+        int? before = null;
+        try
+        {
+            await using (var context = app.OpenDatabase())
+                before = context.Videos.Single(v => v.Title == "A seeded video 21").ChannelId;
+            await app.RunAsync("type", "Search videos...", "A seeded video 2");
+            await WaitForFirstAsync("A seeded video 20");
+
+            await app.RunAsync("menu", $"{List} >> row:A seeded video 21", "Move to channel or playlist…");
+            (await app.RunAsync("get", "#MoveToSourceDialog >> button:Move", "enabled")).Should().Be("no", "nothing is picked");
+            await app.RunAsync("type", "Find a channel or playlist", "move target");
+            await AppFixture.EventuallyAsync(async () => (await app.RowsAsync("#MoveTargetList")).Length == 1, "only the channel is found");
+            await app.RunAsync("click", "#MoveTargetList >> row:1");
+            (await app.RunAsync("text", "#MoveToSourceDialog")).Should().Contain("leave the channel");
+            await app.RunAsync("click", "#MoveToSourceDialog >> button:Move");
+            await AppFixture.EventuallyAsync(
+                async () => (await app.RunAsync("text", "#LibraryActionResult")).Contains("Moved to Move target: 1"), "the result is shown");
+            await app.RunAsync("click", "button:Dismiss");
+
+            // Dropped on the playlist in the sidebar: asks with it picked
+            await app.RunAsync("vm", "run", "Library.Refresh");
+            await app.RunAsync("wait", "#LibrariesListBox >> row:Move list");
+            await app.RunAsync("drag", $"{List} >> row:A seeded video 22", "#LibrariesListBox >> row:Move list");
+            await app.RunAsync("wait", "#MoveToSourceDialog >> button:Move", "--enabled");
+            (await app.RunAsync("text", "#MoveToSourceDialog")).Should().Contain("added to this playlist");
+            await app.RunAsync("click", "#MoveToSourceDialog >> button:Move");
+            await AppFixture.EventuallyAsync(
+                async () => (await app.RunAsync("text", "#LibraryActionResult")).Contains("Moved to Move list: 1"), "the result is shown");
+            await app.RunAsync("click", "button:Dismiss");
+
+            await using var after = app.OpenDatabase();
+            after.Channels.Single(c => c.Name == "Move target").Id.Should().Be(after.Videos.Single(v => v.Title == "A seeded video 21").ChannelId);
+            after.PlaylistVideos.Single(p => p.Playlist.Name == "Move list").AddedByHand.Should().BeTrue();
+        }
+        finally
+        {
+            await app.RunAsync("vm", "set", "Library.IsMoveToSourceOpen", "false");
+            await app.RunAsync("clear", "Search videos...");
+            await using (var context = app.OpenDatabase())
+            {
+                await context.Videos.Where(v => v.Title == "A seeded video 21").ExecuteUpdateAsync(s => s.SetProperty(v => v.ChannelId, before));
+                await context.Channels.Where(c => c.Name == "Move target").ExecuteDeleteAsync();
+                await context.Playlists.Where(p => p.Name == "Move list").ExecuteDeleteAsync();
+            }
+
+            await app.RunAsync("vm", "run", "Library.Refresh");
+        }
+    }
+
+    [Fact]
     public async Task MarkWatched_ShouldShowMarkAndFilter()
     {
         await app.RunAsync("menu", $"{List} >> row:A seeded video 03", "Mark as watched");

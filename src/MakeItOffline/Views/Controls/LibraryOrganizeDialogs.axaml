@@ -309,5 +309,71 @@
         </StackPanel>
       </Border>
     </Border>
+
+    <!-- Videos moved to a channel or playlist: from a menu, or dropped on one in the sidebar -->
+    <Border x:Name="MoveToSourceDialog"
+            Background="{DynamicResource OverlayBackgroundBrush}"
+            IsVisible="{Binding IsMoveToSourceOpen}">
+      <Border Classes="Dialog"
+              Width="460"
+              VerticalAlignment="Center"
+              HorizontalAlignment="Center">
+        <StackPanel Spacing="12">
+          <TextBlock Text="{DynamicResource Loc.Library.MoveToSourceHeading}"
+                     FontSize="17"
+                     FontWeight="Bold"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBlock Text="{Binding MoveToSourceTitle}"
+                     TextTrimming="CharacterEllipsis"
+                     Foreground="{DynamicResource TextPrimaryBrush}" />
+          <TextBox Text="{Binding MoveTargetSearch}"
+                   Watermark="{DynamicResource Loc.Library.MoveFindSource}"
+                   AutomationProperties.Name="{DynamicResource Loc.Library.MoveFindSource}" />
+          <Border BorderBrush="{DynamicResource BorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="8"
+                  Height="260">
+            <Panel>
+              <TextBlock Text="{DynamicResource Loc.Library.MoveNoSources}"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Center"
+                         Foreground="{DynamicResource TextSecondaryBrush}"
+                         IsVisible="{Binding HasNoMoveTargets}" />
+              <ListBox x:Name="MoveTargetList"
+                       ItemsSource="{Binding MoveTargets}"
+                       SelectedItem="{Binding PickedMoveTarget}"
+                       Background="Transparent"
+                       AutomationProperties.Name="{DynamicResource Loc.Library.MoveToSourceHeading}">
+                <ListBox.ItemTemplate>
+                  <DataTemplate DataType="vm:MoveTarget">
+                    <Grid ColumnDefinitions="*,Auto" AutomationProperties.Name="{Binding Name}">
+                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="1"
+                                 Text="{Binding KindName}"
+                                 Margin="12,0,0,0"
+                                 Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </Panel>
+          </Border>
+          <TextBlock x:Name="MoveToSourceNoteText"
+                     Text="{Binding MoveToSourceNote}"
+                     TextWrapping="Wrap"
+                     Foreground="{DynamicResource TextSecondaryBrush}" />
+          <StackPanel Orientation="Horizontal"
+                      HorizontalAlignment="Right"
+                      Spacing="8">
+            <Button Content="{DynamicResource Loc.Action.Cancel}"
+                    IsCancel="True"
+                    Command="{Binding CancelMoveToSourceCommand}" />
+            <Button Content="{DynamicResource Loc.LibraryOrganizeDialogs.MoveVideos}"
+                    Classes="PrimaryButton"
+                    Command="{Binding ConfirmMoveToSourceCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
   </Panel>
 </UserControl>

@@ -38,8 +38,8 @@ public partial class VideoRepository
         // lists never disagree about one video.
         videos = channelId is { } channel
             ? videos.Where(v => v.ChannelId == channel && v.ListRank != null)
-            : videos.Where(v => v.ListRank == null && v.PlaylistVideos.Count() == 1 &&
-                                v.PlaylistVideos.Any(p => p.PlaylistId == playlistId));
+            : videos.Where(v => v.ListRank == null && v.PlaylistVideos.Count(p => !p.AddedByHand) == 1 &&
+                                v.PlaylistVideos.Any(p => p.PlaylistId == playlistId && !p.AddedByHand));
         var known = await videos.Select(v => new { v.Id, v.Url, v.IsMissing, Date = (v.UploadDateFromFile ? null : v.UploadDate) ?? v.ListedDate }).ToListAsync();
 
         var removed = new List<int>();

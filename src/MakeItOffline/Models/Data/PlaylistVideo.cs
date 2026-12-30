@@ -15,4 +15,7 @@ public class PlaylistVideo
 
     public int Position { get; set; }
     public DateTime AddedAt { get; set; }
+
+    /// <summary>The user put it in: the site's list never held it, so a check does not miss it there.</summary>
+    public bool AddedByHand { get; set; }
 }

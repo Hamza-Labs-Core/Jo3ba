@@ -1611,7 +1611,7 @@ public partial class SubscriptionService : ISubscriptionService
                     // Process each video entry from the channel
                     var limit = await StartLimitAsync(channel, starts);
                     var older = new OlderVideoHold(channel.WholeListRead, PlaylistRange.For(channel), PlaylistOrders.For(channel), starts, entries.Length);
-                    var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts);
+                    var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts, channel.Id);
                     var index = -1;
                     string? stoppedBy = null;
                     var files = await StartFileCheckAsync(channel, listed: entries);
@@ -1796,7 +1796,7 @@ public partial class SubscriptionService : ISubscriptionService
             int processed = 0;
             var limit = await StartLimitAsync(channel, starts);
             var older = new OlderVideoHold(channel.WholeListRead, PlaylistRange.For(channel), PlaylistOrders.For(channel), starts, entryList.Count);
-            var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts);
+            var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts, channel.Id);
             var files = await StartFileCheckAsync(channel, listed: entryList);
             var pictures = new List<(Video Video, VideoData Entry)>();
             var nested = new NestedLists(this, entryList, starts, limit, channel.VpnRoute,
@@ -1982,7 +1982,7 @@ public partial class SubscriptionService : ISubscriptionService
             string? stoppedBy = null;
             var limit = await StartLimitAsync(channel, starts);
             var older = new OlderVideoHold(channel.WholeListRead, PlaylistRange.For(channel), PlaylistOrders.For(channel), starts, entryList.Count);
-            var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts);
+            var listOrder = new ChannelListOrder(PlaylistOrders.For(channel), starts, channel.Id);
             var files = await StartFileCheckAsync(channel, listed: entryList);
             var pictures = new List<(Video Video, VideoData Entry)>();
             var nested = new NestedLists(this, entryList, starts, limit, channel.VpnRoute,

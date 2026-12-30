@@ -5534,5 +5534,20 @@
   "Library.FilesLinked": "Bestanden gekoppeld aan video's zonder bestand: {0}.",
   "Library.FilesThere": "Al in de bibliotheek: {0}.",
   "Library.FilesFailed": "Bestanden die niet konden worden toegevoegd: {0}. De reden staat in het logboek.",
-  "Queue.TheVideoIsNotInTheLibrary": "Deze video staat niet meer in de bibliotheek."
+  "Queue.TheVideoIsNotInTheLibrary": "Deze video staat niet meer in de bibliotheek.",
+  "Library.MoveToSource": "Naar kanaal of afspeellijst verplaatsen…",
+  "Library.MoveToSourceTip": "Zet de video's in een ander kanaal of een andere afspeellijst van je bibliotheek",
+  "Library.MoveToSourceHeading": "Naar een kanaal of afspeellijst verplaatsen",
+  "Library.MoveFindSource": "Kanaal of afspeellijst zoeken",
+  "Library.MoveNoSources": "Geen kanaal of afspeellijst gevonden",
+  "Library.MoveNotePick": "Kies waar de video's naartoe gaan. Je kunt video's ook naar een kanaal of afspeellijst in de zijbalk slepen.",
+  "Library.MoveNoteChannel": "De video's verlaten hun huidige kanaal en hun bestanden gaan naar de map van dit kanaal. In afspeellijsten blijven ze staan.",
+  "Library.MoveNotePlaylist": "De video's worden aan deze afspeellijst toegevoegd en blijven in hun kanaal. Alleen bestanden van video's zonder kanaal gaan naar de map van de afspeellijst.",
+  "Library.MovingToSource": "Video's verplaatsen naar {0}…",
+  "Library.MovedToSource": "Verplaatst naar {0}: {1}.",
+  "Library.MovedToSourceThere": "Al in {0}: {1}.",
+  "Library.MovedToSourceStayed": "Niet verplaatst: {0}.",
+  "Library.MoveIsDownloading": "deze wordt gedownload",
+  "Library.MoveFileNotFound": "het bestand is niet gevonden ({0})",
+  "Library.DropToMoveTo": "Verplaatsen naar {0}"
 }

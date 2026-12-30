@@ -1042,6 +1042,18 @@ internal sealed class Tour(AppFixture app)
         await DoAsync("vm", "set", "Library.IsLibraryFoldersSectionOpen", "false");
         await DoAsync("vm", "set", "Library.IsOrganizerOpen", "false");
 
+        // To a channel or playlist: searched, picked, and left as it is
+        await DoAsync("menu", "#VideoListBox >> row:1", "Move to channel or playlist…");
+        await DoAsync("wait", "#MoveToSourceDialog >> button:Cancel");
+        await LookAsync();
+        await DoAsync("type", "Find a channel or playlist", "no such name");
+        await LookAsync();
+        await DoAsync("clear", "Find a channel or playlist");
+        await DoAsync("click", "#MoveTargetList >> row:1");
+        await LookAsync();
+        await DoAsync("click", "#MoveToSourceDialog >> button:Cancel");
+        await DoAsync("wait", "#MoveToSourceDialog", "--gone");
+
         await DoAsync("click", "#VideoListBox >> row:1 >> checkbox:*");
         await DoAsync("click", "button:Mark as watched");
         await DoAsync("wait", "button:Dismiss");

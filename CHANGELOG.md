@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.71] - 2026-12-29
+
+### Added
+
+- **Move videos to another channel or playlist**: choose **Move to channel or playlist…** in the menu of a video or for
+  the selected videos, or drag them onto a channel or playlist in the Library's sidebar. Jo3ba asks first. Moving to a
+  channel takes the files along to that channel's folder. A later check does not move the videos back, add them a
+  second time or count them as removed.
+
 ## [1.0.0-beta.70] - 2026-12-29
 
 ### Added

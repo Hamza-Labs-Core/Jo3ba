@@ -25,17 +25,24 @@ internal sealed class ChannelListOrder
 
     private readonly PlaylistOrder _order;
     private readonly IReadOnlyList<int> _starts;
+    private readonly int? _channelId;
     private readonly List<(int Index, ListedVideo Video)> _found = [];
 
     /// <param name="order">The order the check read the items in.</param>
     /// <param name="starts">Where the entries of each address start.</param>
-    public ChannelListOrder(PlaylistOrder order, IReadOnlyList<int> starts)
+    /// <param name="channelId">The channel. A video that is in another one (moved there by hand) keeps the place it has in that one's list.</param>
+    public ChannelListOrder(PlaylistOrder order, IReadOnlyList<int> starts, int? channelId = null)
     {
+        _channelId = channelId;
         _order = order;
         _starts = starts;
     }
 
-    public void Found(int index, Video video, VideoData entry) => _found.Add((index, new ListedVideo(video.Id, DateOf(entry))));
+    public void Found(int index, Video video, VideoData entry)
+    {
+        if (_channelId == null || video.ChannelId == null || video.ChannelId == _channelId)
+            _found.Add((index, new ListedVideo(video.Id, DateOf(entry))));
+    }
 
     /// <summary>The found videos of each address, newest first; nothing when the check read them in a random order.</summary>
     public IReadOnlyList<IReadOnlyList<ListedVideo>> NewestFirst()

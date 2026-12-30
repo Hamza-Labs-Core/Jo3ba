@@ -5534,5 +5534,20 @@
   "Library.FilesLinked": "已連結到缺少檔案之影片的檔案：{0}。",
   "Library.FilesThere": "已在媒體庫中：{0}。",
   "Library.FilesFailed": "無法新增的檔案：{0}。原因請見記錄。",
-  "Queue.TheVideoIsNotInTheLibrary": "此影片已不在媒體庫中。"
+  "Queue.TheVideoIsNotInTheLibrary": "此影片已不在媒體庫中。",
+  "Library.MoveToSource": "移至頻道或播放清單…",
+  "Library.MoveToSourceTip": "將影片放入媒體庫中的其他頻道或播放清單",
+  "Library.MoveToSourceHeading": "移至頻道或播放清單",
+  "Library.MoveFindSource": "尋找頻道或播放清單",
+  "Library.MoveNoSources": "找不到頻道或播放清單",
+  "Library.MoveNotePick": "請選擇影片的去處。您也可以將影片拖曳到側邊欄的頻道或播放清單上。",
+  "Library.MoveNoteChannel": "影片會離開目前的頻道，檔案會移到此頻道的資料夾。影片仍保留在播放清單中。",
+  "Library.MoveNotePlaylist": "影片會加入此播放清單，並仍保留在其頻道中。只有不屬於任何頻道的影片，其檔案才會移到播放清單的資料夾。",
+  "Library.MovingToSource": "正在將影片移至 {0}…",
+  "Library.MovedToSource": "已移至 {0}：{1}。",
+  "Library.MovedToSourceThere": "已在 {0} 中：{1}。",
+  "Library.MovedToSourceStayed": "未移動：{0}。",
+  "Library.MoveIsDownloading": "正在下載",
+  "Library.MoveFileNotFound": "找不到其檔案（{0}）",
+  "Library.DropToMoveTo": "移至 {0}"
 }
