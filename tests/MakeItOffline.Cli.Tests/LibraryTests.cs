@@ -889,6 +889,10 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
             await app.RunAsync("vm", "set", "Library.IsSelectionMode", "false");
             await app.RunAsync("clear", "Search videos...");
             await app.RunAsync("vm", "run", "Queue.ClearAll");
+            // The app is shared: other tests expect the queue to run
+            await app.RunAsync("open", "queue");
+            await app.RunAsync("click", "Start queue");
+            await app.RunAsync("open", "library");
         }
     }
 
