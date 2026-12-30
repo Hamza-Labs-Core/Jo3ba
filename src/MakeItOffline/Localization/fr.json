@@ -5527,5 +5527,12 @@
   "Queue.SameSource": "Même chaîne ou playlist",
   "Queue.SelectSource": "Tout sélectionner de {0} ({1})",
   "Queue.CancelSource": "Tout annuler de {0} ({1})",
-  "Saved.DriveNotConnected": "Le disque du dossier {0} n'est pas connecté. Connectez-le et réessayez."
+  "Saved.DriveNotConnected": "Le disque du dossier {0} n'est pas connecté. Connectez-le et réessayez.",
+  "Main.DropFilesToAdd": "Déposez pour ajouter à la bibliothèque",
+  "Main.DroppedFilesStay": "Les fichiers restent où ils sont",
+  "Library.FilesAdded": "Fichiers ajoutés à la bibliothèque : {0}.",
+  "Library.FilesLinked": "Fichiers associés à des vidéos qui n’en avaient pas : {0}.",
+  "Library.FilesThere": "Déjà dans la bibliothèque : {0}.",
+  "Library.FilesFailed": "Fichiers qui n’ont pas pu être ajoutés : {0}. La raison est dans le journal.",
+  "Queue.TheVideoIsNotInTheLibrary": "Cette vidéo n’est plus dans la bibliothèque."
 }

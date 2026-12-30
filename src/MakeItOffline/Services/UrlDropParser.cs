@@ -97,6 +97,11 @@ public static partial class UrlDropParser
         }
     }
 
+    /// <summary>The video and audio files among dropped files, each once. Folders are not looked into.</summary>
+    public static IReadOnlyList<string> MediaFiles(IEnumerable<string>? droppedFilePaths) =>
+        (droppedFilePaths ?? []).Select(path => path.Trim())
+            .Where(path => MediaFileTypes.IsMedia(path)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
     /// <summary>Combines URLs from dropped text and dropped shortcut files, preserving order without duplicates.</summary>
     public static IReadOnlyList<string> ExtractAll(string? droppedText, IEnumerable<string>? droppedFilePaths)
     {

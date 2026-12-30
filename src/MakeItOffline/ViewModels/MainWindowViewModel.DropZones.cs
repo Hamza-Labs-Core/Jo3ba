@@ -25,7 +25,7 @@ public partial class MainWindowViewModel
     private IReadOnlyList<ProfileChoice> _dropZoneProfiles = [ProfileChoice.UseSettings];
 
     /// <summary>Whether the zones are shown on the drop overlay: links are dragged over the window and zones exist.</summary>
-    public bool ShowDropZones => IsUrlDragOver && DropZoneRows.Count > 0;
+    public bool ShowDropZones => IsUrlDragOver && !IsFileDrag && DropZoneRows.Count > 0;
 
     /// <summary>What the last drop on a zone did, for the status line and the tests.</summary>
     [ObservableProperty]

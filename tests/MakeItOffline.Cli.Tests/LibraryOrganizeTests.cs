@@ -63,6 +63,33 @@ public sealed class LibraryOrganizeTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DroppedFile_ShouldBecomeAVideoOfTheLibrary()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Jo3baDropped" + Guid.NewGuid().ToString("N"))).FullName;
+        var file = Path.Combine(folder, "A dropped talk.mp4");
+        await File.WriteAllTextAsync(file, "media");
+        try
+        {
+            await app.RunAsync("open", "queue");
+            await app.RunAsync("vm", "run", "MainWindow.DropFiles", file);
+
+            await app.RunAsync("wait", $"{List} >> row:A dropped talk", "--timeout", "30");
+            (await app.RunAsync("text", "#LibraryActionResult")).Should().Contain("Files added to the library: 1.");
+            await using var context = app.OpenDatabase();
+            (await context.Videos.AsNoTracking().SingleAsync(v => v.Title == "A dropped talk")).FilePath.Should().Be(file);
+            File.Exists(file).Should().BeTrue("it stays where it is");
+        }
+        finally
+        {
+            await using var context = app.OpenDatabase();
+            await context.Videos.Where(v => v.Title == "A dropped talk").ExecuteDeleteAsync();
+            await app.RunAsync("click", "button:Dismiss");
+            await app.RunAsync("vm", "set", "Library.SearchQuery", "");
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task DragVideo_ShouldAddItToTheFolder()
     {
         await app.SeedLibraryFolderVideoAsync(null, "Drop folder");

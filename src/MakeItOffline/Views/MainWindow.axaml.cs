@@ -51,12 +51,17 @@ public partial class MainWindow : Window
     private void OnWindowDragOver(object? sender, DragEventArgs e)
     {
         var viewModel = DataContext as MainWindowViewModel ?? _viewModel;
-        if (ExtractDroppedUrls(e.DataTransfer).Count > 0)
+        var (urls, files) = ReadDrop(e.DataTransfer);
+        if (urls.Count > 0 || files.Count > 0)
         {
             e.DragEffects = DragDropEffects.Copy;
             e.Handled = true;
             if (viewModel != null)
+            {
+                viewModel.IsFileDrag = urls.Count == 0;
                 viewModel.IsUrlDragOver = true;
+            }
+
             MarkDropTarget(DropZoneUnder(e.Source));
         }
         else
@@ -98,11 +103,15 @@ public partial class MainWindow : Window
             viewModel.IsUrlDragOver = false;
 
         MarkDropTarget(null);
-        var urls = ExtractDroppedUrls(e.DataTransfer);
-        if (urls.Count == 0 || viewModel == null)
+        var (urls, files) = ReadDrop(e.DataTransfer);
+        if ((urls.Count == 0 && files.Count == 0) || viewModel == null)
             return;
 
         e.Handled = true;
+        _ = viewModel.HandleDroppedFilesAsync(files);
+        if (urls.Count == 0)
+            return;
+
         // On a drop zone: queued at once with its profile and folder
         if (DropZoneUnder(e.Source)?.DataContext is DropZoneRow zone)
         {
@@ -114,16 +123,21 @@ public partial class MainWindow : Window
         FocusAddDownloadInput();
     }
 
-    private static IReadOnlyList<string> ExtractDroppedUrls(IDataTransfer data)
+    /// <summary>
+    /// The links and the video or audio files of a drop. Text that comes with such files only describes them (a video
+    /// dragged out of a library, Jo3ba's own too), so its links are not downloads to add.
+    /// </summary>
+    private static (IReadOnlyList<string> Urls, IReadOnlyList<string> Files) ReadDrop(IDataTransfer data)
     {
         var text = data.TryGetText();
         var storageItems = data.TryGetFiles();
         var files = storageItems?
             .Select(item => item.TryGetLocalPath())
             .Where(p => !string.IsNullOrEmpty(p))
-            .Select(p => p!);
-
-        return UrlDropParser.ExtractAll(text, files);
+            .Select(p => p!)
+            .ToList();
+        var media = UrlDropParser.MediaFiles(files);
+        return (UrlDropParser.ExtractAll(media.Count > 0 ? null : text, files), media);
     }
 
     private void FocusAddDownloadInput()

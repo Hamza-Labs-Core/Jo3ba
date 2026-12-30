@@ -917,6 +917,7 @@ public partial class MainWindowViewModel : ViewModelBase
             profilesService: _profilesService, mirrorService: _mirrorService);
         _queueViewModel.ShowInLibraryRequested += OnShowInLibrary;
         _queueViewModel.ConvertRequested += OnConvertDownload;
+        _queueViewModel.RemoveVideoRequested += OnRemoveDownloadedVideo;
         _queueViewModel.SubscribeRequested += OpenAddSubscriptionAsync;
         HookLibraryDialogs();
         InitializeDataTransfer(contextFactory, backups);
@@ -1100,6 +1101,7 @@ public partial class MainWindowViewModel : ViewModelBase
             _queueViewModel = new QueueViewModel(queueManager, _logger, batchImportService, profilesService: _profilesService);
             _queueViewModel.ShowInLibraryRequested += OnShowInLibrary;
             _queueViewModel.ConvertRequested += OnConvertDownload;
+            _queueViewModel.RemoveVideoRequested += OnRemoveDownloadedVideo;
             _queueViewModel.SubscribeRequested += OpenAddSubscriptionAsync;
             HookLibraryDialogs();
             _logger.LogInformation("Queue management initialized successfully");
@@ -1424,6 +1426,39 @@ public partial class MainWindowViewModel : ViewModelBase
             OpenAddDownloadWithUrl(urls[0]);
         }
     }
+
+    /// <summary>Whether the drag over the window brings video or audio files and no links.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowDropZones))]
+    [NotifyPropertyChangedFor(nameof(DropTitle))]
+    [NotifyPropertyChangedFor(nameof(DropText))]
+    private bool _isFileDrag;
+
+    public string DropTitle => Loc.T(IsFileDrag ? "Main.DropFilesToAdd" : "Main.DropLinkToAddDownload");
+
+    public string DropText => Loc.T(IsFileDrag ? "Main.DroppedFilesStay" : "Main.DropAVideoPlaylistOr");
+
+    /// <summary>
+    /// Video and audio files dropped on the window are added to the library, into the library folder that is open
+    /// (Tartube: the folder selected in the Videos tab).
+    /// </summary>
+    public Task HandleDroppedFilesAsync(IReadOnlyList<string> files)
+    {
+        if (files.Count == 0)
+            return Task.CompletedTask;
+        _logger.LogInformation("Dropped {Count} video or audio files onto the window", files.Count);
+        if (IsSettingsOverlayVisible)
+            _ = CloseSettingsOverlayCommand.ExecuteAsync(null);
+        var toOpenFolder = IsLibraryActive;
+        if (!IsLibraryActive)
+            NavigateToLibrary();
+        return _libraryViewModel.AddChosenFilesAsync(files, toOpenFolder);
+    }
+
+    /// <summary>For the command line, which cannot drag: drops these files (one per line) on the window.</summary>
+    [RelayCommand]
+    private Task DropFilesAsync(string? files) =>
+        HandleDroppedFilesAsync(UrlDropParser.MediaFiles((files ?? string.Empty).Split(['\r', '\n', '|'], StringSplitOptions.RemoveEmptyEntries)));
 
     /// <summary>Refreshes the active page (Library or Subscriptions) on F5 / Ctrl+R.</summary>
     public void RefreshActiveView()
@@ -1793,6 +1828,13 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         NavigateToLibrary();
         _libraryViewModel.OpenConvertVideoCommand.Execute(video);
+    }
+
+    /// <summary>Remove from library… of a finished download: the question is the Library's.</summary>
+    private void OnRemoveDownloadedVideo(Models.Data.Video video)
+    {
+        NavigateToLibrary();
+        _libraryViewModel.RequestDeleteVideoCommand.Execute(video);
     }
 
     private async void OnNavigateToChannelVideos(int channelId, string channelName)

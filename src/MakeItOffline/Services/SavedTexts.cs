@@ -24,7 +24,7 @@ internal static class SavedTexts
         "CustomDownloads.CannotRun", "CustomDownloads.NothingToRunOn", "CustomDownloads.Queued", "CustomDownloads.AlreadyQueued",
         "CustomDownloads.DontDownloadSkipped", "CustomDownloads.LeftOut", "CustomDownloads.NotStarted", "CustomDownloads.Stopped", "CustomDownloads.ChecksFailed", "CustomDownloads.NeedsName",
         "SettingsValidator.WaitRange", "SettingsValidator.LongestWait", "SettingsValidator.Stall",
-        "Queue.CannotAddAList", "Queue.TheDownloadedFileWasNot", "Redownload.",
+        "Queue.CannotAddAList", "Queue.TheDownloadedFileWasNot", "Queue.TheVideoIsNotInTheLibrary", "Redownload.",
         "Clips.Splitting", "Clips.NotSplitPartsRemoved", "Clips.SplitProblem", "Clips.NoClipsChosen", "Clips.NoFFmpeg", "Clips.NoFile", "Clips.NoNewFile",
         "Clips.CouldNotMakeFolder", "Clips.ClipIsEmpty", "Clips.StoppedAfter", "Clips.FFmpegExited",
         "Comments.StoppedFailures", "Comments.StoppedBotCheck", "Comments.LeftForNextCheck"];

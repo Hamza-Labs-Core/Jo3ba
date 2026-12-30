@@ -5527,5 +5527,12 @@
   "Queue.SameSource": "同一频道或播放列表",
   "Queue.SelectSource": "选择 {0} 的全部下载（{1}）",
   "Queue.CancelSource": "取消 {0} 的全部下载（{1}）",
-  "Saved.DriveNotConnected": "文件夹 {0} 所在的驱动器未连接。请连接后重试。"
+  "Saved.DriveNotConnected": "文件夹 {0} 所在的驱动器未连接。请连接后重试。",
+  "Main.DropFilesToAdd": "拖放以添加到媒体库",
+  "Main.DroppedFilesStay": "文件会留在原处",
+  "Library.FilesAdded": "已添加到媒体库的文件：{0}。",
+  "Library.FilesLinked": "已关联到缺少文件的视频的文件：{0}。",
+  "Library.FilesThere": "已在媒体库中：{0}。",
+  "Library.FilesFailed": "无法添加的文件：{0}。原因见日志。",
+  "Queue.TheVideoIsNotInTheLibrary": "此视频已不在媒体库中。"
 }

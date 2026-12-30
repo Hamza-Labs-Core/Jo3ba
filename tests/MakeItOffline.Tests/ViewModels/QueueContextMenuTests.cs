@@ -63,6 +63,22 @@ public class QueueContextMenuTests
         }
     }
 
+    [Theory]
+    [InlineData(QueueDownloadStatus.Complete, true)]
+    [InlineData(QueueDownloadStatus.Queued, false)]
+    public async Task RemoveVideo_OfAnUnfinishedOrClassicDownload_DoesNothing(QueueDownloadStatus status, bool skipLibrary)
+    {
+        var item = new DownloadItem { Url = "https://example.com/watch", Title = "Talk", Status = status, SkipLibrary = skipLibrary };
+        var asked = false;
+        _viewModel.RemoveVideoRequested += _ => asked = true;
+
+        await _viewModel.RemoveVideoCommand.ExecuteAsync(item);
+
+        item.CanShowInLibrary.Should().BeFalse("the menu does not show it then");
+        asked.Should().BeFalse();
+        item.ErrorMessage.Should().BeNullOrEmpty();
+    }
+
     [Fact]
     public async Task Convert_AsksForTheDialogWithTheDownloadedFile()
     {

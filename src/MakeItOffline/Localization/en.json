@@ -5527,5 +5527,12 @@
   "Queue.SameSource": "Same channel or playlist",
   "Queue.SelectSource": "Select all of {0} ({1})",
   "Queue.CancelSource": "Cancel all of {0} ({1})",
-  "Saved.DriveNotConnected": "The drive of the folder {0} is not connected. Connect it and try again."
+  "Saved.DriveNotConnected": "The drive of the folder {0} is not connected. Connect it and try again.",
+  "Main.DropFilesToAdd": "Drop to add to the library",
+  "Main.DroppedFilesStay": "The files stay where they are",
+  "Library.FilesAdded": "Files added to the library: {0}.",
+  "Library.FilesLinked": "Files linked to videos that had none: {0}.",
+  "Library.FilesThere": "Already in the library: {0}.",
+  "Library.FilesFailed": "Files that could not be added: {0}. The log has the reason.",
+  "Queue.TheVideoIsNotInTheLibrary": "This video is not in the library any more."
 }
