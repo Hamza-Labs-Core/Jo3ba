@@ -16,7 +16,8 @@ using MakeItOffline.Avalonia.ViewModels;
 namespace MakeItOffline.Avalonia.Views;
 
 /// <summary>
-/// Dragging videos (one, or the selection) or library folders onto a library folder in the sidebar.
+/// Dragging videos (one, or the selection) or library folders onto a library folder in the sidebar, or videos onto a
+/// channel or playlist there, which asks before it moves them.
 /// This uses the pointer events of the Library itself rather than the system's drag and drop, so it behaves the
 /// same on every platform and the command line's mouse can drive it. Nothing on disk is moved.
 /// Videos dragged out of the Library hand over to the system's drag and drop, so another app (a file manager, a
@@ -34,7 +35,7 @@ public partial class LibraryView
     private FolderViewModel? _pressedFolder;
     private bool _isDragging;
     private IReadOnlyList<int> _draggedVideoIds = [];
-    private TreeViewItem? _dropTarget;
+    private Control? _dropTarget;
 
     private void SetupDragAndDrop()
     {
@@ -82,7 +83,7 @@ public partial class LibraryView
             return;
         }
 
-        ShowDropTarget(FindFolderItemAt(position), library);
+        ShowDropTarget(FindDropItemAt(position), library);
         e.Handled = true;
     }
 
@@ -94,28 +95,32 @@ public partial class LibraryView
             return;
         }
 
-        var target = FindFolderItemAt(e.GetPosition(this))?.DataContext as FolderViewModel;
+        var dropped = FindDropItemAt(e.GetPosition(this))?.DataContext;
+        var target = dropped as FolderViewModel;
+        var source = SourceOf(dropped);
         var videos = _draggedVideoIds;
         var folder = _pressedFolder;
         EndDrag();
         e.Handled = true;
 
-        if (target == null)
+        if (target == null && (source == null || videos.Count == 0))
         {
-            _dragLogger.LogInformation("Drag ended outside the library folders");
+            _dragLogger.LogInformation("Drag ended outside the library folders, channels and playlists");
             return;
         }
 
         try
         {
-            if (folder != null)
+            if (target == null)
+                await library.DropVideosOnSourceAsync(videos, source!.Value.IsChannel, source.Value.Id);
+            else if (folder != null)
                 await library.DropFolderOnLibraryFolderAsync(folder, target);
             else if (videos.Count > 0)
                 await library.DropVideosOnLibraryFolderAsync(videos, target);
         }
         catch (Exception ex)
         {
-            _dragLogger.LogError(ex, "Error dropping on library folder {FolderId}", target.Id);
+            _dragLogger.LogError(ex, "Error dropping on {Target}", target?.Name ?? source?.Name ?? "(none)");
         }
     }
 
@@ -172,12 +177,20 @@ public partial class LibraryView
         }
     }
 
-    private void ShowDropTarget(TreeViewItem? item, LibraryViewModel library)
+    private void ShowDropTarget(Control? item, LibraryViewModel library)
     {
         if (ReferenceEquals(item, _dropTarget))
             return;
 
         ClearDropTarget();
+        if (_pressedVideo != null && SourceOf(item?.DataContext) is { } source)
+        {
+            _dropTarget = item;
+            item!.Classes.Set("dropTarget", true);
+            library.DragHint = Loc.F("Library.DropToMoveTo", source.Name);
+            return;
+        }
+
         if (item?.DataContext is not FolderViewModel target)
             return;
 
@@ -241,5 +254,19 @@ public partial class LibraryView
             .OfType<TreeViewItem>()
             .FirstOrDefault(i => i.DataContext is FolderViewModel && i.FindAncestorOfType<TreeView>()?.Name == "FolderTree");
 
-    private TreeViewItem? FindFolderItemAt(Point position) => FindFolderItem(this.InputHitTest(position) as Visual);
+    /// <summary>The library folder, channel or playlist of the sidebar at a place, if any.</summary>
+    private Control? FindDropItemAt(Point position)
+    {
+        var visual = this.InputHitTest(position) as Visual;
+        return FindFolderItem(visual) ?? visual?.GetSelfAndVisualAncestors().OfType<Control>().FirstOrDefault(c =>
+            c is TreeViewItem { DataContext: LibraryFolderSourceViewModel } or ListBoxItem { DataContext: LibrarySidebarItem });
+    }
+
+    private static (bool IsChannel, int Id, string Name)? SourceOf(object? item) => item switch
+    {
+        LibraryFolderSourceViewModel source => (source.IsChannel, source.Id, source.Name),
+        LibrarySidebarItem { Channel: { } channel } => (true, channel.Id, channel.DisplayName),
+        LibrarySidebarItem { Playlist: { } playlist } => (false, playlist.Id, playlist.DisplayName),
+        _ => null
+    };
 }

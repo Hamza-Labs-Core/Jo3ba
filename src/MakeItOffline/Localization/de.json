@@ -5534,5 +5534,20 @@
   "Library.FilesLinked": "Mit Videos ohne Datei verknüpfte Dateien: {0}.",
   "Library.FilesThere": "Bereits in der Mediathek: {0}.",
   "Library.FilesFailed": "Dateien, die nicht hinzugefügt werden konnten: {0}. Der Grund steht im Protokoll.",
-  "Queue.TheVideoIsNotInTheLibrary": "Dieses Video ist nicht mehr in der Mediathek."
+  "Queue.TheVideoIsNotInTheLibrary": "Dieses Video ist nicht mehr in der Mediathek.",
+  "Library.MoveToSource": "In Kanal oder Playlist verschieben…",
+  "Library.MoveToSourceTip": "Legt die Videos in einen anderen Kanal oder eine andere Playlist deiner Mediathek",
+  "Library.MoveToSourceHeading": "In einen Kanal oder eine Playlist verschieben",
+  "Library.MoveFindSource": "Kanal oder Playlist suchen",
+  "Library.MoveNoSources": "Kein Kanal und keine Playlist gefunden",
+  "Library.MoveNotePick": "Wähle, wohin die Videos sollen. Du kannst Videos auch auf einen Kanal oder eine Playlist in der Seitenleiste ziehen.",
+  "Library.MoveNoteChannel": "Die Videos verlassen ihren bisherigen Kanal, und ihre Dateien werden in den Ordner dieses Kanals verschoben. In Playlists bleiben sie.",
+  "Library.MoveNotePlaylist": "Die Videos werden zu dieser Playlist hinzugefügt und bleiben in ihrem Kanal. Nur Dateien von Videos ohne Kanal werden in den Ordner der Playlist verschoben.",
+  "Library.MovingToSource": "Videos werden nach {0} verschoben…",
+  "Library.MovedToSource": "Nach {0} verschoben: {1}.",
+  "Library.MovedToSourceThere": "Bereits in {0}: {1}.",
+  "Library.MovedToSourceStayed": "Nicht verschoben: {0}.",
+  "Library.MoveIsDownloading": "es wird gerade heruntergeladen",
+  "Library.MoveFileNotFound": "seine Datei wurde nicht gefunden ({0})",
+  "Library.DropToMoveTo": "Nach {0} verschieben"
 }

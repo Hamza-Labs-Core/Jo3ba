@@ -5534,5 +5534,20 @@
   "Library.FilesLinked": "Dosyası olmayan videolara bağlanan dosyalar: {0}.",
   "Library.FilesThere": "Zaten kitaplıkta: {0}.",
   "Library.FilesFailed": "Eklenemeyen dosyalar: {0}. Nedeni günlükte yazıyor.",
-  "Queue.TheVideoIsNotInTheLibrary": "Bu video artık kitaplıkta değil."
+  "Queue.TheVideoIsNotInTheLibrary": "Bu video artık kitaplıkta değil.",
+  "Library.MoveToSource": "Kanala veya oynatma listesine taşı…",
+  "Library.MoveToSourceTip": "Videoları kitaplığınızdaki başka bir kanala veya oynatma listesine koyar",
+  "Library.MoveToSourceHeading": "Bir kanala veya oynatma listesine taşı",
+  "Library.MoveFindSource": "Kanal veya oynatma listesi bul",
+  "Library.MoveNoSources": "Kanal veya oynatma listesi bulunamadı",
+  "Library.MoveNotePick": "Videoların nereye gideceğini seçin. Videoları kenar çubuğundaki bir kanalın veya oynatma listesinin üzerine de sürükleyebilirsiniz.",
+  "Library.MoveNoteChannel": "Videolar bulundukları kanaldan çıkar ve dosyaları bu kanalın klasörüne taşınır. Oynatma listelerinde kalırlar.",
+  "Library.MoveNotePlaylist": "Videolar bu oynatma listesine eklenir ve kanallarında kalır. Yalnızca kanalı olmayan videoların dosyaları listenin klasörüne taşınır.",
+  "Library.MovingToSource": "Videolar taşınıyor: {0}…",
+  "Library.MovedToSource": "{0} hedefine taşınan: {1}.",
+  "Library.MovedToSourceThere": "Zaten {0} içinde: {1}.",
+  "Library.MovedToSourceStayed": "Taşınmayan: {0}.",
+  "Library.MoveIsDownloading": "şu anda indiriliyor",
+  "Library.MoveFileNotFound": "dosyası bulunamadı ({0})",
+  "Library.DropToMoveTo": "Taşı: {0}"
 }

@@ -210,6 +210,12 @@
             <ListBox.KeyBindings>
               <KeyBinding Gesture="F2" Command="{Binding RenameSelectedLibraryItemCommand}" />
             </ListBox.KeyBindings>
+            <ListBox.Styles>
+              <!-- Where dragged videos would be dropped -->
+              <Style Selector="ListBoxItem.dropTarget /template/ ContentPresenter#PART_ContentPresenter">
+                <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+              </Style>
+            </ListBox.Styles>
             <ListBox.ItemTemplate>
               <DataTemplate DataType="vm:LibrarySidebarItem">
                 <Panel AutomationProperties.Name="{Binding Name}">
@@ -1306,6 +1312,13 @@
                   ToolTip.Tip="{DynamicResource Loc.Library.GroupTheSelectedVideosIn}"
                   Classes="OnAccentButton" />
 
+          <Button Content="{DynamicResource Loc.Library.MoveToSource}"
+                  Margin="0,0,6,4"
+                  Command="{Binding RequestMoveToSourceCommand}"
+                  IsEnabled="{Binding SelectedCount, Converter={StaticResource GreaterThanZeroConverter}}"
+                  ToolTip.Tip="{DynamicResource Loc.Library.MoveToSourceTip}"
+                  Classes="OnAccentButton" />
+
           <Button Content="{DynamicResource Loc.Library.Tag}"
                   Margin="0,0,6,4"
                   Command="{Binding EditTagsCommand}"
@@ -1632,6 +1645,10 @@
                               CommandParameter="{Binding}" />
                     <MenuItem Header="{DynamicResource Loc.Library.AddToLibraryFolder2}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RequestAddToLibraryFolderCommand}"
+                              CommandParameter="{Binding}" />
+                    <MenuItem Header="{DynamicResource Loc.Library.MoveToSource}"
+                              ToolTip.Tip="{DynamicResource Loc.Library.MoveToSourceTip}"
+                              Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RequestMoveToSourceCommand}"
                               CommandParameter="{Binding}" />
                     <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibraryFolder}"
                               Command="{Binding $parent[ListBox].((vm:LibraryViewModel)DataContext).RemoveFromLibraryFolderCommand}"
@@ -2310,6 +2327,10 @@
                                 CommandParameter="{Binding}" />
                       <MenuItem Header="{DynamicResource Loc.Library.AddToLibraryFolder2}"
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).RequestAddToLibraryFolderCommand}"
+                                CommandParameter="{Binding}" />
+                      <MenuItem Header="{DynamicResource Loc.Library.MoveToSource}"
+                                ToolTip.Tip="{DynamicResource Loc.Library.MoveToSourceTip}"
+                                Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).RequestMoveToSourceCommand}"
                                 CommandParameter="{Binding}" />
                       <MenuItem Header="{DynamicResource Loc.Common.RemoveFromLibraryFolder}"
                                 Command="{Binding $parent[ScrollViewer].((vm:LibraryViewModel)DataContext).RemoveFromLibraryFolderCommand}"

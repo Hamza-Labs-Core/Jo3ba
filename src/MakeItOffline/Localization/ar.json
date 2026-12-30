@@ -5534,5 +5534,20 @@
   "Library.FilesLinked": "الملفات المرتبطة بفيديوهات لم يكن لها ملف: {0}\u200f.",
   "Library.FilesThere": "موجودة بالفعل في المكتبة: {0}\u200f.",
   "Library.FilesFailed": "الملفات التي تعذرت إضافتها: {0}\u200f. السبب مذكور في السجل.",
-  "Queue.TheVideoIsNotInTheLibrary": "لم يعد هذا الفيديو في المكتبة."
+  "Queue.TheVideoIsNotInTheLibrary": "لم يعد هذا الفيديو في المكتبة.",
+  "Library.MoveToSource": "نقل إلى قناة أو قائمة تشغيل…",
+  "Library.MoveToSourceTip": "يضع الفيديوهات في قناة أو قائمة تشغيل أخرى في مكتبتك",
+  "Library.MoveToSourceHeading": "نقل إلى قناة أو قائمة تشغيل",
+  "Library.MoveFindSource": "ابحث عن قناة أو قائمة تشغيل",
+  "Library.MoveNoSources": "لم يتم العثور على قناة أو قائمة تشغيل",
+  "Library.MoveNotePick": "اختر وجهة الفيديوهات. يمكنك أيضًا سحب الفيديوهات إلى قناة أو قائمة تشغيل في الشريط الجانبي.",
+  "Library.MoveNoteChannel": "تغادر الفيديوهات قناتها الحالية وتُنقل ملفاتها إلى مجلد هذه القناة. وتبقى في قوائم التشغيل.",
+  "Library.MoveNotePlaylist": "تُضاف الفيديوهات إلى قائمة التشغيل هذه وتبقى في قناتها. ولا تُنقل إلى مجلد القائمة إلا ملفات الفيديوهات التي ليست في قناة.",
+  "Library.MovingToSource": "جارٍ نقل الفيديوهات إلى {0}\u200f…",
+  "Library.MovedToSource": "نُقل إلى {0}\u200f: {1}\u200f.",
+  "Library.MovedToSourceThere": "موجود بالفعل في {0}\u200f: {1}\u200f.",
+  "Library.MovedToSourceStayed": "لم يُنقل: {0}\u200f.",
+  "Library.MoveIsDownloading": "يجري تنزيله الآن",
+  "Library.MoveFileNotFound": "لم يتم العثور على ملفه ({0}\u200f)",
+  "Library.DropToMoveTo": "نقل إلى {0}"
 }

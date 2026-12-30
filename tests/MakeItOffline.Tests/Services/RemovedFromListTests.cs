@@ -126,6 +126,49 @@ public sealed class RemovedFromListTests : IDisposable
     }
 
     [Theory]
+    [InlineData(Check.Background)]
+    [InlineData(Check.Details)]
+    [InlineData(Check.Streaming)]
+    public Task AVideoMovedToAnotherChannelOrPlaylist_ShouldStayThere_AndNeverCountAsRemoved(Check check) => InFolderAsync(async folder =>
+    {
+        var (first, _) = await SeedAsync();
+        var second = (await _channels.AddAsync(new Channel { Url = "https://www.youtube.com/@second", Name = "Second", IsSubscribed = true, CreatedAt = DateTime.UtcNow })).Id;
+        var playlist = (await _playlists.AddAsync(new Playlist { Url = "https://www.youtube.com/playlist?list=own", Name = "Own", IsSubscribed = true, CreatedAt = DateTime.UtcNow })).Id;
+        int moved, added;
+        await using (var context = _factory.CreateDbContext())
+        {
+            var ids = await context.Videos.OrderBy(v => v.Url).Select(v => v.Id).ToListAsync();
+            (moved, added) = (ids[0], ids[1]);
+            foreach (var id in ids)
+            {
+                var file = Path.Combine(folder, $"{id}.mp4");
+                await File.WriteAllTextAsync(file, "video");
+                await context.Videos.Where(v => v.Id == id).ExecuteUpdateAsync(s => s.SetProperty(v => v.FilePath, file));
+            }
+        }
+
+        var mover = new SourceVideoMover(_factory, () => folder, Moq.Mock.Of<ILoggerService>());
+        (await mover.MoveToChannelAsync([moved], second)).Moved.Should().Be(1);
+        (await mover.AddToPlaylistAsync([added], playlist)).Moved.Should().Be(1);
+
+        // The old channel still lists all three; the new channel and the playlist list none of them
+        (await CheckAsync(check, first, null)).Should().BeEmpty("the moved video is known");
+        _list = [Entry("another0001")];
+        await CheckAsync(check, second, null);
+        await CheckAsync(check, null, playlist);
+
+        (await MissingAsync()).Should().BeEmpty();
+        await using var after = _factory.CreateDbContext();
+        (await after.Videos.CountAsync()).Should().Be(4, "no video is added a second time");
+        (await after.Videos.SingleAsync(v => v.Id == moved)).ChannelId.Should().Be(second);
+        (await after.PlaylistVideos.AnyAsync(p => p.VideoId == added && p.PlaylistId == playlist)).Should().BeTrue();
+
+        // The old channel's list no longer has it: it is not that channel's any more
+        await CheckAsync(check, first, null);
+        (await MissingAsync()).Should().Equal(["2", "3"], "the control: the videos that stayed are gone from their list");
+    });
+
+    [Theory]
     [InlineData(Check.Background, false)]
     [InlineData(Check.Details, false)]
     [InlineData(Check.Streaming, false)]

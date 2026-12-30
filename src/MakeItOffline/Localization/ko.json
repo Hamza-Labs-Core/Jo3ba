@@ -5534,5 +5534,20 @@
   "Library.FilesLinked": "파일이 없던 동영상에 연결된 파일: {0}.",
   "Library.FilesThere": "이미 라이브러리에 있음: {0}.",
   "Library.FilesFailed": "추가할 수 없었던 파일: {0}. 이유는 로그에 있습니다.",
-  "Queue.TheVideoIsNotInTheLibrary": "이 동영상은 더 이상 라이브러리에 없습니다."
+  "Queue.TheVideoIsNotInTheLibrary": "이 동영상은 더 이상 라이브러리에 없습니다.",
+  "Library.MoveToSource": "채널 또는 재생목록으로 이동…",
+  "Library.MoveToSourceTip": "동영상을 라이브러리의 다른 채널이나 재생목록에 넣습니다",
+  "Library.MoveToSourceHeading": "채널 또는 재생목록으로 이동",
+  "Library.MoveFindSource": "채널 또는 재생목록 찾기",
+  "Library.MoveNoSources": "채널이나 재생목록을 찾을 수 없음",
+  "Library.MoveNotePick": "동영상을 옮길 곳을 선택하세요. 사이드바의 채널이나 재생목록으로 동영상을 끌어다 놓을 수도 있습니다.",
+  "Library.MoveNoteChannel": "동영상은 현재 채널에서 빠지고 파일은 이 채널의 폴더로 이동합니다. 재생목록에는 그대로 남습니다.",
+  "Library.MoveNotePlaylist": "동영상이 이 재생목록에 추가되고 채널에도 그대로 남습니다. 채널이 없는 동영상의 파일만 재생목록 폴더로 이동합니다.",
+  "Library.MovingToSource": "동영상을 {0}(으)로 이동하는 중…",
+  "Library.MovedToSource": "{0}(으)로 이동함: {1}.",
+  "Library.MovedToSourceThere": "이미 {0}에 있음: {1}.",
+  "Library.MovedToSourceStayed": "이동하지 않음: {0}.",
+  "Library.MoveIsDownloading": "다운로드 중입니다",
+  "Library.MoveFileNotFound": "파일을 찾을 수 없습니다 ({0})",
+  "Library.DropToMoveTo": "{0}(으)로 이동"
 }

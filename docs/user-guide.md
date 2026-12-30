@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.70.
+This guide covers Jo3ba 1.0.0-beta.71.
 
 ## Contents
 
@@ -479,6 +479,17 @@ renaming one, moves no files.
 
 Dragging videos onto a library folder asks first. To skip the question, turn off **Settings → General → Confirm before
 moving dragged videos**.
+
+To put videos into another channel or playlist, choose **Move to channel or playlist…** in a video's menu or for the
+selected videos, or drag them onto a channel or playlist in the sidebar. Jo3ba asks before it moves anything:
+
+- **To a channel**: the videos leave the channel they are in, and their files move to the new channel's folder. They
+  stay in their playlists.
+- **To a playlist**: the videos are added to it and stay in their channel. Only files of videos that are in no channel
+  move, to the playlist's folder.
+
+A video stays as it is when its file cannot be found, when it is being downloaded, or when a file with its name is there
+already. Checks leave the moved videos where you put them.
 
 Right-click a library folder and choose **Export folder…** to save it on its own: its subfolders, the channels and
 playlists in it and the videos it shows, with their tags and collections. The channels of those videos come too.

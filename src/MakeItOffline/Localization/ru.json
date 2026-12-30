@@ -5534,5 +5534,20 @@
   "Library.FilesLinked": "Файлов связано с видео, у которых их не было: {0}.",
   "Library.FilesThere": "Уже в библиотеке: {0}.",
   "Library.FilesFailed": "Файлов не удалось добавить: {0}. Причина указана в журнале.",
-  "Queue.TheVideoIsNotInTheLibrary": "Этого видео больше нет в библиотеке."
+  "Queue.TheVideoIsNotInTheLibrary": "Этого видео больше нет в библиотеке.",
+  "Library.MoveToSource": "Переместить в канал или плейлист…",
+  "Library.MoveToSourceTip": "Помещает видео в другой канал или плейлист вашей библиотеки",
+  "Library.MoveToSourceHeading": "Переместить в канал или плейлист",
+  "Library.MoveFindSource": "Найти канал или плейлист",
+  "Library.MoveNoSources": "Каналы и плейлисты не найдены",
+  "Library.MoveNotePick": "Выберите, куда переместить видео. Видео можно также перетащить на канал или плейлист в боковой панели.",
+  "Library.MoveNoteChannel": "Видео покинут свой нынешний канал, а их файлы переместятся в папку этого канала. В плейлистах видео останутся.",
+  "Library.MoveNotePlaylist": "Видео будут добавлены в этот плейлист и останутся в своём канале. В папку плейлиста переместятся только файлы видео без канала.",
+  "Library.MovingToSource": "Перемещение видео в {0}…",
+  "Library.MovedToSource": "Перемещено в {0}: {1}.",
+  "Library.MovedToSourceThere": "Уже в {0}: {1}.",
+  "Library.MovedToSourceStayed": "Не перемещено: {0}.",
+  "Library.MoveIsDownloading": "видео сейчас загружается",
+  "Library.MoveFileNotFound": "файл не найден ({0})",
+  "Library.DropToMoveTo": "Переместить в {0}"
 }

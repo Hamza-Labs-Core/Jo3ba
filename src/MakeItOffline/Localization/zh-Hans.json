@@ -5534,5 +5534,20 @@
   "Library.FilesLinked": "已关联到缺少文件的视频的文件：{0}。",
   "Library.FilesThere": "已在媒体库中：{0}。",
   "Library.FilesFailed": "无法添加的文件：{0}。原因见日志。",
-  "Queue.TheVideoIsNotInTheLibrary": "此视频已不在媒体库中。"
+  "Queue.TheVideoIsNotInTheLibrary": "此视频已不在媒体库中。",
+  "Library.MoveToSource": "移动到频道或播放列表…",
+  "Library.MoveToSourceTip": "将视频放入媒体库中的其他频道或播放列表",
+  "Library.MoveToSourceHeading": "移动到频道或播放列表",
+  "Library.MoveFindSource": "查找频道或播放列表",
+  "Library.MoveNoSources": "未找到频道或播放列表",
+  "Library.MoveNotePick": "请选择视频的去向。您也可以将视频拖到侧边栏的频道或播放列表上。",
+  "Library.MoveNoteChannel": "视频会离开当前频道，文件会移到此频道的文件夹。视频仍保留在播放列表中。",
+  "Library.MoveNotePlaylist": "视频会添加到此播放列表，并仍保留在其频道中。只有不属于任何频道的视频，其文件才会移到播放列表的文件夹。",
+  "Library.MovingToSource": "正在将视频移动到 {0}…",
+  "Library.MovedToSource": "已移动到 {0}：{1}。",
+  "Library.MovedToSourceThere": "已在 {0} 中：{1}。",
+  "Library.MovedToSourceStayed": "未移动：{0}。",
+  "Library.MoveIsDownloading": "正在下载",
+  "Library.MoveFileNotFound": "找不到其文件（{0}）",
+  "Library.DropToMoveTo": "移动到 {0}"
 }
