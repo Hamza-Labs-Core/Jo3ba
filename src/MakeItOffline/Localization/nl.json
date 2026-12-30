@@ -5204,8 +5204,8 @@
   "Library.SelectedNotStreams": "Wordt nu als gewone video behandeld: {0}.",
   "Library.SelectedNowStreams": "Wordt nu als livestream behandeld: {0}.",
   "Library.RecordingsKept": "Behouden opnamen: {0} van {1}.",
-  "DownloadAndWatch.SelectedTip": "De geselecteerde video's zonder bestand downloaden en daarna alles op volgorde afspelen",
-  "DownloadAndWatch.PlaysWhenAllDownloaded": "Downloads in de wachtrij: {0}. De video's worden afgespeeld wanneer alle downloads zijn beëindigd.",
+  "DownloadAndWatch.SelectedTip": "De geselecteerde video's zonder bestand downloaden en elke video afspelen zodra die klaar is",
+  "DownloadAndWatch.PlaysAsTheyAreReady": "Downloads in de wachtrij: {0}. Elke video wordt afgespeeld zodra die klaar is.",
   "DownloadAndWatch.SomeNotDownloaded": "{0} van {1:# video|# video's} kunnen worden afgespeeld. Het scherm Downloads vermeldt waarom de andere niet zijn gedownload.",
   "Queue.DownloadAndWatchTip": "Vóór de andere downloaden en dan afspelen",
   "ConvertVideoDialog.VideosTarget": "{0:# video|# video's}",
@@ -5552,5 +5552,7 @@
   "Library.DropToMoveTo": "Verplaatsen naar {0}",
   "Settings.Quality.HighestResolution": "Hoogste resolutie voor alle downloads",
   "Settings.Quality.HighestResolutionNote": "Geen download krijgt een hogere resolutie dan deze, ook niet als het profiel of het gekozen formaat meer vraagt.",
-  "Settings.Quality.NoLimit": "Geen limiet"
+  "Settings.Quality.NoLimit": "Geen limiet",
+  "DownloadAndWatch.TemporarilyMenuItem": "Tijdelijk downloaden en kijken",
+  "DownloadAndWatch.TemporarilyTip": "Hetzelfde, met de bestanden in de tijdelijke map: ze worden verwijderd wanneer Jo3ba sluit"
 }

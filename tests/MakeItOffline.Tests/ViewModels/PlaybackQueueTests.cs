@@ -340,6 +340,41 @@ public sealed class PlaybackQueueTests : IDisposable
     }
 
     [Fact]
+    public async Task GrowingQueue_PlaysAVideoThatComesAfterTheLastOneEnded_AndStopsWhenAnotherIsPlayed()
+    {
+        var videos = MakeVideos(5);
+        var (vm, player) = CreatePlayer(duration: 100);
+        var later = System.Threading.Channels.Channel.CreateUnbounded<Video>();
+        await vm.SelectVideoAsync(p => p.LoadGrowingQueueAsync([videos[0]], later.Reader));
+
+        // One comes while the first plays: it waits for its turn
+        later.Writer.TryWrite(videos[1]);
+        await WaitUntilAsync(() => vm.QueuePositionText == "1 / 2");
+        player.Verify(p => p.LoadMedia(videos[1].FilePath!), Times.Never);
+        player.Raise(p => p.EndReached += null, EventArgs.Empty);
+        await WaitUntilAsync(() => player.Invocations.Count(i => i.Method.Name == nameof(IVideoPlayerService.Play)) == 2);
+        vm.VideoTitle.Should().Be(videos[1].Title);
+        await Task.Delay(50);
+
+        // The list ended before the next one came
+        player.Raise(p => p.EndReached += null, EventArgs.Empty);
+        Flush();
+        await Task.Delay(50);
+        Flush();
+        later.Writer.TryWrite(videos[2]);
+        await WaitUntilAsync(() => vm.VideoTitle == videos[2].Title);
+        vm.QueuePositionText.Should().Be("3 / 3");
+
+        // Another video is chosen: the rest no longer joins
+        await vm.SelectVideoAsync(p => p.LoadVideoAsync(videos[3], autoplay: true));
+        later.Writer.TryWrite(videos[4]);
+        await Task.Delay(50);
+        Flush();
+        vm.HasQueue.Should().BeFalse();
+        vm.VideoTitle.Should().Be(videos[3].Title);
+    }
+
+    [Fact]
     public async Task VideoPlayerViewModel_RepeatOne_ReplaysFromStartIgnoringSavedPosition()
     {
         var v1 = MakeVideo(1, "Solo Loop", Touch("solo.mp4"));

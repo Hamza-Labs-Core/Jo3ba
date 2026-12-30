@@ -5204,8 +5204,8 @@
   "Library.SelectedNotStreams": "تُعامَل الآن كفيديوهات عادية: {0}.\u200f",
   "Library.SelectedNowStreams": "تُعامَل الآن كبث مباشر: {0}.\u200f",
   "Library.RecordingsKept": "التسجيلات المحفوظة: {0} من {1}.\u200f",
-  "DownloadAndWatch.SelectedTip": "تنزيل الفيديوهات المحددة التي ليس لها ملف بعد، ثم تشغيلها كلها بالترتيب",
-  "DownloadAndWatch.PlaysWhenAllDownloaded": "التنزيلات في قائمة الانتظار: {0}. ستُشغَّل الفيديوهات عند انتهائها جميعًا.",
+  "DownloadAndWatch.SelectedTip": "تنزيل الفيديوهات المحددة التي ليس لها ملف بعد، وتشغيل كل منها عندما يصبح جاهزًا",
+  "DownloadAndWatch.PlaysAsTheyAreReady": "التنزيلات في قائمة الانتظار: {0}. يُشغَّل كل فيديو عندما يصبح جاهزًا.",
   "DownloadAndWatch.SomeNotDownloaded": "يمكن تشغيل {0} من {1:فيديو واحد|فيديوهين|# فيديوهات|# فيديو}. تعرض شاشة التنزيلات سبب عدم تنزيل البقية.",
   "Queue.DownloadAndWatchTip": "تنزيله قبل غيره ثم تشغيله",
   "ConvertVideoDialog.VideosTarget": "{0:فيديو واحد|فيديوهان|# فيديوهات|# فيديو}",
@@ -5552,5 +5552,7 @@
   "Library.DropToMoveTo": "نقل إلى {0}",
   "Settings.Quality.HighestResolution": "أعلى دقة لكل التنزيلات",
   "Settings.Quality.HighestResolutionNote": "لا يتجاوز أي تنزيل هذه الدقة، حتى لو طلب ملفه أو الصيغة التي تختارها أكثر منها.",
-  "Settings.Quality.NoLimit": "بلا حد"
+  "Settings.Quality.NoLimit": "بلا حد",
+  "DownloadAndWatch.TemporarilyMenuItem": "تنزيل مؤقت ومشاهدة",
+  "DownloadAndWatch.TemporarilyTip": "الشيء نفسه مع حفظ الملفات في المجلد المؤقت: تُحذف عند إغلاق Jo3ba"
 }

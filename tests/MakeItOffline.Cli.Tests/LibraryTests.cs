@@ -863,6 +863,40 @@ public sealed class LibraryTests(AppFixture app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task DownloadTemporarilyAndWatch_ShouldQueueTheSelectedVideos()
+    {
+        // Waiting, so that nothing is downloaded or played here
+        await app.RunAsync("open", "queue");
+        await app.RunAsync("click", "tab:Downloads");
+        await app.RunAsync("click", "Stop queue");
+        await app.RunAsync("open", "library");
+        await app.RunAsync("type", "Search videos...", "A seeded video 24");
+        await WaitForFirstAsync("A seeded video 24");
+        try
+        {
+            await app.RunAsync("click", "toggle:Select");
+            await app.RunAsync("click", $"{List} >> row:1 >> checkbox:*");
+            await app.RunAsync("click", "button:Watch…");
+            await app.RunAsync("click", "menuitem:Download temporarily and watch");
+            await AppFixture.EventuallyAsync(
+                async () => (await app.RunAsync("text", "#LibraryActionResult")).Contains("Downloads queued: 1. Each video plays when it is ready."),
+                "the download is queued");
+            await using var context = app.OpenDatabase();
+            context.DownloadQueue.Single(q => q.Url == context.Videos.Single(v => v.Title == "A seeded video 24").Url).IsTemporary.Should().BeTrue();
+        }
+        finally
+        {
+            await app.RunAsync("vm", "set", "Library.IsSelectionMode", "false");
+            await app.RunAsync("clear", "Search videos...");
+            await app.RunAsync("vm", "run", "Queue.ClearAll");
+            // The app is shared: other tests expect the queue to run
+            await app.RunAsync("open", "queue");
+            await app.RunAsync("click", "Start queue");
+            await app.RunAsync("open", "library");
+        }
+    }
+
+    [Fact]
     public async Task MarkWatched_ShouldShowMarkAndFilter()
     {
         await app.RunAsync("menu", $"{List} >> row:A seeded video 03", "Mark as watched");

@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using MakeItOffline.Avalonia.Models;
@@ -34,6 +36,30 @@ public static class VideoPlayback
         }
 
         Report(await launcher.PlayAsync(videos, startIndex, shuffle, playAll));
+    }
+
+    /// <summary>
+    /// Plays videos that are still being downloaded. The built-in player starts with the first one that is ready and gets
+    /// the others as they come; another program is started once, with all of them in their order.
+    /// </summary>
+    /// <param name="stillWanted">False when something else was played while nothing was ready yet.</param>
+    public static async Task PlayAsTheyComeAsync(Window owner, WatchList watch, Func<bool> stillWanted)
+    {
+        var ready = watch.Ready.ToList();
+        var launcher = CreateLauncher();
+        if (launcher == null || launcher.UsesBuiltInPlayer)
+        {
+            if (ready.Count == 0 && await watch.Later.WaitToReadAsync() && watch.Later.TryRead(out var first))
+                ready.Add(first);
+            if (ready.Count > 0 && stillWanted())
+                await PlayerWindow.ShowGrowingAsync(owner, ready, watch.Later);
+            return;
+        }
+
+        await foreach (var video in watch.Later.ReadAllAsync())
+            ready.Add(video);
+        if (stillWanted())
+            await PlayAsync(owner, watch.Chosen.Where(ready.Contains).ToList(), playAll: true);
     }
 
     /// <summary>Queue and Find Duplicates play a single video outside the library view.</summary>

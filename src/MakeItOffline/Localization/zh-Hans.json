@@ -5204,8 +5204,8 @@
   "Library.SelectedNotStreams": "现在作为普通视频处理：{0} 个。",
   "Library.SelectedNowStreams": "现在作为直播处理：{0} 个。",
   "Library.RecordingsKept": "已保留的录制：{0} 个，共 {1} 个。",
-  "DownloadAndWatch.SelectedTip": "下载所选视频中还没有文件的，然后按顺序全部播放",
-  "DownloadAndWatch.PlaysWhenAllDownloaded": "已加入队列的下载：{0} 个。全部结束后开始播放视频。",
+  "DownloadAndWatch.SelectedTip": "下载所选视频中还没有文件的，并在每个视频就绪后播放",
+  "DownloadAndWatch.PlaysAsTheyAreReady": "已加入队列的下载：{0} 个。每个视频就绪后即播放。",
   "DownloadAndWatch.SomeNotDownloaded": "{1} 个视频中有 {0} 个可以播放。其他视频未下载的原因见“下载”界面。",
   "Queue.DownloadAndWatchTip": "优先下载此视频，然后播放",
   "ConvertVideoDialog.VideosTarget": "{0} 个视频",
@@ -5552,5 +5552,7 @@
   "Library.DropToMoveTo": "移动到 {0}",
   "Settings.Quality.HighestResolution": "所有下载的最高分辨率",
   "Settings.Quality.HighestResolutionNote": "任何下载都不会超过此分辨率，即使其配置文件或您选择的格式要求更高。",
-  "Settings.Quality.NoLimit": "无限制"
+  "Settings.Quality.NoLimit": "无限制",
+  "DownloadAndWatch.TemporarilyMenuItem": "临时下载并观看",
+  "DownloadAndWatch.TemporarilyTip": "相同操作，但文件保存在临时文件夹中：Jo3ba 关闭时会删除"
 }

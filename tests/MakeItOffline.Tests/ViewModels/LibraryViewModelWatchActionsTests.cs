@@ -196,24 +196,39 @@ public sealed class LibraryViewModelWatchActionsTests : IDisposable, IAsyncLifet
     }
 
     [Fact]
-    public async Task DownloadAndWatchSelected_WaitsForEveryDownload_AndLeavesOutTheOneThatFailed()
+    public async Task DownloadAndWatchSelected_GivesEachVideoWhenItIsReady_AndLeavesOutTheOneThatFailed()
     {
         var have = Seed("aaaaaaaaaaa", v => v.FilePath = FileNamed("a.mp4"));
         var good = Seed("bbbbbbbbbbb");
         var bad = Seed("ccccccccccc");
         Select(good, have, bad);
 
-        var watch = _viewModel.DownloadAndWatchSelectedAsync();
+        var watch = (await _viewModel.DownloadAndWatchSelectedAsync().WaitAsync(TimeSpan.FromSeconds(10)))!;
         _queue.Verify(q => q.AddToQueueAsync(have.Url, It.IsAny<MakeItOffline.Avalonia.Models.DownloadPriority>()), Times.Never);
+        watch.Ready.Should().Equal([have], "it plays at once");
+        watch.Chosen.Should().Equal(good, have, bad);
+        _viewModel.SelectedVideos.Should().BeEmpty();
+
         _queue.Raise(q => q.DownloadEnded += null, _queue.Object,
             new DownloadItem { Url = good.Url, Status = ItemStatus.Complete, FilePath = FileNamed("b.mp4") });
-        await Task.Delay(50);
-        watch.IsCompleted.Should().BeFalse("one download still runs");
+        (await watch.Later.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10))).Should().BeSameAs(good, "the other download still runs");
+        watch.Later.Completion.IsCompleted.Should().BeFalse();
         _queue.Raise(q => q.DownloadEnded += null, _queue.Object, new DownloadItem { Url = bad.Url, Status = ItemStatus.Failed });
 
-        (await watch.WaitAsync(TimeSpan.FromSeconds(10))).Should().Equal(good, have);
+        await watch.Later.Completion.WaitAsync(TimeSpan.FromSeconds(10));
         _viewModel.IsActionError.Should().BeTrue();
-        _viewModel.SelectedVideos.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task DownloadAndWatchSelected_Temporarily_PutsTheFilesInTheTemporaryFolder()
+    {
+        var video = Seed("ddddddddddd");
+        Select(video);
+
+        (await _viewModel.DownloadAndWatchSelectedAsync(temporary: true).WaitAsync(TimeSpan.FromSeconds(10)))!.Ready.Should().BeEmpty();
+
+        _queue.Verify(q => q.AddToQueueAsync(video.Url, It.IsAny<MakeItOffline.Avalonia.Models.DownloadPriority>(), null, null, null, false,
+            It.Is<string>(f => !string.IsNullOrEmpty(f)), It.Is<DownloadChoices>(c => c.IsTemporary)), Times.Once);
     }
 
     [Fact]

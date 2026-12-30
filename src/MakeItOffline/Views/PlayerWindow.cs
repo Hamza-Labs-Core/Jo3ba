@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Platform;
@@ -35,6 +36,10 @@ public static class PlayerWindow
             ? player.LoadQueueAsync(videos, clampedStart, shuffle, autoplay: true, playAll)
             : player.LoadVideoAsync(videos[clampedStart], autoplay: true));
     }
+
+    /// <summary>Plays the videos that are ready, and each of <paramref name="later"/> after them when it comes.</summary>
+    public static Task ShowGrowingAsync(Window owner, IReadOnlyList<Video> ready, ChannelReader<Video> later) =>
+        ShowPlayerAsync(owner, ready[0].Title, player => player.LoadGrowingQueueAsync(ready, later));
 
     public static Task ShowOnlineAsync(Window owner, Video video) =>
         ShowPlayerAsync(owner, video.Title, player => player.LoadOnlineAsync(video));

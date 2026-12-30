@@ -5204,8 +5204,8 @@
   "Library.SelectedNotStreams": "Giờ được xử lý như video thông thường: {0}.",
   "Library.SelectedNowStreams": "Giờ được xử lý như buổi phát trực tiếp: {0}.",
   "Library.RecordingsKept": "Đã giữ bản ghi: {0} trên {1}.",
-  "DownloadAndWatch.SelectedTip": "Tải xuống các video đã chọn mà chưa có tệp, rồi phát tất cả theo thứ tự",
-  "DownloadAndWatch.PlaysWhenAllDownloaded": "Số lượt tải xuống đã thêm vào hàng đợi: {0}. Các video sẽ được phát khi tất cả lượt tải kết thúc.",
+  "DownloadAndWatch.SelectedTip": "Tải xuống các video đã chọn mà chưa có tệp và phát từng video khi sẵn sàng",
+  "DownloadAndWatch.PlaysAsTheyAreReady": "Số lượt tải xuống đã thêm vào hàng đợi: {0}. Mỗi video sẽ được phát khi sẵn sàng.",
   "DownloadAndWatch.SomeNotDownloaded": "Có thể phát {0} trên {1} video. Màn hình Tải xuống cho biết lý do các video còn lại chưa được tải.",
   "Queue.DownloadAndWatchTip": "Tải video này trước các video khác, rồi phát",
   "ConvertVideoDialog.VideosTarget": "{0} video",
@@ -5552,5 +5552,7 @@
   "Library.DropToMoveTo": "Chuyển tới {0}",
   "Settings.Quality.HighestResolution": "Độ phân giải cao nhất cho mọi lượt tải",
   "Settings.Quality.HighestResolutionNote": "Không lượt tải nào vượt quá độ phân giải này, kể cả khi hồ sơ hoặc định dạng bạn chọn yêu cầu cao hơn.",
-  "Settings.Quality.NoLimit": "Không giới hạn"
+  "Settings.Quality.NoLimit": "Không giới hạn",
+  "DownloadAndWatch.TemporarilyMenuItem": "Tải xuống tạm thời và xem",
+  "DownloadAndWatch.TemporarilyTip": "Tương tự, với tệp trong thư mục Tạm thời: chúng bị xóa khi Jo3ba đóng"
 }

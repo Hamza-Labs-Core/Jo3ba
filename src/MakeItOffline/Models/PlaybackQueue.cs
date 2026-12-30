@@ -40,6 +40,15 @@ public sealed class PlaybackQueue
             SetShuffle(true);
     }
 
+    /// <summary>Adds a video at the end, such as one whose download ended while the others play.</summary>
+    public void Append(Video video)
+    {
+        _originalOrder.Add(video);
+        _activeOrder.Add(video);
+        if (CurrentIndex < 0)
+            CurrentIndex = 0;
+    }
+
     public IReadOnlyList<Video> OriginalOrder => _originalOrder;
 
     public IReadOnlyList<Video> ActiveOrder => _activeOrder;

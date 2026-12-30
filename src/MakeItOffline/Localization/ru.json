@@ -5204,8 +5204,8 @@
   "Library.SelectedNotStreams": "Теперь считаются обычными видео: {0}.",
   "Library.SelectedNowStreams": "Теперь считаются трансляциями: {0}.",
   "Library.RecordingsKept": "Сохранено записей: {0} из {1}.",
-  "DownloadAndWatch.SelectedTip": "Скачать выбранные видео, у которых ещё нет файла, затем воспроизвести все по порядку",
-  "DownloadAndWatch.PlaysWhenAllDownloaded": "Добавлено загрузок в очередь: {0}. Видео начнут воспроизводиться, когда все они завершатся.",
+  "DownloadAndWatch.SelectedTip": "Скачать выбранные видео, у которых ещё нет файла, и воспроизвести каждое, как только оно готово",
+  "DownloadAndWatch.PlaysAsTheyAreReady": "Добавлено загрузок в очередь: {0}. Каждое видео начнёт воспроизводиться, когда будет готово.",
   "DownloadAndWatch.SomeNotDownloaded": "Можно воспроизвести {0} из {1} видео. Почему остальные не скачаны, указано на экране «Загрузки».",
   "Queue.DownloadAndWatchTip": "Скачать это видео раньше других, затем воспроизвести",
   "ConvertVideoDialog.VideosTarget": "{0} видео",
@@ -5552,5 +5552,7 @@
   "Library.DropToMoveTo": "Переместить в {0}",
   "Settings.Quality.HighestResolution": "Наибольшее разрешение для всех загрузок",
   "Settings.Quality.HighestResolutionNote": "Ни одна загрузка не превысит это разрешение, даже если её профиль или выбранный формат требует большего.",
-  "Settings.Quality.NoLimit": "Без ограничения"
+  "Settings.Quality.NoLimit": "Без ограничения",
+  "DownloadAndWatch.TemporarilyMenuItem": "Скачать временно и смотреть",
+  "DownloadAndWatch.TemporarilyTip": "То же, но файлы сохраняются во временной папке и удаляются при закрытии Jo3ba"
 }

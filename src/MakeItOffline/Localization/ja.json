@@ -5204,8 +5204,8 @@
   "Library.SelectedNotStreams": "通常の動画として扱うようになりました：{0}本。",
   "Library.SelectedNowStreams": "ライブ配信として扱うようになりました：{0}本。",
   "Library.RecordingsKept": "残した録画：{1}本中{0}本。",
-  "DownloadAndWatch.SelectedTip": "選択した動画のうち、まだファイルのないものをダウンロードし、その後すべてを順番に再生します",
-  "DownloadAndWatch.PlaysWhenAllDownloaded": "キューに追加したダウンロード：{0}件。すべて終わると動画を再生します。",
+  "DownloadAndWatch.SelectedTip": "選択した動画のうち、まだファイルのないものをダウンロードし、準備ができたものから再生します",
+  "DownloadAndWatch.PlaysAsTheyAreReady": "キューに追加したダウンロード：{0}件。準備ができた動画から再生します。",
   "DownloadAndWatch.SomeNotDownloaded": "{1}本中{0}本の動画を再生できます。ほかの動画がダウンロードされなかった理由は、「ダウンロード」の画面に表示されています。",
   "Queue.DownloadAndWatchTip": "ほかより先にダウンロードし、その後再生します",
   "ConvertVideoDialog.VideosTarget": "{0}本の動画",
@@ -5552,5 +5552,7 @@
   "Library.DropToMoveTo": "{0} に移動",
   "Settings.Quality.HighestResolution": "すべてのダウンロードの最高解像度",
   "Settings.Quality.HighestResolutionNote": "プロファイルや選んだ形式がそれ以上を求めても、この解像度を超えるダウンロードはしません。",
-  "Settings.Quality.NoLimit": "制限なし"
+  "Settings.Quality.NoLimit": "制限なし",
+  "DownloadAndWatch.TemporarilyMenuItem": "一時的にダウンロードして視聴",
+  "DownloadAndWatch.TemporarilyTip": "同じ操作ですが、ファイルは一時フォルダーに保存され、Jo3ba を閉じると削除されます"
 }
