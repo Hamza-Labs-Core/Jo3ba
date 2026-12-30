@@ -37,15 +37,16 @@ public sealed class TartubeOptionsImportTests
             # The same options as Band, in a copy of their own
             options('Choir', choir, video_format_list=['1080p60'], merge_output_format='mkv')
             options('Unused', video_format_list=['144p'])
+            options('Untouched')
             """));
 
-        (await tartube.PreviewAsync()).TotalProfiles.Should().Be(4);
+        (await tartube.PreviewAsync()).TotalProfiles.Should().Be(5);
         var result = await tartube.ImportAsync();
 
-        result.ImportedProfiles.Should().Be(3);
+        result.ImportedProfiles.Should().Be(4);
         await using var context = tartube.Factory.CreateDbContext();
         var profiles = await context.DownloadProfiles.Where(p => !p.IsBuiltIn).ToDictionaryAsync(p => p.Name);
-        profiles.Keys.Should().BeEquivalentTo("Music", "Band", "Talks");
+        profiles.Keys.Should().BeEquivalentTo(["Music", "Band", "Talks", "Unused"], "Tartube's own sets and one at its defaults are not needed");
         profiles["Music"].Should().BeEquivalentTo(new { AudioOnly = true, AudioFormat = "mp3", AudioQuality = "320", EmbedThumbnail = true });
         profiles["Band"].Should().BeEquivalentTo(new { AudioOnly = false, VideoQuality = "1080p60", Format = "mkv", SubtitleMode = ProfileSubtitleMode.Settings });
         profiles["Talks"].Should().BeEquivalentTo(new
@@ -70,6 +71,7 @@ public sealed class TartubeOptionsImportTests
         using var tartube = new TartubeTestDatabase(TartubeScript.Of(Library + "\n" + """
             options('Band', band, video_format_list=['720p'], merge_output_format='mkv')
             options('Choir', choir, video_format_list=['480p'], merge_output_format='mkv')
+            options('Unused', video_format_list=['144p'])
             """));
         await tartube.ImportAsync(o => o.ImportProfiles = false);
         int own;
@@ -84,11 +86,18 @@ public sealed class TartubeOptionsImportTests
             await context.SaveChangesAsync();
         }
 
-        (await tartube.ImportAsync()).ImportedProfiles.Should().Be(1);
+        (await tartube.ImportAsync()).ImportedProfiles.Should().Be(2);
+        await using (var context = tartube.Factory.CreateDbContext())
+        {
+            // Changed by the user since
+            (await context.DownloadProfiles.SingleAsync(p => p.Name == "Unused")).VideoQuality = "best";
+            await context.SaveChangesAsync();
+        }
+
         (await tartube.ImportAsync()).ImportedProfiles.Should().Be(0);
 
         await using var after = tartube.Factory.CreateDbContext();
-        (await after.DownloadProfiles.CountAsync(p => !p.IsBuiltIn)).Should().Be(2);
+        (await after.DownloadProfiles.CountAsync(p => !p.IsBuiltIn)).Should().Be(3);
         (await after.Channels.SingleAsync(c => c.Name == "Choir")).DownloadProfileId.Should().Be(own);
     }
 

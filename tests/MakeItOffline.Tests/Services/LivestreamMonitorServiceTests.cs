@@ -850,6 +850,29 @@ public sealed class LivestreamMonitorServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CompleteRecording_OfAStreamChosenToBeDownloaded_ShouldBeKeptBesideTheFinishedVideo()
+    {
+        _settings.Livestreams.WhenStreamEnds = StreamEndAction.DoNothing;
+        var video = await AddStreamAsync(VideoLiveStatus.PostLive, "livenow0014", route: "Proton 1");
+        var recording = Path.Combine(_folder, "Stream livenow0014.ts");
+        await File.WriteAllTextAsync(recording, "recorded");
+        var tracked = (await _videos.GetByIdForEditAsync(video.Id))!;
+        tracked.FilePath = recording;
+        tracked.Status = MakeItOffline.Avalonia.Models.Data.DownloadStatus.Complete;
+        tracked.LiveRecording = LiveRecordingState.Complete;
+        await _videos.UpdateAsync(tracked);
+        await _videos.SetLivestreamActionsAsync(video.Id, LivestreamActions.Default with { DownloadWhenEnded = true });
+        Answer(video, LiveStatus.WasLive);
+
+        (await Monitor().CheckNowAsync()).Queued.Should().Be(1);
+
+        File.Exists(Path.Combine(_folder, $"Stream livenow0014{LiveRecordingFiles.Suffix}.ts")).Should().BeTrue();
+        (await ReloadAsync(video)).FilePath.Should().BeNull();
+        _queue.Verify(q => q.AddToQueueAsync(video.Url, MakeItOffline.Avalonia.Models.DownloadPriority.Normal, "Proton 1", null, null, false, null,
+            It.Is<MakeItOffline.Avalonia.Models.DownloadChoices>(c => c.IsRedownload)), Times.Once);
+    }
+
+    [Fact]
     public async Task InterruptedRecording_ShouldBeKeptBesideTheFinishedVideoAndNotOverwritten()
     {
         _settings.Livestreams.WhenStreamEnds = StreamEndAction.DownloadFinished;

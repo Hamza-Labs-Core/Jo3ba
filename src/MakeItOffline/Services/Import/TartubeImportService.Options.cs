@@ -17,9 +17,17 @@ public partial class TartubeImportService
 {
     private const string GeneralOptionsName = "Tartube";
 
-    /// <summary>Those something uses, and the general ones when they were changed: nothing gets these by itself.</summary>
+    /// <summary>
+    /// Those something uses, then the others when they were changed: nothing gets these by itself. Tartube makes a set "mp3"
+    /// for its drop zones in every database.
+    /// </summary>
     private static IEnumerable<TartubeOptions> OptionsToImport(TartubeExport export) =>
-        (export.Options ?? []).Where(o => o.UsedBy is { Count: > 0 } || (o.IsGeneral == true && !IsDefault(o)));
+        (export.Options ?? []).Where(o => IsUsed(o) || (!IsTartubesMp3(o) && !IsDefault(o))).OrderByDescending(IsUsed);
+
+    private static bool IsUsed(TartubeOptions options) => options.UsedBy is { Count: > 0 };
+
+    private static bool IsTartubesMp3(TartubeOptions options) => options.IsGeneral != true && options.Name == "mp3" &&
+        TartubeOptionsMapper.Map(options, GeneralOptionsName).Profile is { AudioOnly: true, AudioFormat: "mp3" };
 
     private static bool IsDefault(TartubeOptions options)
     {
@@ -37,13 +45,15 @@ public partial class TartubeImportService
             return;
 
         var profiles = await _dbContext.DownloadProfiles.AsNoTracking().OrderBy(p => p.Id).ToListAsync();
+        var known = profiles.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var source in all)
         {
             var name = source.IsGeneral == true || string.IsNullOrWhiteSpace(source.Name) ? GeneralOptionsName : source.Name.Trim();
             try
             {
                 var users = await WithoutProfileAsync(source.UsedBy ?? [], idMapping);
-                if (users.Count == 0 && source.IsGeneral != true)
+                // What it was applied to has a profile already; or, for one nothing uses, an earlier import made it
+                if (users.Count == 0 && source.IsGeneral != true && (IsUsed(source) || known.Contains(name)))
                     continue;
 
                 var (profile, leftOut) = TartubeOptionsMapper.Map(source, name);

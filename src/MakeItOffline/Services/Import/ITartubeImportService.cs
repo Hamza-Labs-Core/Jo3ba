@@ -228,7 +228,7 @@ public class ImportStatistics
     /// <summary>Those left out: a schedule has their name, or nothing they check is in the library.</summary>
     public int SkippedSchedules { get; set; }
 
-    /// <summary>Tartube's sets of download options that something uses, and its changed general ones.</summary>
+    /// <summary>Tartube's sets of download options that something uses, and the others that were changed.</summary>
     public int TotalProfiles { get; set; }
 
     /// <summary>Download profiles made from them; sets that download the same way share one.</summary>

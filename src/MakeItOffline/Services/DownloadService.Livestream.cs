@@ -39,21 +39,27 @@ public partial class DownloadService
         video.LiveStatusChangedAt = DateTime.UtcNow;
     }
 
-    /// <summary>A recording that ran until yt-dlp stopped on its own: the stream has ended.</summary>
-    private void MarkRecordingFinished(Video video, DownloadItem item)
+    /// <summary>
+    /// A recording that ran until yt-dlp stopped on its own: the stream has ended. When this stream is to be downloaded as
+    /// well, the watcher goes on until the site has the finished video.
+    /// </summary>
+    private async Task MarkRecordingFinishedAsync(Video video, DownloadItem item)
     {
         if (!item.IsLiveRecording)
             return;
 
         video.LiveRecording = LiveRecordingState.Complete;
-        if (video.LiveStatus is VideoLiveStatus.Upcoming or VideoLiveStatus.Live)
+        // The choice may have changed during the recording
+        var current = await _videoRepository.GetByIdAsync(video.Id) ?? video;
+        var download = current.LiveDownloadOverride == true && _settings.Livestreams.Watch;
+        if (download || video.LiveStatus is VideoLiveStatus.Upcoming or VideoLiveStatus.Live)
         {
-            video.LiveStatus = VideoLiveStatus.WasLive;
+            video.LiveStatus = download ? VideoLiveStatus.PostLive : VideoLiveStatus.WasLive;
             video.LiveStatusChangedAt = DateTime.UtcNow;
         }
 
-        _logger.LogInformation("Recording finished with the stream: VideoId={VideoId}, Url={Url}, Recorded={Recorded}",
-            video.Id, item.Url, item.RecordedDuration);
+        _logger.LogInformation("Recording finished with the stream: VideoId={VideoId}, Url={Url}, Recorded={Recorded}, DownloadToo={Download}",
+            video.Id, item.Url, item.RecordedDuration, download);
     }
 
     /// <summary>A recording that failed or was cancelled before the stream ended.</summary>
@@ -136,7 +142,7 @@ public partial class DownloadService
         }
 
         if (item.RecordingTimedOut && path != null)
-            MarkRecordingFinished(video, item);
+            await MarkRecordingFinishedAsync(video, item);
         else
             video.LiveRecording = LiveRecordingState.Interrupted;
         if (path == null && output.FindPartialFile() is { } unsaved && new FileInfo(unsaved).Length > 0)

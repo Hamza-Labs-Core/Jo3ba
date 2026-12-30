@@ -269,7 +269,7 @@ class TartubeConverter:
 
             if self.single_file:
                 self._create_single_file(media_reg, self._convert_schedules(db_dict.get('scheduled_list')),
-                                         self._convert_options(media_reg, db_dict.get('general_options_obj')),
+                                         self._convert_options(media_reg, db_dict),
                                          self._convert_custom_downloads(db_dict))
             else:
                 # Convert to individual channel files (memory efficient)
@@ -336,11 +336,13 @@ class TartubeConverter:
         return schedules
 
     @staticmethod
-    def _convert_options(media_reg: Dict[int, Any], general: Any) -> list:
+    def _convert_options(media_reg: Dict[int, Any], db_dict: Dict[str, Any]) -> list:
         """
-        Tartube's sets of download options (options.OptionsManager): the general one, and those applied to something.
+        Tartube's sets of download options (options.OptionsManager): the general one, those applied to something,
+        and the others, without the one of the Classic Mode tab.
         Only the options of OPTIONS are written. Logins, cookies and proxies are only named, when they are set.
         """
+        general, registry = db_dict.get('general_options_obj'), db_dict.get('options_reg_dict')
         users = {}
         for obj in media_reg.values():
             manager, dbid = getattr(obj, 'options_obj', None), getattr(obj, 'dbid', None)
@@ -348,6 +350,9 @@ class TartubeConverter:
                 users.setdefault(id(manager), (manager, []))[1].append(dbid)
         if general is not None:
             users.setdefault(id(general), (general, []))
+        for manager in registry.values() if isinstance(registry, dict) else []:
+            if manager is not db_dict.get('classic_options_obj'):
+                users.setdefault(id(manager), (manager, []))
 
         converted = []
         for manager, dbids in users.values():
