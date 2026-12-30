@@ -5549,5 +5549,8 @@
   "Library.MovedToSourceStayed": "Nicht verschoben: {0}.",
   "Library.MoveIsDownloading": "es wird gerade heruntergeladen",
   "Library.MoveFileNotFound": "seine Datei wurde nicht gefunden ({0})",
-  "Library.DropToMoveTo": "Nach {0} verschieben"
+  "Library.DropToMoveTo": "Nach {0} verschieben",
+  "Settings.Quality.HighestResolution": "Höchste Auflösung für alle Downloads",
+  "Settings.Quality.HighestResolutionNote": "Kein Download bekommt eine höhere Auflösung, auch wenn sein Profil oder das gewählte Format mehr verlangt.",
+  "Settings.Quality.NoLimit": "Keine Grenze"
 }

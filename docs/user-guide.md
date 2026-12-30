@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.71.
+This guide covers Jo3ba 1.0.0-beta.72.
 
 ## Contents
 
@@ -303,6 +303,9 @@ Download profiles**.
   Use **Import…** to read either JSON file.
 
 Without a profile, downloads follow **Settings → Quality & formats → Video quality** and the other settings.
+**Highest resolution for all downloads**, on the same page, holds for every download, also when its profile or the format
+you pick asks for more. It does not limit a profile that uses only its own yt-dlp options, a `-f` in a profile's own
+options, or recordings made with Streamlink.
 Choose a profile when adding a download, or give a channel or playlist its own with **Download profile…** in its
 menu.
 
@@ -1223,7 +1226,7 @@ save by themselves. Each page has **Reset to defaults**.
 |---|---|
 | General | Interface language, theme, layout style; library scrolling and hover preview; nicknames, frames and marks in the Library; which player plays videos ([Use another player](#use-another-player)); start with the system, tray icon, minimise and close to tray, system notifications; clipboard watching; confirmations before removing videos, channels, clearing the queue, deleting a tag or collection, and deleting a rule or schedule |
 | Downloads | Download folder; external downloader; downloads at the same time and per site; pause between downloads (fixed or random); fragments at the same time; restart stalled downloads; retries of failed downloads, the waits before them (longer when the site limits downloads) and a wait after a failed download; waits yt-dlp makes between requests, downloads and subtitle files; extra yt-dlp arguments used only to list formats and subtitles; resume unfinished downloads; quit Jo3ba when all downloads finish; never overwrite files; the upload date as the file's date; a shortcut to the video's page; drop zones; custom downloads; files saved with each video (thumbnail, description, video details, comments, dubbed audio tracks), the audio tracks of a video with several languages (one, every language, or chosen languages, all in the one file), embedding the thumbnail and video details, and where each file goes (next to the video, in a `.data`, `.thumbs` or `.subs` sub-folder, or deleted after the download); errors and warnings to ignore (videos not found, copyright and age-restriction errors, your own list of texts or regular expressions): a download with one of them is skipped instead of failing; keep unfinished files; yt-dlp download archive |
-| Quality & formats | Video quality; SponsorBlock; download profiles |
+| Quality & formats | Video quality; highest resolution for all downloads; SponsorBlock; download profiles |
 | Subtitles | Save subtitles, languages, auto-generated captions, live chat, format, convert, embed |
 | Subscriptions | Check interval; stop limits; livestreams and their alarm sound |
 | Network | Browser cookies (browser, profile, Linux keyring); site logins; other logins (video password, two-factor code, Adobe Pass, .netrc, yt-dlp's config file); speed limit and other limits at set hours; proxy; geo-restriction bypass, user agent, referer and certificate checks; Proton VPN; mirrors |

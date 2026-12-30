@@ -5549,5 +5549,8 @@
   "Library.MovedToSourceStayed": "Taşınmayan: {0}.",
   "Library.MoveIsDownloading": "şu anda indiriliyor",
   "Library.MoveFileNotFound": "dosyası bulunamadı ({0})",
-  "Library.DropToMoveTo": "Taşı: {0}"
+  "Library.DropToMoveTo": "Taşı: {0}",
+  "Settings.Quality.HighestResolution": "Tüm indirmeler için en yüksek çözünürlük",
+  "Settings.Quality.HighestResolutionNote": "Profili veya seçtiğiniz biçim daha fazlasını istese bile hiçbir indirme bu çözünürlüğü aşmaz.",
+  "Settings.Quality.NoLimit": "Sınır yok"
 }

@@ -5549,5 +5549,8 @@
   "Library.MovedToSourceStayed": "لم يُنقل: {0}\u200f.",
   "Library.MoveIsDownloading": "يجري تنزيله الآن",
   "Library.MoveFileNotFound": "لم يتم العثور على ملفه ({0}\u200f)",
-  "Library.DropToMoveTo": "نقل إلى {0}"
+  "Library.DropToMoveTo": "نقل إلى {0}",
+  "Settings.Quality.HighestResolution": "أعلى دقة لكل التنزيلات",
+  "Settings.Quality.HighestResolutionNote": "لا يتجاوز أي تنزيل هذه الدقة، حتى لو طلب ملفه أو الصيغة التي تختارها أكثر منها.",
+  "Settings.Quality.NoLimit": "بلا حد"
 }

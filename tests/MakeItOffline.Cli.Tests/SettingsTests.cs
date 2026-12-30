@@ -58,6 +58,20 @@ public sealed class SettingsTests(AppFixture app) : IAsyncLifetime
         app.ReadSettings().Theme.Should().Be(id, "saving must not bring the old theme back");
     }
 
+    [Fact]
+    public async Task HighestResolution_ShouldBeSaved()
+    {
+        await PageAsync("Quality & formats");
+        await app.RunAsync("set", "Highest resolution for all downloads", "1080p");
+        await SaveAsync();
+        app.ReadSettings().Download.HighestResolution.Should().Be("1080p");
+
+        await app.RunAsync("set", "Highest resolution for all downloads", "No limit");
+        await SaveAsync();
+        app.ReadSettings().Download.HighestResolution.Should().Be("none");
+        await app.RunAsync("click", "button:Close");
+    }
+
     [Theory]
     [InlineData("720p", "720p")]
     [InlineData("2160p (4K)", "2160p")]

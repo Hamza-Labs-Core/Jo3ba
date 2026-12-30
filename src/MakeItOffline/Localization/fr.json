@@ -5549,5 +5549,8 @@
   "Library.MovedToSourceStayed": "Non déplacées : {0}.",
   "Library.MoveIsDownloading": "elle est en cours de téléchargement",
   "Library.MoveFileNotFound": "son fichier est introuvable ({0})",
-  "Library.DropToMoveTo": "Déplacer vers {0}"
+  "Library.DropToMoveTo": "Déplacer vers {0}",
+  "Settings.Quality.HighestResolution": "Résolution maximale de tous les téléchargements",
+  "Settings.Quality.HighestResolutionNote": "Aucun téléchargement ne dépasse cette résolution, même si son profil ou le format choisi en demande plus.",
+  "Settings.Quality.NoLimit": "Sans limite"
 }

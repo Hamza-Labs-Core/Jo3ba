@@ -5549,5 +5549,8 @@
   "Library.MovedToSourceStayed": "நகர்த்தப்படாதவை: {0}.",
   "Library.MoveIsDownloading": "இது இப்போது பதிவிறக்கப்படுகிறது",
   "Library.MoveFileNotFound": "இதன் கோப்பு கிடைக்கவில்லை ({0})",
-  "Library.DropToMoveTo": "{0} க்கு நகர்த்து"
+  "Library.DropToMoveTo": "{0} க்கு நகர்த்து",
+  "Settings.Quality.HighestResolution": "எல்லாப் பதிவிறக்கங்களுக்கும் அதிகபட்ச தெளிவுத்திறன்",
+  "Settings.Quality.HighestResolutionNote": "சுயவிவரமோ நீங்கள் தேர்ந்தெடுக்கும் வடிவமோ அதிகம் கேட்டாலும், எந்தப் பதிவிறக்கமும் இந்தத் தெளிவுத்திறனைத் தாண்டாது.",
+  "Settings.Quality.NoLimit": "வரம்பு இல்லை"
 }

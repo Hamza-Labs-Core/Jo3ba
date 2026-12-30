@@ -118,6 +118,7 @@ public static class SettingsDefaults
                 settings.PreferredQuality = defaults.PreferredQuality;
                 settings.Download = Change(settings.Download, download =>
                 {
+                    download.HighestResolution = defaults.Download.HighestResolution;
                     download.SponsorBlockMode = defaults.Download.SponsorBlockMode;
                     download.SponsorBlockCategories = [.. defaults.Download.SponsorBlockCategories];
                 });
