@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.69] - 2026-12-29
+
+### Added
+
+- The Tartube import brings over **custom downloads**: check first, waits, subtitle and livestream filters, and
+  splitting into clips. Imported schedules that ran one in Tartube run it in Jo3ba too, once you switch them on.
+
 ## [1.0.0-beta.68] - 2026-12-29
 
 ### Added

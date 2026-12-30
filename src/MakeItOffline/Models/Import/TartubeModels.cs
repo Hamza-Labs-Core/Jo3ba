@@ -44,6 +44,71 @@ public class TartubeExport
     /// <summary>Tartube's sets of download options, written by convert_tartube_db.py; Tartube's own exports have none.</summary>
     [JsonPropertyName("download_options")]
     public List<TartubeOptions>? Options { get; set; }
+
+    /// <summary>Tartube's custom downloads, written by convert_tartube_db.py; Tartube's own exports have none.</summary>
+    [JsonPropertyName("custom_downloads")]
+    public List<TartubeCustomDownload>? CustomDownloads { get; set; }
+}
+
+/// <summary>A custom download of Tartube (downloads.CustomDLManager).</summary>
+public class TartubeCustomDownload
+{
+    [JsonPropertyName("uid")]
+    public int Uid { get; set; }
+
+    [JsonPropertyName("name")]
+    public string? Name { get; set; }
+
+    /// <summary>The one that runs where no other is chosen.</summary>
+    [JsonPropertyName("general")]
+    public bool? IsGeneral { get; set; }
+
+    /// <summary>Each video is a download of its own; without it Tartube ignores most of the others.</summary>
+    [JsonPropertyName("dl_by_video_flag")]
+    public bool? ByVideo { get; set; }
+
+    [JsonPropertyName("dl_precede_flag")]
+    public bool? CheckFirst { get; set; }
+
+    /// <summary>Ignored without <see cref="CheckFirst"/>.</summary>
+    [JsonPropertyName("dl_if_subs_flag")]
+    public bool? OnlyWithSubtitles { get; set; }
+
+    [JsonPropertyName("dl_if_subs_list")]
+    public List<string>? SubtitleLanguages { get; set; }
+
+    [JsonPropertyName("split_flag")]
+    public bool? Split { get; set; }
+
+    /// <summary>Removes the parts SponsorBlock names; ignored with <see cref="Split"/>.</summary>
+    [JsonPropertyName("slice_flag")]
+    public bool? Slice { get; set; }
+
+    [JsonPropertyName("delay_flag")]
+    public bool? Delay { get; set; }
+
+    /// <summary>Minutes.</summary>
+    [JsonPropertyName("delay_min")]
+    public double? DelayMin { get; set; }
+
+    [JsonPropertyName("delay_max")]
+    public double? DelayMax { get; set; }
+
+    /// <summary>default, hooktube, invidious or other: the website YouTube videos are downloaded from.</summary>
+    [JsonPropertyName("divert_mode")]
+    public string? DivertMode { get; set; }
+
+    [JsonPropertyName("ignore_stream_flag")]
+    public bool? SkipBroadcasting { get; set; }
+
+    [JsonPropertyName("ignore_old_stream_flag")]
+    public bool? SkipFinished { get; set; }
+
+    [JsonPropertyName("dl_if_stream_flag")]
+    public bool? OnlyBroadcasting { get; set; }
+
+    [JsonPropertyName("dl_if_old_stream_flag")]
+    public bool? OnlyFinished { get; set; }
 }
 
 /// <summary>A set of Tartube's download options (options.OptionsManager), without its logins, cookies and proxies.</summary>
@@ -153,6 +218,10 @@ public class TartubeSchedule
     /// <summary>The dbids of its channels, playlists and folders.</summary>
     [JsonPropertyName("media_list")]
     public List<int>? MediaList { get; set; }
+
+    /// <summary>The custom download a "custom_real" schedule runs; null is the general one.</summary>
+    [JsonPropertyName("custom_dl_uid")]
+    public int? CustomDownloadUid { get; set; }
 }
 
 /// <summary>
@@ -451,6 +520,23 @@ public class TartubeIdMapping
     private readonly Dictionary<int, int> _channelMapping = new();
     private readonly Dictionary<int, int> _playlistMapping = new();
     private readonly Dictionary<int, int> _folderMapping = new();
+    private readonly Dictionary<int, string?> _customDownloads = new();
+    private int? _generalCustomDownload;
+
+    /// <summary>What a custom download of Tartube is in Settings; null is a usual download.</summary>
+    public void AddCustomDownload(TartubeCustomDownload source, string? id)
+    {
+        _customDownloads[source.Uid] = id;
+        if (source.IsGeneral == true)
+            _generalCustomDownload = source.Uid;
+    }
+
+    /// <summary>Whether the custom download a schedule runs was read, and its id. Without a number it is the general one.</summary>
+    public bool TryGetCustomDownload(int? uid, out string? id)
+    {
+        id = null;
+        return (uid ?? _generalCustomDownload) is { } key && _customDownloads.TryGetValue(key, out id);
+    }
 
     public void AddVideoMapping(int tartubeDbId, int makeItOfflineId)
     {

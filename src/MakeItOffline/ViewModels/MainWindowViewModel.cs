@@ -725,6 +725,8 @@ public partial class MainWindowViewModel : ViewModelBase
         _logger.LogInformation("Library imported: reading it again");
         _subscriptionsViewModel.RefreshCommand.Execute(null);
         _libraryViewModel.RefreshCommand.Execute(null);
+        // A Tartube import may have added some
+        Schedules?.RefreshCustomDownloads();
     });
 
     /// <summary>

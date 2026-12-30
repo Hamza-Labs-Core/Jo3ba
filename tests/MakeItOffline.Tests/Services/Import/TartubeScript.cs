@@ -95,11 +95,29 @@ internal static class TartubeScript
             return obj
 
         general = options('general')
+
+        CustomDLManager = media_class('CustomDLManager')
+        customs = {}
+
+        def custom(name, **changes):
+            defaults = dict(uid=len(customs) + 1, name=name, dl_by_video_flag=False, dl_precede_flag=False, dl_if_subs_flag=False,
+                ignore_if_no_subs_flag=False, dl_if_subs_list=[], split_flag=False, slice_flag=False, slice_dict={'sponsor': False},
+                delay_flag=False, delay_max=5, delay_min=0, divert_mode='default', divert_website='', ignore_stream_flag=False,
+                ignore_old_stream_flag=False, dl_if_stream_flag=False, dl_if_old_stream_flag=False)
+            assert not set(changes) - set(defaults), 'not an attribute of CustomDLManager: %s' % changes
+            obj = CustomDLManager()
+            obj.__dict__.update(defaults, **changes)
+            customs[obj.uid] = obj
+            return obj
+
+        general_custom = custom('general')
+        classic_custom = custom('classic', dl_precede_flag=True)
         """;
 
     private const string End = """
         with open(sys.argv[1], 'wb') as f:
             pickle.dump(dict(script_name='tartube', script_version='2.5.0', save_date='2026-12-15', save_time='12:00:00',
-                file_type='db', media_reg_dict=registry, scheduled_list=scheduled, general_options_obj=general, media_top_level_list=[i for i in registry if getattr(registry[i], 'parent_obj', None) is None]), f)
+                file_type='db', media_reg_dict=registry, scheduled_list=scheduled, general_options_obj=general,
+                custom_dl_reg_dict=customs, general_custom_dl_obj=general_custom, classic_custom_dl_obj=classic_custom, media_top_level_list=[i for i in registry if getattr(registry[i], 'parent_obj', None) is None]), f)
         """;
 }

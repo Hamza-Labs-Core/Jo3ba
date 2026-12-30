@@ -160,7 +160,11 @@ public class TartubeImportCoordinator
                 options.SkipDuplicates);
 
             if (await LoadSettingsAsync() is { } settings)
+            {
                 options.DownloadFolder ??= DownloadService.AppDownloadFolder(settings);
+                options.CustomDownloads = settings.CustomDownloads ?? [];
+            }
+
             var importResult = await _importService.ImportAsync(loadResult.Data!, options, progress);
 
             stopwatch.Stop();
@@ -193,6 +197,8 @@ public class TartubeImportCoordinator
             if (importResult.Success)
             {
                 await SyncDownloadFolderFromTartubeImportAsync(options.TartubeDownloadsPath);
+                if (importResult.Data is { NewCustomDownloads.Count: > 0 } data)
+                    await SaveCustomDownloadsAsync(data);
             }
 
             return importResult;
@@ -210,6 +216,25 @@ public class TartubeImportCoordinator
         {
             if (isTempFile)
                 DeleteConverted(jsonPath);
+        }
+    }
+
+    /// <summary>Adds the custom downloads the import made to Settings. A schedule that runs one names it by its id.</summary>
+    private async Task SaveCustomDownloadsAsync(ImportStatistics stats)
+    {
+        try
+        {
+            if (_settingsService == null || await LoadSettingsAsync() is not { } settings)
+                return;
+            // A new list: the old one may be read right now
+            settings.CustomDownloads = [.. settings.CustomDownloads ?? [], .. stats.NewCustomDownloads];
+            await _settingsService.SaveSettingsAsync(settings);
+            Log.Information("Tartube import added {Count} custom downloads to Settings", stats.NewCustomDownloads.Count);
+        }
+        catch (Exception ex)
+        {
+            stats.Errors.Add($"Failed to save the imported custom downloads: {ex.Message}");
+            Log.Error(ex, "Failed to save the custom downloads of a Tartube import");
         }
     }
 

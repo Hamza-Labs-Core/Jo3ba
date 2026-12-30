@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.68.
+This guide covers Jo3ba 1.0.0-beta.69.
 
 ## Contents
 
@@ -1153,15 +1153,15 @@ Click **Import** in the top bar (or **Import Tartube library** on the welcome sc
    `~/tartube-data/tartube.db`.
 2. Review what will be imported and the options: skip duplicates, mark channels as subscribed, keep auto-download
    settings, import playlists, videos, marks (favourite, bookmark, watch later, archive), folders (as library
-   folders), schedules and download options. Set **Tartube Downloads Folder** so the app can find the downloaded files.
+   folders), schedules, download options and custom downloads. Set **Tartube Downloads Folder** so the app can find the downloaded files.
 3. Click **Start Import**. You can hide the window; progress shows in the main window.
 
 Files on disk are not moved. Jo3ba looks for them in the folder of the chosen `tartube.db`; change **Tartube Downloads
 Folder** if they are somewhere else. A video goes in every playlist that holds it, in Tartube's order. Videos waiting in
 Tartube are not queued for download.
 
-Favourite channels, playlists and folders stay favourites, and hidden folders stay hidden. Tartube's custom downloads
-and FFmpeg options are not imported.
+Favourite channels, playlists and folders stay favourites, and hidden folders stay hidden. Tartube's FFmpeg options are
+not imported.
 
 Tartube's **download options** become download profiles (**Settings → Quality & formats**), and the channels, playlists,
 folders and videos that had them get the profile: a channel that Tartube saved as MP3 is saved as MP3 by Jo3ba. Options
@@ -1174,7 +1174,13 @@ profile cannot have, such as filters by title or date, are named in the result; 
 
 Tartube's scheduled downloads become schedules that are **switched off**, so nothing starts by itself. Switch on the ones
 you want under **Subscriptions → Schedules**. A timetable with several times gives one schedule for each time, and one
-that ran a custom download checks and downloads as usual. A schedule whose name you already have is left as it is.
+that ran a custom download still runs it. A schedule whose name you already have is left as it is.
+
+Tartube's **custom downloads** are added under **Settings → Downloads → Custom downloads**, with their check first,
+waits, subtitle and livestream filters and splitting into clips. One that does the same as a usual download is not
+added, and one whose name you already have is left as it is. Downloading from another website, removing SponsorBlock
+slices, and a wait after each whole channel are not brought over, and are named in the result: choose a mirror in the
+custom download, or a profile with SponsorBlock, instead. A wait is an hour at most.
 
 A Tartube import never turns on auto-delete. If you use auto-delete, the days of imported videos count from the import,
 not from the day Tartube downloaded them. Videos imported with an older version of Jo3ba count this way after you import

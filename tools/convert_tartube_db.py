@@ -191,6 +191,15 @@ OPTIONS = '''
     check_fetch_comments dl_fetch_comments downloader_config
 '''.split()
 
+# The attributes of a custom download that are written, with their kinds
+CUSTOM_DOWNLOAD = {
+    'name': (str,), 'divert_mode': (str,), 'delay_min': (int, float), 'delay_max': (int, float),
+    **{name: (bool,) for name in '''
+        dl_by_video_flag dl_precede_flag dl_if_subs_flag split_flag slice_flag delay_flag ignore_stream_flag
+        ignore_old_stream_flag dl_if_stream_flag dl_if_old_stream_flag
+    '''.split()}
+}
+
 # Those that hold a login, or may: a proxy's address can have one, and so can a downloader's arguments
 PRIVATE_OPTIONS = '''
     username password two_factor net_rc video_password ap_mso ap_username ap_password cookies_path cookies_from_browser
@@ -260,7 +269,8 @@ class TartubeConverter:
 
             if self.single_file:
                 self._create_single_file(media_reg, self._convert_schedules(db_dict.get('scheduled_list')),
-                                         self._convert_options(media_reg, db_dict.get('general_options_obj')))
+                                         self._convert_options(media_reg, db_dict.get('general_options_obj')),
+                                         self._convert_custom_downloads(db_dict))
             else:
                 # Convert to individual channel files (memory efficient)
                 self._create_channel_files(media_reg)
@@ -362,7 +372,27 @@ class TartubeConverter:
             })
         return converted
 
-    def _create_single_file(self, media_reg: Dict[int, Any], schedules: list, options: list):
+    @staticmethod
+    def _convert_custom_downloads(db_dict: Dict[str, Any]) -> list:
+        """Tartube's custom downloads (downloads.CustomDLManager), without the one of the Classic Mode tab"""
+        registry, converted = db_dict.get('custom_dl_reg_dict'), []
+        for manager in registry.values() if isinstance(registry, dict) else []:
+            fields = getattr(manager, '__dict__', None)
+            if manager is db_dict.get('classic_custom_dl_obj') or not isinstance(fields, dict):
+                continue
+            uid = fields.get('uid')
+            if type(uid) is not int or abs(uid) >= 2 ** 31:
+                continue
+            custom = {name: _plain(fields[name]) for name, kinds in CUSTOM_DOWNLOAD.items()
+                      if type(fields.get(name)) in kinds}
+            languages = fields.get('dl_if_subs_list')
+            custom['dl_if_subs_list'] = [_text(i) for i in languages if isinstance(i, str)] if isinstance(languages, (list, tuple)) else []
+            custom['uid'] = uid
+            custom['general'] = manager is db_dict.get('general_custom_dl_obj')
+            converted.append(custom)
+        return converted
+
+    def _create_single_file(self, media_reg: Dict[int, Any], schedules: list, options: list, custom_downloads: list):
         """
         Write one JSON file shaped like Tartube's own export: top-level objects in db_dict, and every other
         object in the db_dict of its parent (folder, channel or playlist).
@@ -393,6 +423,7 @@ class TartubeConverter:
         export['skipped_items'] = self.skipped
         export['scheduled_list'] = schedules
         export['download_options'] = options
+        export['custom_downloads'] = custom_downloads
         for dbid, (obj_dict, parent_dbid) in converted.items():
             if self._has_converted_ancestry(dbid, converted):
                 converted[parent_dbid][0]['db_dict'][_key(dbid)] = obj_dict
