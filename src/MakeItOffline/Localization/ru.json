@@ -5527,5 +5527,12 @@
   "Queue.SameSource": "Тот же канал или плейлист",
   "Queue.SelectSource": "Выбрать всё из {0} ({1})",
   "Queue.CancelSource": "Отменить всё из {0} ({1})",
-  "Saved.DriveNotConnected": "Диск с папкой {0} не подключён. Подключите его и повторите попытку."
+  "Saved.DriveNotConnected": "Диск с папкой {0} не подключён. Подключите его и повторите попытку.",
+  "Main.DropFilesToAdd": "Отпустите, чтобы добавить в библиотеку",
+  "Main.DroppedFilesStay": "Файлы останутся на своих местах",
+  "Library.FilesAdded": "Файлов добавлено в библиотеку: {0}.",
+  "Library.FilesLinked": "Файлов связано с видео, у которых их не было: {0}.",
+  "Library.FilesThere": "Уже в библиотеке: {0}.",
+  "Library.FilesFailed": "Файлов не удалось добавить: {0}. Причина указана в журнале.",
+  "Queue.TheVideoIsNotInTheLibrary": "Этого видео больше нет в библиотеке."
 }

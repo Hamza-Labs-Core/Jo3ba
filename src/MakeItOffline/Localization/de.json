@@ -5527,5 +5527,12 @@
   "Queue.SameSource": "Gleicher Kanal oder gleiche Playlist",
   "Queue.SelectSource": "Alle von {0} auswählen ({1})",
   "Queue.CancelSource": "Alle von {0} abbrechen ({1})",
-  "Saved.DriveNotConnected": "Das Laufwerk des Ordners {0} ist nicht angeschlossen. Schließe es an und versuche es erneut."
+  "Saved.DriveNotConnected": "Das Laufwerk des Ordners {0} ist nicht angeschlossen. Schließe es an und versuche es erneut.",
+  "Main.DropFilesToAdd": "Ablegen, um sie zur Mediathek hinzuzufügen",
+  "Main.DroppedFilesStay": "Die Dateien bleiben, wo sie sind",
+  "Library.FilesAdded": "Zur Mediathek hinzugefügte Dateien: {0}.",
+  "Library.FilesLinked": "Mit Videos ohne Datei verknüpfte Dateien: {0}.",
+  "Library.FilesThere": "Bereits in der Mediathek: {0}.",
+  "Library.FilesFailed": "Dateien, die nicht hinzugefügt werden konnten: {0}. Der Grund steht im Protokoll.",
+  "Queue.TheVideoIsNotInTheLibrary": "Dieses Video ist nicht mehr in der Mediathek."
 }

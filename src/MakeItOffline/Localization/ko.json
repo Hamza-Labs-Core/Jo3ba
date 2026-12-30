@@ -5527,5 +5527,12 @@
   "Queue.SameSource": "같은 채널 또는 재생목록",
   "Queue.SelectSource": "{0}의 모든 항목 선택({1})",
   "Queue.CancelSource": "{0}의 모든 항목 취소({1})",
-  "Saved.DriveNotConnected": "폴더 {0}이(가) 있는 드라이브가 연결되어 있지 않습니다. 연결한 다음 다시 시도하세요."
+  "Saved.DriveNotConnected": "폴더 {0}이(가) 있는 드라이브가 연결되어 있지 않습니다. 연결한 다음 다시 시도하세요.",
+  "Main.DropFilesToAdd": "놓아서 라이브러리에 추가",
+  "Main.DroppedFilesStay": "파일은 지금 위치에 그대로 있습니다",
+  "Library.FilesAdded": "라이브러리에 추가된 파일: {0}.",
+  "Library.FilesLinked": "파일이 없던 동영상에 연결된 파일: {0}.",
+  "Library.FilesThere": "이미 라이브러리에 있음: {0}.",
+  "Library.FilesFailed": "추가할 수 없었던 파일: {0}. 이유는 로그에 있습니다.",
+  "Queue.TheVideoIsNotInTheLibrary": "이 동영상은 더 이상 라이브러리에 없습니다."
 }

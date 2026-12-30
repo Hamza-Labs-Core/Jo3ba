@@ -5527,5 +5527,12 @@
   "Queue.SameSource": "القناة أو قائمة التشغيل نفسها",
   "Queue.SelectSource": "تحديد كل ما في {0} ({1})‏",
   "Queue.CancelSource": "إلغاء كل ما في {0} ({1})‏",
-  "Saved.DriveNotConnected": "القرص الذي عليه المجلد {0} غير متصل. صِله وحاول مجددًا."
+  "Saved.DriveNotConnected": "القرص الذي عليه المجلد {0} غير متصل. صِله وحاول مجددًا.",
+  "Main.DropFilesToAdd": "أفلت للإضافة إلى المكتبة",
+  "Main.DroppedFilesStay": "تبقى الملفات في مكانها",
+  "Library.FilesAdded": "الملفات المضافة إلى المكتبة: {0}\u200f.",
+  "Library.FilesLinked": "الملفات المرتبطة بفيديوهات لم يكن لها ملف: {0}\u200f.",
+  "Library.FilesThere": "موجودة بالفعل في المكتبة: {0}\u200f.",
+  "Library.FilesFailed": "الملفات التي تعذرت إضافتها: {0}\u200f. السبب مذكور في السجل.",
+  "Queue.TheVideoIsNotInTheLibrary": "لم يعد هذا الفيديو في المكتبة."
 }

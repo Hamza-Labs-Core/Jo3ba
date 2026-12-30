@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.70] - 2026-12-29
+
+### Added
+
+- **Drop video or audio files on the window** to add them to the library. They stay where they are on your disk, and go
+  into the library folder that is open. A file of a video that has none yet is linked to that video.
+- The menu of a finished download in the Queue has **Remove from library…**, with the same choices as in the Library:
+  the entry only, the entry and its files, or the file only.
+
 ## [1.0.0-beta.69] - 2026-12-29
 
 ### Added

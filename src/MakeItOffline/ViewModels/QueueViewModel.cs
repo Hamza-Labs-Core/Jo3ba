@@ -1227,6 +1227,37 @@ public partial class QueueViewModel : ViewModelBase
         return video;
     }
 
+    /// <summary>Raised to remove the video of a finished download (the main window shows the Library's question).</summary>
+    public event Action<Models.Data.Video>? RemoveVideoRequested;
+
+    /// <summary>
+    /// Remove from library… of a finished download: the Library asks whether its files go too, as for any video. One whose
+    /// file is gone can still be removed.
+    /// </summary>
+    [RelayCommand]
+    private async Task RemoveVideoAsync(DownloadItem? item)
+    {
+        if (item is not { CanShowInLibrary: true })
+            return;
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "RemoveDownloadedVideo", item.QueueId });
+        try
+        {
+            if (await VideoRepository().GetByUrlAsync(item.Url) is { } video)
+            {
+                RemoveVideoRequested?.Invoke(video);
+                return;
+            }
+
+            _logger.LogWarning("The video of download {QueueId} is not in the library: {Url}", item.QueueId, item.Url);
+            item.ErrorMessage = Loc.Saved("Queue.TheVideoIsNotInTheLibrary");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not remove the video of download {QueueId}", item.QueueId);
+            item.ErrorMessage = ex.Message;
+        }
+    }
+
     /// <summary>Raised to convert a finished download (the main window shows the Library's dialog).</summary>
     public event Action<Models.Data.Video>? ConvertRequested;
 

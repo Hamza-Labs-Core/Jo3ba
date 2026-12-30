@@ -538,6 +538,10 @@
                                                              Command="{Binding #QueueItemsControl.((vm:QueueViewModel)DataContext).ShowInLibraryCommand}"
                                                              CommandParameter="{Binding}"
                                                              IsVisible="{Binding Status, Converter={StaticResource StatusToBoolConverter}, ConverterParameter=Complete}"/>
+                                                    <MenuItem Header="{DynamicResource Loc.Library.RemoveFromLibraryMenu}"
+                                                             Command="{Binding #QueueItemsControl.((vm:QueueViewModel)DataContext).RemoveVideoCommand}"
+                                                             CommandParameter="{Binding}"
+                                                             IsVisible="{Binding CanShowInLibrary}"/>
                                                     <MenuItem Header="{DynamicResource Loc.Queue.ShowTerminal}"
                                                              Command="{Binding #QueueItemsControl.((vm:QueueViewModel)DataContext).ShowDownloadTerminalCommand}"
                                                              CommandParameter="{Binding}"

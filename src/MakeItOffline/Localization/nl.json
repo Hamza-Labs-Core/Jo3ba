@@ -5527,5 +5527,12 @@
   "Queue.SameSource": "Zelfde kanaal of afspeellijst",
   "Queue.SelectSource": "Alles van {0} selecteren ({1})",
   "Queue.CancelSource": "Alles van {0} annuleren ({1})",
-  "Saved.DriveNotConnected": "De schijf van de map {0} is niet aangesloten. Sluit de schijf aan en probeer het opnieuw."
+  "Saved.DriveNotConnected": "De schijf van de map {0} is niet aangesloten. Sluit de schijf aan en probeer het opnieuw.",
+  "Main.DropFilesToAdd": "Zet neer om aan de bibliotheek toe te voegen",
+  "Main.DroppedFilesStay": "De bestanden blijven waar ze zijn",
+  "Library.FilesAdded": "Aan de bibliotheek toegevoegde bestanden: {0}.",
+  "Library.FilesLinked": "Bestanden gekoppeld aan video's zonder bestand: {0}.",
+  "Library.FilesThere": "Al in de bibliotheek: {0}.",
+  "Library.FilesFailed": "Bestanden die niet konden worden toegevoegd: {0}. De reden staat in het logboek.",
+  "Queue.TheVideoIsNotInTheLibrary": "Deze video staat niet meer in de bibliotheek."
 }

@@ -5527,5 +5527,12 @@
   "Queue.SameSource": "Cùng kênh hoặc danh sách phát",
   "Queue.SelectSource": "Chọn tất cả của {0} ({1})",
   "Queue.CancelSource": "Hủy tất cả của {0} ({1})",
-  "Saved.DriveNotConnected": "Ổ đĩa chứa thư mục {0} chưa được kết nối. Hãy kết nối rồi thử lại."
+  "Saved.DriveNotConnected": "Ổ đĩa chứa thư mục {0} chưa được kết nối. Hãy kết nối rồi thử lại.",
+  "Main.DropFilesToAdd": "Thả để thêm vào thư viện",
+  "Main.DroppedFilesStay": "Các tệp vẫn ở nguyên chỗ cũ",
+  "Library.FilesAdded": "Số tệp đã thêm vào thư viện: {0}.",
+  "Library.FilesLinked": "Số tệp đã liên kết với video chưa có tệp: {0}.",
+  "Library.FilesThere": "Đã có trong thư viện: {0}.",
+  "Library.FilesFailed": "Số tệp không thêm được: {0}. Lý do có trong nhật ký.",
+  "Queue.TheVideoIsNotInTheLibrary": "Video này không còn trong thư viện."
 }

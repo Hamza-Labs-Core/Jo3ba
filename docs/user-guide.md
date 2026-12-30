@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.69.
+This guide covers Jo3ba 1.0.0-beta.70.
 
 ## Contents
 
@@ -133,6 +133,9 @@ away.
   **Add Multiple** with those URLs and **Classic mode** ticked.
 - **Drag and drop**: drop a link from a browser, selected URL text, a `.url`, `.webloc` or `.desktop` shortcut, or a
   `.txt` file of URLs onto the window. One link opens Add Download. Several links are queued.
+- **Video and audio files** dropped on the window are added to the library. They stay where they are on your disk. With a
+  library folder open in the Library, they go into that folder. A file whose name or details give the address of a video
+  that has no file yet is linked to that video.
 - **Drop zones**: make them in **Settings → Downloads → Drop zones**, each with a name, a download profile and a
   folder. While you drag links over the window, the zones show; links dropped on a zone are queued with its profile
   and folder.

@@ -5527,5 +5527,12 @@
   "Queue.SameSource": "同一頻道或播放清單",
   "Queue.SelectSource": "選取 {0} 的所有下載（{1}）",
   "Queue.CancelSource": "取消 {0} 的所有下載（{1}）",
-  "Saved.DriveNotConnected": "資料夾 {0} 所在的磁碟機未連接。請連接後重試。"
+  "Saved.DriveNotConnected": "資料夾 {0} 所在的磁碟機未連接。請連接後重試。",
+  "Main.DropFilesToAdd": "拖放以新增到媒體庫",
+  "Main.DroppedFilesStay": "檔案會留在原處",
+  "Library.FilesAdded": "已新增到媒體庫的檔案：{0}。",
+  "Library.FilesLinked": "已連結到缺少檔案之影片的檔案：{0}。",
+  "Library.FilesThere": "已在媒體庫中：{0}。",
+  "Library.FilesFailed": "無法新增的檔案：{0}。原因請見記錄。",
+  "Queue.TheVideoIsNotInTheLibrary": "此影片已不在媒體庫中。"
 }

@@ -5527,5 +5527,12 @@
   "Queue.SameSource": "Mismo canal o lista de reproducción",
   "Queue.SelectSource": "Seleccionar todo de {0} ({1})",
   "Queue.CancelSource": "Cancelar todo de {0} ({1})",
-  "Saved.DriveNotConnected": "La unidad de la carpeta {0} no está conectada. Conéctala y vuelve a intentarlo."
+  "Saved.DriveNotConnected": "La unidad de la carpeta {0} no está conectada. Conéctala y vuelve a intentarlo.",
+  "Main.DropFilesToAdd": "Suelta para añadir a la biblioteca",
+  "Main.DroppedFilesStay": "Los archivos se quedan donde están",
+  "Library.FilesAdded": "Archivos añadidos a la biblioteca: {0}.",
+  "Library.FilesLinked": "Archivos vinculados a vídeos que no tenían: {0}.",
+  "Library.FilesThere": "Ya en la biblioteca: {0}.",
+  "Library.FilesFailed": "Archivos que no se pudieron añadir: {0}. El motivo está en el registro.",
+  "Queue.TheVideoIsNotInTheLibrary": "Este vídeo ya no está en la biblioteca."
 }
