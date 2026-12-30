@@ -68,6 +68,10 @@ public partial class ImportWizardViewModel : ViewModelBase
     [ObservableProperty]
     private bool _importProfiles = true;
 
+    /// <summary>Tartube's custom downloads become custom downloads.</summary>
+    [ObservableProperty]
+    private bool _importCustomDownloads = true;
+
     [ObservableProperty]
     private ImportStatistics? _previewStatistics;
 
@@ -435,7 +439,8 @@ public partial class ImportWizardViewModel : ViewModelBase
             ImportUserMarks = ImportUserMarks,
             ImportFolders = ImportFolders,
             ImportSchedules = ImportSchedules,
-            ImportProfiles = ImportProfiles
+            ImportProfiles = ImportProfiles,
+            ImportCustomDownloads = ImportCustomDownloads
         };
     }
 

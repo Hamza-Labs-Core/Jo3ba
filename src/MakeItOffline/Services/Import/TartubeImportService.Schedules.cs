@@ -27,6 +27,9 @@ public partial class TartubeImportService
             try
             {
                 var targets = TargetsOf(source, idMapping);
+                string? customDownload = null;
+                var runsCustom = source.DlMode?.StartsWith("custom", StringComparison.Ordinal) == true;
+                var knowsCustom = runsCustom && idMapping.TryGetCustomDownload(source.CustomDownloadUid, out customDownload);
                 if (source.AllFlag != true && targets.Count == 0)
                 {
                     stats.SkippedSchedules++;
@@ -47,13 +50,15 @@ public partial class TartubeImportService
                     schedule.TargetKind = source.AllFlag == true ? ScheduleTargetKind.All : ScheduleTargetKind.Chosen;
                     if (source.AllFlag != true)
                         schedule.Targets = targets.Select(t => new ScheduledDownloadTarget { ChannelId = t.ChannelId, PlaylistId = t.PlaylistId, FolderId = t.FolderId }).ToList();
+                    if (customDownload != null)
+                        (schedule.Mode, schedule.CustomDownloadId) = (ScheduleMode.CustomDownload, customDownload);
                     _dbContext.ScheduledDownloads.Add(schedule);
                     await _dbContext.SaveChangesAsync();
                     stats.ImportedSchedules++;
                     _logger?.LogInformation("Imported Tartube schedule {Name} as {Type}, {Targets} targets", schedule.Name, schedule.ScheduleType, schedule.Targets.Count);
                 }
 
-                if (source.DlMode?.StartsWith("custom", StringComparison.Ordinal) == true)
+                if (runsCustom && !knowsCustom)
                     stats.Warnings.Add($"Schedule {name} ran a custom download in Tartube, which is not imported: it checks and downloads as usual");
             }
             catch (Exception ex)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using MakeItOffline.Avalonia.Models;
 
 namespace MakeItOffline.Avalonia.Services.Import;
 
@@ -122,6 +123,12 @@ public class ImportOptions
     /// <summary>If true, Tartube's download options become download profiles, given to what they were applied to.</summary>
     public bool ImportProfiles { get; set; } = true;
 
+    /// <summary>If true, Tartube's custom downloads become custom downloads, and its schedules run them.</summary>
+    public bool ImportCustomDownloads { get; set; } = true;
+
+    /// <summary>The custom downloads in Settings before the import; null when there are no settings to add to.</summary>
+    public IReadOnlyList<CustomDownload>? CustomDownloads { get; set; }
+
     /// <summary>
     /// Tartube's own folders that are not imported: they are virtual or hold copies of videos kept elsewhere.
     /// </summary>
@@ -220,6 +227,14 @@ public class ImportStatistics
 
     /// <summary>Download profiles made from them; sets that download the same way share one.</summary>
     public int ImportedProfiles { get; set; }
+
+    /// <summary>Tartube's custom downloads that do more than a usual download.</summary>
+    public int TotalCustomDownloads { get; set; }
+
+    /// <summary>Custom downloads made from them, to add to Settings.</summary>
+    public List<CustomDownload> NewCustomDownloads { get; } = [];
+
+    public int ImportedCustomDownloads => NewCustomDownloads.Count;
 
     /// <summary>Channels, playlists and videos put in a library folder by the import.</summary>
     public int ItemsPutInFolders { get; set; }
