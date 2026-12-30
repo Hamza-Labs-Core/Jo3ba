@@ -380,8 +380,11 @@ public sealed class QueueTerminalNavigationTests : IDisposable
     }
 }
 
-/// <summary>Tests that use the shared terminal list run one after another.</summary>
-[CollectionDefinition(Name)]
+/// <summary>
+/// Tests that use the shared lists of terminals and operations: alone, since any test that runs an operation changes
+/// them, and without an interface nothing puts those changes in order.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
 public sealed class TerminalServiceCollection
 {
     public const string Name = "Terminal service";

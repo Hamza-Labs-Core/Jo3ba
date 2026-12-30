@@ -2327,6 +2327,42 @@ public class DownloadServiceTests : IDisposable
         runner.DownloadCalls[0].Options!.Format.ToString().Should().Be(expectedFormat);
     }
 
+    private const string Within = "[height<=?1080]";
+    private const string BestWithin = $"bestvideo{Within}+bestaudio/best{Within}";
+
+    [Theory]
+    [InlineData("best", null, null, $"{BestWithin}/{BestWithin}")]
+    [InlineData("best", "2160", null, $"bestvideo[height<=2160]{Within}+bestaudio/best[height<=2160]{Within}/{BestWithin}")]
+    [InlineData("best", "2160", "313+140", $"313{Within}+140{Within}/{BestWithin}")]
+    [InlineData("best", null, "(137+140/22),bestaudio[ext=m4a]", $"(137+140/22){Within}/{BestWithin},bestaudio[ext=m4a]")]
+    public async Task HighestResolution_ShouldHoldForEveryDownload(string quality, string? profileQuality, string? picked, string expected)
+    {
+        _testSettings.PreferredQuality = quality;
+        _testSettings.Download.HighestResolution = "1080p";
+        var runner = new FakeYtDlpRunner();
+        var profile = profileQuality == null ? null : new DownloadProfile { Name = "Own", VideoQuality = profileQuality };
+
+        await CreateService(runner: runner).DownloadVideoAsync(new DownloadItem { Url = "https://example.com/limit", Title = "Limit", FormatSelector = picked }, profile);
+
+        runner.DownloadCalls[0].Options!.Format.ToString().Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task HighestResolution_ShouldLeaveSoundAndNoLimitAlone()
+    {
+        DownloadFormats.Limited("313+140", "none").Should().Be("313+140");
+        DownloadFormats.Limited(null, "720p").Should().Be("bestvideo[height<=720]+bestaudio/best[height<=720]");
+        _testSettings.Download.Clone().HighestResolution.Should().Be("none");
+        _testSettings.Download.HighestResolution = "720p";
+        _testSettings.Download.Clone().HighestResolution.Should().Be("720p");
+
+        var runner = new FakeYtDlpRunner();
+        await CreateService(runner: runner).DownloadVideoAsync(new DownloadItem { Url = "https://example.com/sound", Title = "Sound" },
+            new DownloadProfile { Name = "Audio", AudioOnly = true, AudioFormat = "mp3" });
+
+        runner.DownloadCalls[0].Options!.Format.ToString().Should().NotContain("720");
+    }
+
     [Fact]
     public async Task DownloadVideoAsync_WhenQualityChangesLater_ShouldUseTheNewQuality()
     {

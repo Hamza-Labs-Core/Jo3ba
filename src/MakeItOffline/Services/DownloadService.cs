@@ -973,6 +973,7 @@ public partial class DownloadService
                 // Outside the library only the video is saved, as in Tartube's Classic Mode; a profile can still ask for more
                 companionFiles: !item.SkipLibrary || item.Unlisted != null);
             ApplyPickedChoices(options, item, _logger);
+            ApplyHighestResolution(options, profile);
             if (!onlyOwnOptions)
                 ApplyOwnSpeedLimit(options, item, _settings, _logger);
             // A custom download (Tartube's custom downloads) adds its waits, a mirror to download from first and filters
@@ -1810,6 +1811,7 @@ public partial class DownloadService
                     LiveRecording.ApplyOptions(mirrorOptions, item, _settings.Livestreams);
                     ApplyListProxy(mirrorOptions, item);
                     ApplyPickedChoices(mirrorOptions, item, _logger);
+                    ApplyHighestResolution(mirrorOptions, profile);
                     VpnRoutes.ApplyToDownload(mirrorOptions, vpnGateways, activeRoute);
                     mirrorOptions.Output = videoOutput;
                     if (!onlyOwnOptions)
@@ -2542,6 +2544,22 @@ public partial class DownloadService
             logger?.LogInformation("Subtitles picked for this download: {Languages}, Auto={Auto}",
                 item.SubtitleLanguages, item.AutoSubtitles);
         }
+    }
+
+    /// <summary>
+    /// Settings' highest resolution for all downloads: over the profile and the format picked for this download. Sound
+    /// has none, and a profile that uses only its own options is left alone.
+    /// </summary>
+    private void ApplyHighestResolution(OptionSet options, DownloadProfile? profile)
+    {
+        if (options.ExtractAudio == true || profile?.OnlyCustomArguments == true)
+            return;
+        var limited = DownloadFormats.Limited(options.Format, _settings.Download?.HighestResolution);
+        if (limited == options.Format)
+            return;
+        _logger.LogInformation("Highest resolution {Highest} for all downloads: {Format} (instead of {Previous})",
+            _settings.Download!.HighestResolution, limited!, options.Format ?? "(yt-dlp default)");
+        options.Format = limited;
     }
 
     /// <summary>

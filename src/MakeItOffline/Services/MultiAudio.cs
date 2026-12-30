@@ -114,8 +114,8 @@ public static partial class MultiAudio
             return null;
 
         var selector = string.IsNullOrWhiteSpace(format) ? "bestvideo+bestaudio/best" : format.Trim();
-        var firstChoice = SplitOutside(selector, '/')[0];
-        var parts = SplitOutside(firstChoice, '+');
+        var firstChoice = DownloadFormats.SplitOutside(selector, '/')[0];
+        var parts = DownloadFormats.SplitOutside(firstChoice, '+');
         if (parts.Count < 2 || parts[0].Length == 0)
             return null;
 
@@ -127,7 +127,7 @@ public static partial class MultiAudio
     {
         if (string.IsNullOrWhiteSpace(format))
             return false;
-        var parts = SplitOutside(SplitOutside(format.Trim(), '/')[0], '+');
+        var parts = DownloadFormats.SplitOutside(DownloadFormats.SplitOutside(format.Trim(), '/')[0], '+');
         return parts.Count > 1 && parts[1].StartsWith("worst", StringComparison.OrdinalIgnoreCase);
     }
 
@@ -148,36 +148,5 @@ public static partial class MultiAudio
         options.Format = selector;
         options.AudioMultistreams = true;
         return tracks;
-    }
-
-    /// <summary>Splits a format selector at a character that is not inside brackets or parentheses.</summary>
-    internal static List<string> SplitOutside(string selector, char separator)
-    {
-        var parts = new List<string>();
-        var depth = 0;
-        var start = 0;
-        for (var i = 0; i < selector.Length; i++)
-        {
-            switch (selector[i])
-            {
-                case '[' or '(':
-                    depth++;
-                    break;
-                case ']' or ')':
-                    depth = Math.Max(0, depth - 1);
-                    break;
-                default:
-                    if (selector[i] == separator && depth == 0)
-                    {
-                        parts.Add(selector[start..i].Trim());
-                        start = i + 1;
-                    }
-
-                    break;
-            }
-        }
-
-        parts.Add(selector[start..].Trim());
-        return parts;
     }
 }

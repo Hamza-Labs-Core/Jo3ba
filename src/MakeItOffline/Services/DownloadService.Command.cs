@@ -91,6 +91,7 @@ public partial class DownloadService
         string? channelName, string? channelFolder, string? playlistFolder, string? route)
     {
         var options = BuildDownloadOptions(profile, false, ExternalDownloaderDetector.Resolve(_settings, profile, _logger), ownNames, place);
+        ApplyHighestResolution(options, profile);
 
         var output = options.Output ?? Path.Combine(DownloadFolder, "%(title)s.%(ext)s");
         options.Output = OrganizeOutputPath(output, DownloadFolder, channelName, channelFolder, playlistFolder);

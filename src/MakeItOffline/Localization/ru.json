@@ -5549,5 +5549,8 @@
   "Library.MovedToSourceStayed": "Не перемещено: {0}.",
   "Library.MoveIsDownloading": "видео сейчас загружается",
   "Library.MoveFileNotFound": "файл не найден ({0})",
-  "Library.DropToMoveTo": "Переместить в {0}"
+  "Library.DropToMoveTo": "Переместить в {0}",
+  "Settings.Quality.HighestResolution": "Наибольшее разрешение для всех загрузок",
+  "Settings.Quality.HighestResolutionNote": "Ни одна загрузка не превысит это разрешение, даже если её профиль или выбранный формат требует большего.",
+  "Settings.Quality.NoLimit": "Без ограничения"
 }

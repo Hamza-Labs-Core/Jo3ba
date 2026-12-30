@@ -256,6 +256,12 @@ public class DownloadSettings
     public FileNameRules FileNames { get; set; } = new();
 
     /// <summary>
+    /// The highest resolution of any download ("1080p"), also when a profile or a picked format asks for more (Tartube's
+    /// video_res_default). "none" is no limit.
+    /// </summary>
+    public string HighestResolution { get; set; } = "none";
+
+    /// <summary>
     /// Mark SponsorBlock segments as chapters, or remove them, when downloading. Both need FFmpeg. Default: off.
     /// </summary>
     public SponsorBlockMode SponsorBlockMode { get; set; } = SponsorBlockMode.Off;
@@ -446,6 +452,7 @@ public class DownloadSettings
             DownloadDubs = DownloadDubs,
             AudioTracks = AudioTracks,
             AudioLanguages = AudioLanguages,
+            HighestResolution = HighestResolution,
             SponsorBlockMode = SponsorBlockMode,
             SponsorBlockCategories = [.. SponsorBlockCategories],
             SponsorBlockApiUrl = SponsorBlockApiUrl,

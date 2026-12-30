@@ -5549,5 +5549,8 @@
   "Library.MovedToSourceStayed": "Không chuyển: {0}.",
   "Library.MoveIsDownloading": "video đang được tải xuống",
   "Library.MoveFileNotFound": "không tìm thấy tệp của video ({0})",
-  "Library.DropToMoveTo": "Chuyển tới {0}"
+  "Library.DropToMoveTo": "Chuyển tới {0}",
+  "Settings.Quality.HighestResolution": "Độ phân giải cao nhất cho mọi lượt tải",
+  "Settings.Quality.HighestResolutionNote": "Không lượt tải nào vượt quá độ phân giải này, kể cả khi hồ sơ hoặc định dạng bạn chọn yêu cầu cao hơn.",
+  "Settings.Quality.NoLimit": "Không giới hạn"
 }

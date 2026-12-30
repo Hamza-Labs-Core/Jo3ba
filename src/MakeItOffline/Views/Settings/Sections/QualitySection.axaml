@@ -32,6 +32,24 @@
                 <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T720p60}" Tag="720p60"/>
             </ComboBox>
         </settings:SettingRow>
+        <settings:SettingRow Title="{DynamicResource Loc.Settings.Quality.HighestResolution}"
+                             Description="{DynamicResource Loc.Settings.Quality.HighestResolutionNote}"
+                             Keywords="resolution limit cap maximum height override profile 4k 1080p 720p">
+            <ComboBox AutomationProperties.Name="{DynamicResource Loc.Settings.Quality.HighestResolution}" Width="200"
+                      SelectedValue="{Binding Settings.Download.HighestResolution}"
+                      SelectedValueBinding="{Binding Tag, DataType=ComboBoxItem}" SelectionBoxItemTemplate="{StaticResource ChosenComboBoxItem}">
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.NoLimit}" Tag="none"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T2160p4K}" Tag="2160p"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T1440p}" Tag="1440p"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T1080p}" Tag="1080p"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T720p}" Tag="720p"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T480p}" Tag="480p"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T360p}" Tag="360p"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T4320p8K}" Tag="4320p"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T240p}" Tag="240p"/>
+                <ComboBoxItem Content="{DynamicResource Loc.Settings.Quality.T144p}" Tag="144p"/>
+            </ComboBox>
+        </settings:SettingRow>
 
         <TextBlock Classes="SettingsGroupTitle" Text="{DynamicResource Loc.Common.SponsorBlock}"/>
         <settings:SettingRow Title="{DynamicResource Loc.Settings.Quality.SponsorSegments}"

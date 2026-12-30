@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.72] - 2026-12-29
+
+### Added
+
+- **Highest resolution for all downloads** in Settings → Quality & formats: no download gets a higher resolution than
+  this, also when its profile or the format you pick asks for more.
+
 ## [1.0.0-beta.71] - 2026-12-29
 
 ### Added

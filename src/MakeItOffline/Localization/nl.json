@@ -5549,5 +5549,8 @@
   "Library.MovedToSourceStayed": "Niet verplaatst: {0}.",
   "Library.MoveIsDownloading": "deze wordt gedownload",
   "Library.MoveFileNotFound": "het bestand is niet gevonden ({0})",
-  "Library.DropToMoveTo": "Verplaatsen naar {0}"
+  "Library.DropToMoveTo": "Verplaatsen naar {0}",
+  "Settings.Quality.HighestResolution": "Hoogste resolutie voor alle downloads",
+  "Settings.Quality.HighestResolutionNote": "Geen download krijgt een hogere resolutie dan deze, ook niet als het profiel of het gekozen formaat meer vraagt.",
+  "Settings.Quality.NoLimit": "Geen limiet"
 }

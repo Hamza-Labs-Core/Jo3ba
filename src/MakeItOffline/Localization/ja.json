@@ -5549,5 +5549,8 @@
   "Library.MovedToSourceStayed": "移動しなかったもの: {0}。",
   "Library.MoveIsDownloading": "ダウンロード中です",
   "Library.MoveFileNotFound": "ファイルが見つかりません ({0})",
-  "Library.DropToMoveTo": "{0} に移動"
+  "Library.DropToMoveTo": "{0} に移動",
+  "Settings.Quality.HighestResolution": "すべてのダウンロードの最高解像度",
+  "Settings.Quality.HighestResolutionNote": "プロファイルや選んだ形式がそれ以上を求めても、この解像度を超えるダウンロードはしません。",
+  "Settings.Quality.NoLimit": "制限なし"
 }

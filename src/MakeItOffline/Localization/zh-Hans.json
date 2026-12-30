@@ -5549,5 +5549,8 @@
   "Library.MovedToSourceStayed": "未移动：{0}。",
   "Library.MoveIsDownloading": "正在下载",
   "Library.MoveFileNotFound": "找不到其文件（{0}）",
-  "Library.DropToMoveTo": "移动到 {0}"
+  "Library.DropToMoveTo": "移动到 {0}",
+  "Settings.Quality.HighestResolution": "所有下载的最高分辨率",
+  "Settings.Quality.HighestResolutionNote": "任何下载都不会超过此分辨率，即使其配置文件或您选择的格式要求更高。",
+  "Settings.Quality.NoLimit": "无限制"
 }

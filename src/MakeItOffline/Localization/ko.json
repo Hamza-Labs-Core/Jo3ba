@@ -5549,5 +5549,8 @@
   "Library.MovedToSourceStayed": "이동하지 않음: {0}.",
   "Library.MoveIsDownloading": "다운로드 중입니다",
   "Library.MoveFileNotFound": "파일을 찾을 수 없습니다 ({0})",
-  "Library.DropToMoveTo": "{0}(으)로 이동"
+  "Library.DropToMoveTo": "{0}(으)로 이동",
+  "Settings.Quality.HighestResolution": "모든 다운로드의 최고 해상도",
+  "Settings.Quality.HighestResolutionNote": "프로필이나 선택한 형식이 더 높은 해상도를 요구해도 이 해상도를 넘지 않습니다.",
+  "Settings.Quality.NoLimit": "제한 없음"
 }
