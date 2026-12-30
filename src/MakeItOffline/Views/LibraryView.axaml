@@ -1252,6 +1252,8 @@
                 <MenuItem Header="{DynamicResource Loc.Library.PlaySelected}" Click="PlaySelectedVideos" />
                 <MenuItem Header="{DynamicResource Loc.DownloadAndWatch.MenuItem}" Click="DownloadAndWatchSelected"
                           ToolTip.Tip="{DynamicResource Loc.DownloadAndWatch.SelectedTip}" />
+                <MenuItem Header="{DynamicResource Loc.DownloadAndWatch.TemporarilyMenuItem}" Click="DownloadSelectedTemporarilyAndWatch"
+                          ToolTip.Tip="{DynamicResource Loc.DownloadAndWatch.TemporarilyTip}" />
                 <Separator />
                 <MenuItem Header="{DynamicResource Loc.Common.OpenInBrowser}" Command="{Binding OpenInBrowserCommand}" />
                 <MenuItem x:Name="SelectionMirrorMenu" Header="{DynamicResource Loc.Common.OpenOn}"

@@ -5204,8 +5204,8 @@
   "Library.SelectedNotStreams": "이제 일반 동영상으로 처리합니다: {0}개.",
   "Library.SelectedNowStreams": "이제 라이브 스트림으로 처리합니다: {0}개.",
   "Library.RecordingsKept": "녹화 유지됨: {1}개 중 {0}개.",
-  "DownloadAndWatch.SelectedTip": "선택한 동영상 중 아직 파일이 없는 동영상을 다운로드한 다음 모두 순서대로 재생합니다",
-  "DownloadAndWatch.PlaysWhenAllDownloaded": "대기열에 추가한 다운로드: {0}개. 모두 끝나면 동영상이 재생됩니다.",
+  "DownloadAndWatch.SelectedTip": "선택한 동영상 중 아직 파일이 없는 동영상을 다운로드하고 준비되는 대로 재생합니다",
+  "DownloadAndWatch.PlaysAsTheyAreReady": "대기열에 추가한 다운로드: {0}개. 각 동영상은 준비되면 재생됩니다.",
   "DownloadAndWatch.SomeNotDownloaded": "동영상 {1}개 중 {0}개를 재생할 수 있습니다. 나머지가 다운로드되지 않은 이유는 다운로드 화면에서 확인하세요.",
   "Queue.DownloadAndWatchTip": "다른 항목보다 먼저 다운로드한 다음 재생합니다",
   "ConvertVideoDialog.VideosTarget": "동영상 {0}개",
@@ -5552,5 +5552,7 @@
   "Library.DropToMoveTo": "{0}(으)로 이동",
   "Settings.Quality.HighestResolution": "모든 다운로드의 최고 해상도",
   "Settings.Quality.HighestResolutionNote": "프로필이나 선택한 형식이 더 높은 해상도를 요구해도 이 해상도를 넘지 않습니다.",
-  "Settings.Quality.NoLimit": "제한 없음"
+  "Settings.Quality.NoLimit": "제한 없음",
+  "DownloadAndWatch.TemporarilyMenuItem": "임시로 다운로드하고 시청",
+  "DownloadAndWatch.TemporarilyTip": "같은 동작이지만 파일을 임시 폴더에 저장하며, Jo3ba를 닫으면 삭제됩니다"
 }

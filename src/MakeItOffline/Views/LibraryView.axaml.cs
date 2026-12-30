@@ -256,13 +256,23 @@ public partial class LibraryView : UserControl
 
     /// <summary>Plays the selected videos, in the order they were selected.</summary>
     private async void PlaySelectedVideos(object? sender, RoutedEventArgs e) =>
-        await PlayListAsync(library => Task.FromResult(library.SelectedForPlayback()));
+        await PlayListAsync((library, owner, _) => VideoPlayback.PlayAsync(owner, library.SelectedForPlayback(), playAll: true));
 
-    /// <summary>Downloads the selected videos that have no file, then plays them all.</summary>
+    /// <summary>Downloads the selected videos that have no file, and plays each one when it is ready.</summary>
     private async void DownloadAndWatchSelected(object? sender, RoutedEventArgs e) =>
-        await PlayListAsync(library => library.DownloadAndWatchSelectedAsync());
+        await WatchSelectedAsync(temporary: false);
 
-    private async Task PlayListAsync(Func<LibraryViewModel, Task<IReadOnlyList<Video>>> choose)
+    /// <summary>The same with the files in the Temporary folder.</summary>
+    private async void DownloadSelectedTemporarilyAndWatch(object? sender, RoutedEventArgs e) =>
+        await WatchSelectedAsync(temporary: true);
+
+    private Task WatchSelectedAsync(bool temporary) => PlayListAsync(async (library, owner, stillWanted) =>
+    {
+        if (await library.DownloadAndWatchSelectedAsync(temporary) is { } watch)
+            await VideoPlayback.PlayAsTheyComeAsync(owner, watch, stillWanted);
+    });
+
+    private async Task PlayListAsync(Func<LibraryViewModel, Window, Func<bool>, Task> play)
     {
         try
         {
@@ -270,10 +280,8 @@ public partial class LibraryView : UserControl
                 return;
 
             var request = ++_playRequest;
-            var videos = await choose(library);
-            // Another video was played while the downloads ran
-            if (videos.Count > 0 && request == _playRequest)
-                await VideoPlayback.PlayAsync(owner, videos, playAll: true);
+            // Another video may be played while the downloads run
+            await play(library, owner, () => request == _playRequest);
             if (request == _playRequest)
                 await library.UpdatePlayedRowsAsync();
         }

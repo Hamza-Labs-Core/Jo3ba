@@ -5204,8 +5204,8 @@
   "Library.SelectedNotStreams": "Now treated as ordinary videos: {0}.",
   "Library.SelectedNowStreams": "Now treated as livestreams: {0}.",
   "Library.RecordingsKept": "Recordings kept: {0} of {1}.",
-  "DownloadAndWatch.SelectedTip": "Download the selected videos that have no file yet, then play them all in order",
-  "DownloadAndWatch.PlaysWhenAllDownloaded": "Downloads queued: {0}. The videos play when all of them have ended.",
+  "DownloadAndWatch.SelectedTip": "Download the selected videos that have no file yet, and play each one when it is ready",
+  "DownloadAndWatch.PlaysAsTheyAreReady": "Downloads queued: {0}. Each video plays when it is ready.",
   "DownloadAndWatch.SomeNotDownloaded": "{0} of {1} videos can be played. The Downloads screen says why the others were not downloaded.",
   "Queue.DownloadAndWatchTip": "Download it before the others, then play it",
   "ConvertVideoDialog.VideosTarget": "{0} videos",
@@ -5552,5 +5552,7 @@
   "Library.DropToMoveTo": "Move to {0}",
   "Settings.Quality.HighestResolution": "Highest resolution for all downloads",
   "Settings.Quality.HighestResolutionNote": "No download gets a higher resolution than this, also when its profile or the format you pick asks for more.",
-  "Settings.Quality.NoLimit": "No limit"
+  "Settings.Quality.NoLimit": "No limit",
+  "DownloadAndWatch.TemporarilyMenuItem": "Download temporarily and watch",
+  "DownloadAndWatch.TemporarilyTip": "The same, with the files in the Temporary folder: they are deleted when Jo3ba closes"
 }

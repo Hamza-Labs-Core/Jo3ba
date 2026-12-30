@@ -5204,8 +5204,8 @@
   "Library.SelectedNotStreams": "Artık normal video olarak ele alınıyor: {0}.",
   "Library.SelectedNowStreams": "Artık canlı yayın olarak ele alınıyor: {0}.",
   "Library.RecordingsKept": "Saklanan kayıtlar: {0} / {1}.",
-  "DownloadAndWatch.SelectedTip": "Seçilen videolardan henüz dosyası olmayanları indir, ardından hepsini sırayla oynat",
-  "DownloadAndWatch.PlaysWhenAllDownloaded": "Kuyruğa eklenen indirmeler: {0}. Videolar, hepsi bitince oynatılır.",
+  "DownloadAndWatch.SelectedTip": "Seçilen videolardan henüz dosyası olmayanları indir ve her birini hazır olduğunda oynat",
+  "DownloadAndWatch.PlaysAsTheyAreReady": "Kuyruğa eklenen indirmeler: {0}. Her video hazır olduğunda oynatılır.",
   "DownloadAndWatch.SomeNotDownloaded": "{1} videodan {0} tanesi oynatılabilir. Diğerlerinin neden indirilmediği İndirmeler ekranında yazıyor.",
   "Queue.DownloadAndWatchTip": "Diğerlerinden önce indir, sonra oynat",
   "ConvertVideoDialog.VideosTarget": "{0} video",
@@ -5552,5 +5552,7 @@
   "Library.DropToMoveTo": "Taşı: {0}",
   "Settings.Quality.HighestResolution": "Tüm indirmeler için en yüksek çözünürlük",
   "Settings.Quality.HighestResolutionNote": "Profili veya seçtiğiniz biçim daha fazlasını istese bile hiçbir indirme bu çözünürlüğü aşmaz.",
-  "Settings.Quality.NoLimit": "Sınır yok"
+  "Settings.Quality.NoLimit": "Sınır yok",
+  "DownloadAndWatch.TemporarilyMenuItem": "Geçici olarak indir ve izle",
+  "DownloadAndWatch.TemporarilyTip": "Aynısı, dosyalar Geçici klasöründe olur: Jo3ba kapanınca silinirler"
 }

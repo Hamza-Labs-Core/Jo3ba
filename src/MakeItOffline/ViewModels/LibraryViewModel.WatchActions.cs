@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.Input;
 using MakeItOffline.Avalonia.Logging;
@@ -15,6 +16,12 @@ namespace MakeItOffline.Avalonia.ViewModels;
 
 /// <summary>A mirror in the Open on menu, with the video it is for (null: the selected videos).</summary>
 public sealed record MirrorTarget(MirrorInstance Mirror, Video? Video);
+
+/// <summary>"Download and watch" of several videos.</summary>
+/// <param name="Chosen">All of them, in the order they were selected.</param>
+/// <param name="Ready">Those with a file now.</param>
+/// <param name="Later">Those whose download has ended since, as they come; complete when all have ended.</param>
+public sealed record WatchList(IReadOnlyList<Video> Chosen, IReadOnlyList<Video> Ready, ChannelReader<Video> Later);
 
 /// <summary>
 /// Watching and converting one video (its menu) or the selected ones (the toolbar): on the website, on a mirror, in the
@@ -125,25 +132,27 @@ public partial class LibraryViewModel
     }
 
     /// <summary>
-    /// Download and watch for the selected videos: queues those without a file, waits until every download has ended,
-    /// and gives the videos to play, in the order they were selected. Empty when there is nothing to play.
+    /// Download and watch for the selected videos: queues those without a file and gives the ones that can be played now,
+    /// in the order they were selected, and each of the others when its download ends. Null: nothing to play (the reason
+    /// is shown). With <paramref name="temporary"/> they are downloaded into the Temporary folder.
     /// </summary>
-    public async Task<IReadOnlyList<Video>> DownloadAndWatchSelectedAsync(CancellationToken cancellationToken = default)
+    public async Task<WatchList?> DownloadAndWatchSelectedAsync(bool temporary = false, CancellationToken cancellationToken = default)
     {
         var chosen = SelectedVideos.ToList();
-        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "DownloadAndWatchSelected", chosen.Count });
+        _logger.LogInformation("Event: {Event}, Data: {@Data}", LogEvents.UserClick, new { Action = "DownloadAndWatchSelected", chosen.Count, Temporary = temporary });
         if (chosen.Count == 0)
-            return [];
+            return null;
 
+        var ready = chosen.Where(HasFile).ToList();
         var missing = chosen.Where(v => !HasFile(v) && DownloadAndWatch.CanWatch(v) && !v.IsWaitingLivestream).ToList();
-        var downloads = new Dictionary<Video, Task<string?>>();
+        var downloads = new List<(Video Video, Task<string?> File)>();
         if (missing.Count > 0)
         {
             if (WatchQueue() is not { } queue)
             {
                 _logger.LogError("Download and watch: the download queue is not available");
                 ShowResult(Loc.T("DownloadAndWatch.NoQueue"), isError: true);
-                return [];
+                return null;
             }
 
             foreach (var video in missing)
@@ -152,8 +161,11 @@ public partial class LibraryViewModel
                 {
                     // One at a time: the queue's database work must not overlap
                     await queue.RemoveEndedAsync(video.Url);
-                    await QueueByHandAsync(queue, video, Models.DownloadPriority.High);
-                    downloads[video] = DownloadAndWatch.WaitForFileAsync(queue, video.Url, cancellationToken);
+                    if (temporary)
+                        await AddTemporaryAsync(queue, video, Models.DownloadPriority.High);
+                    else
+                        await QueueByHandAsync(queue, video, Models.DownloadPriority.High);
+                    downloads.Add((video, DownloadAndWatch.WaitForFileAsync(queue, video.Url, cancellationToken)));
                 }
                 catch (Exception ex)
                 {
@@ -161,29 +173,44 @@ public partial class LibraryViewModel
                 }
             }
 
-            ShowResult(Loc.F("DownloadAndWatch.PlaysWhenAllDownloaded", downloads.Count));
+            ShowResult(Loc.F("DownloadAndWatch.PlaysAsTheyAreReady", downloads.Count));
         }
 
         SelectedVideos.Clear();
-        await Task.WhenAll(downloads.Values);
+        var later = System.Threading.Channels.Channel.CreateUnbounded<Video>();
+        _ = GiveWhenDownloadedAsync(later.Writer, downloads, ready.Count, chosen.Count);
+        return new WatchList(chosen, ready, later.Reader);
+    }
 
-        var ready = new List<Video>();
-        foreach (var video in chosen)
+    private async Task GiveWhenDownloadedAsync(ChannelWriter<Video> later, IReadOnlyList<(Video Video, Task<string?> File)> downloads, int ready, int chosen)
+    {
+        var playable = ready;
+        async Task GiveAsync(Video video, Task<string?> download)
         {
-            if (downloads.TryGetValue(video, out var download))
-            {
-                if (await download is not { } file)
-                    continue;
-                video.FilePath = file;
-            }
-            if (HasFile(video))
-                ready.Add(video);
+            if (await download is not { } file)
+                return;
+            video.FilePath = file;
+            if (!HasFile(video))
+                return;
+            playable++;
+            later.TryWrite(video);
         }
 
-        _logger.LogInformation("Download and watch: {Ready} of {Count} selected videos can be played", ready.Count, chosen.Count);
-        if (ready.Count < chosen.Count)
-            ShowResult(Loc.F("DownloadAndWatch.SomeNotDownloaded", ready.Count, chosen.Count), isError: true);
-        return ready;
+        try
+        {
+            await Task.WhenAll(downloads.Select(d => GiveAsync(d.Video, d.File)));
+            _logger.LogInformation("Download and watch: {Ready} of {Count} selected videos can be played", playable, chosen);
+            if (playable < chosen)
+                ShowResult(Loc.F("DownloadAndWatch.SomeNotDownloaded", playable, chosen), isError: true);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Download and watch: could not wait for the selected videos");
+        }
+        finally
+        {
+            later.TryComplete();
+        }
     }
 
     private static bool HasFile(Video video) => !string.IsNullOrWhiteSpace(video.FilePath) && File.Exists(video.FilePath);

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-beta.73] - 2026-12-29
+
+### Added
+
+- **Download temporarily and watch** for several selected videos, in the **Watch…** menu.
+
+### Changed
+
+- **Download and watch** for several videos no longer waits for all of them: the first one that is ready plays, and the
+  others follow as their downloads end.
+
 ## [1.0.0-beta.72] - 2026-12-29
 
 ### Added

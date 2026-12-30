@@ -3,6 +3,7 @@ using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -341,6 +342,40 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         await LoadVideoInternalAsync(current, autoplay, ignoreSavedPosition: false);
     }
 
+    /// <summary>The last video ended and nothing followed: one that joins the list now plays at once.</summary>
+    private bool _endedAtListEnd;
+
+    /// <summary>
+    /// Plays the videos that are ready and adds each of <paramref name="later"/> when it comes ("Download and watch" of
+    /// several videos). It stops adding when something else is played or the player closes.
+    /// </summary>
+    public async Task LoadGrowingQueueAsync(IReadOnlyList<Video> ready, ChannelReader<Video> later)
+    {
+        await LoadQueueAsync(ready, autoplay: true, playAll: true);
+        _ = AddWhenReadyAsync(_queue, later);
+    }
+
+    private async Task AddWhenReadyAsync(PlaybackQueue queue, ChannelReader<Video> later)
+    {
+        try
+        {
+            await foreach (var video in later.ReadAllAsync())
+            {
+                if (_isClosing || _isDisposed || !ReferenceEquals(queue, _queue))
+                    return;
+                queue.Append(video);
+                SyncQueueState();
+                _logger.LogInformation("Added to the playback queue: {Title} ({Position})", video.Title, QueuePositionText);
+                if (_endedAtListEnd && AutoPlayNext)
+                    await AdvanceAfterEndAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not add a downloaded video to the playback queue");
+        }
+    }
+
     public Task LoadVideoAsync(Video video, bool autoplay = false)
     {
         var previousRepeat = RepeatMode;
@@ -405,6 +440,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
     /// <summary>Plays a web stream in LibVLC and keeps watch history on the library video.</summary>
     public async Task LoadStreamAsync(Video video, Uri stream, bool autoplay = true)
     {
+        _endedAtListEnd = false;
         CancelPendingVideoClick();
         var stopVersion = _stopVersion;
         _queue = new PlaybackQueue([video], startIndex: 0) { RepeatMode = RepeatMode };
@@ -446,6 +482,7 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
 
     private async Task LoadVideoInternalAsync(Video video, bool autoplay, bool ignoreSavedPosition)
     {
+        _endedAtListEnd = false;
         // A click on the previous video must not pause or play this one
         CancelPendingVideoClick();
         var stopVersion = _stopVersion;
@@ -855,6 +892,8 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         PlayerState = e.NewState;
         if (e.NewState == PlayerState.Playing)
         {
+            // Also when the last video is played again
+            _endedAtListEnd = false;
             RefreshTracks();
             TryResume();
         }
@@ -1020,6 +1059,10 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
         {
             await AdvanceAfterEndAsync();
         }
+        else
+        {
+            _endedAtListEnd = true;
+        }
     });
 
     private async Task AdvanceAfterEndAsync()
@@ -1051,7 +1094,10 @@ public partial class VideoPlayerViewModel : ViewModelBase, IDisposable
                 var next = _queue.MoveNext(fromAutoAdvance: true);
                 SyncQueueState();
                 if (next == null)
+                {
+                    _endedAtListEnd = true;
                     return;
+                }
 
                 var resolvedPath = await FindFileToPlayAsync(next, downloadFolder);
                 var problem = await CheckVideoFileAsync(resolvedPath);

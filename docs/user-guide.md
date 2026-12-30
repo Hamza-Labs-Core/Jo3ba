@@ -1,6 +1,6 @@
 # Jo3ba User Guide
 
-This guide covers Jo3ba 1.0.0-beta.72.
+This guide covers Jo3ba 1.0.0-beta.73.
 
 ## Contents
 
@@ -599,6 +599,10 @@ choose **Open in browser**. Upcoming streams must start first.
 **Download and watch** queues the video to download first, then plays it in the built-in player while it
 downloads, from the address yt-dlp gives for a single file with picture and sound. When there is no such address, the
 video plays once its download ends. A video already downloaded just plays.
+
+For several videos, select them and choose **Watch… → Download and watch**. Those with a file play at once, and each of
+the others joins the player's list when its download ends. **Download temporarily and watch** does the same with the
+files in the Temporary folder. A player program chosen in Settings starts when all downloads have ended.
 
 **Download with name…** (**Download again with name…** for a downloaded video) asks for the name its file gets. If
 another file has that name, a number is added.
